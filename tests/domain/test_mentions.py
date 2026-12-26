@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""Tests of what in a text is a mention."""
+"""Tests of what in a text is a mention, also of an entity that its save still has to make."""
 
 from uuid import UUID
 
@@ -9,7 +9,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from whatshisname.domain.entries import with_text_added
-from whatshisname.domain.mentions import mentioned_in
+from whatshisname.domain.mentions import KEY, mentioned_in, new_mentioned_in, with_new_mentions
 
 ALDRIC = UUID("019b2a00-0000-7000-8000-00000000abcd")
 MILL = UUID("019b2a00-0000-7000-8000-00000000ef01")
@@ -82,3 +82,52 @@ def test_added_text_makes_no_mention_with_what_was_there(present: str, added: st
 
     each = [*mentioned_in(present), *mentioned_in(added)]
     assert mentioned_in(whole) == list(dict.fromkeys(each))
+
+
+@pytest.mark.small
+def test_a_new_entity_is_mentioned_by_its_key_and_then_by_its_identifier() -> None:
+    text = f"@[new:b-1]: @[new:A_2]@[new:b-1] left @[e:{MILL}].\r\n"
+
+    assert new_mentioned_in(text) == ["b-1", "A_2"]
+    other = UUID(int=1)
+    whole = with_new_mentions(text, {"A_2": ALDRIC, "b-1": other})
+    assert whole == f"@[e:{other}]: @[e:{ALDRIC}]@[e:{other}] left @[e:{MILL}].\r\n"
+
+
+@pytest.mark.small
+def test_a_new_entity_that_was_not_made_is_not_mentioned() -> None:
+    with pytest.raises(KeyError):
+        with_new_mentions("@[new:a] and @[new:b]", {"a": ALDRIC})
+
+
+@pytest.mark.small
+@pytest.mark.parametrize(
+    "text",
+    [
+        "@[new:]",
+        "@[new:Old Mill]",
+        "@[new:a",
+        "[new:a]",
+        "@[New:a]",
+        "@[new:\N{KELVIN SIGN}]",
+        f"@[new:{'a' * 65}]",
+    ],
+    ids=["no key", "a space", "not closed", "no at sign", "a capital", "no ASCII", "too long"],
+)
+def test_what_is_not_exactly_the_token_of_a_new_entity_is_plain_text(text: str) -> None:
+    assert new_mentioned_in(text) == []
+    assert with_new_mentions(text, {}) == text
+
+
+@pytest.mark.medium
+@given(st.lists(st.tuples(NEARLY, st.from_regex(KEY, fullmatch=True))), NEARLY)
+def test_every_new_mention_becomes_one_like_any_other_and_the_rest_stays(
+    mentions: list[tuple[str, str]], last: str
+) -> None:
+    text = "".join(f"{before}@[new:{key}]" for before, key in mentions) + last
+    made = {key: UUID(int=number) for number, key in enumerate(new_mentioned_in(text))}
+
+    whole = with_new_mentions(text, made)
+
+    assert whole == "".join(f"{before}@[e:{made[key]}]" for before, key in mentions) + last
+    assert mentioned_in(whole) == list(made.values())

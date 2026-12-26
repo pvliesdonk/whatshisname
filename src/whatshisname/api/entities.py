@@ -172,8 +172,8 @@ def add_entity(
 ) -> AnswerToNewEntity:
     """Add an entity to a list of the campaign, once however often the request arrives.
 
-    With a first entry, the entity, the entry and the session it may start are
-    saved together or not at all.
+    With a first entry, the entity, the entry, the session it may start and the
+    new entities it mentions are saved together or not at all.
     """
     user_id = request.user.user_id
     entity = NewEntity(campaign_id, new.list_id, new.title, new.summary)
@@ -182,7 +182,9 @@ def add_entity(
     with _adding(database, campaign_id, text_at=("body", "first_entry", "text")):
         if "first_entry" in new.model_fields_set:
             first_entry = entries.FirstEntry(
-                _session_for(campaign_id, new.first_entry), new.first_entry.text
+                _session_for(campaign_id, new.first_entry),
+                new.first_entry.text,
+                _new_entities_of(new.first_entry),
             )
             added = entries.add_entity_with_first_entry(
                 database, entity, first_entry, user_id=user_id, request=sent
@@ -262,8 +264,8 @@ def correct_entity(
             "description": "The same request added it before; this is the entity as it is now",
         },
         HTTP_404_NOT_FOUND: {
-            "description": "There is no such campaign, no such entity, no such session, or no "
-            "such entity as the text mentions"
+            "description": "There is no such campaign, no such entity, no such session, no such "
+            "list for a new entity, or no such entity as the text mentions"
         },
         HTTP_409_CONFLICT: _REFUSED_ADDITION,
         HTTP_410_GONE: {
@@ -283,12 +285,19 @@ def add_text(
     """Add text to the entity's entry for a session, once however often the request arrives.
 
     The session is one that is there, or the one that the text's own start means.
+    The new entities that the text mentions are added with it, or nothing is saved.
     """
     campaign_id, entity_id = address.campaign_id, address.entity_id
     with _adding(database, campaign_id, text_at=("body", "text")):
         added = entries.add_text(
             database,
-            entries.TextToAdd(campaign_id, entity_id, _session_for(campaign_id, new), new.text),
+            entries.TextToAdd(
+                campaign_id,
+                entity_id,
+                _session_for(campaign_id, new),
+                new.text,
+                _new_entities_of(new),
+            ),
             user_id=request.user.user_id,
             request=sent_request(
                 f"/campaigns/{campaign_id}/entities/{entity_id}/journal/append", new
@@ -359,6 +368,13 @@ def _session_for(campaign_id: UUID, text: TextForSession) -> UUID | SessionStart
     if "start" in text.model_fields_set:
         return SessionStart(campaign_id, text.start.follows, text.start.date)
     return text.session_id
+
+
+def _new_entities_of(text: TextForSession) -> list[entries.NewMentionedEntity]:
+    """Give the entities to add with a text, as storage takes them."""
+    return [
+        entries.NewMentionedEntity(each.key, each.list_id, each.title) for each in text.new_entities
+    ]
 
 
 def existing_entity(connection: Connection, campaign_id: UUID, entity_id: UUID) -> RowMapping:

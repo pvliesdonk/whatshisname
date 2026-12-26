@@ -188,8 +188,8 @@ export interface paths {
          * Add Entity
          * @description Add an entity to a list of the campaign, once however often the request arrives.
          *
-         *     With a first entry, the entity, the entry and the session it may start are
-         *     saved together or not at all.
+         *     With a first entry, the entity, the entry, the session it may start and the
+         *     new entities it mentions are saved together or not at all.
          */
         post: operations["add_entity"];
         delete?: never;
@@ -238,6 +238,7 @@ export interface paths {
          * @description Add text to the entity's entry for a session, once however often the request arrives.
          *
          *     The session is one that is there, or the one that the text's own start means.
+         *     The new entities that the text mentions are added with it, or nothing is saved.
          */
         post: operations["add_text"];
         delete?: never;
@@ -647,6 +648,27 @@ export interface components {
             list_id?: string;
         };
         /**
+         * EntityToMention
+         * @description An entity that is not there yet, to add with the text that mentions it.
+         *
+         *     The text has ``@[new:<key>]`` for it, once or more. ``title`` holds more than
+         *     spaces. It gets no summary.
+         */
+        EntityToMention: {
+            /**
+             * Key
+             * @description What the text calls it: any value that no other in new_entities has. It is not kept
+             */
+            key: string;
+            /**
+             * List Id
+             * Format: uuid
+             */
+            list_id: string;
+            /** Title */
+            title: string;
+        };
+        /**
          * EntityValue
          * @description What was recorded of an entity; ``parent_id`` is null for one without a parent.
          */
@@ -727,8 +749,8 @@ export interface components {
          * @description What an entry says from now on.
          *
          *     ``text`` is the whole text and not a part of it. With nothing in it but
-         *     spaces and line breaks it empties the entry. It mentions entities as in
-         *     ``TextToAdd``.
+         *     spaces and line breaks it empties the entry. ``@[e:<id>]`` in it mentions
+         *     an entity, as in ``TextToAdd``; it cannot add one.
          */
         EntryToCorrect: {
             /**
@@ -1061,6 +1083,11 @@ export interface components {
             start?: components["schemas"]["SessionToStart"];
             /** Text */
             text: string;
+            /**
+             * New Entities
+             * @description The entities to add that the text mentions as @[new:<key>], each once and no other: saved together with the text or not at all. In the saved text each is mentioned by its id
+             */
+            new_entities?: components["schemas"]["EntityToMention"][];
         } & (unknown | unknown);
         /**
          * TextToAdd
@@ -1069,6 +1096,7 @@ export interface components {
          *     It has either ``session_id`` or ``start``, never both. ``text`` holds more
          *     than spaces and line breaks. In it ``@[e:<id>]`` mentions an entity, which
          *     has to be in the campaign; the ``id`` is as the API writes it, in lower case.
+         *     ``@[new:<key>]`` mentions one of ``new_entities``.
          */
         TextToAdd: {
             /**
@@ -1081,6 +1109,11 @@ export interface components {
             start?: components["schemas"]["SessionToStart"];
             /** Text */
             text: string;
+            /**
+             * New Entities
+             * @description The entities to add that the text mentions as @[new:<key>], each once and no other: saved together with the text or not at all. In the saved text each is mentioned by its id
+             */
+            new_entities?: components["schemas"]["EntityToMention"][];
             /**
              * Request Id
              * Format: uuid
@@ -2152,7 +2185,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ForgedRequest"] | components["schemas"]["NotAMember"];
                 };
             };
-            /** @description There is no such campaign, no such entity, no such session, or no such entity as the text mentions */
+            /** @description There is no such campaign, no such entity, no such session, no such list for a new entity, or no such entity as the text mentions */
             404: {
                 headers: {
                     [name: string]: unknown;

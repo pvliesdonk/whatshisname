@@ -19,8 +19,8 @@ What the routes under `/api` share, and the resources they serve. It is the buil
 
 | `POST` | Does |
 |---|---|
-| `/api/campaigns/{campaign_id}/entities` | Adds an entity to one of the campaign's lists, and its first entry when it has one: `request_id`, `list_id`, `title`, `summary`, `first_entry` (An entity with its first entry, below) |
-| `/api/campaigns/{campaign_id}/entities/{entity_id}/journal/append` | Adds text to the entity's entry for a session, and starts that session when it has to: `request_id`, `session_id` or `start`, `text` (Adding text to a journal, below) |
+| `/api/campaigns/{campaign_id}/entities` | Adds an entity to one of the campaign's lists, and its first entry when it has one, with the new entities that one mentions: `request_id`, `list_id`, `title`, `summary`, `first_entry` (An entity with its first entry, below) |
+| `/api/campaigns/{campaign_id}/entities/{entity_id}/journal/append` | Adds text to the entity's entry for a session, starts that session when it has to, and adds the new entities that the text mentions: `request_id`, `session_id` or `start`, `text`, `new_entities` (Adding text to a journal, below) |
 | `/api/campaigns/{campaign_id}/sessions/start` | Starts the session that follows another, or gives the one started since: `follows`, `date` (Starting a session: `follows`, below) |
 
 | `PATCH` | Does |
@@ -132,7 +132,7 @@ Every read of what the notebook records answers this:
 
 - **`position` is the change's own**: up to it, and with it, the history is as it was just after the change.
 - **`made_by` is null when the notebook itself made the change**, such as the one that made the campaign and its lists. `name` is what that user's member in the campaign is called now, an archived one too, or null when they have none there. It is the one part of a change that can differ between two readings.
-- **`things` has every thing the change touched**, also in the history of one entity, where a change comes once however many of its things it touched. What else is there may be of another entity: an entry says of which by its `entity_id`. The order is first by `kind`, in the order campaign, list, member, entity, session, entry, and then in the order the things were added.
+- **`things` has every thing the change touched**, also in the history of one entity, where a change comes once however many of its things it touched. What else is there may be of another entity: an entry says of which by its `entity_id`. A text that added the entities it mentions is one change with all of them, which is in the history of each. The order is first by `kind`, in the order campaign, list, member, entity, session, entry, and then in the order the things were added.
 - **`value` is the whole thing as the change left it**, with the names and forms the resources have. It has what is recorded and nothing worked out, which a later change would make untrue. The thing's `id` stands beside it, and its campaign is the one in the address.
 - **A session has its `date`, its `title` (null for none) and its `place`** among the campaign's sessions of that date. Its number is worked out, so it is not here: a session added before it later would change it.
 - **An entry has its `entity_id`, its `session_id` and its whole `text`.** Adding to an entry makes a version with all of it, what was there before included. The entities that it mentions stand in it by their `id` only, without their titles, which are worked out as the text is read. `entity_id` is null for an entry in the campaign's own journal, which no route writes yet.
@@ -197,7 +197,7 @@ def add_entity(campaign_id: CampaignId, new: EntityToAdd, request: Request, ...)
 ```
 
 - **It says what makes it safe** to meet another write and to arrive twice, in its body (decision [0016](../decisions/0016-writes-that-meet-and-repeat.md)): `request_id` when it adds something, `based_on` when it changes something, `follows` when it starts a session.
-- **Its body is a `RequestBody`** (`whatshisname.api.schemas`), which refuses a field it does not know; one that adds something is an `Addition`, which has the `request_id`, such as `EntityToAdd` and `TextToAdd`, one that changes something a `Correction`, which has the `based_on`, such as `EntityToCorrect` and `EntryToCorrect`, and the one that starts a session `SessionToStart`. That one is also the `start` inside a text. A text for a session is a `TextForSession`: a `TextToAdd` is one, and the `first_entry` of an `EntityToAdd` is another.
+- **Its body is a `RequestBody`** (`whatshisname.api.schemas`), which refuses a field it does not know; one that adds something is an `Addition`, which has the `request_id`, such as `EntityToAdd` and `TextToAdd`, one that changes something a `Correction`, which has the `based_on`, such as `EntityToCorrect` and `EntryToCorrect`, and the one that starts a session `SessionToStart`. That one is also the `start` inside a text. A text for a session is a `TextForSession`: a `TextToAdd` is one, and the `first_entry` of an `EntityToAdd` is another. Each of its `new_entities` is an `EntityToMention`.
 - **The write is a function of `whatshisname.storage`**, with the user of the login session as the one who made the change. What the request names in the notebook, such as a list, a session or an entry, is looked at there, in the database transaction of the write.
 - **It answers with the envelope and the resource as it now is**, read after the write in a database transaction of its own. The `position` can so be later than the write's own change, and is true of what is given.
 - **`saving()`** (`whatshisname.api.writes`) answers 503 when SQLite says it cannot do the write now, or no connection comes free: mostly because another write held the database for longer than ten seconds, or its disk is full. The log gets the error, with the statement that failed and nothing of what was sent. Anything else that goes wrong is a 500. After either, and after no answer at all, the client can send the same request again.
@@ -206,7 +206,7 @@ def add_entity(campaign_id: CampaignId, new: EntityToAdd, request: Request, ...)
 
 - **It is a random UUID the client makes for a text that is not saved yet.** It stays with that text, also when the user edits it or the page is loaded again, and is replaced by a new one once the server has confirmed the save.
 - **The first arrival of a request is answered with 201.** Every later one adds nothing and gets 200 with the resource as it is now, whatever became of the resource and its list, except for a text whose entry is gone (below).
-- **With another request it is refused**, as [`request-id-reused`](errors.md#request-id-reused), with the entity the first one added or wrote about. That holds between the two kinds of addition as well: a value that added an entity cannot add a text, nor the other way round. The same entity with a first entry and without one are two requests too, and so are two that differ in the first entry only. It counts per user: the same value from another user is another request.
+- **With another request it is refused**, as [`request-id-reused`](errors.md#request-id-reused), with the entity the first one added or wrote about. That holds between the two kinds of addition as well: a value that added an entity cannot add a text, nor the other way round. The same entity with a first entry and without one are two requests too, and so are two that differ in the first entry only. With `new_entities` the entity shown is still the one that the text is about, or that was added with the text as its first entry. It counts per user: the same value from another user is another request.
 - **Another request is one that says something else**: `sent_request` hashes the method, the address and the checked body, in one written form. Spaces between the fields, their order and the way an identifier is written make no difference; any change to a text does, a space at its end included. A field the client left out is left out of the hash too, so an optional field that is added to the API later changes no request that is still being repeated.
 - **Only what was saved is remembered**, for good ([Storage](storage.md), A request that arrives twice). After a refusal or a 503 the same `request_id` is still free.
 - **A repeat of a text whose entry was emptied since is refused**, as [`saved-and-removed`](errors.md#saved-and-removed): the text did arrive, and there is nothing to send again. Once the entry has text again, whoever wrote that, the repeat gets 200 like any other. This is for a text added to a journal only. What the other addition makes is the entity, which is still there when its first entry was emptied, so its repeat gets 200 with the entity as it is now.
@@ -214,13 +214,13 @@ def add_entity(campaign_id: CampaignId, new: EntityToAdd, request: Request, ...)
 
 ### An entity with its first entry
 
-`POST /api/campaigns/{campaign_id}/entities` takes a `first_entry` beside the entity's own fields: its `text`, and the session it is for, as either `session_id` or `start`. These three are as in a text for a journal (Adding text to a journal, below): which session they mean, what is refused, and that the text is stored as it was sent.
+`POST /api/campaigns/{campaign_id}/entities` takes a `first_entry` beside the entity's own fields: its `text`, the `new_entities` that this text mentions, and the session it is for, as either `session_id` or `start`. These four are as in a text for a journal (Adding text to a journal, below): which session they mean, what is refused, and that the text is stored as it was sent.
 
-- **The entity, the entry and the session it starts are one change, or none of them is saved.** An unknown list or session, a blank text, a mention of an entity the campaign does not have, or a start of which nobody can tell which session it means leaves nothing behind, and the `request_id` is still free.
+- **The entity, the entry, the session it starts and the new entities it mentions are one change, or none of them is saved.** An unknown list or session, a blank text, a mention of an entity the campaign does not have, or a start of which nobody can tell which session it means leaves nothing behind, and the `request_id` is still free.
 - **An entity without a first entry leaves `first_entry` out.** Null is a 422, as for `session_id` and `start`: there is one way to say that there is none. It gets no entry, and starts no session.
 - **The answer has `session` and `session_started` beside `data`**, with the meaning they have for a text. Without a first entry `session` is null and `session_started` false, whatever was written about the entity since.
 - **A repeat is recognised by its `request_id` before the list, the session or the start is looked at.** It adds nothing and starts nothing, also when others have started sessions or written in the entry since, and tells the same `session_started` as the first arrival.
-- **In the history it is one change**, which has the entity, the entry and the session when it started one.
+- **In the history it is one change**, which has the entity, the entry, the session when it started one, and each new entity.
 
 ### Adding text to a journal
 
@@ -236,6 +236,12 @@ def add_entity(campaign_id: CampaignId, new: EntityToAdd, request: Request, ...)
 - **Blank text is refused** with [`invalid-request`](errors.md#invalid-request). What is blank is decided by `with_text_added` in `whatshisname.domain.entries`; the pattern in the description lets a text of only the control characters U+001C to U+001F through, which gets the same answer.
 - **Anything else is stored as it was sent**, as a title is, and has no longest length.
 - **A text may mention entities of its campaign**, as `@[e:<id>]` with the `id` as the API writes it (A journal, above), its own entity among them. A text that mentions one the campaign does not have is a 404, with the `detail` "The text mentions an entity that this campaign does not have". That holds for the text that is sent, not for what the entry holds already. The answer is the same whether another campaign has the entity or none does, and does not say which mention it is about. What is not exactly such a mention is no mistake but plain text.
+- **A text may also mention an entity that is not there yet**, as `@[new:<key>]`. `new_entities` then has it, with that `key`, the `list_id` of its list and its `title`; it gets no summary. The key is the client's own, up to 64 letters, digits, `-` and `_`. It only ties the two together and is not kept: the saved text mentions the entity by its `id`, and the answer has that text, with the new entity among the `mentioned_entities`.
+  - **The text, the new entities and the session it starts are one change, or none of them is saved.** A list the campaign does not have is a 404 with the `detail` "There is no such list in this campaign".
+  - **Each new entity is mentioned, and each such mention has its entity.** A text can mention one more than once. A key that only one of the two has, or that two entities have, is a 422, with the place of the text's object, `["body"]` or `["body", "first_entry"]`, and the `kind` `value_error`. The description says so in words only.
+  - **A repeat adds none of them again**, like the text itself.
+  - **An older text can hold `@[new:…]` as plain text**, and keeps it when a text is added after it. In a correction it is plain text too: one cannot add an entity yet ([#516](https://github.com/pvliesdonk/whatshisname/issues/516)).
+  - **In the lists** the new entities come in the reverse of the order in which they were sent, all above the entity that the text is about, also when that one is new as well (Resources, above: of entities that one change touched last, the one added last comes first).
 - **The campaign's own journal has no such route**: it comes with [Finding it again](https://github.com/pvliesdonk/whatshisname/milestone/6).
 
 ### Changing: `based_on`
@@ -250,7 +256,7 @@ def add_entity(campaign_id: CampaignId, new: EntityToAdd, request: Request, ...)
 
 ### Correcting an entry
 
-`PATCH /api/campaigns/{campaign_id}/entries/{entry_id}` takes `based_on` and `text`, the whole text the entry has from now on. The entry can be of any session, and any member may correct it, whoever wrote it. It has one field to correct, for which everything above holds; the rest is in [Storage](storage.md), Correcting an entry.
+`PATCH /api/campaigns/{campaign_id}/entries/{entry_id}` takes `based_on` and `text`, the whole text the entry has from now on. It takes no `new_entities` yet, so `@[new:<key>]` in it is plain text ([#516](https://github.com/pvliesdonk/whatshisname/issues/516)). The entry can be of any session, and any member may correct it, whoever wrote it. It has one field to correct, for which everything above holds; the rest is in [Storage](storage.md), Correcting an entry.
 
 - **It is answered with the entity and its whole journal**, as adding text is, with 200.
 - **Blank text empties the entry**: the journal no longer has it, its session no longer counts for the entity's latest one, and its versions stay in the history. What is blank is the same as for an addition. Any other text is stored as it was sent, and has no longest length.

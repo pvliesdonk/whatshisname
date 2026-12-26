@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, Literal
 from uuid import UUID, uuid7
 
-from sqlalchemy import func, select, union
+from sqlalchemy import func, select
 
 from whatshisname.domain.order import most_recently_changed_first
 from whatshisname.storage.changes import RequestAlreadySavedError, record_change
@@ -305,7 +305,9 @@ def find_entity_written_by(connection: Connection, change_number: int) -> RowMap
     """Find the entity a request added or wrote about, by the change that was made for it.
 
     One ``request_id`` can come with an addition of either kind, so whoever
-    looks up the earlier request does not know which it was.
+    looks up the earlier request does not know which it was. A change that
+    wrote an entry is about the entity of that one, whatever others it added
+    because the text mentions them.
 
     Args:
         connection: What to read with.
@@ -317,10 +319,14 @@ def find_entity_written_by(connection: Connection, change_number: int) -> RowMap
     Raises:
         sqlalchemy.exc.NoResultFound: The change touched no entity and no
             entry in the journal of one.
-        sqlalchemy.exc.MultipleResultsFound: It did so for several entities.
+        sqlalchemy.exc.MultipleResultsFound: It wrote several entries, or
+            none and touched several entities.
     """
-    touched = union(
-        select(ENTITY_VERSION.c.id).where(ENTITY_VERSION.c.change_number == change_number),
-        select(ENTRY_VERSION.c.entity_id).where(ENTRY_VERSION.c.change_number == change_number),
+    written_about = select(ENTRY_VERSION.c.entity_id).where(
+        ENTRY_VERSION.c.change_number == change_number
     )
-    return connection.execute(select(ENTITY).where(ENTITY.c.id.in_(touched))).mappings().one()
+    added = select(ENTITY_VERSION.c.id).where(ENTITY_VERSION.c.change_number == change_number)
+    entity_id = connection.scalars(written_about).one_or_none()
+    if entity_id is None:
+        entity_id = connection.scalars(added).one()
+    return connection.execute(select(ENTITY).where(ENTITY.c.id == entity_id)).mappings().one()
