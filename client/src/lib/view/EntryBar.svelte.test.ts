@@ -60,7 +60,9 @@ describe("the bar that adds to tonight's entry", { tags: ['medium'] }, () => {
 		// The keyboard takes the bottom 415 pixels.
 		viewport.move(500, 0, 'resize');
 
-		expect(field().parentElement?.style.getPropertyValue('--visible-bottom')).toBe('415px');
+		expect(field().closest<HTMLElement>('.bar')?.style.getPropertyValue('--visible-bottom')).toBe(
+			'415px'
+		);
 	});
 
 	// A while after session 3 started: the bar asks whether it is still session 3.
@@ -93,6 +95,21 @@ describe("the bar that adds to tonight's entry", { tags: ['medium'] }, () => {
 		const props = { text, session: 13, asks: undefined, onanswer: vi.fn(), onsave };
 		return { ...render(EntryBar, { ...props, notSaved: problem }), text, onsave };
 	}
+
+	it('shows a mention by its title, once for a screen reader, and scrolls what tints it along', () => {
+		const text = new UnsavedText();
+		text.text = 'Ask @[e:mill].';
+		const mill = { id: 'mill', list_id: '', title: 'Old Mill', summary: '' };
+		const entities = [{ ...mill, latest_session_number: null }];
+		render(EntryBar, { text, entities, session: 13, asks: undefined, onanswer: vi.fn() });
+		expect(field().value).toBe('Ask @Old Mill.');
+		expect(screen.queryByText(/Old Mill/)).toBeNull();
+
+		field().scrollTop = 24;
+		field().dispatchEvent(new Event('scroll'));
+
+		expect(document.querySelector('[inert]')?.scrollTop).toBe(24);
+	});
 
 	it('leaves the text to a caller that saves, and gives the field focus, so that the keyboard stays', async () => {
 		const { onsave } = saving();

@@ -37,6 +37,7 @@ SPDX-License-Identifier: MIT
 		href,
 		listName,
 		text,
+		entities,
 		notSaved,
 		session,
 		asks,
@@ -61,6 +62,8 @@ SPDX-License-Identifier: MIT
 		listName: string;
 		/** What is typed in the bar, which the caller saves and keeps; without it, it goes with the panel. */
 		text?: UnsavedText | undefined;
+		/** The campaign's entities, for the titles of those that it mentions. */
+		entities?: readonly Entity[] | undefined;
 		/** Why the last save of it failed, in the user's words, if it did. */
 		notSaved?: string | undefined;
 		/** The number of the session a new entry goes into, while that is known. */
@@ -248,7 +251,7 @@ SPDX-License-Identifier: MIT
 		</section>
 	{/if}
 	{#if onanswer}
-		<EntryBar {text} {notSaved} {session} {asks} {onanswer} {onsave} />
+		<EntryBar {text} {entities} {notSaved} {session} {asks} {onanswer} {onsave} />
 	{/if}
 </article>
 

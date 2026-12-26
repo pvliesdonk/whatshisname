@@ -427,7 +427,10 @@ test(
 		await expect(field).toHaveValue('');
 		await expect(field).toBeFocused();
 		await expect(mill(page).getByRole('status')).toHaveText(m.bar_added({ number: 20 }));
-		const [text, bar] = [await written.boundingBox(), await field.locator('..').boundingBox()];
+		const [text, bar] = [
+			await written.boundingBox(),
+			await mill(page).locator('.bar').boundingBox()
+		];
 		if (!text || !bar) throw new Error('the text or the bar has no box');
 		expect(text.y + text.height).toBeLessThanOrEqual(bar.y);
 	}
@@ -478,7 +481,7 @@ for (const [what, give] of Object.entries(ABOVE_FIELD))
 				});
 			const field = barField(page);
 			await field.fill(Array.from({ length: 9 }, (_, at) => `Line ${String(at)}`).join('\n'));
-			const send = field.locator('..').locator('> button');
+			const send = mill(page).locator('.bar > button');
 			if (what.includes('not saved')) {
 				await send.click();
 				await expect(mill(page).getByRole('alert')).toBeVisible();
@@ -486,7 +489,7 @@ for (const [what, give] of Object.entries(ABOVE_FIELD))
 			/** The boxes of the panel, its bar and the bar's parts from top to bottom, but for the button beside the field. */
 			const boxes = () =>
 				field.evaluate((element) => {
-					const bar = element.parentElement;
+					const bar = element.closest('.bar');
 					const panel = bar?.closest('article');
 					if (!bar || !panel) throw new Error('the field is in no bar in a panel');
 					const box = (each: Element) => {

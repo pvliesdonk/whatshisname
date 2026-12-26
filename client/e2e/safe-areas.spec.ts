@@ -39,7 +39,7 @@ async function withSafeAreas(page: Page, insets: typeof PORTRAIT) {
 async function barPaddingBottom(page: Page): Promise<string> {
 	return page
 		.getByRole('textbox', { name: m.bar_label() })
-		.evaluate((field) => getComputedStyle(field.closest('div') ?? field).paddingBottom);
+		.evaluate((field) => getComputedStyle(field.closest('.bar') ?? field).paddingBottom);
 }
 
 test('the page asks to cover the whole screen', { tag: '@large' }, async ({ page }) => {

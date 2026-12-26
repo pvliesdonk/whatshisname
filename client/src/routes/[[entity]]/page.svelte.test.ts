@@ -1812,6 +1812,18 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			expect(await savedVersion(m.both_in_journal())).toContain('Ask Find the ferryman.');
 		});
 
+		it('shows a mention in what is typed by its title, and adds it as one', async () => {
+			const { notebook } = await changeAfterLoss('Dark by nine.', 'Ask @[e:ferryman].');
+			expect((await yours()).value).toBe('Ask @Find the ferryman.');
+
+			await fireEvent.input(await yours(), { target: { value: 'Ask @Find the ferryman!' } });
+			await press(m.both_add_text());
+
+			await vi.waitFor(() => {
+				expect(inJournal(notebook)).toMatch(/\n\nAsk @\[e:ferryman\]!$/);
+			});
+		});
+
 		it('adds what is typed too when the user chooses that, as they changed it there', async () => {
 			const { notebook, sent } = await changeAfterLoss();
 			await fireEvent.input(await yours(), { target: { value: 'By ten, rather.' } });
@@ -2444,10 +2456,29 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			expect(localStorage).toHaveLength(1);
 		});
 
-		it('shows over the lists once its entity is gone, until it is thrown away', async () => {
+		it('shows a mention by its title in the bar, writes nothing back by itself, and sends it as one', async () => {
+			open(withJournal());
+			await type('Ask @[e:ferryman].');
+			const kept = JSON.stringify(localStorage);
+			cleanup();
+
+			const { sent } = open(withJournal());
+
+			await vi.waitFor(async () => {
+				expect((await field()).value).toBe('Ask @Find the ferryman.');
+			});
+			expect(JSON.stringify(localStorage)).toBe(kept);
+			await write('Ask @Find the ferryman!');
+			await vi.waitFor(() => {
+				expect(sent).toHaveLength(1);
+			});
+			expect(sent[0]).toMatchObject({ text: 'Ask @[e:ferryman]!' });
+		});
+
+		it('shows over the lists once its entity is gone, with the titles of its mentions, until it is thrown away', async () => {
 			const notebook = withJournal();
 			open(notebook);
-			await type('Dark by nine.');
+			await type('Ask @[e:ferryman].');
 			notebook.entities = notebook.entities.filter(({ id }) => id !== 'inn');
 
 			returnToThePage();
@@ -2455,7 +2486,7 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			const left = await screen.findByRole<HTMLTextAreaElement>('textbox', {
 				name: m.text_left_over({ title: 'The Bitter Cup' })
 			});
-			expect(left.value).toBe('Dark by nine.');
+			expect(left.value).toBe('Ask @Find the ferryman.');
 			await press(m.text_throw_away());
 			expect(screen.queryByText(m.text_left_over({ title: 'The Bitter Cup' }))).toBeNull();
 			expect(document.activeElement).toBe(screen.getByRole('main'));
@@ -6610,19 +6641,20 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 	it('is shown over the lists once its entity is gone, until it is thrown away', async () => {
 		const notebook = withJournal();
 		await typeDark(notebook);
+		await typeEntry('Ask @[e:ferryman].');
 		notebook.entities = notebook.entities.filter(({ id }) => id !== 'inn');
 		returnToThePage();
 		await vi.waitFor(() => {
 			expect(screen.queryByRole('article')).toBeNull();
 		});
-		expect((await entryText()).value).toBe('Dark by nine.');
+		expect((await entryText()).value).toBe('Ask @[e:ferryman].');
 		(await entrySheet()).close();
 
 		const left = await screen.findByRole<HTMLTextAreaElement>('textbox', {
 			name: m.entry_correction_left_over(named)
 		});
 
-		expect(left.value).toBe('Dark by nine.');
+		expect(left.value).toBe('Ask @Find the ferryman.');
 		await fireEvent.click(screen.getByRole('button', { name: m.text_throw_away() }));
 		expect(screen.queryByText(m.entry_correction_left_over(named))).toBeNull();
 		expect(localStorage).toHaveLength(0);

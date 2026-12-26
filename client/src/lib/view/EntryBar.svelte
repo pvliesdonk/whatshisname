@@ -6,8 +6,11 @@ SPDX-License-Identifier: MIT
 	import iconSend from '@ktibow/iconset-material-symbols/send';
 	import { Button, Icon } from 'm3-svelte';
 	import { UnsavedText } from '#lib/journal.svelte.ts';
+	import type { Entity } from '#lib/api/client.ts';
 	import { m } from '#lib/paraglide/messages.js';
+	import MentionLayer from './MentionLayer.svelte';
 	import SessionQuestion from './SessionQuestion.svelte';
+	import type { FieldInLayer } from './typed-mentions.ts';
 	import type { SessionView } from './types.ts';
 	import { followVisualViewport } from './visible.ts';
 
@@ -28,6 +31,7 @@ SPDX-License-Identifier: MIT
 	 */
 	let {
 		text = new UnsavedText(),
+		entities = [],
 		notSaved,
 		session,
 		asks,
@@ -36,6 +40,8 @@ SPDX-License-Identifier: MIT
 	}: {
 		/** What is typed, which the caller saves and keeps; without it, it goes with the bar. */
 		text?: UnsavedText | undefined;
+		/** The campaign's entities, for the titles of those that the text mentions. */
+		entities?: readonly Entity[] | undefined;
 		/** Why the last save failed, in the user's words, if it did. */
 		notSaved?: string | undefined;
 		/** The number of the session tonight's entry is in, if that is known: without it send waits. */
@@ -48,14 +54,14 @@ SPDX-License-Identifier: MIT
 		onsave?: (() => void) | undefined;
 	} = $props();
 
-	let field: HTMLTextAreaElement | undefined;
+	let area: HTMLTextAreaElement | undefined;
 	// Whether the question was answered here, so the field takes focus in place
 	// of the button that went: the field's attachment re-runs when this flips,
 	// and focuses it then.
 	let answered = $state(false);
 
 	function send(): void {
-		field?.focus();
+		area?.focus();
 		if (onsave) onsave();
 		else text.text = '';
 	}
@@ -96,18 +102,23 @@ SPDX-License-Identifier: MIT
 	<div class="not-kept" aria-live="polite">
 		{#if text.kept === false}<p class="type-body-medium">{m.text_not_kept()}</p>{/if}
 	</div>
-	<textarea
-		bind:this={field}
-		rows="1"
-		aria-label={m.bar_label()}
-		placeholder={session === undefined
-			? m.bar_placeholder_asking()
-			: m.bar_placeholder({ number: session })}
-		bind:value={text.text}
-		oninput={() => {
-			text.added = undefined;
-		}}
-		{@attach answered ? focus : undefined}></textarea>
+	<MentionLayer bind:value={text.text} {entities} scrolls>
+		{#snippet field(shown: FieldInLayer)}
+			<textarea
+				bind:this={area}
+				rows="1"
+				aria-label={m.bar_label()}
+				placeholder={session === undefined
+					? m.bar_placeholder_asking()
+					: m.bar_placeholder({ number: session })}
+				bind:value={shown.value}
+				oninput={() => {
+					text.added = undefined;
+				}}
+				{@attach shown.attach}
+				{@attach answered ? focus : undefined}></textarea>
+		{/snippet}
+	</MentionLayer>
 	<!-- Not disabled while it saves; sending again does nothing then. -->
 	<Button
 		variant="filled"
@@ -144,6 +155,9 @@ SPDX-License-Identifier: MIT
 	   above the field and send, and the line of its state below them, in what
 	   would be its padding. */
 	.bar {
+		--mentions-padding: 1rem 1.25rem;
+		--mentions-shape: var(--m3-shape-extra-large);
+
 		position: sticky;
 		inset-block-end: var(--visible-bottom, 0);
 		flex-shrink: 0;
@@ -206,12 +220,11 @@ SPDX-License-Identifier: MIT
 			0.3 * var(--visible-height, 100dvh) - var(--less-field, 0rem),
 			9.5rem
 		);
-		padding: 1rem 1.25rem;
+		padding: var(--mentions-padding);
 		border: none;
-		border-radius: var(--m3-shape-extra-large);
+		border-radius: var(--mentions-shape);
 		resize: none;
 		field-sizing: content;
-		background-color: var(--m3c-surface-container-highest);
 		color: var(--m3c-on-surface);
 		/* The theme's body type (body-large), in place of a field's own. */
 		font: inherit;
@@ -219,7 +232,7 @@ SPDX-License-Identifier: MIT
 
 	/* Under both warnings it is a line lower where little is on screen: in a wide font they
 	   take that line more (#580). */
-	.not-saved ~ .not-kept:not(:empty) ~ textarea {
+	.not-saved ~ .not-kept:not(:empty) ~ :global(.mentions) {
 		--less-field: 1.5rem;
 	}
 

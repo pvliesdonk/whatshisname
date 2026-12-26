@@ -8,31 +8,72 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { m } from '#lib/paraglide/messages.js';
 import { entry } from '../tests/support/campaign.ts';
-import { giveEntities, giveJournal, servedCampaign } from './campaign.ts';
+import {
+	answerEntryCorrection,
+	giveEntities,
+	giveJournal,
+	giveSessions,
+	latestSession,
+	refuseAsChanged,
+	servedCampaign
+} from './campaign.ts';
 import { settled } from './floor.ts';
 
 const LONG = 'The ferryman nobody at Kraghenvorsteldunnemarkerwaldenstein has seen';
 
-/** Opens the sheet that corrects an entry on this text, in which `@[e:mill]` and `@[e:long]` are mentions. */
-async function openOn(page: Page, text: string): Promise<{ sheet: Locator; field: Locator }> {
+const ENTITY = { id: 'mill', title: 'The Old Mill', summary: '', latest_session_number: 3 };
+
+/** The panel of the mill, whose journal has this text, in which `@[e:mill]` and `@[e:long]` are mentions. */
+async function openMill(page: Page, text: string): Promise<void> {
 	const [list] = (await servedCampaign(page.request)).lists;
-	const entity = (id: string, title: string) => ({
-		id,
-		list_id: list.id,
-		title,
-		summary: '',
-		latest_session_number: 3
-	});
-	const mill = entity('mill', 'The Old Mill');
-	await giveEntities(page, [mill, entity('long', LONG)]);
+	const mill = { ...ENTITY, list_id: list.id };
+	await giveEntities(page, [mill, { ...mill, id: 'long', title: LONG }]);
+	await giveSessions(page, [latestSession(3)]);
 	await giveJournal(page, mill, [entry(3, text)]);
 	await page.goto('/#/mill');
+}
+
+/** Opens the sheet that corrects an entry on this text. */
+async function openSheet(page: Page, text: string): Promise<Locator> {
+	await openMill(page, text);
 	await page.getByRole('button', { name: m.entry_correct_session({ number: 3 }) }).click();
-	const sheet = page.getByRole('dialog');
-	const field = sheet.getByRole('textbox', { name: m.correct_entry_text() });
-	await expect(field).toBeFocused();
+	return page.getByRole('dialog').getByRole('textbox', { name: m.correct_entry_text() });
+}
+
+/** Opens the panel with this text in its bar, as it was left there before the page was loaded. */
+async function openBar(page: Page, text: string): Promise<Locator> {
+	await openMill(page, 'The wheel turned.');
+	const field = page.getByRole('textbox', { name: m.bar_label() });
+	await field.fill(text);
+	await page.reload();
+	return field;
+}
+
+/** Opens the sheet with both versions of an entry that someone else changed, on this text of the user's. */
+async function openVersions(page: Page, text: string): Promise<Locator> {
+	await answerEntryCorrection(page, (route) =>
+		refuseAsChanged(route, { text: 'It stopped.', mentioned_entities: [] })
+	);
+	const field = await openSheet(page, text);
+	await field.press('ControlOrMeta+End');
+	await field.press('.');
+	await page.getByRole('dialog').getByRole('button', { name: m.correct_save() }).click();
+	return page.getByRole('textbox', { name: m.both_yours() });
+}
+
+const FIELDS = {
+	'a sheet': openSheet,
+	"the panel's bar": openBar,
+	'the sheet with both versions': openVersions
+};
+
+/** Opens a field on this text, and marks it as the one to measure. */
+async function openOn(page: Page, where: keyof typeof FIELDS, text: string): Promise<Locator> {
+	const field = await FIELDS[where](page, text);
+	await field.focus();
+	await field.evaluate((area) => area.closest('.mentions')?.setAttribute('data-measured', ''));
 	await settled(page);
-	return { sheet, field };
+	return field;
 }
 
 /** Each point of a picture as red, green, blue and alpha, read in a page of its own. */
@@ -64,41 +105,63 @@ async function pointsOf(page: Page, picture: Buffer): Promise<Buffer> {
 	return Buffer.from(data.slice(data.indexOf(',') + 1), 'base64');
 }
 
-/** Scrolls all that is around the field to its top or its end. */
-async function scrollAround(field: Locator, to: 'top' | 'end'): Promise<void> {
-	await field.evaluate((area, end) => {
-		for (let box = area.parentElement; box; box = box.parentElement)
-			box.scrollTop = end ? box.scrollHeight : 0;
-	}, to === 'end');
+type Place = 'top' | 'half' | 'end';
+
+/** Scrolls the field and all that is around it to its top, half way or its end. */
+async function scrollTo(field: Locator, to: Place): Promise<void> {
+	await field.evaluate((area, part) => {
+		for (let box: Element | null = area; box; box = box.parentElement)
+			box.scrollTop = part * (box.scrollHeight - box.clientHeight);
+		// What follows it does so in the next frame.
+		return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+	}, { top: 0, half: 0.5, end: 1 }[to]);
 }
 
 /** The window with nothing drawn in it but the letters of the field, or those of its layer. */
 async function lettersOf(page: Page, which: 'textarea' | '[inert]'): Promise<Buffer> {
 	const style = `
 		* { color: transparent !important; caret-color: transparent !important }
-		dialog [inert] * { background: none !important }
-		dialog ${which}, dialog ${which} * { color: black !important }`;
+		[data-measured] [inert] * { background: none !important }
+		[data-measured] ${which}, [data-measured] ${which} * { color: black !important }`;
 	return page.screenshot({ style, animations: 'disabled' });
+}
+
+/** How far the field is scrolled by itself, and its layer. */
+const scrolled = (field: Locator) =>
+	field.evaluate((area) => {
+		const layer = area.closest('.mentions')?.querySelector('[inert]');
+		return { field: area.scrollTop, layer: layer?.scrollTop };
+	});
+
+/** Waits until the layer is where the field is, as it is some frames after the field has moved. */
+async function together(field: Locator): Promise<void> {
+	await expect(async () => {
+		const at = await scrolled(field);
+		expect(at.layer).toBe(at.field);
+	}).toPass({ timeout: 5_000 });
 }
 
 /**
  * How many points of the window are letters of the field, and at how many the letters of the
- * layer differ clearly, with all around the field scrolled to its top or its end.
+ * layer differ clearly, with the field and all around it scrolled to one place.
  */
 async function lettersApart(
 	page: Page,
 	field: Locator,
-	to: 'top' | 'end'
+	to: Place
 ): Promise<{ letters: number; apart: number }> {
-	const top = () => field.evaluate((area) => area.getBoundingClientRect().top);
+	const place = async () => ({
+		top: await field.evaluate((area) => area.getBoundingClientRect().top),
+		...(await scrolled(field))
+	});
 	let pictures: [Buffer, Buffer] | undefined;
 	// WebKit scrolls to the caret by itself some time after the window has changed, which would
 	// move everything between the two.
 	await expect(async () => {
-		await scrollAround(field, to);
-		const before = await top();
+		await scrollTo(field, to);
+		const before = await place();
 		pictures = [await lettersOf(page, 'textarea'), await lettersOf(page, '[inert]')];
-		expect(await top()).toBe(before);
+		expect(await place()).toEqual(before);
 	}).toPass();
 
 	if (!pictures) throw new Error('no pictures');
@@ -120,46 +183,101 @@ const TEXT =
 	`${'He paid in old coins, @[e:mill] saw it 😀. '.repeat(9)}\n` +
 	`${'Ten\u00a0gold pieces\u00a0 for  the ferry  '.repeat(6)}\nBack at @[e:long]\n`;
 
-for (const { how, css } of [
-	{ how: 'in the font of the machine', css: '' },
+/** Text that is wider, or whose lines break in another way. */
+const LETTERS = {
+	'in the font of the machine': '',
 	// As wide as text is in a font such as DejaVu Sans, which a machine need not have (#580).
-	{ how: 'in a wide font', css: '* { letter-spacing: 0.09em !important }' },
+	'in a wide font': '* { letter-spacing: 0.09em !important }',
 	// Playwright's WebKit is not that of an iPhone, but it knows both properties. This says that
 	// they do the same to a text area and to the layer, not that an iPhone gives the layer both.
-	{
-		how: 'with the lines broken as an iPhone breaks those of a text area',
-		css: 'textarea, [inert] { line-break: after-white-space !important; -webkit-nbsp-mode: space !important }'
+	'with the lines broken as an iPhone breaks those of a text area':
+		'textarea, [inert] { line-break: after-white-space !important; -webkit-nbsp-mode: space !important }'
+};
+
+/** The windows to measure in, besides the phone's own. */
+const WINDOWS = [
+	{ width: 340, height: 400 },
+	{ width: 800, height: 500 }
+];
+
+/** How much more there is in the field than it shows. */
+const hidden = (field: Locator) => field.evaluate((area) => area.scrollHeight - area.clientHeight);
+
+/** Measures the letters at each of these places of the field, in each window, and whether it scrolls there by itself. */
+async function expectTogether(
+	page: Page,
+	field: Locator,
+	{ places, least, scrolls }: { places: readonly Place[]; least: number; scrolls: boolean }
+): Promise<void> {
+	for (const size of [page.viewportSize() ?? { width: 412, height: 839 }, ...WINDOWS]) {
+		await page.setViewportSize(size);
+		await settled(page);
+		// A window of another size has the field scroll to its caret.
+		await together(field);
+		expect((await hidden(field)) > 0, `${String(size.width)} px wide`).toBe(scrolls);
+		for (const to of places) {
+			const { letters, apart } = await lettersApart(page, field, to);
+			const where = `${String(size.width)} px wide, ${to}`;
+			expect(letters, where).toBeGreaterThan(least);
+			expect(apart, where).toBeLessThan(letters / 50);
+		}
 	}
-])
+}
+
+for (const [how, css] of Object.entries(LETTERS)) {
+	for (const where of ['a sheet', 'the sheet with both versions'] as const)
+		test(
+			`the letters of a mention in the field of ${where} lie over its tint, ${how}`,
+			{ tag: '@large' },
+			async ({ page }) => {
+				const field = await openOn(page, where, TEXT);
+				if (css) await page.addStyleTag({ content: css });
+				// Typed, so that the field has grown with its text, and last on the empty last line.
+				await field.press('ControlOrMeta+End');
+				await field.pressSequentially('x\n');
+
+				await expectTogether(page, field, { places: ['top', 'end'], least: 2_000, scrolls: false });
+			}
+		);
+
 	test(
-		`the letters of a mention in a field lie over its tint, ${how}`,
+		`the letters of a mention in the panel's bar lie over its tint, also scrolled, ${how}`,
 		{ tag: '@large' },
 		async ({ page }) => {
-			const { field } = await openOn(page, TEXT);
+			const field = await openOn(page, "the panel's bar", TEXT);
 			if (css) await page.addStyleTag({ content: css });
-			// Typed, so that the field has grown with its text, and last on the empty last line.
+			// The caret scrolls it to the end, and the layer goes along.
+			await field.press('ControlOrMeta+Home');
+			await expect.poll(() => field.evaluate((area) => area.scrollTop)).toBeLessThan(24);
 			await field.press('ControlOrMeta+End');
 			await field.pressSequentially('x\n');
+			await together(field);
+			expect((await scrolled(field)).field).toBeGreaterThan(100);
 
-			const sizes = [
-				page.viewportSize() ?? { width: 412, height: 839 },
-				{ width: 340, height: 400 },
-				{ width: 800, height: 500 }
-			];
-			for (const size of sizes) {
-				await page.setViewportSize(size);
-				await settled(page);
-				for (const to of ['top', 'end'] as const) {
-					const { letters, apart } = await lettersApart(page, field, to);
-					const where = `${String(size.width)} px wide, at the ${to}`;
-					expect(letters, where).toBeGreaterThan(2_000);
-					expect(apart, where).toBeLessThan(letters / 50);
-				}
-				// The field never scrolls by itself, which the layer would not follow.
-				expect(await field.evaluate((area) => area.scrollHeight - area.clientHeight)).toBe(0);
-			}
+			await expectTogether(page, field, {
+				places: ['top', 'half', 'end'],
+				least: 500,
+				scrolls: true
+			});
 		}
 	);
+}
+
+test(
+	'the field of a sheet is as high as its text again once a long one makes way for a short one',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const field = await openOn(page, 'a sheet', '@[e:mill]');
+		const height = () => field.evaluate((area) => area.getBoundingClientRect().height);
+		const short = await height();
+		await field.fill(TEXT);
+		await expect.poll(height).toBeGreaterThan(2 * short);
+
+		await field.fill('So they say.');
+
+		await expect.poll(height).toBe(short);
+	}
+);
 
 /** The red, green and blue of an element's colour, as the browser gives it. */
 async function colourOf(element: Locator, name: string): Promise<number[]> {
@@ -206,55 +324,57 @@ async function shareOf(
 	return same / (points.length / 4);
 }
 
-for (const scheme of ['light', 'dark'] as const)
+for (const where of ['a sheet', "the panel's bar"] as const) {
+	for (const scheme of ['light', 'dark'] as const)
+		test(
+			`a mention in the field of ${where} is seen on its tint, in ${scheme}`,
+			{ tag: '@large' },
+			async ({ page }) => {
+				await page.emulateMedia({ colorScheme: scheme });
+				const field = await openOn(page, where, 'He asked at @[e:mill] twice.');
+				const mention = page.locator('[data-measured] .mention');
+				const tint = await colourOf(mention, 'background-color');
+
+				expect(await shareOf(page, mention, tint)).toBeGreaterThan(0.4);
+				expect(contrast(await colourOf(field, 'color'), tint)).toBeGreaterThanOrEqual(4.5);
+			}
+		);
+
 	test(
-		`a mention in a field is seen on its tint, in ${scheme}`,
+		`a mention in the field of ${where} is underlined in forced colours, and its letters are drawn once`,
 		{ tag: '@large' },
 		async ({ page }) => {
-			await page.emulateMedia({ colorScheme: scheme });
-			const { field } = await openOn(page, 'He asked at @[e:mill] twice.');
-			const mention = page.locator('[inert] .mention');
-			const tint = await colourOf(mention, 'background-color');
+			await page.emulateMedia({ forcedColors: 'active' });
+			await openOn(page, where, 'He asked at @[e:mill] twice.');
+			const mention = page.locator('[data-measured] .mention');
 
-			expect(await shareOf(page, mention, tint)).toBeGreaterThan(0.4);
-			expect(contrast(await colourOf(field, 'color'), tint)).toBeGreaterThanOrEqual(4.5);
+			await expect(mention).toHaveCSS('text-decoration-line', 'underline');
+			await expect(mention).toHaveCSS('color', 'rgba(0, 0, 0, 0)');
+			await expect(mention).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+			// Drawn, and not hidden behind the field's own ground. The field's letters have its colour too,
+			// and forced colours let no style take that from them: they are moved out of sight.
+			const line = await colourOf(mention, 'text-decoration-color');
+			const withoutLetters = 'textarea { text-indent: -100vw !important; }';
+			expect(await shareOf(page, mention, line, withoutLetters)).toBeGreaterThan(0.02);
 		}
 	);
 
-test(
-	'a mention in a field is underlined in forced colours, and its letters are drawn once',
-	{ tag: '@large' },
-	async ({ page }) => {
-		await page.emulateMedia({ forcedColors: 'active' });
-		await openOn(page, 'He asked at @[e:mill] twice.');
-		const mention = page.locator('[inert] .mention');
+	test(
+		`the field of ${where} with a mention is one field: read once, and typed in where it is tapped`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			const field = await openOn(page, where, 'He asked at @[e:long] twice.');
 
-		await expect(mention).toHaveCSS('text-decoration-line', 'underline');
-		await expect(mention).toHaveCSS('color', 'rgba(0, 0, 0, 0)');
-		await expect(mention).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-		// Drawn, and not hidden behind the field's own ground. The field's letters have its colour too,
-		// and forced colours let no style take that from them: they are moved out of sight.
-		const line = await colourOf(mention, 'text-decoration-color');
-		const withoutLetters = 'textarea { text-indent: -100vw !important; }';
-		expect(await shareOf(page, mention, line, withoutLetters)).toBeGreaterThan(0.02);
-	}
-);
-
-test(
-	'a field with a mention is one field: read once, and typed in where it is tapped',
-	{ tag: '@large' },
-	async ({ page }) => {
-		const { sheet, field } = await openOn(page, 'He asked at @[e:mill] twice.');
-
-		expect((await sheet.ariaSnapshot()).split('@The Old Mill')).toHaveLength(2);
-		await field.press('ControlOrMeta+Home');
-		// Where the tint is, whatever takes the tap there.
-		const tint = await page.locator('[inert] .mention').boundingBox();
-		if (!tint) throw new Error('not in sight');
-		await page.mouse.click(tint.x + tint.width / 2, tint.y + tint.height / 2);
-		expect(
-			await field.evaluate((area: HTMLTextAreaElement) => area.selectionStart)
-		).toBeGreaterThan('He asked at '.length);
-		await expect(field).toBeFocused();
-	}
-);
+			expect((await page.locator('body').ariaSnapshot()).split(`@${LONG}`)).toHaveLength(2);
+			await field.press('ControlOrMeta+Home');
+			// Where the tint is, whatever takes the tap there.
+			const tint = await page.locator('[data-measured] .mention').boundingBox();
+			if (!tint) throw new Error('not in sight');
+			await page.mouse.click(tint.x + tint.width / 2, tint.y + tint.height / 2);
+			expect(
+				await field.evaluate((area: HTMLTextAreaElement) => area.selectionStart)
+			).toBeGreaterThan('He asked at '.length);
+			await expect(field).toBeFocused();
+		}
+	);
+}

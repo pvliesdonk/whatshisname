@@ -16,12 +16,13 @@ SPDX-License-Identifier: MIT
 </script>
 
 <script lang="ts">
-	import { Button, TextFieldMultiline } from 'm3-svelte';
+	import { Button } from 'm3-svelte';
 	import { onMount } from 'svelte';
 	import type { Entity } from '#lib/api/client.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { partsAmong } from './entry.ts';
 	import MentionedText from './MentionedText.svelte';
+	import MentionField from './MentionField.svelte';
 	import Sheet from './Sheet.svelte';
 
 	/**
@@ -119,7 +120,7 @@ SPDX-License-Identifier: MIT
 		{#if saved}{@render version(saved)}{:else}<p>{notKnown}</p>{/if}
 	</div>
 	{#if text !== undefined}
-		<TextFieldMultiline label={m.both_yours()} bind:value={text} />
+		<MentionField label={m.both_yours()} bind:value={text} {entities} />
 	{:else if typed}
 		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 		<div class="version" role="group" aria-labelledby="{id}-typed" tabindex="0">
@@ -230,11 +231,5 @@ SPDX-License-Identifier: MIT
 	:global(dialog):has(.actions) {
 		overflow-wrap: anywhere;
 		scroll-padding-bottom: 5rem;
-	}
-
-	/* As in the sheet that adds an entity: a field is as wide as the sheet, and no wider. */
-	:global(dialog):has(.version) :global(.m3-container:has(> textarea)) {
-		flex-shrink: 0;
-		min-width: 0;
 	}
 </style>
