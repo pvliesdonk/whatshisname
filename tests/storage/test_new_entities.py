@@ -126,7 +126,9 @@ def test_the_new_entities_that_a_text_mentions_are_added_with_it_in_one_change(
 
     found = by_title(database)
     aldric, stranger = found["Aldric"], found[" The hooded  stranger"]
-    assert (aldric["list_id"], stranger["list_id"]) == tuple(lists)
+    first_list, second_list = lists
+    assert aldric["list_id"] == first_list
+    assert stranger["list_id"] == second_list
     assert (aldric["summary"], aldric["parent_id"], aldric["deleted"]) == ("", None, 0)
     # Once each, though one is mentioned twice.
     assert found.keys() - {each["title"] for each in entities} - {"Bram"} == {
