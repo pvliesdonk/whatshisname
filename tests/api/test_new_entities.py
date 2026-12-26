@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""Tests of what the routes that add text take and answer for new entities the text mentions.
+"""Tests of what the routes that write text take and answer for new entities it mentions.
 
 That they, the text and the session it starts are one change or none, what a
 repeat finds, their order and their history: ``tests/storage/test_new_entities.py``.
@@ -8,15 +8,17 @@ How a text mentions one: ``tests/domain/test_mentions.py``.
 """
 
 from datetime import date
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NamedTuple
 from uuid import UUID, uuid7
 
 import pytest
 
-from tests.support.campaigns import add_entity_in, add_session
+from tests.support.campaigns import add_entity_in, add_entry, add_session
 from tests.support.database import rows
 from whatshisname.api.entities import NO_SUCH_LIST
-from whatshisname.api.problems import INVALID_REQUEST, REQUEST_ID_REUSED
+from whatshisname.api.problems import INVALID_REQUEST, REQUEST_ID_REUSED, SAVED_AND_REMOVED
+from whatshisname.api.reads import position_text
+from whatshisname.storage.reading import read_notebook
 from whatshisname.storage.tables import CHANGE, LIST
 
 if TYPE_CHECKING:
@@ -51,30 +53,60 @@ def asking(notebook: Database, campaign_id: UUID, quests: str) -> dict[str, Any]
     }
 
 
-@pytest.fixture(params=["adding text", "adding an entity"])
+class Write(NamedTuple):
+    """One of the routes that write text, to be sent a text with new entities."""
+
+    method: str
+    address: str
+    beside: dict[str, Any]
+    """What the body has beside the text."""
+    place: list[str]
+    """Where the text and its new entities stand in the request."""
+    first_time: int
+    """The status of the first arrival."""
+
+    async def send(self, writer: httpx2.AsyncClient, text: dict[str, Any]) -> httpx2.Response:
+        """Send this text there."""
+        if self.method == "PATCH":
+            # An entry stays in its session.
+            text = {name: said for name, said in text.items() if name != "session_id"}
+        if "first_entry" in self.place:
+            text = {"first_entry": text}
+        return await writer.request(self.method, self.address, json={**self.beside, **text})
+
+
+@pytest.fixture
+def correcting(notebook: Database, campaign_id: UUID, entities: str) -> Write:
+    """The route that corrects an entry, for one that says something else."""
+    mill = add_entity_in(notebook, campaign_id)
+    session_id = add_session(notebook, campaign_id, on=date(2026, 12, 3))
+    entry_id = add_entry(
+        notebook, campaign_id, entity_id=mill, session_id=session_id, text="It creaks."
+    )
+    with read_notebook(notebook) as reading:
+        said = {"request_id": str(uuid7()), "based_on": position_text(reading.position)}
+    address = entities.replace("/entities", f"/entries/{entry_id}")
+    return Write("PATCH", address, said, ["body"], 200)
+
+
+@pytest.fixture(params=["adding text", "adding an entity", "correcting an entry"])
 def write(
     request: pytest.FixtureRequest,
     notebook: Database,
     campaign_id: UUID,
     entities: str,
     quests: str,
-) -> tuple[str, dict[str, Any], list[str]]:
-    """Where either route is, what its body has beside the text, and where the text stands in it."""
+) -> Write:
+    """Each of the routes that write text."""
+    if request.param == "correcting an entry":
+        found: Write = request.getfixturevalue("correcting")
+        return found
     said: dict[str, Any] = {"request_id": str(uuid7())}
     if request.param == "adding text":
         mill = add_entity_in(notebook, campaign_id)
-        return f"{entities}/{mill}/journal/append", said, ["body"]
+        return Write("POST", f"{entities}/{mill}/journal/append", said, ["body"], 201)
     said |= {"list_id": quests, "title": "Bram", "summary": ""}
-    return entities, said, ["body", "first_entry"]
-
-
-type Write = tuple[str, dict[str, Any], list[str]]
-
-
-def with_text(write: Write, text: dict[str, Any]) -> dict[str, Any]:
-    """The body of a request with this text."""
-    _, said, place = write
-    return {**said, "first_entry": text} if "first_entry" in place else {**said, **text}
+    return Write("POST", entities, said, ["body", "first_entry"], 201)
 
 
 async def test_a_text_is_answered_with_the_entity_it_added_and_a_repeat_the_same(
@@ -85,11 +117,10 @@ async def test_a_text_is_answered_with_the_entity_it_added_and_a_repeat_the_same
     write: Write,
 ) -> None:
     [new] = asking["new_entities"]
-    body = with_text(write, asking)
 
-    added = await writer.post(write[0], json=body)
+    added = await write.send(writer, asking)
 
-    assert added.status_code == 201
+    assert added.status_code == write.first_time
     everyone = (await writer.get(entities)).json()["data"]
     [aldric] = [each for each in everyone if each["title"] == "Aldric"]
     assert aldric == {
@@ -104,9 +135,8 @@ async def test_a_text_is_answered_with_the_entity_it_added_and_a_repeat_the_same
     assert entry["mentioned_entities"] == [{"id": aldric["id"], "title": "Aldric"}]
 
     before = rows(notebook, CHANGE)
-    again = await writer.post(write[0], json=body)
-    another = with_text(write, {**asking, "new_entities": [{**new, "title": "Al"}]})
-    reused = await writer.post(write[0], json=another)
+    again = await write.send(writer, asking)
+    reused = await write.send(writer, {**asking, "new_entities": [{**new, "title": "Al"}]})
 
     assert (again.status_code, again.json()) == (200, added.json())
     # The entity the text is about, and not the one it added.
@@ -130,12 +160,11 @@ async def test_a_text_and_its_new_entities_have_to_name_the_same(
     text, keys = said
     before = rows(notebook, CHANGE)
     new_entities = [{**asking["new_entities"][0], "key": key} for key in keys]
-    body = with_text(write, {**asking, "text": text, "new_entities": new_entities})
 
-    refused = await writer.post(write[0], json=body)
+    refused = await write.send(writer, {**asking, "text": text, "new_entities": new_entities})
 
     assert (refused.status_code, refused.json()["type"]) == (422, INVALID_REQUEST)
-    assert refused.json()["errors"] == [{"place": write[2], "kind": "value_error"}]
+    assert refused.json()["errors"] == [{"place": write.place, "kind": "value_error"}]
     assert rows(notebook, CHANGE) == before
 
 
@@ -157,11 +186,11 @@ async def test_a_new_entity_that_does_not_fit_is_refused_by_its_place(
 ) -> None:
     new = {**asking["new_entities"][0], **wrong}
 
-    refused = await writer.post(write[0], json=with_text(write, {**asking, "new_entities": [new]}))
+    refused = await write.send(writer, {**asking, "new_entities": [new]})
 
     assert (refused.status_code, refused.json()["type"]) == (422, INVALID_REQUEST)
     [field] = wrong
-    place = [*write[2], "new_entities", 0, field]
+    place = [*write.place, "new_entities", 0, field]
     assert refused.json()["errors"] == [{"place": place, "kind": kind}]
 
 
@@ -171,7 +200,111 @@ async def test_a_new_entity_for_a_list_there_is_not_is_not_found(
     before = rows(notebook, CHANGE)
     new = {**asking["new_entities"][0], "list_id": str(uuid7())}
 
-    refused = await writer.post(write[0], json=with_text(write, {**asking, "new_entities": [new]}))
+    refused = await write.send(writer, {**asking, "new_entities": [new]})
 
     assert (refused.status_code, refused.json()["detail"]) == (404, NO_SUCH_LIST)
+    assert rows(notebook, CHANGE) == before
+
+
+@pytest.mark.parametrize(
+    "wrong",
+    [("request_id", "@[new:1]"), ("new_entities", "It burns."), ("", " ")],
+    ids=["no request_id", "no new_entities", "an emptied entry"],
+)
+async def test_a_correction_has_new_entities_with_a_request_id_and_a_text_or_not_at_all(
+    notebook: Database,
+    writer: httpx2.AsyncClient,
+    asking: dict[str, Any],
+    correcting: Write,
+    wrong: tuple[str, str],
+) -> None:
+    left_out, text = wrong
+    before = rows(notebook, CHANGE)
+    said = {**correcting.beside, "text": text, "new_entities": asking["new_entities"]}
+    said.pop(left_out, None)
+
+    refused = await writer.patch(correcting.address, json=said)
+
+    assert (refused.status_code, refused.json()["type"]) == (422, INVALID_REQUEST)
+    assert refused.json()["errors"] == [{"place": ["body"], "kind": "value_error"}]
+    assert rows(notebook, CHANGE) == before
+
+
+async def test_a_correction_without_new_entities_leaves_them_out(
+    notebook: Database, writer: httpx2.AsyncClient, correcting: Write
+) -> None:
+    before = rows(notebook, CHANGE)
+
+    refused = await correcting.send(writer, {"text": "", "new_entities": []})
+
+    assert (refused.status_code, refused.json()["type"]) == (422, INVALID_REQUEST)
+    assert refused.json()["errors"] == [{"place": ["body", "new_entities"], "kind": "too_short"}]
+    assert rows(notebook, CHANGE) == before
+
+
+async def test_what_looks_like_a_new_mention_has_to_go_from_an_older_text_to_correct_it(
+    notebook: Database, writer: httpx2.AsyncClient, campaign_id: UUID, entities: str
+) -> None:
+    entry_id = add_entry(
+        notebook,
+        campaign_id,
+        entity_id=add_entity_in(notebook, campaign_id),
+        session_id=add_session(notebook, campaign_id, on=date(2026, 12, 3)),
+        text="Copied @[new:1].",
+    )
+    address = entities.replace("/entities", f"/entries/{entry_id}")
+    with read_notebook(notebook) as reading:
+        said = {"based_on": position_text(reading.position)}
+
+    statuses = [
+        (await writer.patch(address, json={**said, "text": text})).status_code
+        # The text it has already is refused too, though it would change nothing.
+        for text in ("Copied @[new:1]. Left.", "Copied @[new:1].", "Copied. Left.")
+    ]
+
+    assert statuses == [422, 422, 200]
+
+
+async def test_a_correction_that_arrives_again_is_known_whatever_became_of_the_entry(
+    notebook: Database, writer: httpx2.AsyncClient, asking: dict[str, Any], correcting: Write
+) -> None:
+    saved = (await correcting.send(writer, asking)).json()
+    since = {"based_on": saved["position"], "text": "It burned down."}
+    corrected = (await writer.patch(correcting.address, json=since)).json()
+
+    again = await correcting.send(writer, asking)
+
+    # Not refused for what was changed since: it is not a new correction.
+    assert (again.status_code, again.json()) == (200, corrected)
+
+    since = {"based_on": corrected["position"], "text": ""}
+    await writer.patch(correcting.address, json=since)
+    before = rows(notebook, CHANGE)
+
+    gone = await correcting.send(writer, asking)
+
+    assert (gone.status_code, gone.json()["type"]) == (410, SAVED_AND_REMOVED)
+    assert rows(notebook, CHANGE) == before
+
+
+async def test_a_request_id_that_added_an_entity_cannot_correct_an_entry(
+    notebook: Database,
+    writer: httpx2.AsyncClient,
+    entities: str,
+    asking: dict[str, Any],
+    correcting: Write,
+) -> None:
+    bram = {
+        "request_id": correcting.beside["request_id"],
+        "list_id": asking["new_entities"][0]["list_id"],
+        "title": "Bram",
+        "summary": "",
+    }
+    added = await writer.post(entities, json=bram)
+    before = rows(notebook, CHANGE)
+
+    refused = await correcting.send(writer, asking)
+
+    assert (refused.status_code, refused.json()["type"]) == (409, REQUEST_ID_REUSED)
+    assert refused.json()["data"] == added.json()["data"]
     assert rows(notebook, CHANGE) == before

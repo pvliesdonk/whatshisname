@@ -697,7 +697,7 @@ The token `@[e:<id>]`, checked to name an entity of the campaign, and the presen
 
 ### 33a. feat(api): create the entities an added text mentions with its save
 
-Branch `feat/516-new-entities`. Refs #516.
+Branch `feat/516-new-entities`. Refs #516. Done: [#591](https://github.com/pvliesdonk/whatshisname/pull/591).
 
 Section 33 is two behaviours: an addition has a `request_id` already, and a correction first needs one. Together they also touch a sixth source file. This is the first: adding text, and a first entry. How it works: [API](../../design/api.md), Adding text to a journal, and [Storage](../../design/storage.md), Mentions in a text.
 
@@ -710,7 +710,11 @@ Section 33 is two behaviours: an addition has a `request_id` already, and a corr
 
 Branch `feat/516-new-entities-corrected`. Closes #516.
 
-A correction with `new_entities` carries a `request_id` beside `based_on` ([API design](../specs/2026-12-23-api-design.md), section 4): the stored text has other tokens than the one sent, so a repeat cannot be told by its text.
+A correction with `new_entities` carries a `request_id` beside `based_on` ([API design](../specs/2026-12-23-api-design.md), section 4): the stored text has other tokens than the one sent, so a repeat cannot be told by its text. How it works: [API](../../design/api.md), Correcting an entry.
+
+- **For section 34:** an entry can hold `@[new:…]` from before section 33 as plain text; show it as text. A correction that keeps it is a 422.
+- **For sections 35 and 36:** a correction has `request_id` and `new_entities` together, or neither. The generated type has both as optional and does not hold that. The `request_id` is made for the unsaved correction and kept with it, as for a text that is added, also when it is edited or chosen again after `changed-since`; a correction from which the last new mention was removed goes without both.
+- **For section 36:** a correction with new entities can also be refused as `request-id-reused` and `saved-and-removed`, and with a 404 for a list. `correctEntry` in `client/src/lib/api/client.ts` knows none of these yet: the first two are what `addText` tells already. The browser keeps no `request_id` with an entry's correction (`isKeptEntryCorrection`).
 
 ### 34. feat(client): open an entity from a mention
 

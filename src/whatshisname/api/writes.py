@@ -6,7 +6,7 @@ import hashlib
 import json
 import logging
 from contextlib import contextmanager
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Final, Literal
 
 from fastapi import HTTPException
 from sqlalchemy.exc import OperationalError
@@ -18,14 +18,16 @@ from whatshisname.storage.changes import SentRequest
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-    from whatshisname.api.schemas import Addition
+    from whatshisname.api.schemas import Addition, EntryToCorrect
 
 CANNOT_SAVE: Final = "The notebook cannot save this right now; send the same request again"
 
 _LOG: Final = logging.getLogger(__name__)
 
 
-def sent_request(address: str, addition: Addition) -> SentRequest:
+def sent_request(
+    address: str, body: Addition | EntryToCorrect, *, method: Literal["POST", "PATCH"] = "POST"
+) -> SentRequest:
     """Tell a request that adds something from every other one of its user's.
 
     The fingerprint is of what the request says, not of its bytes: the same
@@ -35,16 +37,17 @@ def sent_request(address: str, addition: Addition) -> SentRequest:
     Args:
         address: Where it was sent, below ``/api``, with each identifier in it
             written as the server writes one.
-        addition: Its body.
+        body: Its body, which has a ``request_id``.
+        method: How it was sent.
 
     Returns:
         What storage recognises the request by when it arrives again.
     """
     # What was left out stays out, so a field added to the API later changes
     # no request a client is still repeating.
-    said = ["POST", address, addition.model_dump(mode="json", exclude_unset=True)]
+    said = [method, address, body.model_dump(mode="json", exclude_unset=True)]
     written = json.dumps(said, sort_keys=True, separators=(",", ":"))
-    return SentRequest(addition.request_id, hashlib.sha256(written.encode("ascii")).digest())
+    return SentRequest(body.request_id, hashlib.sha256(written.encode("ascii")).digest())
 
 
 @contextmanager
