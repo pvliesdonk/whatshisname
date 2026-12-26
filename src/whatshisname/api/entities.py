@@ -42,6 +42,7 @@ from whatshisname.api.schemas import (
     SessionMovedOn,
     TextForSession,
     TextToAdd,
+    TextWithMentions,
 )
 from whatshisname.api.sessions import refusal_of_a_start, session_of
 from whatshisname.api.writes import CANNOT_SAVE, saving, sent_request
@@ -179,12 +180,12 @@ def add_entity(
     entity = NewEntity(campaign_id, new.list_id, new.title, new.summary)
     sent = sent_request(f"/campaigns/{campaign_id}/entities", new)
     added: AddedEntity | entries.AddedText
-    with _adding(database, campaign_id, text_at=("body", "first_entry", "text")):
+    with adding(database, campaign_id, text_at=("body", "first_entry", "text")):
         if "first_entry" in new.model_fields_set:
             first_entry = entries.FirstEntry(
                 _session_for(campaign_id, new.first_entry),
                 new.first_entry.text,
-                _new_entities_of(new.first_entry),
+                new_entities_of(new.first_entry),
             )
             added = entries.add_entity_with_first_entry(
                 database, entity, first_entry, user_id=user_id, request=sent
@@ -288,7 +289,7 @@ def add_text(
     The new entities that the text mentions are added with it, or nothing is saved.
     """
     campaign_id, entity_id = address.campaign_id, address.entity_id
-    with _adding(database, campaign_id, text_at=("body", "text")):
+    with adding(database, campaign_id, text_at=("body", "text")):
         added = entries.add_text(
             database,
             entries.TextToAdd(
@@ -296,7 +297,7 @@ def add_text(
                 entity_id,
                 _session_for(campaign_id, new),
                 new.text,
-                _new_entities_of(new),
+                new_entities_of(new),
             ),
             user_id=request.user.user_id,
             request=sent_request(
@@ -317,8 +318,8 @@ def add_text(
 
 
 @contextmanager
-def _adding(database: Database, campaign_id: UUID, *, text_at: tuple[str, ...]) -> Iterator[None]:
-    """Answer each refusal of a write that adds an entity, a text or both.
+def adding(database: Database, campaign_id: UUID, *, text_at: tuple[str, ...]) -> Iterator[None]:
+    """Answer each refusal of a write that adds an entity, a text or both, or may do so.
 
     Args:
         database: The open database.
@@ -370,8 +371,15 @@ def _session_for(campaign_id: UUID, text: TextForSession) -> UUID | SessionStart
     return text.session_id
 
 
-def _new_entities_of(text: TextForSession) -> list[entries.NewMentionedEntity]:
-    """Give the entities to add with a text, as storage takes them."""
+def new_entities_of(text: TextWithMentions) -> list[entries.NewMentionedEntity]:
+    """Give the entities to add with a text, as storage takes them.
+
+    Args:
+        text: The text, as it was sent.
+
+    Returns:
+        The new entities, in the order in which they were sent.
+    """
     return [
         entries.NewMentionedEntity(each.key, each.list_id, each.title) for each in text.new_entities
     ]

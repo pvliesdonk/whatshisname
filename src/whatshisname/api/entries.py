@@ -7,15 +7,18 @@ from typing import Annotated, Final
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Path, Request
+from pydantic import Field
 from starlette.status import (
     HTTP_404_NOT_FOUND,
     HTTP_409_CONFLICT,
+    HTTP_410_GONE,
     HTTP_503_SERVICE_UNAVAILABLE,
 )
 
 from whatshisname.api.campaigns import CampaignId
 from whatshisname.api.entities import (
-    NO_SUCH_MENTIONED_ENTITY,
+    adding,
+    new_entities_of,
     read_whole,
     refusal_to_overwrite,
 )
@@ -26,12 +29,13 @@ from whatshisname.api.schemas import (
     EntityWithJournal,
     EntryToCorrect,
     RefusedEntryFields,
+    RequestIdReused,
+    SavedAndRemoved,
 )
-from whatshisname.api.writes import CANNOT_SAVE, saving
+from whatshisname.api.writes import CANNOT_SAVE, sent_request
 from whatshisname.storage.entries import (
     EntryCorrection,
     NoSuchEntryError,
-    NoSuchMentionedEntityError,
     TextChangedSinceError,
 )
 from whatshisname.storage.entries import correct_entry as save_correction
@@ -49,12 +53,21 @@ entries_router = APIRouter(prefix="/entries")
     "/{entry_id}",
     responses={
         HTTP_404_NOT_FOUND: {
-            "description": "There is no such campaign, no such entry, or no such entity as the "
-            "text mentions"
+            "description": "There is no such campaign, no such entry, no such list for a new "
+            "entity, or no such entity as the text mentions"
         },
         HTTP_409_CONFLICT: {
-            "model": ChangedSince[RefusedEntryFields],
-            "description": "The text was changed after based_on; nothing is saved",
+            "model": Annotated[
+                ChangedSince[RefusedEntryFields] | RequestIdReused[EntityWithJournal],
+                Field(discriminator="type"),
+            ],
+            "description": "The text was changed after based_on; or another request with this "
+            "request_id was saved before, and this is the entity it added or wrote about. "
+            "Nothing is saved",
+        },
+        HTTP_410_GONE: {
+            "model": SavedAndRemoved,
+            "description": "The same request corrected it before, and the entry was emptied since",
         },
         HTTP_503_SERVICE_UNAVAILABLE: {"description": CANNOT_SAVE},
     },
@@ -70,20 +83,27 @@ def correct_entry(
 
     Blank text empties the entry, which the journal then no longer has; text
     given to an emptied one brings it back. Nothing is saved when someone else
-    changed the text since the user read it.
+    changed the text since the user read it. The new entities that the text
+    mentions are added with it, once however often the request arrives.
     """
-    based_on = position_from_text(correction.based_on)
+    corrected = EntryCorrection(
+        campaign_id,
+        entry_id,
+        correction.text,
+        position_from_text(correction.based_on),
+        new_entities_of(correction),
+    )
+    sent = None
+    if "request_id" in correction.model_fields_set:
+        address = f"/campaigns/{campaign_id}/entries/{entry_id}"
+        sent = sent_request(address, correction, method="PATCH")
     try:
-        with saving():
+        with adding(database, campaign_id, text_at=("body", "text")):
             entity_id = save_correction(
-                database,
-                EntryCorrection(campaign_id, entry_id, correction.text, based_on),
-                user_id=request.user.user_id,
+                database, corrected, user_id=request.user.user_id, request=sent
             )
     except NoSuchEntryError as error:
         raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_ENTRY) from error
-    except NoSuchMentionedEntityError as error:
-        raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_MENTIONED_ENTITY) from error
     except TextChangedSinceError as changed:
         mentioned = [asdict(each) for each in changed.mentioned_entities]
         refused = RefusedEntryFields.model_validate(

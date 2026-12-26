@@ -70,9 +70,9 @@ One more member, `errors`, lists each mistake:
 
 ### request-id-reused
 
-`https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#request-id-reused`, status 409. The request adds something, and its user has sent its `request_id` before with another request, which was saved ([API](api.md), Adding: `request_id`). Nothing of this one is saved. It happens when a user edits a text after a save that seemed to fail and had arrived.
+`https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#request-id-reused`, status 409. The request adds something, or corrects an entry and adds the entities that its text mentions, and its user has sent its `request_id` before with another request, which was saved ([API](api.md), Adding: `request_id`). Nothing of this one is saved. It happens when a user edits a text after a save that seemed to fail and had arrived.
 
-Two more members show what was saved then: `data`, the entity that request added or wrote about, with its journal, as it is now, never one that it added because the text mentions it, and `position`, up to which change that is true. They are as in the answer to a read. `data` can be in another campaign than the address, when that is where the first request went. It is the same whether the first request added an entity, a text or both, and does not say which.
+Two more members show what was saved then: `data`, the entity that request added, wrote about or corrected an entry of, with its journal, as it is now, never one that it added because the text mentions it, and `position`, up to which change that is true. They are as in the answer to a read. `data` can be in another campaign than the address, when that is where the first request went. It is the same whether the first request added an entity, a text or both, or corrected an entry, and does not say which.
 
 The client can offer the edited text as a correction of what is there, or as a new addition elsewhere, with a new `request_id`. It should not send it with a new one unasked, nor make a new one whenever the text is edited: the notebook would then have both texts. The notebook's own page shows both and lets the user choose ([The look](look.md), The panel, When an earlier try did arrive).
 
@@ -100,7 +100,7 @@ The notebook's own page does so in one sheet for all refused fields ([The look](
 
 ### saved-and-removed
 
-`https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#saved-and-removed`, status 410. The request adds text to a journal, the same request was saved before, and the entry the text went into was emptied since ([API](api.md), Adding: `request_id`). Nothing is changed. The text did arrive, so there is nothing to send again: a client that still holds it can let go of it. A user who wants the text there all the same adds it with a new `request_id`, which continues the entry. Only adding text to a journal can answer it.
+`https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#saved-and-removed`, status 410. The request adds text to a journal, or corrects an entry and adds the entities that its text mentions; the same request was saved before, and the entry the text went into was emptied since ([API](api.md), Adding: `request_id`). Nothing is changed. The text did arrive, so there is nothing to send again: a client that still holds it can let go of it. A user who wants the text there all the same adds it with a new `request_id`, which continues the entry. Only these two can answer it: any other correction is not remembered, and gets `changed-since` then.
 
 The notebook's own page keeps the text and says so, and sends it again only when the user does ([The look](look.md), The panel, When the entry of an earlier try was removed).
 

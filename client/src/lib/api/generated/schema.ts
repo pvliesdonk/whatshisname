@@ -266,7 +266,8 @@ export interface paths {
          *
          *     Blank text empties the entry, which the journal then no longer has; text
          *     given to an emptied one brings it back. Nothing is saved when someone else
-         *     changed the text since the user read it.
+         *     changed the text since the user read it. The new entities that the text
+         *     mentions are added with it, once however often the request arrives.
          */
         patch: operations["correct_entry"];
         trace?: never;
@@ -561,8 +562,8 @@ export interface components {
         /** ChangedSince[RefusedEntryFields] */
         ChangedSince_RefusedEntryFields_: {
             /**
-             * Type
-             * @constant
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
              */
             type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#changed-since";
             /** Title */
@@ -749,17 +750,29 @@ export interface components {
          * @description What an entry says from now on.
          *
          *     ``text`` is the whole text and not a part of it. With nothing in it but
-         *     spaces and line breaks it empties the entry. ``@[e:<id>]`` in it mentions
-         *     an entity, as in ``TextToAdd``; it cannot add one.
+         *     spaces and line breaks it empties the entry. It mentions entities as in
+         *     ``TextToAdd``. A correction that adds entities has a ``request_id`` beside
+         *     ``new_entities``; any other has neither.
          */
         EntryToCorrect: {
+            /** Text */
+            text: string;
+            /**
+             * New Entities
+             * @description As in TextToAdd, but left out when there are none
+             */
+            new_entities?: components["schemas"]["EntityToMention"][];
             /**
              * Based On
              * @description The position of the read the user started from, as it was given; a field that was changed after it is not overwritten
              */
             based_on: string;
-            /** Text */
-            text: string;
+            /**
+             * Request Id
+             * Format: uuid
+             * @description As in TextToAdd, for a correction with new_entities only
+             */
+            request_id?: string;
         };
         /**
          * EntryValue
@@ -965,9 +978,9 @@ export interface components {
         };
         /**
          * SavedAndRemoved
-         * @description An addition of text that was saved before, to an entry that someone emptied since.
+         * @description A text that was saved before, in an entry that someone emptied since.
          *
-         *     The text did arrive, so there is nothing to send again.
+         *     It did arrive, so there is nothing to send again.
          */
         SavedAndRemoved: {
             /**
@@ -1073,6 +1086,13 @@ export interface components {
          * @description Text for a session's entry, with either the session or a start of it.
          */
         TextForSession: {
+            /** Text */
+            text: string;
+            /**
+             * New Entities
+             * @description The entities to add that the text mentions as @[new:<key>], each once and no other: saved together with the text or not at all. In the saved text each is mentioned by its id
+             */
+            new_entities?: components["schemas"]["EntityToMention"][];
             /**
              * Session Id
              * Format: uuid
@@ -1081,13 +1101,6 @@ export interface components {
             session_id?: string;
             /** @description In place of session_id: a start of the session whose entry it goes in, saved together with the text or not at all */
             start?: components["schemas"]["SessionToStart"];
-            /** Text */
-            text: string;
-            /**
-             * New Entities
-             * @description The entities to add that the text mentions as @[new:<key>], each once and no other: saved together with the text or not at all. In the saved text each is mentioned by its id
-             */
-            new_entities?: components["schemas"]["EntityToMention"][];
         } & (unknown | unknown);
         /**
          * TextToAdd
@@ -1099,6 +1112,13 @@ export interface components {
          *     ``@[new:<key>]`` mentions one of ``new_entities``.
          */
         TextToAdd: {
+            /** Text */
+            text: string;
+            /**
+             * New Entities
+             * @description The entities to add that the text mentions as @[new:<key>], each once and no other: saved together with the text or not at all. In the saved text each is mentioned by its id
+             */
+            new_entities?: components["schemas"]["EntityToMention"][];
             /**
              * Session Id
              * Format: uuid
@@ -1107,13 +1127,6 @@ export interface components {
             session_id?: string;
             /** @description In place of session_id: a start of the session whose entry it goes in, saved together with the text or not at all */
             start?: components["schemas"]["SessionToStart"];
-            /** Text */
-            text: string;
-            /**
-             * New Entities
-             * @description The entities to add that the text mentions as @[new:<key>], each once and no other: saved together with the text or not at all. In the saved text each is mentioned by its id
-             */
-            new_entities?: components["schemas"]["EntityToMention"][];
             /**
              * Request Id
              * Format: uuid
@@ -2284,7 +2297,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ForgedRequest"] | components["schemas"]["NotAMember"];
                 };
             };
-            /** @description There is no such campaign, no such entry, or no such entity as the text mentions */
+            /** @description There is no such campaign, no such entry, no such list for a new entity, or no such entity as the text mentions */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2293,13 +2306,22 @@ export interface operations {
                     "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
-            /** @description The text was changed after based_on; nothing is saved */
+            /** @description The text was changed after based_on; or another request with this request_id was saved before, and this is the entity it added or wrote about. Nothing is saved */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ChangedSince_RefusedEntryFields_"];
+                    "application/problem+json": components["schemas"]["ChangedSince_RefusedEntryFields_"] | components["schemas"]["RequestIdReused_EntityWithJournal_"];
+                };
+            };
+            /** @description The same request corrected it before, and the entry was emptied since */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["SavedAndRemoved"];
                 };
             };
             /** @description Invalid request */

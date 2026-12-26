@@ -422,17 +422,6 @@ class EntityToCorrect(Correction):
     )
 
 
-class EntryToCorrect(Correction):
-    """What an entry says from now on.
-
-    ``text`` is the whole text and not a part of it. With nothing in it but
-    spaces and line breaks it empties the entry. ``@[e:<id>]`` in it mentions
-    an entity, as in ``TextToAdd``; it cannot add one.
-    """
-
-    text: str
-
-
 class SessionToStart(RequestBody):
     """A start of the session that follows another. The server decides which session it means."""
 
@@ -458,7 +447,65 @@ class EntityToMention(RequestBody):
     title: Title
 
 
-class TextForSession(RequestBody):
+class TextWithMentions(RequestBody):
+    """A text for an entry, with the entities to add that it mentions."""
+
+    text: str
+    new_entities: list[EntityToMention] = Field(
+        default=[],
+        description="The entities to add that the text mentions as @[new:<key>], each once and "
+        "no other: saved together with the text or not at all. In the saved text each is "
+        "mentioned by its id",
+        json_schema_extra=_without_default,
+    )
+
+    @model_validator(mode="after")
+    def _has_each_new_entity_it_mentions(self) -> Self:
+        """Refuse a new entity without a mention, a mention without one, or one key for two."""
+        if sorted(each.key for each in self.new_entities) != sorted(new_mentioned_in(self.text)):
+            message = "not one of new_entities for each new entity that the text mentions"
+            raise ValueError(message)
+        return self
+
+
+class EntryToCorrect(Correction, TextWithMentions):
+    """What an entry says from now on.
+
+    ``text`` is the whole text and not a part of it. With nothing in it but
+    spaces and line breaks it empties the entry. It mentions entities as in
+    ``TextToAdd``. A correction that adds entities has a ``request_id`` beside
+    ``new_entities``; any other has neither.
+    """
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "dependentRequired": {"new_entities": ["request_id"], "request_id": ["new_entities"]}
+        }
+    )
+
+    # The default is never read: only one that was sent is.
+    request_id: UUID = Field(
+        default=UUID(int=0),
+        description="As in TextToAdd, for a correction with new_entities only",
+        json_schema_extra=_without_default,
+    )
+    new_entities: list[EntityToMention] = Field(
+        default=[],
+        min_length=1,
+        description="As in TextToAdd, but left out when there are none",
+        json_schema_extra=_without_default,
+    )
+
+    @model_validator(mode="after")
+    def _has_both_or_neither(self) -> Self:
+        """Refuse new entities without what tells a repeat, and that without new entities."""
+        if len(self.model_fields_set & {"request_id", "new_entities"}) == 1:
+            message = "one of request_id and new_entities without the other"
+            raise ValueError(message)
+        return self
+
+
+class TextForSession(TextWithMentions):
     """Text for a session's entry, with either the session or a start of it."""
 
     model_config = ConfigDict(
@@ -478,21 +525,6 @@ class TextForSession(RequestBody):
         json_schema_extra=_without_default,
     )
     text: EntryText
-    new_entities: list[EntityToMention] = Field(
-        default=[],
-        description="The entities to add that the text mentions as @[new:<key>], each once and "
-        "no other: saved together with the text or not at all. In the saved text each is "
-        "mentioned by its id",
-        json_schema_extra=_without_default,
-    )
-
-    @model_validator(mode="after")
-    def _has_each_new_entity_it_mentions(self) -> Self:
-        """Refuse a new entity without a mention, a mention without one, or one key for two."""
-        if sorted(each.key for each in self.new_entities) != sorted(new_mentioned_in(self.text)):
-            message = "not one of new_entities for each new entity that the text mentions"
-            raise ValueError(message)
-        return self
 
     @model_validator(mode="after")
     def _has_one_of_the_two(self) -> Self:
@@ -576,7 +608,7 @@ class NotAMember(Problem):
 
 
 class RequestIdReused[Data](Problem):
-    """An addition whose ``request_id`` the user sent before with another request, which was saved.
+    """A write whose ``request_id`` the user sent before with another request, which was saved.
 
     ``data`` is what that one added or wrote about, as it is now, and
     ``position`` up to which change that is true.
@@ -627,9 +659,9 @@ class ChangedSince[Fields](Problem):
 
 
 class SavedAndRemoved(Problem):
-    """An addition of text that was saved before, to an entry that someone emptied since.
+    """A text that was saved before, in an entry that someone emptied since.
 
-    The text did arrive, so there is nothing to send again.
+    It did arrive, so there is nothing to send again.
     """
 
     type: Literal[
