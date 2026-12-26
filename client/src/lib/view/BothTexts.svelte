@@ -3,19 +3,25 @@ SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 SPDX-License-Identifier: MIT
 -->
 <script lang="ts" module>
-	/** One of two versions: a text, and of an entity its title, its list's name or its summary as the text. */
+	/** One of two versions: an entry's text, or of an entity what there is to choose. */
 	export interface Version {
 		readonly title?: string | undefined;
+		/** The name of its list. */
 		readonly list?: string | undefined;
-		/** Empty for a version that is a title alone, or an entity without a first entry. */
-		readonly text: string;
+		/** Shown as it is: a summary has no mentions. */
+		readonly summary?: string | undefined;
+		/** The text of an entry, or of an entity its first entry, empty without one; its mentions show as titles. */
+		readonly text?: string | undefined;
 	}
 </script>
 
 <script lang="ts">
 	import { Button, TextFieldMultiline } from 'm3-svelte';
 	import { onMount } from 'svelte';
+	import type { Entity } from '#lib/api/client.ts';
 	import { m } from '#lib/paraglide/messages.js';
+	import { partsAmong } from './entry.ts';
+	import MentionedText from './MentionedText.svelte';
 	import Sheet from './Sheet.svelte';
 
 	/**
@@ -36,6 +42,7 @@ SPDX-License-Identifier: MIT
 		saved,
 		notKnown,
 		typed,
+		entities,
 		text = $bindable(),
 		canBeEmpty = false,
 		isSame = false,
@@ -57,6 +64,8 @@ SPDX-License-Identifier: MIT
 		notKnown?: string;
 		/** What is typed, when it is more than a text; it is changed where it was typed. */
 		typed?: Version | undefined;
+		/** The campaign's entities, for the titles of those that a text mentions. */
+		entities: readonly Entity[];
 		/** The text that is typed, when it is only that. */
 		text?: string | undefined;
 		/** Whether a text without words can be saved, as one that removes an entry. */
@@ -89,10 +98,14 @@ SPDX-License-Identifier: MIT
 	}
 </script>
 
-{#snippet version({ title, list, text: words }: Version)}
+{#snippet version({ title, list, summary, text: words }: Version)}
 	{#if title !== undefined}<p class="title">{title}</p>{/if}
 	{#if list !== undefined}<p class="list type-body-medium">{list}</p>{/if}
-	{#if words}<p class="words">{words}</p>{/if}
+	{#if summary}
+		<p class="words">{summary}</p>
+	{:else if words}
+		<p class="words"><MentionedText parts={partsAmong(words, entities)} /></p>
+	{/if}
 {/snippet}
 
 <Sheet bind:this={sheet} {heading} {onclose}>

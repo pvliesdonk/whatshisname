@@ -718,7 +718,7 @@ A correction with `new_entities` carries a `request_id` beside `based_on` ([API 
 
 ### 34a. feat(client): open an entity from a mention
 
-Branch `feat/517-mention-link`. Refs #517.
+Branch `feat/517-mention-link`. Refs #517. Done: [#593](https://github.com/pvliesdonk/whatshisname/pull/593).
 
 Section 34 is two behaviours, a link in the panel and a title in the sheet with both versions of an entry, and together they touch more than five source files. This is the first. How it works: [The look](../../design/look.md), The panel, An entry's text and A mention shows in the accent.
 
@@ -729,10 +729,10 @@ Section 34 is two behaviours, a link in the panel and a title in the sheet with 
 
 Branch `feat/517-mention-versions`, on 34a. Refs #517.
 
-In the sheet with both versions a mention is its title in the tint, without a link, as the canvas draws it ("Two versions of an entry"). The source files: a component that draws a text with mentions, taken out of `EntityPanel.svelte`; `EntityPanel.svelte`; `BothTexts.svelte`; `entry-versions.ts`; `[[entity]]/+page.svelte`.
+In the sheet with both versions a mention is its title in the tint, without a link, as the canvas draws it ("Two versions of an entry"). How it works: [The look](../../design/look.md), The panel, When someone else changed the entry meanwhile.
 
-- **The titles** come from the campaign's entities, of all lists: what is kept of a refusal has none, and after a reload there is nothing else. An entity created since the last read shows its token until the read after the refusal ends, and keeps it when that read fails.
-- **Only an entry's text has mentions.** A summary goes through the same `text` of `BothTexts` and stays as it is.
+- **`MentionedText.svelte`** draws a text that is cut into parts, with links when it gets an `href`. `partsAmong` in `client/src/lib/view/entry.ts` cuts one that comes without titles, given the campaign's entities; one that is not among them is "an entity".
+- **Only an entry's text has mentions:** a `Version` of `BothTexts.svelte` has a `summary` beside its `text`.
 - **For section 35:** what is left to it are the texts in a field: the one Correct opens, "Yours, not saved" of an entry or an added text, and the read-only field on the lists with a text whose entity is gone. That last one shows a mention in the form section 35 chooses for a field.
 
 ### 35. feat(client): offer the entities that match after an @

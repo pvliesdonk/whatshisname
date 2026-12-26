@@ -397,7 +397,7 @@ SPDX-License-Identifier: MIT
 
 	/** An entity's title, its summary or both as the user reads them, one without a summary too. */
 	function versionOfFields({ title, summary }: EntityFields) {
-		return { title, text: summary === '' ? m.versions_no_summary() : (summary ?? '') };
+		return { title, summary: summary === '' ? m.versions_no_summary() : summary };
 	}
 
 	function versionsOfText({ saved, isSame }: TextChoice) {
@@ -1647,6 +1647,7 @@ SPDX-License-Identifier: MIT
 	{const by = $derived(user)}
 	<BothTexts
 		{...versions}
+		entities={content.entities.data}
 		bind:text={
 			() => ('text' in typed ? typed.text : undefined),
 			(changed) => {

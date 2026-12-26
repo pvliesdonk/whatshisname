@@ -99,7 +99,7 @@ What the browser, Playwright, axe-core and m3-svelte do underneath the quality-f
 
 - Covers: emulating `prefers-color-scheme` and `prefers-reduced-motion` in Playwright; when `:focus-visible` matches; what `getAnimations()` returns; axe-core's `target-size` and `color-contrast` rules; how m3-svelte draws keyboard focus; the WCAG 2.2 and Material sizes behind 44 px, 24 px and a 2 px ring.
 - Does not cover: WebKit and Firefox; `forced-colors`, but for what it does to a shadow, a background and an outline; text-size settings; what a screen reader announces.
-- Depended on by: `client/e2e/floor.ts`, `client/e2e/quality-floor.spec.ts`, `client/e2e/floor-checks.spec.ts`, `client/src/lib/theme/theme.css` (its reduced-motion rule), `client/src/lib/view/EntityPanel.svelte` (a mention in forced colours), [The look](../look.md), The quality floor.
+- Depended on by: `client/e2e/floor.ts`, `client/e2e/quality-floor.spec.ts`, `client/e2e/floor-checks.spec.ts`, `client/src/lib/theme/theme.css` (its reduced-motion rule), `client/src/lib/view/MentionedText.svelte` (a mention in forced colours), [The look](../look.md), The quality floor.
 
 ## Claims
 
@@ -128,7 +128,7 @@ What the browser, Playwright, axe-core and m3-svelte do underneath the quality-f
 
 - Under `forced-colors: active`, "box-shadow and text-shadow compute to none", and a background colour is "forced to the color opposite the color property's system color value", keeping its alpha. An outline stays: its colour alone is forced. [source: css-color-adjust-1] So m3-svelte's ring, a shadow, is gone there, and so is what a tint said.
 - With Playwright's `emulateMedia({ forcedColors: 'active' })`, Chromium 161 does so: of a link with a shadow, a red background and an outline, the shadow computed to `none`, the background to white, and the outline kept its width and style in another colour. WebKit 27.2 matches the media query and forces nothing: all three stayed as styled. [observed: a probe spec, 2026-12-26] So a test in WebKit sees what a page's own `@media (forced-colors: active)` rules do, and not what the mode takes away.
-- A mention in an entry's text therefore has an outline for its focus and an underline in forced colours (`client/src/lib/view/EntityPanel.svelte`). Held by `client/e2e/page.spec.ts`, "a mention shows as a link, and its focus, also in forced colours".
+- A mention in an entry's text therefore has an outline for its focus and an underline in forced colours (`client/src/lib/view/MentionedText.svelte`). Held by `client/e2e/page.spec.ts`, "a mention shows as a link, and its focus, also in forced colours".
 
 ### Animations
 
