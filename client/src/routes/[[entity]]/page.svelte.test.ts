@@ -3776,13 +3776,13 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			]
 		])(
 			'shows a mention that was kept as it is stored by its title, in %s',
-			async (_, field, typeIt) => {
+			async (_, label, typeIt) => {
 				const sent = ask(afterTwoSessions());
 				await typeIt();
 				await loadAgain();
-				expect(value(field())).toBe('Ask @Find the ferryman.');
+				expect(value(label())).toBe('Ask @Find the ferryman.');
 
-				await type(field(), 'Ask @Find the ferryman!');
+				await type(label(), 'Ask @Find the ferryman!');
 				await fireEvent.click(screen.getByRole('button', { name: m.sheet_add() }));
 
 				await vi.waitFor(() => {

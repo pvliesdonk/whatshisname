@@ -104,7 +104,7 @@ async function lettersApart(
 	if (!pictures) throw new Error('no pictures');
 	const ofField = await pointsOf(page, pictures[0]);
 	const ofLayer = await pointsOf(page, pictures[1]);
-	expect(ofLayer.length).toBe(ofField.length);
+	expect(ofLayer).toHaveLength(ofField.length);
 	let letters = 0;
 	let apart = 0;
 	for (let at = 0; at < ofField.length; at += 4) {
@@ -248,7 +248,10 @@ test(
 
 		expect((await sheet.ariaSnapshot()).split('@The Old Mill')).toHaveLength(2);
 		await field.press('ControlOrMeta+Home');
-		await page.locator('[inert] .mention').click({ force: true });
+		// Where the tint is, whatever takes the tap there.
+		const tint = await page.locator('[inert] .mention').boundingBox();
+		if (!tint) throw new Error('not in sight');
+		await page.mouse.click(tint.x + tint.width / 2, tint.y + tint.height / 2);
 		expect(
 			await field.evaluate((area: HTMLTextAreaElement) => area.selectionStart)
 		).toBeGreaterThan('He asked at '.length);
