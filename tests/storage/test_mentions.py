@@ -283,8 +283,9 @@ def test_an_old_text_with_what_looks_like_a_mention_stays_and_can_be_added_to(
     more = only_entry(database, asking)
     assert (more.text, titles_in(more)) == (f"{old}\n\n{asking.text}", ["Aldric"])
     # A correction has to put it right.
+    correction = correction_of(database, asking, f"{old} Or not.")
     with pytest.raises(NoSuchMentionedEntityError):
-        correct_entry(database, correction_of(database, asking, f"{old} Or not."), user_id=anna)
+        correct_entry(database, correction, user_id=anna)
     correct_entry(database, correction_of(database, asking, "Copied."), user_id=anna)
 
 
