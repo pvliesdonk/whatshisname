@@ -17,6 +17,7 @@ from pydantic import (
 )
 from pydantic.json_schema import SkipJsonSchema
 
+from whatshisname.domain.mentions import KEY, new_mentioned_in
 from whatshisname.storage.values import moment_text
 
 
@@ -425,8 +426,8 @@ class EntryToCorrect(Correction):
     """What an entry says from now on.
 
     ``text`` is the whole text and not a part of it. With nothing in it but
-    spaces and line breaks it empties the entry. It mentions entities as in
-    ``TextToAdd``.
+    spaces and line breaks it empties the entry. ``@[e:<id>]`` in it mentions
+    an entity, as in ``TextToAdd``; it cannot add one.
     """
 
     text: str
@@ -439,6 +440,22 @@ class SessionToStart(RequestBody):
         description="The latest session the client knows; null when it knows of none"
     )
     date: CalendarDate = Field(description="The date on the phone that starts it, not a UTC date")
+
+
+class EntityToMention(RequestBody):
+    """An entity that is not there yet, to add with the text that mentions it.
+
+    The text has ``@[new:<key>]`` for it, once or more. ``title`` holds more than
+    spaces. It gets no summary.
+    """
+
+    key: str = Field(
+        pattern=f"^{KEY}$",
+        description="What the text calls it: any value that no other in new_entities has. "
+        "It is not kept",
+    )
+    list_id: UUID
+    title: Title
 
 
 class TextForSession(RequestBody):
@@ -461,6 +478,21 @@ class TextForSession(RequestBody):
         json_schema_extra=_without_default,
     )
     text: EntryText
+    new_entities: list[EntityToMention] = Field(
+        default=[],
+        description="The entities to add that the text mentions as @[new:<key>], each once and "
+        "no other: saved together with the text or not at all. In the saved text each is "
+        "mentioned by its id",
+        json_schema_extra=_without_default,
+    )
+
+    @model_validator(mode="after")
+    def _has_each_new_entity_it_mentions(self) -> Self:
+        """Refuse a new entity without a mention, a mention without one, or one key for two."""
+        if sorted(each.key for each in self.new_entities) != sorted(new_mentioned_in(self.text)):
+            message = "not one of new_entities for each new entity that the text mentions"
+            raise ValueError(message)
+        return self
 
     @model_validator(mode="after")
     def _has_one_of_the_two(self) -> Self:
@@ -477,6 +509,7 @@ class TextToAdd(Addition, TextForSession):
     It has either ``session_id`` or ``start``, never both. ``text`` holds more
     than spaces and line breaks. In it ``@[e:<id>]`` mentions an entity, which
     has to be in the campaign; the ``id`` is as the API writes it, in lower case.
+    ``@[new:<key>]`` mentions one of ``new_entities``.
     """
 
 

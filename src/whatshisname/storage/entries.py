@@ -17,10 +17,11 @@ from uuid import UUID, uuid7
 from sqlalchemy import exists, select
 
 from whatshisname.domain.entries import corrected_text, with_text_added, writers
-from whatshisname.domain.mentions import mentioned_in
+from whatshisname.domain.mentions import mentioned_in, with_new_mentions
 from whatshisname.storage.changes import RequestAlreadySavedError, record_change
 from whatshisname.storage.entities import (
     ChangedSinceError,
+    NewEntity,
     NoSuchEntityError,
     add_entity_within,
     find_entity,
@@ -46,7 +47,6 @@ if TYPE_CHECKING:
     from whatshisname.domain.sessions import Session
     from whatshisname.storage.changes import SentRequest, Write
     from whatshisname.storage.engines import Database
-    from whatshisname.storage.entities import NewEntity
     from whatshisname.storage.reading import Position
 
 
@@ -101,6 +101,21 @@ class TextChangedSinceError(ChangedSinceError):
 
 
 @dataclass(frozen=True)
+class NewMentionedEntity:
+    """An entity that a text mentions, to be added with that text.
+
+    Attributes:
+        key: What the text calls it, in ``@[new:<key>]``.
+        list_id: Its list, one of the campaign's.
+        title: What it is called, stored as it is.
+    """
+
+    key: str
+    list_id: UUID
+    title: str
+
+
+@dataclass(frozen=True)
 class TextToAdd:
     """What a user writes about an entity for a session.
 
@@ -109,13 +124,17 @@ class TextToAdd:
         entity_id: The entity whose journal it goes in.
         session: The session whose entry it goes in, or the start of one in
             the same campaign, which decides which session that is.
-        text: The text, stored as it is.
+        text: The text, stored as it is but for its mentions of new entities,
+            which become mentions like any other.
+        new_entities: Each entity that the text mentions as a new one, once:
+            that these are neither more nor fewer is for the caller to see to.
     """
 
     campaign_id: UUID
     entity_id: UUID
     session: UUID | SessionStart
     text: str
+    new_entities: Sequence[NewMentionedEntity] = ()
 
 
 @dataclass(frozen=True)
@@ -125,11 +144,13 @@ class FirstEntry:
     Attributes:
         session: The session the entry is for, or the start of one in the
             entity's campaign, as in ``TextToAdd``.
-        text: The text, stored as it is.
+        text: The text, as in ``TextToAdd``.
+        new_entities: The entities it mentions as new ones, as in ``TextToAdd``.
     """
 
     session: UUID | SessionStart
     text: str
+    new_entities: Sequence[NewMentionedEntity] = ()
 
 
 @dataclass(frozen=True)
@@ -209,6 +230,8 @@ def add_text(
 ) -> AddedText:
     """Add text to an entity's entry for a session, once however often the request arrives.
 
+    The new entities that it mentions are added in the same change, or none is.
+
     Args:
         database: The open database.
         addition: The text, and where it goes.
@@ -225,6 +248,9 @@ def add_text(
         NoSuchSessionError: The campaign has no such session.
         whatshisname.domain.sessions.SessionMovedOnError: Nobody can tell
             which session the start means.
+        whatshisname.storage.entities.NoSuchListError: The campaign has no such
+            list to add a new entity to that the text mentions. Looked at once
+            the entity and the session are there.
         whatshisname.domain.entries.BlankTextError: There is no text in it.
             Only looked at once the entity and the session are there.
         NoSuchMentionedEntityError: The text mentions an entity the campaign
@@ -263,9 +289,10 @@ def add_entity_with_first_entry(
 ) -> AddedText:
     """Add an entity and what is written about it at once, however often the request arrives.
 
-    The entity, its entry and the session that the entry may start are one
-    change: when any of them is refused, none is there. A repeat is told the
-    same when the entry was emptied since, for the entity it added is there.
+    The entity, its entry, the session that the entry may start and the new
+    entities that it mentions are one change: when any of them is refused,
+    none is there. A repeat is told the same when the entry was emptied since,
+    for the entity it added is there.
 
     Args:
         database: The open database.
@@ -280,7 +307,8 @@ def add_entity_with_first_entry(
 
     Raises:
         whatshisname.storage.entities.NoSuchListError: The campaign has no such
-            list. Looked at before the entry.
+            list. Looked at before the entry. Or none to add a new entity
+            to that the entry mentions, looked at after its session.
         NoSuchSessionError: The campaign has no such session.
         whatshisname.domain.sessions.SessionMovedOnError: Nobody can tell
             which session the start means.
@@ -298,9 +326,14 @@ def add_entity_with_first_entry(
             database, user_id=user_id, campaign_id=campaign_id, request=request
         ) as write:
             entity_id = add_entity_within(write, new)
-            add_text_within(
-                write, TextToAdd(campaign_id, entity_id, first_entry.session, first_entry.text)
+            addition = TextToAdd(
+                campaign_id,
+                entity_id,
+                first_entry.session,
+                first_entry.text,
+                first_entry.new_entities,
             )
+            add_text_within(write, addition)
     except RequestAlreadySavedError as earlier:
         return _find_added_text(database, earlier.number, already_saved=True)
     # An entity is always new, so there is a change.
@@ -313,7 +346,7 @@ def add_text_within(write: Write, addition: TextToAdd) -> None:
 
     The entry it goes in, the journal's one for that session, is made when
     there is none, or continued when it was emptied. A start of a session is
-    part of the same change.
+    part of the same change, and so are the new entities that the text mentions.
 
     What the entry holds is read in the write's database transaction, so no
     other addition comes between, and the entity and the session may be ones
@@ -329,6 +362,9 @@ def add_text_within(write: Write, addition: TextToAdd) -> None:
         NoSuchSessionError: The campaign has no such session.
         whatshisname.domain.sessions.SessionMovedOnError: Nobody can tell
             which session the start means.
+        whatshisname.storage.entities.NoSuchListError: The campaign has no such
+            list to add a new entity to that the text mentions. Looked at once
+            the entity and the session are there.
         whatshisname.domain.entries.BlankTextError: There is no text in it.
             Only looked at once the entity and the session are there.
         NoSuchMentionedEntityError: The text mentions an entity the campaign
@@ -340,8 +376,9 @@ def add_text_within(write: Write, addition: TextToAdd) -> None:
         raise NoSuchEntityError(message)
     session_id = _settle_session(write, addition)
     entry = _find_entry_for(write.connection, addition.entity_id, session_id)
-    text = with_text_added("" if entry is None else entry["text"], addition.text)
-    _check_mentioned(write.connection, addition.campaign_id, addition.text)
+    added = _add_mentioned(write, addition)
+    text = with_text_added("" if entry is None else entry["text"], added)
+    _check_mentioned(write.connection, addition.campaign_id, added)
     if entry is not None:
         write.change(ENTRY, {"id": entry["id"], "text": text})
         return
@@ -355,6 +392,22 @@ def add_text_within(write: Write, addition: TextToAdd) -> None:
             "text": text,
         },
     )
+
+
+def _add_mentioned(write: Write, addition: TextToAdd) -> str:
+    """Add the new entities that a text mentions, and give the text that mentions them by now.
+
+    Raises:
+        whatshisname.storage.entities.NoSuchListError: The campaign has no
+            such list to add one of them to.
+        KeyError: The text mentions a new entity that the addition does not have.
+    """
+    campaign_id = addition.campaign_id
+    made = {
+        new.key: add_entity_within(write, NewEntity(campaign_id, new.list_id, new.title, ""))
+        for new in addition.new_entities
+    }
+    return with_new_mentions(addition.text, made)
 
 
 def _settle_session(write: Write, addition: TextToAdd) -> UUID:

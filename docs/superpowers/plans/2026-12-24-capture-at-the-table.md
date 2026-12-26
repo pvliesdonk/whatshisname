@@ -686,18 +686,31 @@ The sheet with both versions, `BothTexts.svelte`, for an entry too. How it works
 
 ### 32. feat(api): keep and read mentions in an entry's text
 
-Branch `feat/516-mentions`. Refs #516.
+Branch `feat/516-mentions`. Refs #516. Done: [#589](https://github.com/pvliesdonk/whatshisname/pull/589).
 
 The token `@[e:<id>]`, checked to name an entity of the campaign, and the present titles beside each text. How it works: [Storage](../../design/storage.md), Mentions in a text, and [API](../../design/api.md), A journal and Adding text to a journal.
 
-- **For section 33:** both ways to add a text go through `add_text_within`, and its check (`_check_mentioned`) finds entities that the same write added before it. `@[new:<key>]` is plain text today, so an older text can hold it. `find_entity_written_by` expects one entity to a change, which a save that creates several no longer has. A correction has no `request_id`, and one that creates entities needs what makes it safe to arrive twice.
+- **For section 33:** both ways to add a text go through `add_text_within`, and its check (`_check_mentioned`) finds entities that the same write added before it. `@[new:<key>]` is plain text in this section, so an older text can hold it. `find_entity_written_by` expects one entity to a change, which a save that creates several no longer has. A correction has no `request_id`, and one that creates entities needs what makes it safe to arrive twice.
 - **For sections 33 to 36:** a text that is refused for a mention is a 404 with a `detail` of its own. The client knows the other ones only: `refusalToAdd` in `client/src/lib/api/client.ts` takes an unknown one for a list that is not there. That matters once the client sends mentions itself.
 - **For section 34:** `mentioned_entities` stands beside `text` in an entry of a journal and in a refused correction (`changed-since`). Whatever `@[e:<id>]` has no `id` there is plain text. The history has no titles.
 - **For sections 34 and 35:** the server takes an identifier in lower case only, as it gives it.
 
-### 33. feat(api): create the entities a text mentions with its save
+### 33a. feat(api): create the entities an added text mentions with its save
 
-Branch `feat/516-new-entities`. Closes #516.
+Branch `feat/516-new-entities`. Refs #516.
+
+Section 33 is two behaviours: an addition has a `request_id` already, and a correction first needs one. Together they also touch a sixth source file. This is the first: adding text, and a first entry. How it works: [API](../../design/api.md), Adding text to a journal, and [Storage](../../design/storage.md), Mentions in a text.
+
+- **For section 33b:** `EntityToMention` and the check that a text and `new_entities` name the same are in `TextForSession`, which a correction is not. `_add_mentioned` in `whatshisname.storage.entries` takes a `TextToAdd`. `sent_request` writes `POST` and takes an `Addition`. `find_entity_written_by` already finds the entity of a change that wrote an entry, whatever entities it added.
+- **For section 33b:** an entry can hold `@[new:…]` as plain text: from before this section, or from a correction until 33b. What a correction that keeps such a text, without `new_entities`, then gets has to be settled there.
+- **For sections 35 and 36:** the client makes the keys, and sends an entity in `new_entities` only while the text still mentions it: one that no text mentions is a 422, and so is a mention without its entity. For a first entry `new_entities` is inside `first_entry`. The answer does not tell which key became which entity; the entry it gives has the text with the identifiers, and their titles beside it. The lists have the new entities after the next read of the campaign.
+- **For section 36:** what the browser keeps of a request that was sent (`isSentEntity`, `isSentText`) needs a check of `new_entities`.
+
+### 33b. feat(api): create the entities a corrected entry mentions with its save
+
+Branch `feat/516-new-entities-corrected`. Closes #516.
+
+A correction with `new_entities` carries a `request_id` beside `based_on` ([API design](../specs/2026-12-23-api-design.md), section 4): the stored text has other tokens than the one sent, so a repeat cannot be told by its text.
 
 ### 34. feat(client): open an entity from a mention
 
