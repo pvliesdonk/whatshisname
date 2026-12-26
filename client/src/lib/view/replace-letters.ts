@@ -25,8 +25,9 @@ export function replaceLetters(area: HTMLTextAreaElement, { start, end, text }: 
 	const wanted = area.value.slice(0, start) + text + area.value.slice(end);
 	area.focus();
 	area.setSelectionRange(start, end);
-	// eslint-disable-next-line @typescript-eslint/no-deprecated -- nothing else keeps the user's undo
-	document.execCommand('insertText', false, text);
+	// Deprecated, but nothing else keeps the user's undo; so silenced for SonarQube (S1874) too.
+	// eslint-disable-next-line @typescript-eslint/no-deprecated -- as said above
+	document.execCommand('insertText', false, text); // NOSONAR
 	const caret = start + text.length;
 	if (area.value === wanted) {
 		// Elsewhere and back: what the user types next would otherwise be undone with it.

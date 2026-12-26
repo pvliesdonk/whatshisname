@@ -110,7 +110,7 @@ describe('an edit', { tags: ['small'] }, () => {
 describe('an entity chosen for an @', { tags: ['small'] }, () => {
 	/** Chooses the ferry for the `@` and the letters after it, up to the `|`. */
 	const chosenIn = (marked: string) => {
-		const before = typedText(marked.replace('|', ''), ENTITIES);
+		const before = typedText(marked.replaceAll('|', ''), ENTITIES);
 		const [upTo = ''] = typedText(marked, ENTITIES).shown.split('|');
 		const at = upTo.lastIndexOf('@');
 		const { after, replacement } = withMention(before, FERRY, { at, typed: upTo.slice(at + 1) });

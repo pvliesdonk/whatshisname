@@ -125,7 +125,9 @@ export class MentionOffer {
 	/** Goes to the next entity or the one before; past either end to the other. */
 	#go(step: 1 | -1): void {
 		const { entities, selected } = this;
-		const from = selected ? entities.indexOf(selected) : step === 1 ? -1 : 0;
+		// With none selected, down goes to the first, and up to the last.
+		const before = step === 1 ? -1 : 0;
+		const from = selected ? entities.indexOf(selected) : before;
 		this.#wanted = entities.at((from + step) % entities.length)?.id;
 	}
 

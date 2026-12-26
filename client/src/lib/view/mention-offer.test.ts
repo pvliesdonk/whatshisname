@@ -32,7 +32,7 @@ function offering(answer = serving(saltRoad())) {
 	const at = (marked: string) => {
 		const caret = marked.indexOf('|');
 		return [
-			{ shown: marked.replace('|', ''), mentions: [] },
+			{ shown: marked.replaceAll('|', ''), mentions: [] },
 			{ selectionStart: caret, selectionEnd: caret }
 		] as const;
 	};

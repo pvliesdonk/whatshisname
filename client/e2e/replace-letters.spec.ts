@@ -56,11 +56,11 @@ test(
 	}
 );
 
-// Playwright can compose in Chromium only, by the DevTools protocol.
 test(
 	'letters put in while a word is composed take its place, with none lost or doubled',
 	{ tag: '@large' },
 	async ({ page, browserName }) => {
+		// Skipped in WebKit: Playwright composes by the DevTools protocol, which that has not got.
 		test.skip(browserName !== 'chromium', 'only Chromium can be told to compose');
 		const field = await fieldWith(page, 'Ask  now', 4);
 		await field.pressSequentially('@');
