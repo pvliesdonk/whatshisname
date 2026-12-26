@@ -16,7 +16,7 @@ const MOST_OFFERED = 20;
 const START = /(?<=^|[\s\p{Ps}\p{Pi}"'¿¡])@/gu;
 
 /** What ends the text after an @: a line break, closing punctuation, or a blank right after the @. */
-const END = /^\s|[\n\r.,;:!?)\]}"”“»]/u;
+const END = /(?:^\s)|[\n\r.,;:!?)\]}"”“»]/u;
 
 /**
  * A letter or a digit. A text with none is looked for in another way than one that goes on with
