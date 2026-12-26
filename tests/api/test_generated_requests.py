@@ -133,14 +133,45 @@ def _is_judged_by_the_description(_context: object, case: _Case) -> bool:
     ):
         # Not together: the description says so in words only, and the answer is a 422.
         return False
-    # A text can also be that of an entity's first entry, inside the body.
-    bodies = [case.body, case.body.get("first_entry")] if isinstance(case.body, dict) else []
+    new_entities = [each for body in _bodies(case) for each in _new_entities_of(body)]
+    keys = [each.get("key") for each in new_entities]
+    if case.generation_mode == schemathesis.GenerationMode.POSITIVE and len(set(keys)) < len(keys):
+        # One key for two is a 422 as well, by the description's words only.
+        return False
     return not any(
         _is_blank_to_one_of_the_two(body.get(field), unsure)
-        for body in bodies
-        if isinstance(body, dict)
+        for body in (*_bodies(case), *new_entities)
         for field, unsure in _BLANK_TO_ONE_OF_THE_TWO.items()
     )
+
+
+def _bodies(case: _Case) -> list[dict[str, Any]]:
+    """What can have a text: the body, and an entity's first entry inside it."""
+    bodies = [case.body, case.body.get("first_entry")] if isinstance(case.body, dict) else []
+    return [body for body in bodies if isinstance(body, dict)]
+
+
+def _new_entities_of(body: dict[str, Any]) -> list[dict[str, Any]]:
+    """The entities to add with a text, as far as they have the form of one."""
+    new_entities = body.get("new_entities")
+    if not isinstance(new_entities, list):
+        return []
+    return [each for each in new_entities if isinstance(each, dict)]
+
+
+def _mention_the_new_entities(_context: object, case: _Case) -> _Case:
+    """Have a text mention each entity to add with it, which the description asks in words only.
+
+    A request that is made not to fit stays as it is.
+    """
+    if case.generation_mode == schemathesis.GenerationMode.POSITIVE:
+        for body in _bodies(case):
+            for new in _new_entities_of(body):
+                body["text"] += f"@[new:{new['key']}]"
+                # Now and then a list of another campaign, for the 404.
+                a_list = known.LIST_ID if len(new["title"]) % 5 else known.OTHER_LIST_ID
+                new["list_id"] = str(a_list)
+    return case
 
 
 def _is_blank_to_one_of_the_two(text: object, unsure: str) -> bool:
@@ -167,6 +198,7 @@ def _operations() -> dict[str, Any]:
             name = operation["operationId"]
             one = schemathesis.openapi.from_dict(description, config=config)
             one.hooks.hook("filter_case")(_is_judged_by_the_description)
+            one.hooks.hook("map_case")(_mention_the_new_entities)
             found[name] = one.include(operation_id=name)
     return found
 
