@@ -160,7 +160,7 @@ Observed with Playwright 1.66.1's WebKit 27.2 (Linux, iPhone 17 emulated), on 21
 
 ## Where this project departs from the subject
 
-- The floor holds every control to 44 px each way, without 2.5.5's inline and spacing exceptions, and not to Material's 48 dp ([The look](../look.md), The quality floor).
+- The floor holds every control to 44 px each way, without 2.5.5's spacing exception, and with its inline exception for a mention in the text of an entry only, and not to Material's 48 dp ([The look](../look.md), The quality floor).
 - The focus check asks for a ring on the focused element itself. A component that draws focus on another element (m3-svelte's checkbox, radio, switch and slider) fails it until the check learns that component.
 - It has learnt one: a radio button or checkbox drawn transparent behind its label, as m3-svelte's `Tabs` and `VariableTabs` draw their tabs (`opacity: 0`, `position: absolute`, `pointer-events: none`), is measured and read for its ring on its label (`checkVisibility({ opacityProperty: true })` is false for it, and `labels[0]` is the label). [observed: package, m3-svelte 7.3.0, `nav/VariableTabs.svelte`] The label draws focus only as a change of colour, so the theme gives it m3-svelte's inward ring. Held by `client/e2e/floor-checks.spec.ts`, the two "drawn transparent" tests.
 - The field check counts only what is typed into: a radio button, a checkbox, a slider, a picker and an input that is a button are left out, since a 13 px radio button behind a tab's label has no text.

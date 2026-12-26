@@ -188,9 +188,25 @@ describe("the main screen and an entity's panel", { tags: ['medium'] }, () => {
 		expect(navigation.goto).not.toHaveBeenCalled();
 	});
 
+	it('still goes back in the history once a mention of the entity whose panel is open was followed', async () => {
+		const back = vi.spyOn(history, 'back').mockImplementation(() => undefined);
+		show('inn');
+		arrive({ from: at(), type: 'link' });
+		arrive({ from: at('inn'), type: 'link' });
+
+		await fireEvent.click(screen.getByRole('button'));
+
+		expect(back).toHaveBeenCalledOnce();
+		expect(navigation.goto).not.toHaveBeenCalled();
+	});
+
 	it.each([
 		['the app opened on the panel', { from: null, type: 'enter' }],
-		['another panel was open before', { from: at('mill'), type: 'link' }],
+		['a mention in another panel opened it', { from: at('mill'), type: 'link' }],
+		[
+			'the browser went to an earlier visit to the same panel',
+			{ from: at('inn'), type: 'popstate', delta: -2 }
+		],
 		["the browser's back brought it", { from: at(), type: 'popstate', delta: -1 }]
 	])("goes to the main screen in the panel's place in the history when %s", async (_, how) => {
 		show('inn');

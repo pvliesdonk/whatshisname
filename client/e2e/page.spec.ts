@@ -294,7 +294,11 @@ for (const width of [412, 1280])
 			await page.setViewportSize({ width, height: 800 });
 			await giveOldMill(page, [
 				entry(1, 'One line.\nThe next.\n\nA paragraph of its own.', ['Zoë']),
-				entry(2, 'x'.repeat(300), ['y'.repeat(200), null])
+				entry(2, 'x'.repeat(300), ['y'.repeat(200), null]),
+				{
+					...entry(3, 'Near @[e:long].'),
+					mentioned_entities: [{ id: 'long', title: 'z'.repeat(300) }]
+				}
 			]);
 			await page.goto('/#/old-mill');
 			const panel = page.getByRole('article', { name: 'The Old Mill' });
@@ -1282,6 +1286,136 @@ test(
 			await page.request.get(`/api/campaigns/${id}/title_matches?typed=${code}`)
 		).json()) as { data: unknown[] };
 		expect(matching.data).toHaveLength(1);
+	}
+);
+
+/** Gives the Old Mill, which mentions itself and the ferry, and the ferry, in the second list, which mentions the mill. */
+async function giveMentions(page: Page) {
+	const [first, second] = (await servedCampaign(page.request)).lists;
+	if (!second) throw new Error('the campaign has one list');
+	const about = { summary: '', latest_session_number: 1 };
+	const mill = { ...about, id: 'old-mill', list_id: first.id, title: 'The Old Mill' };
+	const ferry = { ...about, id: 'ferry', list_id: second.id, title: 'The ferry' };
+	await giveEntities(page, [mill, ferry]);
+	const mentioned_entities = [mill, ferry];
+	await giveJournal(page, mill, [
+		{
+			...entry(1, 'From @[e:old-mill] to @[e:ferry].\nBack from @[e:ferry]  at *noon*.'),
+			mentioned_entities
+		}
+	]);
+	await giveJournal(page, ferry, [
+		{ ...entry(1, 'It leaves from @[e:old-mill].'), mentioned_entities }
+	]);
+	return { mill, ferry, first, second };
+}
+
+const ferryPanel = (page: Page) => page.getByRole('article', { name: 'The ferry' });
+
+for (const width of [412, 1280])
+	test(
+		`a mention opens the panel of its entity, in another list, and the browser's Back the one before, at ${String(width)} px`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.setViewportSize({ width, height: 800 });
+			const { second } = await giveMentions(page);
+			await page.goto('/');
+			await page.getByRole('link', { name: /^The Old Mill/ }).click();
+			await expect(mill(page).locator('.entry p')).toHaveText(
+				'From The Old Mill to The ferry.\nBack from The ferry  at *noon*.',
+				{ useInnerText: false }
+			);
+
+			await mill(page).getByRole('link', { name: 'The ferry' }).last().click();
+
+			await expect(ferryPanel(page)).toBeFocused();
+			expect(new URL(page.url()).hash).toBe('#/ferry');
+			await expect(page).toHaveTitle('The ferry · Whatshisname');
+			await expect(ferryPanel(page).getByText(second.name, { exact: true })).toBeVisible();
+			// Each list slides into view under the panel, or beside it. The next step waits
+			// until it stands still, as someone does who looks at the panel.
+			const row = page.locator('a[data-entity="ferry"]');
+			await expect(row).toBeInViewport({ ratio: 1 });
+			await page.goBack();
+			await expect(mill(page)).toBeFocused();
+			await expect(page.locator('a[data-entity="old-mill"]')).toBeInViewport({ ratio: 1 });
+			await page.goForward();
+			await expect(ferryPanel(page)).toBeFocused();
+			await expect(row).toBeInViewport({ ratio: 1 });
+
+			if (width < 840)
+				await ferryPanel(page)
+					.getByRole('button', { name: m.panel_back({ list: second.name }) })
+					.click();
+			else await expect(row).toHaveAttribute('aria-current', 'page');
+			await expect(page.getByRole('radio', { name: second.name })).toBeChecked();
+			await expect(row).toBeInViewport({ ratio: 1 });
+			if (width < 840) await expect(row).toBeFocused();
+		}
+	);
+
+test(
+	'a mention of the entity whose panel is open gives the panel focus, and Back still leads to the lists as they were',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const { first } = await giveMentions(page);
+		await page.goto('/');
+		await page.getByRole('link', { name: /^The Old Mill/ }).click();
+		const mention = mill(page).getByRole('link', { name: 'The Old Mill' });
+		await expect(mill(page)).toBeFocused();
+		const entries = await page.evaluate(() => history.length);
+
+		await mention.focus();
+		await page.keyboard.press('Enter');
+
+		await expect(mill(page)).toBeFocused();
+		await expect(mention).toBeVisible();
+		await mill(page)
+			.getByRole('button', { name: m.panel_back({ list: first.name }) })
+			.click();
+		await expect(page.getByRole('link', { name: /^The Old Mill/ })).toBeFocused();
+		// The history has the lists once, with the panel after them.
+		expect(await page.evaluate(() => history.length)).toBe(entries);
+		await page.goForward();
+		await expect(mill(page)).toBeVisible();
+	}
+);
+
+test(
+	'a mention of an entity added since the notebook was read opens its panel',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const { mill: old } = await giveMentions(page);
+		// The list of the entities as it was, in front of the one given.
+		await page.route(
+			'**/api/campaigns/*/entities',
+			(route) => route.fulfill({ json: { position: 'an-earlier-position', data: [old] } }),
+			{ times: 2 }
+		);
+		await page.goto('/');
+		await page.getByRole('link', { name: /^The Old Mill/ }).click();
+		await expect(page.locator('a[data-entity="ferry"]')).toHaveCount(0);
+
+		await mill(page).getByRole('link', { name: 'The ferry' }).first().click();
+
+		await expect(ferryPanel(page)).toBeFocused();
+	}
+);
+
+test(
+	'a mention shows as a link, and its focus, also in forced colours',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await giveMentions(page);
+		await page.emulateMedia({ forcedColors: 'active' });
+		await page.goto('/#/old-mill');
+		const mention = mill(page).getByRole('link', { name: 'The ferry' }).first();
+
+		await expect(mention).toHaveCSS('text-decoration-line', 'underline');
+		await mill(page).getByRole('link', { name: 'The Old Mill' }).focus();
+		await page.keyboard.press('Tab');
+		await expect(mention).toBeFocused();
+		await expect(mention).toHaveCSS('outline-style', 'solid');
 	}
 );
 

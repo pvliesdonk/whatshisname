@@ -21,9 +21,9 @@ SPDX-License-Identifier: MIT
 	 * and More, Back only full screen; the name of the entity's list, its title
 	 * and its summary; then its journal's entries in session order, each with its
 	 * session, who wrote it, its text and Correct. A mention in the text shows in
-	 * the accent. At its foot, a bar adds to tonight's entry. More opens a menu with
-	 * its one choice, "Move to another list", a popover as the top bar's is
-	 * (docs/design/reference/popover-menu.md).
+	 * the accent and links to its entity's panel. At its foot, a bar adds to
+	 * tonight's entry. More opens a menu with its one choice, "Move to another
+	 * list", a popover as the top bar's is (docs/design/reference/popover-menu.md).
 	 *
 	 * What its caller cannot do yet it does not offer: without the entries and
 	 * without a word on them there is no journal, and without a control's
@@ -33,6 +33,7 @@ SPDX-License-Identifier: MIT
 		entity,
 		entries,
 		aboutJournal,
+		href,
 		listName,
 		text,
 		notSaved,
@@ -53,6 +54,8 @@ SPDX-License-Identifier: MIT
 		entries?: readonly EntryView[] | undefined;
 		/** What to say over the entries, or in their place, of reading them; it is announced when it changes. */
 		aboutJournal?: Snippet;
+		/** The address of an entity's panel, given the entity's id; without it no mention is a link. */
+		href?: (entity: string) => string;
 		/** The name of the list the entity is in. */
 		listName: string;
 		/** What is typed in the bar, which the caller saves and keeps; without it, it goes with the panel. */
@@ -222,7 +225,8 @@ SPDX-License-Identifier: MIT
 						<p class="type-body-large">
 							{#each paragraph as part, at (at)}
 								{#if 'mention' in part}
-									<span class="mention">{part.mention.title}</span>
+									<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- href is the caller's, which passes an address from resolve() -->
+									<a class="mention" href={href?.(part.mention.id)}>{part.mention.title}</a>
 								{:else}
 									{part.text}
 								{/if}
@@ -405,7 +409,22 @@ SPDX-License-Identifier: MIT
 		background-color: var(--m3c-primary-container);
 		color: var(--m3c-on-primary-container);
 		font-weight: 500;
+		text-decoration: none;
 		box-decoration-break: clone;
+	}
+
+	/* A ring of its own: m3-svelte draws one as a shadow, which forced colours take away. */
+	.mention:focus-visible {
+		outline: 3px solid var(--m3c-secondary);
+		outline-offset: 1px;
+		animation: none;
+	}
+
+	/* They take the tint away too, and an underline then tells a link from the text around it. */
+	@media (forced-colors: active) {
+		.mention {
+			text-decoration: underline;
+		}
 	}
 
 	.correct {

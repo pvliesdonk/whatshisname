@@ -98,6 +98,7 @@ SPDX-License-Identifier: MIT
 		<EntityPanel
 			{entity}
 			entries={sampleCampaign.journals[entity.id] ?? []}
+			href={(mentioned: string) => resolve('/sample/[[entity]]', { entity: mentioned })}
 			{listName}
 			session={entryTo}
 			{asks}

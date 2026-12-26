@@ -52,6 +52,31 @@ test(
 );
 
 test(
+	"the target check lets only a mention in an entry's text be smaller",
+	{ tag: '@large' },
+	async ({ page }) => {
+		const small = (name: string, mention = '') =>
+			`<a href="#x"${mention} style="display: inline-block; width: 60px; height: 20px">${name}</a>`;
+		const mention = ' class="mention"';
+		await page.setContent(
+			PAGE(
+				`<div class="entry"><p>At ${small('In its text', mention)}, ${small('No mention')}.</p>` +
+					small('Beside its text', mention) +
+					'<p><button class="mention" style="width: 60px; height: 20px">No link</button></p></div>' +
+					`<p>${small('Elsewhere', mention)}</p>`
+			)
+		);
+
+		expect(await smallTargets(page)).toEqual([
+			'a "No mention" 60×20',
+			'a "Beside its text" 60×20',
+			'button "No link" 60×20',
+			'a "Elsewhere" 60×20'
+		]);
+	}
+);
+
+test(
 	'the field check names a field whose text is under 16 px',
 	{ tag: '@large' },
 	async ({ page }) => {

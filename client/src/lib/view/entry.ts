@@ -5,16 +5,22 @@
 // panel lays it out. The text comes as parts, plain text and mentions; a blank
 // line in a text part ends a paragraph (types.ts).
 
-import type { Entry } from '#lib/api/client.ts';
+import type { Entity, Entry } from '#lib/api/client.ts';
 import { m } from '#lib/paraglide/messages.js';
 import type { EntryPart, EntryView } from './types.ts';
 
 /**
+ * What can be a mention. The brackets around it cannot be in an identifier, so what looks
+ * like the start of one takes nothing of a mention after it.
+ */
+const MENTION = /@\[e:([^[\]]+)\]/g;
+
+/**
  * Gives an entry of the API's as the panel shows it.
  *
- * Its text is one part, exactly as typed but for the blanks at its ends, which
- * would show as empty lines. A writer without a member in the campaign has no
- * name there, and is named as such, so that nobody is left out unseen.
+ * Its text is exactly as typed but for the blanks at its ends, which would show as
+ * empty lines, and with each mention as a part of its own. A writer without a member in
+ * the campaign has no name there, and is named as such, so that nobody is left out unseen.
  *
  * Args:
  *     entry: The entry, as the server gives it.
@@ -22,12 +28,36 @@ import type { EntryPart, EntryView } from './types.ts';
  * Returns:
  *     Its session's number, its writers' names in their order, and its text.
  */
-export function entryView({ session_number, text, written_by }: Entry): EntryView {
+export function entryView({
+	session_number,
+	text,
+	mentioned_entities,
+	written_by
+}: Entry): EntryView {
 	return {
 		session: session_number,
 		writtenBy: written_by.map(({ name }) => name ?? m.entry_writer_without_member()),
-		parts: [{ text: text.trim() }]
+		parts: partsOf(text.trim(), mentioned_entities)
 	};
+}
+
+/**
+ * Cuts a text at its mentions of these entities, which are all that the server knows of.
+ * What looks like a mention of anything else is text (docs/design/storage.md, Mentions in a text).
+ */
+function partsOf(text: string, mentioned: readonly Pick<Entity, 'id' | 'title'>[]): EntryPart[] {
+	const titles = new Map(mentioned.map(({ id, title }) => [id, title]));
+	const parts: EntryPart[] = [];
+	let from = 0;
+	for (const { 0: token, 1: id = '', index } of text.matchAll(MENTION)) {
+		const title = titles.get(id);
+		if (title === undefined) continue;
+		if (index > from) parts.push({ text: text.slice(from, index) });
+		parts.push({ mention: { id, title } });
+		from = index + token.length;
+	}
+	if (from < text.length) parts.push({ text: text.slice(from) });
+	return parts;
 }
 
 /**
