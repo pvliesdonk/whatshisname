@@ -696,9 +696,11 @@ export interface components {
          * Entry
          * @description What an entity's journal says for one session.
          *
-         *     ``session_number`` is the present number of the session. ``written_by`` has
-         *     each user who added to the entry or corrected it once, in the order in
-         *     which they first did.
+         *     ``session_number`` is the present number of the session. ``text`` is as it
+         *     is stored, and ``mentioned_entities`` has each entity that it mentions
+         *     once, in the order in which they first come. ``written_by`` has each user
+         *     who added to the entry or corrected it once, in the order in which they
+         *     first did.
          */
         Entry: {
             /**
@@ -715,6 +717,8 @@ export interface components {
             session_number: number;
             /** Text */
             text: string;
+            /** Mentioned Entities */
+            mentioned_entities: components["schemas"]["MentionedEntity"][];
             /** Written By */
             written_by: components["schemas"]["Writer"][];
         };
@@ -723,7 +727,8 @@ export interface components {
          * @description What an entry says from now on.
          *
          *     ``text`` is the whole text and not a part of it. With nothing in it but
-         *     spaces and line breaks it empties the entry.
+         *     spaces and line breaks it empties the entry. It mentions entities as in
+         *     ``TextToAdd``.
          */
         EntryToCorrect: {
             /**
@@ -842,6 +847,21 @@ export interface components {
             /** Archived */
             archived: boolean;
         };
+        /**
+         * MentionedEntity
+         * @description An entity that a text mentions, whatever its list.
+         *
+         *     Its mention is ``@[e:<id>]`` in the text. ``title`` is what it is called now.
+         */
+        MentionedEntity: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+        };
         /** Page[Change] */
         Page_Change_: {
             /**
@@ -895,11 +915,14 @@ export interface components {
          * RefusedEntryFields
          * @description The text of an entry that a correction was refused for, as it is now.
          *
-         *     It is empty when the entry was emptied.
+         *     It is empty when the entry was emptied. ``mentioned_entities`` belongs to
+         *     it as in ``Entry``.
          */
         RefusedEntryFields: {
             /** Text */
             text: string;
+            /** Mentioned Entities */
+            mentioned_entities: components["schemas"]["MentionedEntity"][];
         };
         /** RequestIdReused[EntityWithJournal] */
         RequestIdReused_EntityWithJournal_: {
@@ -1044,7 +1067,8 @@ export interface components {
          * @description Text to add to an entity's entry for a session. It goes after what is there.
          *
          *     It has either ``session_id`` or ``start``, never both. ``text`` holds more
-         *     than spaces and line breaks.
+         *     than spaces and line breaks. In it ``@[e:<id>]`` mentions an entity, which
+         *     has to be in the campaign; the ``id`` is as the API writes it, in lower case.
          */
         TextToAdd: {
             /**
@@ -1880,7 +1904,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ForgedRequest"] | components["schemas"]["NotAMember"];
                 };
             };
-            /** @description There is no such campaign, no such list, or no such session */
+            /** @description There is no such campaign, no such list, no such session, or no such entity as the text of the first entry mentions */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2128,7 +2152,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ForgedRequest"] | components["schemas"]["NotAMember"];
                 };
             };
-            /** @description There is no such campaign, no such entity, or no such session */
+            /** @description There is no such campaign, no such entity, no such session, or no such entity as the text mentions */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2227,7 +2251,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ForgedRequest"] | components["schemas"]["NotAMember"];
                 };
             };
-            /** @description There is no such campaign, or no such entry */
+            /** @description There is no such campaign, no such entry, or no such entity as the text mentions */
             404: {
                 headers: {
                     [name: string]: unknown;

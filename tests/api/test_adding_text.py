@@ -75,6 +75,7 @@ async def test_text_is_added_after_what_the_entry_holds(
             "session_id": creaking["session_id"],
             "session_number": 1,
             "text": "It burns.\n\n <b>It</b> creaks. \r\n",
+            "mentioned_entities": [],
             "written_by": [{"user_id": str(alice), "name": "Alice"}],
         }
     ]

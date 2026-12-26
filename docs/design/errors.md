@@ -28,7 +28,7 @@ They have `about:blank`:
 
 | Status | When |
 |---|---|
-| 404 | No such address under `/api`, whoever asks: a browser opening it gets the 404 too, never the client's page. Or no such campaign, with the `detail` "There is no such campaign", on every route in one ([API](api.md), Resources), or no such entity in the campaign, to read, to correct or to add text to, with the `detail` "There is no such entity in this campaign", or no such entry to correct, with "There is no such entry in this campaign", or no such list there to add one to or to move one to, with "There is no such list in this campaign", or no such session there to add text for, with "There is no such session in this campaign". Also logging out under a login that has no logout, with the `detail` "This login has no logout" ([Login](login.md), Logging out) |
+| 404 | No such address under `/api`, whoever asks: a browser opening it gets the 404 too, never the client's page. Or no such campaign, with the `detail` "There is no such campaign", on every route in one ([API](api.md), Resources), or no such entity in the campaign, to read, to correct or to add text to, with the `detail` "There is no such entity in this campaign", or no such entry to correct, with "There is no such entry in this campaign", or no such list there to add one to or to move one to, with "There is no such list in this campaign", or no such session there to add text for, with "There is no such session in this campaign", or no such entity there as a text for an entry mentions, with "The text mentions an entity that this campaign does not have", which says neither which one nor whether another campaign has it. Also logging out under a login that has no logout, with the `detail` "This login has no logout" ([Login](login.md), Logging out) |
 | 405 | The address does not take this method; `Allow` names one it does |
 | 500 | The server failed. A login session that cannot be looked up, since the database cannot be read, is one: nobody knows then whether the login has ended |
 | 503 | The notebook cannot save right now, mostly because another write holds the database for longer than ten seconds, or its disk is full: nothing was wrong with the request, and the same one can be sent again. For a write in a campaign the `detail` is "The notebook cannot save this right now; send the same request again" ([API](api.md), A route that writes). When logging out failed, the user is still logged in, and the `detail` says so ([Login](login.md), Logging out) |
@@ -92,7 +92,7 @@ Two more members show what is there: `data` has each refused field with its valu
 }
 ```
 
-For an entry `data` has its `text`, always, which is empty when the entry was emptied since ([API](api.md), Correcting an entry).
+For an entry `data` has its `text`, always, which is empty when the entry was emptied since ([API](api.md), Correcting an entry), and beside it `mentioned_entities`, the entities that this text mentions with their titles now ([API](api.md), A journal).
 
 A client shows its user both texts and sends what they choose, with every field that is still to change, based on the `position` of the refusal: if someone changed a refused field once more in between, that is refused again. A field that was not refused can go with it: nobody had changed it up to that position, or it already had the value sent.
 

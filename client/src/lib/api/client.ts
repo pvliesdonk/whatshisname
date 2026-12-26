@@ -40,7 +40,10 @@ export type EntityFields = Readonly<components['schemas']['RefusedEntityFields']
 /** The fields to correct, and the position of the read that the user started from. */
 export type EntityToCorrect = Readonly<components['schemas']['EntityToCorrect']>;
 
-/** What can be corrected of an entry: its whole text, an empty one for an entry that is removed. */
+/**
+ * What an entry has now, when its correction is refused: its whole text, an empty one for an
+ * entry that is removed, and the entities which that text mentions.
+ */
 export type EntryFields = Readonly<components['schemas']['RefusedEntryFields']>;
 /** The whole text an entry is to have, and the position of the read that the user started from. */
 export type EntryToCorrect = Readonly<components['schemas']['EntryToCorrect']>;

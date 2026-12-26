@@ -616,8 +616,8 @@ describe('correctEntry', { tags: ['small'] }, () => {
 		['the campaign has no such entry', noSuchEntry, { reason: 'no-such-entry' }],
 		[
 			'someone removed the entry meanwhile',
-			() => changedSince('q', { text: '' }),
-			{ reason: 'changed-since', position: 'q', now: { text: '' } }
+			() => changedSince('q', { text: '', mentioned_entities: [] }),
+			{ reason: 'changed-since', position: 'q', now: { text: '', mentioned_entities: [] } }
 		],
 		['the login has ended', notLoggedIn, { reason: 'login-ended' }],
 		[

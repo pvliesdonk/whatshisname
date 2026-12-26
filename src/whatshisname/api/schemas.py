@@ -133,18 +133,31 @@ class Writer(BaseModel):
     name: str | None
 
 
+class MentionedEntity(BaseModel):
+    """An entity that a text mentions, whatever its list.
+
+    Its mention is ``@[e:<id>]`` in the text. ``title`` is what it is called now.
+    """
+
+    id: UUID
+    title: str
+
+
 class Entry(BaseModel):
     """What an entity's journal says for one session.
 
-    ``session_number`` is the present number of the session. ``written_by`` has
-    each user who added to the entry or corrected it once, in the order in
-    which they first did.
+    ``session_number`` is the present number of the session. ``text`` is as it
+    is stored, and ``mentioned_entities`` has each entity that it mentions
+    once, in the order in which they first come. ``written_by`` has each user
+    who added to the entry or corrected it once, in the order in which they
+    first did.
     """
 
     id: UUID
     session_id: UUID
     session_number: int
     text: str
+    mentioned_entities: list[MentionedEntity]
     written_by: list[Writer]
 
 
@@ -412,7 +425,8 @@ class EntryToCorrect(Correction):
     """What an entry says from now on.
 
     ``text`` is the whole text and not a part of it. With nothing in it but
-    spaces and line breaks it empties the entry.
+    spaces and line breaks it empties the entry. It mentions entities as in
+    ``TextToAdd``.
     """
 
     text: str
@@ -461,7 +475,8 @@ class TextToAdd(Addition, TextForSession):
     """Text to add to an entity's entry for a session. It goes after what is there.
 
     It has either ``session_id`` or ``start``, never both. ``text`` holds more
-    than spaces and line breaks.
+    than spaces and line breaks. In it ``@[e:<id>]`` mentions an entity, which
+    has to be in the campaign; the ``id`` is as the API writes it, in lower case.
     """
 
 
@@ -555,10 +570,12 @@ class RefusedEntityFields(BaseModel):
 class RefusedEntryFields(BaseModel):
     """The text of an entry that a correction was refused for, as it is now.
 
-    It is empty when the entry was emptied.
+    It is empty when the entry was emptied. ``mentioned_entities`` belongs to
+    it as in ``Entry``.
     """
 
     text: str
+    mentioned_entities: list[MentionedEntity]
 
 
 class ChangedSince[Fields](Problem):

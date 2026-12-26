@@ -2335,7 +2335,7 @@ for (const { width, height } of WINDOWS)
 			const long = 'Kraghenvorsteldunnemarkerwaldenstein, whom nobody has seen since.\n\n';
 			await giveOldMill(page, [entry(3, long.repeat(20).trim(), ['Joost', 'Zoë'])]);
 			await answerEntryCorrection(page, (route) =>
-				refuseAsChanged(route, { text: `Old. ${long.repeat(20).trim()}` })
+				refuseAsChanged(route, { text: `Old. ${long.repeat(20).trim()}`, mentioned_entities: [] })
 			);
 			await page.goto('/#/old-mill');
 			const name = m.entry_correct_session({ number: 3 });

@@ -224,7 +224,7 @@ def _add_entries(database: Database, alice: UUID) -> None:
                     "campaign_id": CAMPAIGN_ID,
                     "entity_id": entity_id,
                     "session_id": SESSION_ID,
-                    "text": "He asked for the miller.",
+                    "text": f"He asked for @[e:{CORRECTED_ENTITY_ID}].",
                 },
             )
 
