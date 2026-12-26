@@ -32,6 +32,7 @@ from whatshisname.storage.entries import (
     FirstEntry,
     NewMentionedEntity,
     NoSuchMentionedEntityError,
+    TextChangedSinceError,
     TextToAdd,
     add_entity_with_first_entry,
     add_text,
@@ -256,13 +257,11 @@ def test_each_entity_of_one_save_has_the_whole_change_once_in_its_history(
         assert len(earlier) == (entity_id == mill)
 
 
-def test_an_older_text_keeps_what_looks_like_a_new_mention(
+def test_an_older_text_that_is_added_to_keeps_what_looks_like_a_new_mention(
     database: Database, campaign_id: UUID, lists: list[UUID], mill: UUID, anna: UUID
 ) -> None:
     session_id = add_session(database, campaign_id, on=TONIGHT)
-    entry_id = add_entry(
-        database, campaign_id, entity_id=mill, session_id=session_id, text="Copied @[new:a]."
-    )
+    add_entry(database, campaign_id, entity_id=mill, session_id=session_id, text="Copied @[new:a].")
     new = [NewMentionedEntity("a", lists[0], "Aldric")]
     addition = TextToAdd(campaign_id, mill, session_id, "Met @[new:a].", new)
 
@@ -271,7 +270,90 @@ def test_an_older_text_keeps_what_looks_like_a_new_mention(
     whole = f"Copied @[new:a].\n\nMet @[e:{by_title(database)['Aldric']['id']}]."
     assert [each["text"] for each in rows(database, ENTRY)] == [whole]
 
+
+@pytest.fixture
+def naming(
+    database: Database, campaign_id: UUID, mill: UUID, asking: FirstEntry
+) -> EntryCorrection:
+    """That same text in place of what an entry about the mill says, by who has read it."""
+    session_id = add_session(database, campaign_id, on=TONIGHT)
+    entry_id = add_entry(
+        database, campaign_id, entity_id=mill, session_id=session_id, text="It creaks."
+    )
     with read_notebook(database) as reading:
-        correction = EntryCorrection(campaign_id, entry_id, f"{whole} Left.", reading.position)
-    correct_entry(database, correction, user_id=anna)
-    assert [each["text"] for each in rows(database, ENTRY)] == [f"{whole} Left."]
+        return EntryCorrection(
+            campaign_id, entry_id, asking.text, reading.position, asking.new_entities
+        )
+
+
+def test_a_correction_adds_the_new_entities_it_mentions_in_one_change(
+    database: Database, mill: UUID, naming: EntryCorrection, anna: UUID
+) -> None:
+    changes = rows(database, CHANGE)
+
+    assert correct_entry(database, naming, user_id=anna, request=a_request()) == mill
+
+    found = by_title(database)
+    aldric, stranger = found["Aldric"]["id"], found[" The hooded  stranger"]["id"]
+    [entry] = rows(database, ENTRY)
+    b = f"@[e:{stranger}]"
+    assert (entry["id"], entry["text"]) == (
+        naming.entry_id,
+        f"{b} asked for @[e:{aldric}]. {b} left.",
+    )
+    assert len(rows(database, CHANGE)) == len(changes) + 1
+    for entity_id in (mill, aldric, stranger):
+        with database.reader.connect() as connection:
+            stretch = Stretch(naming.campaign_id, entity_id=entity_id)
+            [change, *_], _more = read_changes(connection, stretch, at_most=5)
+        assert [(each.kind, each.thing_id) for each in change.versions] == [
+            ("entity", aldric),
+            ("entity", stranger),
+            ("entry", naming.entry_id),
+        ]
+
+
+def test_a_correction_that_meets_another_adds_no_entity_and_can_be_sent_again(
+    database: Database, naming: EntryCorrection, anna: UUID
+) -> None:
+    others = replace(naming, text="It burned down.", new_entities=[])
+    correct_entry(database, others, user_id=anna)
+    before, request = everything(database), a_request()
+
+    with pytest.raises(TextChangedSinceError) as refused:
+        correct_entry(database, naming, user_id=anna, request=request)
+
+    assert everything(database) == before
+    chosen = replace(naming, based_on=refused.value.position)
+    correct_entry(database, chosen, user_id=anna, request=request)
+    assert "Aldric" in by_title(database)
+
+
+def test_a_correction_with_a_list_there_is_not_leaves_nothing(
+    database: Database, naming: EntryCorrection, anna: UUID
+) -> None:
+    first, last = naming.new_entities
+    refused = replace(naming, new_entities=[first, replace(last, list_id=uuid7())])
+    before = everything(database)
+
+    with pytest.raises(NoSuchListError):
+        correct_entry(database, refused, user_id=anna, request=a_request())
+
+    assert everything(database) == before
+
+
+def test_a_correction_that_arrives_twice_at_once_adds_everything_once(
+    database: Database, mill: UUID, naming: EntryCorrection, anna: UUID
+) -> None:
+    entities, _, _, changes = everything(database)
+    request, together = a_request(), Barrier(2)
+
+    def arrive(_: int) -> UUID:
+        together.wait(timeout=30)
+        return correct_entry(database, naming, user_id=anna, request=request)
+
+    with ThreadPoolExecutor(2) as threads:
+        assert list(threads.map(arrive, range(2))) == [mill, mill]
+
+    assert len(rows(database, ENTITY)) == len(entities) + 2
+    assert len(rows(database, CHANGE)) == len(changes) + 1

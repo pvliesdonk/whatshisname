@@ -62,3 +62,8 @@ def test_the_order_of_the_fields_makes_no_other_request() -> None:
 def test_whatever_else_differs_makes_another_request(address: str, said: dict[str, str]) -> None:
     other = sent_request(address, lamp(**said))
     assert other.fingerprint != sent_request("/lamps", lamp()).fingerprint
+
+
+def test_the_same_said_with_another_method_is_another_request() -> None:
+    corrected = sent_request("/lamps", lamp(), method="PATCH")
+    assert corrected.fingerprint != sent_request("/lamps", lamp()).fingerprint

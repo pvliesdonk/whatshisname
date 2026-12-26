@@ -15,6 +15,7 @@ How often each operation gave which status is in the log:
 import json
 import logging
 from collections import Counter
+from copy import deepcopy
 from typing import TYPE_CHECKING, Any, Final, cast
 
 import pytest
@@ -102,7 +103,7 @@ _CONFIG: Final = {
 _LEAST_SHARE_OF_SUCCESSES: Final = 0.05
 """Below this the identifiers an operation needs are not known, or it never works.
 
-The lowest is the history of an entity, at one in seven.
+The lowest is correcting an entry, at one in eleven.
 """
 
 
@@ -165,6 +166,8 @@ def _mention_the_new_entities(_context: object, case: _Case) -> _Case:
     A request that is made not to fit stays as it is.
     """
     if case.generation_mode == schemathesis.GenerationMode.POSITIVE:
+        # Schemathesis makes other requests from parts of this body.
+        case.body = deepcopy(case.body)
         for body in _bodies(case):
             for new in _new_entities_of(body):
                 body["text"] += f"@[new:{new['key']}]"

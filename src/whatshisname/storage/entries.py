@@ -59,7 +59,7 @@ class NoSuchEntryError(Exception):
 
 
 class SavedAndRemovedError(Exception):
-    """An earlier arrival of the request added its text, to an entry that was emptied since."""
+    """An earlier arrival of the request wrote its text, to an entry that was emptied since."""
 
 
 class NoSuchMentionedEntityError(Exception):
@@ -160,15 +160,17 @@ class EntryCorrection:
     Attributes:
         campaign_id: The campaign it is in.
         entry_id: The entry, which can have been emptied.
-        text: The whole text it gets, stored as it is; blank to empty it.
+        text: The whole text it gets, stored as in ``TextToAdd``; blank to empty it.
         based_on: The position of what the user had read, as in
             ``whatshisname.storage.entities.EntityCorrection``.
+        new_entities: The entities it mentions as new ones, as in ``TextToAdd``.
     """
 
     campaign_id: UUID
     entry_id: UUID
     text: str
     based_on: Position | None
+    new_entities: Sequence[NewMentionedEntity] = ()
 
 
 @dataclass(frozen=True)
@@ -269,11 +271,7 @@ def add_text(
         ) as write:
             add_text_within(write, addition)
     except RequestAlreadySavedError as earlier:
-        added = _find_added_text(database, earlier.number, already_saved=True)
-        if not _is_there(database, added.entry_id):
-            message = "the entry this text was added to was emptied since"
-            raise SavedAndRemovedError(message) from earlier
-        return added
+        return _find_saved_text(database, earlier)
     # Text always changes its entry, so there is a change.
     number = cast("int", write.number)
     return _find_added_text(database, number, already_saved=False)
@@ -394,20 +392,20 @@ def add_text_within(write: Write, addition: TextToAdd) -> None:
     )
 
 
-def _add_mentioned(write: Write, addition: TextToAdd) -> str:
+def _add_mentioned(write: Write, sent: TextToAdd | EntryCorrection) -> str:
     """Add the new entities that a text mentions, and give the text that mentions them by now.
 
     Raises:
         whatshisname.storage.entities.NoSuchListError: The campaign has no
             such list to add one of them to.
-        KeyError: The text mentions a new entity that the addition does not have.
+        KeyError: The text mentions a new entity that is not among those sent.
     """
-    campaign_id = addition.campaign_id
+    campaign_id = sent.campaign_id
     made = {
         new.key: add_entity_within(write, NewEntity(campaign_id, new.list_id, new.title, ""))
-        for new in addition.new_entities
+        for new in sent.new_entities
     }
-    return with_new_mentions(addition.text, made)
+    return with_new_mentions(sent.text, made)
 
 
 def _settle_session(write: Write, addition: TextToAdd) -> UUID:
@@ -451,7 +449,13 @@ def _find_emptied_entry(connection: Connection, entity_id: UUID, session_id: UUI
     return entry_id
 
 
-def correct_entry(database: Database, correction: EntryCorrection, *, user_id: UUID) -> UUID:
+def correct_entry(
+    database: Database,
+    correction: EntryCorrection,
+    *,
+    user_id: UUID,
+    request: SentRequest | None = None,
+) -> UUID:
     """Replace an entry's text, unless that was changed since the user read it.
 
     Blank text empties the entry: it no longer exists, and its versions stay.
@@ -460,10 +464,16 @@ def correct_entry(database: Database, correction: EntryCorrection, *, user_id: U
     write, as by ``whatshisname.storage.entities.correct_entity``: when the
     entry has the text given already, no change is recorded.
 
+    The new entities that the text mentions are added in the same change, or
+    none is. An entry never has the text of such a correction already, since
+    the entities get their identifiers here, so a repeat is told by its request.
+
     Args:
         database: The open database.
         correction: The entry, and its new text.
         user_id: The user who corrects it. That they may is for the caller to know.
+        request: What recognises the request when it arrives again, for a
+            correction that adds entities; None for any other.
 
     Returns:
         The entity whose journal the entry is or was in.
@@ -471,21 +481,34 @@ def correct_entry(database: Database, correction: EntryCorrection, *, user_id: U
     Raises:
         NoSuchEntryError: The campaign never had such an entry, or it is in
             the campaign's own journal.
+        whatshisname.storage.entities.NoSuchListError: The campaign has no such
+            list to add a new entity to that the text mentions, whatever was
+            changed since the user read it.
         NoSuchMentionedEntityError: The text would become different and
             mentions an entity the campaign does not have, whatever was
             changed since the user read it.
         TextChangedSinceError: The text would become different and was changed
             since the user read it, or nobody can tell. It has the ``text``
             now, empty for an emptied entry.
+        RequestIdReusedError: Another request of the user's with the same
+            identifier was saved, as for ``add_text``.
+        SavedAndRemovedError: An earlier arrival of the request corrected the
+            entry, which was emptied since and is still gone.
         sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
     """
-    campaign_id, text = correction.campaign_id, corrected_text(correction.text)
-    with record_change(database, user_id=user_id, campaign_id=campaign_id) as write:
-        entry = _find_entry_or_emptied(write.connection, campaign_id, correction.entry_id)
-        if text != entry["text"]:
-            _check_mentioned(write.connection, campaign_id, text)
-            _refuse_a_text_changed_since(write.connection, entry, correction.based_on)
-            _replace_text(write, entry, text)
+    campaign_id = correction.campaign_id
+    try:
+        with record_change(
+            database, user_id=user_id, campaign_id=campaign_id, request=request
+        ) as write:
+            entry = _find_entry_or_emptied(write.connection, campaign_id, correction.entry_id)
+            text = corrected_text(_add_mentioned(write, correction))
+            if text != entry["text"]:
+                _check_mentioned(write.connection, campaign_id, text)
+                _refuse_a_text_changed_since(write.connection, entry, correction.based_on)
+                _replace_text(write, entry, text)
+    except RequestAlreadySavedError as earlier:
+        return _find_saved_text(database, earlier).entity_id
     entity_id: UUID = entry["entity_id"]
     return entity_id
 
@@ -567,6 +590,19 @@ def _replace_text(write: Write, entry: Mapping[str, Any], text: str) -> None:
         write.add(ENTRY, {**entry, "text": text})
     else:
         write.change(ENTRY, {"id": entry["id"], "text": text})
+
+
+def _find_saved_text(database: Database, earlier: RequestAlreadySavedError) -> AddedText:
+    """Tell a repeat what became of the text that its first arrival wrote.
+
+    Raises:
+        SavedAndRemovedError: The entry it is in was emptied since.
+    """
+    saved = _find_added_text(database, earlier.number, already_saved=True)
+    if not _is_there(database, saved.entry_id):
+        message = "the entry this text was written to was emptied since"
+        raise SavedAndRemovedError(message) from earlier
+    return saved
 
 
 def _is_there(database: Database, entry_id: UUID) -> bool:
