@@ -1,0 +1,177 @@
+// SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+// SPDX-License-Identifier: MIT
+
+import * as fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import {
+	afterInput,
+	mentionLabel,
+	storedText,
+	typedText,
+	type TypedText
+} from './typed-mentions.ts';
+
+const MILL = { id: '019b2a00-0000-7000-8000-00000000abcd', title: 'Old Mill' };
+const FERRY = { id: '019b2a00-0000-7000-8000-0000000000ef', title: 'The ferry' };
+/** Its title has what could be taken for the end of a mention, its start, or two characters for one. */
+const ODD = { id: '019b2a00-0000-7000-8000-000000000123', title: ' @[e:😀]\r\n@Old Mill ' };
+const ENTITIES = [MILL, FERRY, ODD];
+
+const tokenOf = ({ id }: { id: string }) => `@[e:${id}]`;
+const toMill = tokenOf(MILL);
+const toFerry = tokenOf(FERRY);
+
+/** The letters of each mention, which say more in a failure than its offsets. */
+const lettersOf = ({ shown, mentions }: TypedText) =>
+	mentions.map(({ start, end }) => shown.slice(start, end));
+
+describe('a stored text in a field', { tags: ['small'] }, () => {
+	it('shows each mention by its title, and knows which characters it is', () => {
+		expect(typedText(`At ${toMill}${toFerry}, *there*`, ENTITIES)).toEqual({
+			shown: 'At @Old Mill@The ferry, *there*',
+			mentions: [
+				{ token: toMill, start: 3, end: 12 },
+				{ token: toFerry, start: 12, end: 22 }
+			]
+		});
+	});
+
+	it('shows an entity that was not read in general words, and keeps what it stands for', () => {
+		const typed = typedText(`At ${toMill}`, []);
+
+		expect(typed.shown).toBe('At @an entity');
+		expect(storedText(typed)).toBe(`At ${toMill}`);
+	});
+
+	it('has the line breaks a field has, so that the characters counted are the same', () => {
+		expect(typedText(`One\r\ntwo\rthree\n${toMill}`, ENTITIES)).toEqual({
+			shown: 'One\ntwo\nthree\n@Old Mill',
+			mentions: [{ token: toMill, start: 14, end: 23 }]
+		});
+	});
+});
+
+describe('a mention in a field', { tags: ['small'] }, () => {
+	it('is one line, whatever blanks its title has', () => {
+		expect(mentionLabel(' Old\r\n\tMill ')).toBe('@Old Mill');
+	});
+});
+
+/** What a field reports after its characters from `start` to `end` were replaced by `typed`. */
+function replaced(before: TypedText, start: number, end: number, typed: string): TypedText {
+	const { shown } = before;
+	return afterInput(before, shown.slice(0, start) + typed + shown.slice(end), start + typed.length);
+}
+
+describe('an edit', { tags: ['small'] }, () => {
+	// 0         1         2
+	// 0123456789012345678901
+	// l@Old Mill@The ferryy
+	const text = typedText(`l${toMill}${toFerry}y`, ENTITIES);
+	const both = ['@Old Mill', '@The ferry'];
+
+	it.each([
+		['before a mention, of the letter that is there', 0, 0, 'l', both],
+		['right before a mention', 1, 1, '@', both],
+		['between two mentions that touch', 10, 10, 'l', both],
+		['right after a mention, of its last letter', 20, 20, 'y', both],
+		['that takes away the same letter beside a mention', 20, 21, '', both],
+		['that takes away the last letter of a mention', 19, 20, '', ['@Old Mill']],
+		['inside a mention, of the letter that is there', 9, 9, 'l', ['@The ferry']],
+		['that replaces letters of both mentions', 5, 14, 'x', []],
+		['that replaces a mention and leaves the next', 0, 10, 'The mill', ['@The ferry']],
+		['that empties the field', 0, 21, '', []]
+	])('%s, leaves the mentions it did not touch', (_, start, end, typed, left) => {
+		expect(lettersOf(replaced(text, start, end, typed))).toEqual(left);
+	});
+
+	it('that brings back the letters of a mention does not make them one', () => {
+		const without = replaced(text, 9, 10, '');
+
+		expect(lettersOf(replaced(without, 9, 9, 'l'))).toEqual(['@The ferry']);
+	});
+
+	it('that changes nothing leaves every mention, wherever the caret is', () => {
+		expect(afterInput(text, text.shown, 5)).toEqual(text);
+	});
+
+	it.each([
+		// A composition can put the caret inside what it has written so far, and
+		// an undo can put it elsewhere (docs/design/reference/text-input-events.md).
+		['before the end of what was typed', 'l@Old Millかな@The ferryy', 11],
+		['far from what was typed', 'l@Old Mill, @The ferryy', 0],
+		['past the end of the text', 'l@Old Mill, @The ferryy', 99]
+	])('is found when the caret is %s', (_, shown, caret) => {
+		expect(lettersOf(afterInput(text, shown, caret))).toEqual(both);
+	});
+});
+
+describe('the stored form of a typed text', { tags: ['small'] }, () => {
+	it('is a mention again when its token was typed by hand, as the server reads it', () => {
+		const typed = replaced(typedText('', ENTITIES), 0, 0, `See ${toMill}`);
+
+		expect(typed.mentions).toEqual([]);
+		expect(typedText(storedText(typed), ENTITIES).shown).toBe('See @Old Mill');
+	});
+});
+
+/** A letter that a mention, a token or a line can have too, so that edits meet their like. */
+const letter = fc.constantFrom('@', '[', 'e', ':', ']', 'O', 'l', 'd', ' ', 'M', 'i', '\n', '😀');
+const typing = fc.string({ unit: letter, maxLength: 6 });
+const stored = fc
+	.array(fc.oneof(typing, fc.constant('\r\n'), fc.constantFrom(...ENTITIES.map(tokenOf))))
+	.map((parts) => parts.join(''));
+const edits = fc.array(fc.record({ at: fc.nat(), length: fc.nat(12), typed: typing }), {
+	maxLength: 5
+});
+
+/** An edit that fits a text, as its start, its end and what is typed there. */
+function fitted(
+	{ shown }: TypedText,
+	{ at, length, typed }: { at: number; length: number; typed: string }
+): [start: number, end: number, typed: string] {
+	const start = at % (shown.length + 1);
+	return [start, Math.min(start + length, shown.length), typed];
+}
+
+/** The mentions that an edit leaves, worked out from where it was made. */
+function untouched({ shown, mentions }: TypedText, start: number, end: number, typed: string) {
+	// The letters it starts with that were there already are no change.
+	let same = 0;
+	while (start + same < end && same < typed.length && shown[start + same] === typed[same]) same++;
+	const longer = typed.length - (end - start);
+	if (start + same === end && same === typed.length) return mentions;
+	return mentions.flatMap((mention) => {
+		if (mention.end <= start + same) return [mention];
+		if (mention.start < end) return [];
+		return [{ ...mention, start: mention.start + longer, end: mention.end + longer }];
+	});
+}
+
+describe('any text and any edits', { tags: ['small'] }, () => {
+	it('leave the mentions they did not touch, and make none', async () => {
+		await fc.assert(
+			fc.property(stored, edits, (text, changes) => {
+				let typed = typedText(text, ENTITIES);
+				for (const change of changes) {
+					const edit = fitted(typed, change);
+					const left = untouched(typed, ...edit);
+					typed = replaced(typed, ...edit);
+					expect(typed.mentions).toEqual(left);
+				}
+			})
+		);
+	});
+
+	it('are the same text and mentions once stored and read again', async () => {
+		await fc.assert(
+			fc.property(stored, edits, (text, changes) => {
+				const typed = changes.reduce(
+					(before, change) => replaced(before, ...fitted(before, change)),
+					typedText(text, ENTITIES)
+				);
+				expect(typedText(storedText(typed), ENTITIES)).toEqual(typed);
+			})
+		);
+	});
+});

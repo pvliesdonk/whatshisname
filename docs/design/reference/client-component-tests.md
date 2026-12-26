@@ -1,9 +1,9 @@
 ---
 type: Reference
 title: Vitest, Testing Library and Svelte 5 component tests
-description: Where a client behaviour is tested and at which size, testing runes and .svelte.ts modules, components in jsdom against a real browser, Testing Library's guiding principle and query priority, and doubles for fetch, the generated API client, timers and the clock, as Svelte 5, Vitest 5, Testing Library and jsdom 31 document them and as this repository's guard enforces them.
-subject_version: "Svelte 5.63.0; Vitest 5.1.2; @testing-library/svelte 5.4.2 with @testing-library/dom 10.4.2 (docs at db5ce1e, 21 Dec 2026); jsdom 31.3.0; openapi-fetch 0.17.0; Software Engineering at Google (2020) ch. 11"
-valid_for: "Svelte 5.x; Vitest 5.x; @testing-library/svelte 5.x; jsdom 31.x"
+description: Where a client behaviour is tested and at which size, testing runes and .svelte.ts modules, components in jsdom against a real browser, Testing Library's guiding principle and query priority, and doubles for fetch, the generated API client, timers and the clock, and property tests with fast-check, as Svelte 5, Vitest 5, Testing Library, jsdom 31 and fast-check 5 document them and as this repository's guard enforces them.
+subject_version: "Svelte 5.63.0; Vitest 5.1.2; @testing-library/svelte 5.4.2 with @testing-library/dom 10.4.2 (docs at db5ce1e, 21 Dec 2026); jsdom 31.3.0; openapi-fetch 0.17.0; fast-check 5.0.1; Software Engineering at Google (2020) ch. 11"
+valid_for: "Svelte 5.x; Vitest 5.x; @testing-library/svelte 5.x; jsdom 31.x; fast-check 5.x"
 generated:
   by: process:researching-references
   at: 2026-12-22T17:15:00+01:00
@@ -91,6 +91,14 @@ sources:
     title: "openapi-fetch 0.17.0, Testing (docs/openapi-fetch/testing.md)"
     resource: https://github.com/openapi-ts/openapi-typescript/blob/openapi-fetch%400.17.0/docs/openapi-fetch/testing.md
     accessed: 2026-12-22
+  - id: fast-check-changelog
+    title: "fast-check 5.0.1, CHANGELOG"
+    resource: https://github.com/dubzzz/fast-check/blob/v5.0.1/packages/fast-check/CHANGELOG.md
+    accessed: 2026-12-26
+  - id: fast-check-report
+    title: "fast-check 5.0.0, Read test reports (website/docs/get-started/quick-start/read-test-reports.md)"
+    resource: https://github.com/dubzzz/fast-check/blob/v5.0.0/website/docs/get-started/quick-start/read-test-reports.md
+    accessed: 2026-12-26
 ---
 
 # Vitest, Testing Library and Svelte 5 component tests
@@ -99,7 +107,7 @@ What the client's Vitest tests rest on: where Svelte's own documentation puts a 
 
 ## Scope
 
-- Covers: unit tests of `.ts` and `.svelte.ts` modules, runes in tests, component tests with `@testing-library/svelte` in jsdom, what jsdom 31 implements and leaves out, Vitest's browser mode as the alternative its documentation recommends, Testing Library's queries and `fireEvent` against `user-event`, doubles for `fetch`, the generated client, globals, modules, timers and the date, Vitest's tags, and the size of a jsdom test.
+- Covers: unit tests of `.ts` and `.svelte.ts` modules, runes in tests, component tests with `@testing-library/svelte` in jsdom, what jsdom 31 implements and leaves out, Vitest's browser mode as the alternative its documentation recommends, Testing Library's queries and `fireEvent` against `user-event`, doubles for `fetch`, the generated client, globals, modules, timers and the date, property tests with fast-check, Vitest's tags, and the size of a jsdom test.
 - Does not cover: Playwright (its own page), SvelteKit's routes and load functions beyond rendering a route's component (its own page), the API contract between the generated client and the server (the FastAPI, Authlib and contract half of #165), Storybook.
 - Depended on by: `client/vite.config.ts` (the `test` block), `client/tests/support/small-guard.ts`, `client/tests/support/size-runner.ts`, and the client's `*.test.ts` and `*.svelte.test.ts` files; the `writing-tests` skill.
 
@@ -165,6 +173,13 @@ Three readings, kept apart; none is reconciled with another here.
 - `vi.waitFor`, `vi.waitUntil` and `expect.poll` advance fake timers by their interval while they wait. [source: vitest-timers] § Automatic Advancing
 - The date is faked with `vi.useFakeTimers()` and `vi.setSystemTime()` (`@sinonjs/fake-timers`), and restored with `vi.useRealTimers()`. [source: vitest-dates]
 - The guard refuses a real `setTimeout`, `setInterval`, `scheduler.wait`, `Atomics.wait` and `Atomics.waitAsync` in a small test, leaves fake timers in place when they are installed first, and does not see a wait inside Vitest itself (`vi.waitFor`, `expect.poll`), which keeps its own reference to the real timers. [observed: `client/tests/support/small-guard.ts`, its header and `#guardTimers`, 22 December 2026] jsdom's own scheduler is one such real timer (What size, above).
+
+### Property tests with fast-check
+
+- Since version 5 every property is asynchronous, also one whose function is not, and the package has no default export. [source: fast-check-changelog] So a test imports it with `import * as fc` and awaits `fc.assert`. Without the `await`, a property that failed left its test marked as passed in Vitest 5.1.2, and failed the run as an unhandled rejection; ESLint's `no-floating-promises` reports the missing `await`. [observed: `client/src/lib/view/typed-mentions.test.ts` against a module broken on purpose, 26 December 2026]
+- A property runs 100 times, each run of the tests with a new seed of fast-check's own, not Vitest's. [observed: `readNumRuns` and `readSeed` in the source of 5.0.1]
+- A failure is made as small as it can be, and reported with that counterexample, its `seed` and its `path`; given to `fc.assert`, those two repeat it. [source: fast-check-report]
+- The guard on small tests has nothing against it. [observed: the same test, tagged `small`]
 
 ### Tags
 
