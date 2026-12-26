@@ -682,7 +682,10 @@ async function emptyEntry(page: Page): Promise<void> {
 /** Leaves a corrected entry that met someone else's text. */
 async function refuseEntryCorrection(page: Page): Promise<void> {
 	await correctEntry(page, (route) =>
-		refuseAsChanged(route, { text: 'Met him at the inn.\n\nHe paid for the horses.' })
+		refuseAsChanged(route, {
+			text: 'Met him at the inn.\n\nHe paid for the horses.',
+			mentioned_entities: []
+		})
 	);
 	await expect(page.getByRole('dialog', { name: m.versions_entry_heading() })).toBeVisible();
 	await atRest(page);
@@ -709,7 +712,7 @@ const ENTRY_CORRECTIONS: State[] = [
 		reach: async (page) => {
 			await openEntity(page);
 			await answerEntryCorrection(page, (route) =>
-				refuseAsChanged(route, { text: 'He paid for the horses.' })
+				refuseAsChanged(route, { text: 'He paid for the horses.', mentioned_entities: [] })
 			);
 			await emptyEntry(page);
 			await page.getByRole('button', { name: m.remove_entry(), exact: true }).click();
@@ -758,7 +761,7 @@ const ENTRY_CORRECTIONS: State[] = [
 			const [list] = (await servedCampaign(page.request)).lists;
 			await correctEntry(page, async (route) => {
 				await giveJournal(page, { ...TWO_ENTITIES[0], list_id: list.id }, JOURNAL.slice(1));
-				await refuseAsChanged(route, { text: '' });
+				await refuseAsChanged(route, { text: '', mentioned_entities: [] });
 			});
 			const versions = page.getByRole('dialog', { name: m.versions_entry_removed_heading() });
 			await expect(versions).toBeVisible();

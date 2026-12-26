@@ -4,9 +4,9 @@
 
 What adding text does when others add too is in ``docs/design/storage.md``,
 Adding text to an entry; when a correction is refused, and what becomes of an
-entry left without text, in Correcting an entry there; how a journal is read,
-in Reading a journal, and which session each journal comes to, in The latest
-session of each entity.
+entry left without text, in Correcting an entry there; what a text may mention,
+in Mentions in a text; how a journal is read, in Reading a journal, and which
+session each journal comes to, in The latest session of each entity.
 """
 
 from collections import defaultdict
@@ -17,8 +17,10 @@ from uuid import UUID, uuid7
 from sqlalchemy import exists, select
 
 from whatshisname.domain.entries import corrected_text, with_text_added, writers
+from whatshisname.domain.mentions import mentioned_in
 from whatshisname.storage.changes import RequestAlreadySavedError, record_change
 from whatshisname.storage.entities import (
+    ChangedSinceError,
     NoSuchEntityError,
     add_entity_within,
     find_entity,
@@ -58,6 +60,44 @@ class NoSuchEntryError(Exception):
 
 class SavedAndRemovedError(Exception):
     """An earlier arrival of the request added its text, to an entry that was emptied since."""
+
+
+class NoSuchMentionedEntityError(Exception):
+    """A text mentions an entity that the campaign does not have."""
+
+
+@dataclass(frozen=True)
+class MentionedEntity:
+    """An entity that a text mentions.
+
+    Attributes:
+        id: Its identifier, as it stands in the text.
+        title: What it is called now.
+    """
+
+    id: UUID
+    title: str
+
+
+class TextChangedSinceError(ChangedSinceError):
+    """The text of an entry to correct was changed after what the user had read.
+
+    Attributes:
+        mentioned_entities: Each entity that the text now mentions, with its
+            title up to the same change.
+    """
+
+    def __init__(
+        self, changed: ChangedSinceError, mentioned_entities: Sequence[MentionedEntity]
+    ) -> None:
+        """Keep what the user has not seen.
+
+        Args:
+            changed: The refusal, with the text now.
+            mentioned_entities: Each entity that text mentions.
+        """
+        super().__init__(changed.present, changed.position)
+        self.mentioned_entities = mentioned_entities
 
 
 @dataclass(frozen=True)
@@ -152,12 +192,15 @@ class JournalEntry:
         id: Its identifier.
         session_id: The session it is for.
         text: Its text, as it is stored.
+        mentioned_entities: Each entity that the text mentions, once, in the
+            order in which they first come.
         written_by: Each user who wrote it, in the order in which they first did.
     """
 
     id: UUID
     session_id: UUID
     text: str
+    mentioned_entities: Sequence[MentionedEntity]
     written_by: Sequence[Writer]
 
 
@@ -184,6 +227,8 @@ def add_text(
             which session the start means.
         whatshisname.domain.entries.BlankTextError: There is no text in it.
             Only looked at once the entity and the session are there.
+        NoSuchMentionedEntityError: The text mentions an entity the campaign
+            does not have. Looked at last.
         RequestIdReusedError: Another request of the user's with the same
             identifier was saved;
             ``whatshisname.storage.entities.find_entity_written_by`` finds
@@ -241,6 +286,8 @@ def add_entity_with_first_entry(
             which session the start means.
         whatshisname.domain.entries.BlankTextError: There is no text in the
             entry. Only looked at once the session is there.
+        NoSuchMentionedEntityError: The entry mentions an entity the campaign
+            does not have. Looked at last.
         RequestIdReusedError: Another request of the user's with the same
             identifier was saved, as for ``add_text``.
         sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
@@ -284,6 +331,8 @@ def add_text_within(write: Write, addition: TextToAdd) -> None:
             which session the start means.
         whatshisname.domain.entries.BlankTextError: There is no text in it.
             Only looked at once the entity and the session are there.
+        NoSuchMentionedEntityError: The text mentions an entity the campaign
+            does not have. Looked at last.
         sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
     """
     if find_entity(write.connection, addition.campaign_id, addition.entity_id) is None:
@@ -292,6 +341,7 @@ def add_text_within(write: Write, addition: TextToAdd) -> None:
     session_id = _settle_session(write, addition)
     entry = _find_entry_for(write.connection, addition.entity_id, session_id)
     text = with_text_added("" if entry is None else entry["text"], addition.text)
+    _check_mentioned(write.connection, addition.campaign_id, addition.text)
     if entry is not None:
         write.change(ENTRY, {"id": entry["id"], "text": text})
         return
@@ -368,18 +418,20 @@ def correct_entry(database: Database, correction: EntryCorrection, *, user_id: U
     Raises:
         NoSuchEntryError: The campaign never had such an entry, or it is in
             the campaign's own journal.
-        whatshisname.storage.entities.ChangedSinceError: The text would become
-            different and was changed since the user read it, or nobody can
-            tell. It has the ``text`` now, empty for an emptied entry.
+        NoSuchMentionedEntityError: The text would become different and
+            mentions an entity the campaign does not have, whatever was
+            changed since the user read it.
+        TextChangedSinceError: The text would become different and was changed
+            since the user read it, or nobody can tell. It has the ``text``
+            now, empty for an emptied entry.
         sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
     """
     campaign_id, text = correction.campaign_id, corrected_text(correction.text)
     with record_change(database, user_id=user_id, campaign_id=campaign_id) as write:
         entry = _find_entry_or_emptied(write.connection, campaign_id, correction.entry_id)
         if text != entry["text"]:
-            refuse_what_changed_since(
-                write.connection, ENTRY_VERSION, entry, ["text"], correction.based_on
-            )
+            _check_mentioned(write.connection, campaign_id, text)
+            _refuse_a_text_changed_since(write.connection, entry, correction.based_on)
             _replace_text(write, entry, text)
     entity_id: UUID = entry["entity_id"]
     return entity_id
@@ -409,6 +461,49 @@ def _find_entry_or_emptied(
         raise NoSuchEntryError(message)
     entry = {column.name: version[column.name] for column in ENTRY.c}
     return {**entry, "text": ""} if version["removed"] else entry
+
+
+def _refuse_a_text_changed_since(
+    connection: Connection, entry: Mapping[str, Any], based_on: Position | None
+) -> None:
+    """Raise when a correction would overwrite a text its user has not seen.
+
+    Raises:
+        TextChangedSinceError: It would, or nobody can tell.
+    """
+    try:
+        refuse_what_changed_since(connection, ENTRY_VERSION, entry, ["text"], based_on)
+    except ChangedSinceError as changed:
+        # Read here, where no other change comes between: the titles are then as old as the text.
+        [mentioned] = _find_mentioned(connection, entry["campaign_id"], [entry["text"]])
+        raise TextChangedSinceError(changed, mentioned) from changed
+
+
+def _check_mentioned(connection: Connection, campaign_id: UUID, text: str) -> None:
+    """Raise when a text mentions an entity the campaign does not have.
+
+    It does not say which, nor whether another campaign has it.
+    """
+    [mentioned] = _find_mentioned(connection, campaign_id, [text])
+    if len(mentioned) < len(mentioned_in(text)):
+        message = "the campaign has no such entity to mention"
+        raise NoSuchMentionedEntityError(message)
+
+
+def _find_mentioned(
+    connection: Connection, campaign_id: UUID, texts: Sequence[str]
+) -> list[list[MentionedEntity]]:
+    """Find the entities that each of these texts mentions and the campaign has."""
+    mentioned = [mentioned_in(text) for text in texts]
+    if not any(mentioned):
+        return [[] for _ in texts]
+    # All of the campaign's, since a text can mention more than a statement takes parameters.
+    statement = select(ENTITY.c.id, ENTITY.c.title).where(ENTITY.c.campaign_id == campaign_id)
+    titles = dict(connection.execute(statement).all())
+    return [
+        [MentionedEntity(each, titles[each]) for each in in_one if each in titles]
+        for in_one in mentioned
+    ]
 
 
 def _replace_text(write: Write, entry: Mapping[str, Any], text: str) -> None:
@@ -462,14 +557,15 @@ def find_entry_written_by(connection: Connection, change_number: int) -> RowMapp
 
 
 def find_journal(
-    connection: Connection, entity_id: UUID, sessions: Sequence[Session]
+    connection: Connection, campaign_id: UUID, entity_id: UUID, sessions: Sequence[Session]
 ) -> list[JournalEntry]:
     """Find the entries of an entity's journal, in the order of their sessions.
 
     Args:
         connection: What to read with.
+        campaign_id: The entity's campaign.
         entity_id: The entity's identifier.
-        sessions: All sessions of the entity's campaign, in their order.
+        sessions: All sessions of that campaign, in their order.
 
     Returns:
         The entries, the one for the latest session last; none when nobody
@@ -477,12 +573,15 @@ def find_journal(
     """
     found = connection.execute(select(ENTRY).where(ENTRY.c.entity_id == entity_id)).mappings()
     entries = {each["session_id"]: each for each in found}
+    texts = [entry["text"] for entry in entries.values()]
+    mentioned = dict(zip(entries, _find_mentioned(connection, campaign_id, texts), strict=True))
     written_by = _find_writers(connection, entity_id)
     return [
         JournalEntry(
             id=entry["id"],
             session_id=session.id,
             text=entry["text"],
+            mentioned_entities=mentioned[session.id],
             written_by=written_by[entry["id"]],
         )
         for session in sessions

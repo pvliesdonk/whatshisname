@@ -74,7 +74,7 @@ def add_session(
     return session_id
 
 
-def add_entity_in(database: Database, campaign_id: UUID) -> UUID:
+def add_entity_in(database: Database, campaign_id: UUID, *, title: str = "The Old Mill") -> UUID:
     """Add an entity to the first list of a campaign that has one."""
     entity_id = uuid7()
     list_id = next(
@@ -87,7 +87,7 @@ def add_entity_in(database: Database, campaign_id: UUID) -> UUID:
                 "id": entity_id,
                 "campaign_id": campaign_id,
                 "list_id": list_id,
-                "title": "The Old Mill",
+                "title": title,
                 "summary": "",
                 "parent_id": None,
                 "deleted": 0,

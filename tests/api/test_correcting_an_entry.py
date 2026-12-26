@@ -104,7 +104,7 @@ async def test_a_correction_that_meets_another_is_refused_with_the_text_it_has_n
         "title": "What the correction would overwrite was changed after based_on",
         "status": 409,
         "position": now["position"],
-        "data": {"text": "It burned down."},
+        "data": {"text": "It burned down.", "mentioned_entities": []},
     }
     assert (await writer.get(mill)).json() == now
 
@@ -124,7 +124,7 @@ async def test_of_two_users_who_correct_an_entry_the_second_can_still_choose_the
         refused = await other.patch(burns, json=bobs)
         chosen = await other.patch(burns, json={**bobs, "based_on": refused.json()["position"]})
 
-    assert (refused.status_code, refused.json()["data"]) == (409, {"text": "It burned down."})
+    assert (refused.status_code, refused.json()["data"]["text"]) == (409, "It burned down.")
     [older, _] = (await writer.get(mill)).json()["data"]["journal"]
     assert older == chosen.json()["data"]["journal"][0]
     assert older["text"] == "It stands."
@@ -162,7 +162,8 @@ async def test_a_correction_of_what_was_emptied_since_is_refused_with_no_text(
     refused = await writer.patch(burns, json={**said, "text": "It burned down."})
 
     assert (refused.status_code, refused.json()["type"]) == (409, CHANGED_SINCE)
-    assert (refused.json()["data"], refused.json()["position"]) == ({"text": ""}, now["position"])
+    nothing = {"text": "", "mentioned_entities": []}
+    assert (refused.json()["data"], refused.json()["position"]) == (nothing, now["position"])
 
 
 async def test_an_emptied_entry_that_gets_its_text_back_is_the_same_and_has_nothing_changed(
