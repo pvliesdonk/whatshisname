@@ -691,7 +691,7 @@ Branch `feat/516-mentions`. Refs #516. Done: [#589](https://github.com/pvliesdon
 The token `@[e:<id>]`, checked to name an entity of the campaign, and the present titles beside each text. How it works: [Storage](../../design/storage.md), Mentions in a text, and [API](../../design/api.md), A journal and Adding text to a journal.
 
 - **For section 33:** both ways to add a text go through `add_text_within`, and its check (`_check_mentioned`) finds entities that the same write added before it. `@[new:<key>]` is plain text in this section, so an older text can hold it. `find_entity_written_by` expects one entity to a change, which a save that creates several no longer has. A correction has no `request_id`, and one that creates entities needs what makes it safe to arrive twice.
-- **For sections 33 to 36:** a text that is refused for a mention is a 404 with a `detail` of its own. The client knows the other ones only: `refusalToAdd` in `client/src/lib/api/client.ts` takes an unknown one for a list that is not there. That matters once the client sends mentions itself.
+- **For sections 33 to 36:** a text that is refused for a mention is a 404 with a `detail` of its own. The client tells it apart since section 35a.
 - **For section 34:** `mentioned_entities` stands beside `text` in an entry of a journal and in a refused correction (`changed-since`). Whatever `@[e:<id>]` has no `id` there is plain text. The history has no titles.
 - **For sections 34 and 35:** the server takes an identifier in lower case only, as it gives it.
 
@@ -800,7 +800,7 @@ The popup, `MentionPopup.svelte`, in every field that takes a mention.
 
 Branch `feat/517-create-from-mention`. Closes #517.
 
-Whether the tint lines up in Safari on an iPhone is for the owner to try; showing `@[Old Mill]` instead is a change in one place.
+What it has to do stands above, in the notes for section 36.
 
 ### 37. refactor(client): remove the sample page
 
