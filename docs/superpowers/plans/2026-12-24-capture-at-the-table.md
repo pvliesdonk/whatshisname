@@ -745,7 +745,7 @@ Section 35 is six pull requests: the popup needs a field that shows a mention by
 
 ### 35b. feat(client): know which characters of a typed text are a mention
 
-Branch `feat/517-typed-mentions`, on 35a. Refs #517.
+Branch `feat/517-typed-mentions`, on 35a. Refs #517. Done: [#598](https://github.com/pvliesdonk/whatshisname/pull/598).
 
 A module without a component, `client/src/lib/view/typed-mentions.ts`: from the stored text to the shown one with its ranges (`typedText`), back (`storedText`), and what an input does to the ranges (`afterInput`).
 
@@ -764,8 +764,10 @@ Branch `feat/517-mention-in-sheets`, on 35b. Refs #517.
 A field of its own, `MentionField.svelte`, for the first entry and the correction of an entry.
 
 - **The tint is a layer behind the textarea,** with the same text, whose mentions are tinted; the textarea's own ground is then transparent. A mention gets no padding, which would move the text after it. In 600 random texts in Chromium and in Playwright's WebKit the layer was as high as the textarea, when it adds an invisible character after a final line break and only there.
-- **To test:** the place of each mention against the layer, not the height alone, also in a field that scrolls and with wider text ([#580](https://github.com/pvliesdonk/whatshisname/issues/580)); forced colours, which take the tint.
-- **Safari on an iPhone** has rules of its own for a textarea (`line-break: after-white-space`, `-webkit-nbsp-mode: space`, 2 px of padding), which Playwright's WebKit lacks. Both layers get the same `line-break`. What `-webkit-nbsp-mode` does to the layer is to be settled from WebKit's source, or named as open.
+- **Tested by its letters:** `client/e2e/mention-field.spec.ts` draws the letters of the field and those of the layer apart and compares the two pictures, with the sheet scrolled, at three widths and with wider text ([#580](https://github.com/pvliesdonk/whatshisname/issues/580)). In forced colours, which take the tint, a mention is underlined.
+- **Safari on an iPhone** has rules of its own for a textarea (`line-break: after-white-space`, `-webkit-nbsp-mode: space`, 2 px of padding), which Playwright's WebKit lacks. WebKit's source says that both properties do to the layer what they do to the field, so the layer gets both there, and that a page's own padding replaces the 2 px: [Colouring words in a text area with a layer under it](../../design/reference/text-over-a-layer.md). That the tint lies right on a real iPhone is for the owner to see.
+- **How it works:** [The look](../../design/look.md), A field with mentions.
+- **For section 35d:** the bar's field has a style of its own, stops growing at a height and scrolls from there, so its layer has to follow its `scrollTop`; the sheets' never scrolls. The layer's padding is that of m3-svelte's field. The user's own text in the sheet with both versions (`BothTexts.svelte`) shows the stored form until then, over a sheet that shows titles.
 
 ### 35d. feat(client): show a mention by its title in every other field
 

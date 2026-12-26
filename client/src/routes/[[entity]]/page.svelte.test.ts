@@ -3764,6 +3764,33 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			expect(screen.queryByText(oldMill)).toBeNull();
 		});
 
+		it.each([
+			['a first entry', m.sheet_first_entry, () => typeAll('Ask @[e:ferryman].')],
+			[
+				'a text for a match',
+				m.bar_label,
+				async () => {
+					await typeOnInn();
+					await type(m.bar_label(), 'Ask @[e:ferryman].');
+				}
+			]
+		])(
+			'shows a mention that was kept as it is stored by its title, in %s',
+			async (_, field, typeIt) => {
+				const sent = ask(afterTwoSessions());
+				await typeIt();
+				await loadAgain();
+				expect(value(field())).toBe('Ask @Find the ferryman.');
+
+				await type(field(), 'Ask @Find the ferryman!');
+				await fireEvent.click(screen.getByRole('button', { name: m.sheet_add() }));
+
+				await vi.waitFor(() => {
+					expect(JSON.stringify(sent)).toContain('"Ask @[e:ferryman]!"');
+				});
+			}
+		);
+
 		it('is named on the lists, which have the focus, once the sheet that opened by itself is closed', async () => {
 			ask(afterTwoSessions());
 			await typeAll();
@@ -5489,6 +5516,27 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 
 		await noEntrySheet();
 		expect(sent).toEqual([]);
+	});
+
+	it('shows a mention by its title, keeps nothing of an entry that was only looked at, and saves the mention as one', async () => {
+		const notebook = withJournal();
+		const ofInn = entry(2, 'Sold by @[e:ferryman].\r\nTo Joost.');
+		notebook.journals['inn'] = [ofInn];
+		const { sent } = openJournal(notebook);
+		await chooseCorrect();
+		expect((await entryText()).value).toBe('Sold by @Find the ferryman.\nTo Joost.');
+		(await entrySheet()).close();
+		await noEntrySheet();
+		expect(localStorage).toHaveLength(0);
+
+		await chooseCorrect();
+		await typeEntry('Sold by @Find the ferryman.\nTo Zoë.');
+		loadAt('inn');
+
+		expect((await entryText()).value).toBe('Sold by @Find the ferryman.\nTo Zoë.');
+		await pressThere(m.correct_save());
+		await noEntrySheet();
+		expect(sent).toEqual([{ based_on: 'position-9', text: 'Sold by @[e:ferryman].\nTo Zoë.' }]);
 	});
 
 	/** The sheet with both versions, over the one with the field, once it is there. */

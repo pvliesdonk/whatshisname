@@ -1595,6 +1595,7 @@ SPDX-License-Identifier: MIT
 		list={entity.list}
 		unsaved={entity}
 		entityNow={content.entities.data.find(({ id }) => id === writesOn)}
+		entities={content.entities.data}
 		notSaved={notSavedInSheet(entity)}
 		{...sheetText}
 		matches={matches.entities}
@@ -1626,6 +1627,7 @@ SPDX-License-Identifier: MIT
 			unsaved={open.typed}
 			session={open.session}
 			writtenBy={writersOf(open.entry)}
+			entities={content.entities.data}
 			notSaved={notCorrected(open.typed)}
 			{...actions}
 		/>

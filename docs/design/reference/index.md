@@ -203,6 +203,11 @@ frontmatter of every page and of this bundle.
   dragging and composing, line breaks and emoji, and where Chromium and WebKit
   differ. Read it before reading an edit from a field, or writing to one while
   the user types.
+- [Colouring words in a text area with a layer under it](text-over-a-layer.md):
+  what makes both break their lines in the same places in Chromium and
+  WebKit, what only an iPhone gives a text area, the height, and forced
+  colours. Read it before changing the field that shows a mention in a tint,
+  or its layer.
 - [Refusing colours and typefaces in Svelte components](stylelint-separation.md):
   stylelint 18's colour and property rules, postcss-html on `.svelte` files
   (style blocks and attributes, not directives; a scss block read only when

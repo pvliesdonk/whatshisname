@@ -40,6 +40,7 @@ SPDX-License-Identifier: MIT
 		list,
 		unsaved = new UnsavedEntity(list),
 		entityNow,
+		entities,
 		notSaved,
 		matches,
 		session,
@@ -57,6 +58,8 @@ SPDX-License-Identifier: MIT
 		unsaved?: UnsavedEntity;
 		/** The entity it writes on as its caller shows it elsewhere, which may have been corrected since the user chose it; none once it is gone. */
 		entityNow?: Match | undefined;
+		/** The campaign's entities, whose titles its texts show for a mention; without them a mention shows as it is stored. */
+		entities?: readonly Entity[] | undefined;
 		/** Why the last save failed, in the user's words, if it did. */
 		notSaved?: string | undefined;
 		/** The entities whose title matches the one typed, the best first. */
@@ -177,6 +180,7 @@ SPDX-License-Identifier: MIT
 			bind:this={entry}
 			label={m.bar_label()}
 			bind:text={text.text}
+			{entities}
 			saving={text.saving}
 			{notSaved}
 			{session}
@@ -237,6 +241,7 @@ SPDX-License-Identifier: MIT
 			bind:this={entry}
 			label={m.sheet_first_entry()}
 			bind:text={unsaved.entry}
+			{entities}
 			saving={unsaved.saving}
 			{notSaved}
 			{session}

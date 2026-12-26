@@ -695,12 +695,17 @@ async function refuseEntryCorrection(page: Page): Promise<void> {
 /** What the sheet that corrects an entry shows, on a phone and on a tablet. */
 const ENTRY_CORRECTIONS: State[] = [
 	{
-		name: 'the sheet with the text of an entry to correct',
+		name: 'the sheet with the text of an entry to correct, which mentions an entity',
 		reach: async (page) => {
-			await openEntity(page);
+			const mentions = {
+				...entry(1, 'Met him at @[e:old-mill].'),
+				mentioned_entities: [{ id: 'old-mill', title: 'The Old Mill' }]
+			};
+			await openEntity(page, [mentions, ...JOURNAL.slice(1)]);
 			const name = m.entry_correct_session({ number: 1 });
 			await page.getByRole('button', { name }).click();
-			await expect(page.getByRole('dialog', { name })).toBeVisible();
+			const text = page.getByRole('dialog', { name }).getByRole('textbox');
+			await expect(text).toHaveValue('Met him at @The Old Mill.');
 			await atRest(page);
 		}
 	},

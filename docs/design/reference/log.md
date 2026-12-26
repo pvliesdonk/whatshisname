@@ -2,6 +2,7 @@
 
 ## 2026-12-26
 
+- For #517: added [colouring words in a text area with a layer under it](text-over-a-layer.md), from the HTML standard, CSS Color Adjustment Level 1 and WebKit's source, and runs in Chromium 161 and WebKit 27.2. What `-webkit-nbsp-mode` does was settled from the source; how the two lie on a real iPhone stays unverified.
 - For #517: added [what a text area reports while its text is changed](text-input-events.md), from the drafts of UI Events and Input Events, the HTML standard and the source of Chromium and WebKit, and runs in Chromium 161 and WebKit 27.2. A composition in WebKit was read from its source only; what a phone's keyboard does stays unverified.
 - For #517: added to [client component tests](client-component-tests.md) how fast-check runs a property in Vitest, from its changelog, documentation and source at 5.0.1 and observed. Its other claims were not re-read, so its `verified` dates stay.
 - For #517: [checking the quality floor in a browser](quality-floor-checks.md) names `MentionedText.svelte` as what rests on forced colours, since that now draws a mention. No claim changed.
