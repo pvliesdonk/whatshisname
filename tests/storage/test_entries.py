@@ -647,7 +647,9 @@ def test_nothing_is_left_of_an_entity_whose_first_entry_or_list_is_refused(
 def journal(database: Database, campaign_id: UUID, entity_id: UUID) -> list[JournalEntry]:
     """Read an entity's journal."""
     with database.reader.connect() as connection:
-        return find_journal(connection, entity_id, find_sessions(connection, campaign_id))
+        return find_journal(
+            connection, campaign_id, entity_id, find_sessions(connection, campaign_id)
+        )
 
 
 def test_a_journal_has_the_entries_of_its_entity_in_the_order_of_the_sessions(
@@ -673,7 +675,7 @@ def test_a_journal_has_the_entries_of_its_entity_in_the_order_of_the_sessions(
         add_entry(database, campaign_id, entity_id=another, session_id=tonight, text="Elsewhere.")
 
     assert journal(database, campaign_id, mill) == [
-        JournalEntry(entries[session_id], session_id, " It creaks. \n", [Writer(anna, None)])
+        JournalEntry(entries[session_id], session_id, " It creaks. \n", [], [Writer(anna, None)])
         for session_id in (missed, tonight, later)
     ]
     assert journal(database, campaign_id, add_entity_in(database, campaign_id)) == []

@@ -62,7 +62,12 @@ from whatshisname.storage.entities import (
 )
 from whatshisname.storage.entities import add_entity as save_entity
 from whatshisname.storage.entities import correct_entity as save_correction
-from whatshisname.storage.entries import NoSuchSessionError, find_journal, find_latest_sessions
+from whatshisname.storage.entries import (
+    NoSuchMentionedEntityError,
+    NoSuchSessionError,
+    find_journal,
+    find_latest_sessions,
+)
 from whatshisname.storage.reading import read_notebook
 from whatshisname.storage.sessions import SessionStart, find_sessions
 
@@ -80,6 +85,9 @@ NO_SUCH_ENTITY: Final = "There is no such entity in this campaign"
 NO_SUCH_LIST: Final = "There is no such list in this campaign"
 
 NO_SUCH_SESSION: Final = "There is no such session in this campaign"
+
+NO_SUCH_MENTIONED_ENTITY: Final = "The text mentions an entity that this campaign does not have"
+"""Not ``NO_SUCH_ENTITY``, by which a client knows that the entity it writes about is not there."""
 
 EntityId = Annotated[UUID, Path()]
 """An entity's identifier, from the address only, as ``CampaignId`` is."""
@@ -148,7 +156,8 @@ def read_entity(
             "description": "The same request added it before; this is the entity as it is now",
         },
         HTTP_404_NOT_FOUND: {
-            "description": "There is no such campaign, no such list, or no such session"
+            "description": "There is no such campaign, no such list, no such session, or no "
+            "such entity as the text of the first entry mentions"
         },
         HTTP_409_CONFLICT: _REFUSED_ADDITION,
         HTTP_503_SERVICE_UNAVAILABLE: {"description": CANNOT_SAVE},
@@ -239,7 +248,8 @@ def correct_entity(
     except NoSuchListError as error:
         raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_LIST) from error
     except ChangedSinceError as changed:
-        raise refusal_to_overwrite(changed, RefusedEntityFields) from changed
+        refused = RefusedEntityFields.model_validate(changed.present)
+        raise refusal_to_overwrite(changed, refused) from changed
     return read_whole(database, campaign_id, entity_id)
 
 
@@ -252,7 +262,8 @@ def correct_entity(
             "description": "The same request added it before; this is the entity as it is now",
         },
         HTTP_404_NOT_FOUND: {
-            "description": "There is no such campaign, no such entity, or no such session"
+            "description": "There is no such campaign, no such entity, no such session, or no "
+            "such entity as the text mentions"
         },
         HTTP_409_CONFLICT: _REFUSED_ADDITION,
         HTTP_410_GONE: {
@@ -322,6 +333,8 @@ def _adding(database: Database, campaign_id: UUID, *, text_at: tuple[str, ...]) 
         raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_ENTITY) from error
     except NoSuchSessionError as error:
         raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_SESSION) from error
+    except NoSuchMentionedEntityError as error:
+        raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_MENTIONED_ENTITY) from error
     except SessionMovedOnError as error:
         raise refusal_of_a_start(database, campaign_id) from error
     except BlankTextError as error:
@@ -419,7 +432,7 @@ def _with_journal(
     numbers = number_sessions(sessions, first=campaign["first_session_number"])
     journal = [
         {**asdict(entry), "session_number": numbers[entry.session_id]}
-        for entry in find_journal(connection, entity["id"], sessions)
+        for entry in find_journal(connection, campaign["id"], entity["id"], sessions)
     ]
     # The entries are in the order of the sessions, so the last one's is the latest.
     latest = journal[-1]["session_number"] if journal else None
@@ -445,12 +458,12 @@ def _refusal_of_another(database: Database, earlier: RequestIdReusedError) -> Pr
         )
 
 
-def refusal_to_overwrite(changed: ChangedSinceError, fields: type[BaseModel]) -> ProblemError:
+def refusal_to_overwrite(changed: ChangedSinceError, refused: BaseModel) -> ProblemError:
     """Refuse a correction, and show what it would have overwritten.
 
     Args:
         changed: The refusal, as storage gives it.
-        fields: What the refused fields are shown as.
+        refused: The refused fields, as the answer shows them.
 
     Returns:
         The problem to answer with.
@@ -461,6 +474,6 @@ def refusal_to_overwrite(changed: ChangedSinceError, fields: type[BaseModel]) ->
             title="What the correction would overwrite was changed after based_on",
             status=HTTP_409_CONFLICT,
             position=position_text(changed.position),
-            data=fields.model_validate(changed.present),
+            data=refused,
         )
     )

@@ -28,7 +28,7 @@ What the routes under `/api` share, and the resources they serve. It is the buil
 | `/api/campaigns/{campaign_id}/entities/{entity_id}` | Corrects an entity's `title` or its `summary`, or moves it to another list, `list_id`: `based_on` and the fields it changes, one or more (Changing: `based_on`, below) |
 | `/api/campaigns/{campaign_id}/entries/{entry_id}` | Replaces the text of an entry in an entity's journal, for any session, or empties the entry: `based_on`, `text` (Correcting an entry, below) |
 
-The client reads the campaigns, the lists, the entities, the members and the sessions ([The look](look.md), Main screen and The session sheet), and one entity for its journal ([The look](look.md), The panel), adds entities, adds text to an entity's journal, also with the start of a session ([The look](look.md), The panel and The sheet), starts sessions, asks for the titles that match while one is typed ([The look](look.md), The sheet), corrects an entity's title and summary, and moves one to another list ([The look](look.md), The panel). It uses none of the others yet.
+The client reads the campaigns, the lists, the entities, the members and the sessions ([The look](look.md), Main screen and The session sheet), and one entity for its journal ([The look](look.md), The panel), adds entities, adds text to an entity's journal, also with the start of a session ([The look](look.md), The panel and The sheet), starts sessions, asks for the titles that match while one is typed ([The look](look.md), The sheet), corrects an entity's title and summary, moves one to another list, and corrects or empties an entry ([The look](look.md), The panel). It uses none of the others yet.
 
 - **Everything in a campaign has its address under that campaign.** A campaign there is not gives a 404 on every one of them, with the `detail` "There is no such campaign". An entity that is not in the campaign of the address is a 404 too, also when another campaign has it, with the `detail` "There is no such entity in this campaign", and so is an entry, with "There is no such entry in this campaign". A list or a session that a write names in its body likewise has to be in that campaign. An identifier that is no UUID gives a 422.
 - **An identifier is a UUID as text.** A client reads nothing from it.
@@ -57,7 +57,8 @@ An entity comes with its journal wherever it comes alone: at its own address, in
     "id": "…",
     "session_id": "…",
     "session_number": 12,
-    "text": "Asked for the miller.\n\nPaid in salt.",
+    "text": "Asked for @[e:019b2a00-0000-7000-8000-00000000abcd].\n\nPaid in salt.",
+    "mentioned_entities": [{ "id": "019b2a00-0000-7000-8000-00000000abcd", "title": "Aldric" }],
     "written_by": [{ "user_id": "…", "name": "Anna" }, { "user_id": "…", "name": null }]
   }
 ]
@@ -66,6 +67,8 @@ An entity comes with its journal wherever it comes alone: at its own address, in
 - **The entries are in the order of their sessions**, the latest last. A session without an entry is left out.
 - **`session_number` is the session's number now**, worked out as the sessions give it (Resources, above). The session's date and title are with the sessions.
 - **`text` is exactly what is stored**, spaces and line breaks at its ends included. An empty line in it starts a paragraph.
+- **`@[e:<id>]` in a `text` mentions an entity** ([ontology](ontology.md), Mention), and `mentioned_entities` has each entity that the text mentions, once, in the order in which they first come, with its `id` as it stands in the text and its `title` now. So a client shows a title in place of the mention without another request, whatever list the entity is in. An `id` of a text that is not there is not of an entity in this campaign, and the client shows that part as it stands. What exactly is a mention is in [Storage](storage.md), Mentions in a text.
+- **The titles come wherever the text of an entry comes, except in the history** (A change, below): with a journal, and with the text in [`changed-since`](errors.md#changed-since).
 - **`written_by` has each user who changed the entry once**, by adding to it or by correcting it, in the order in which they first did. It is worked out from the history ([Storage](storage.md), Reading a journal). What the notebook itself changed names nobody.
 - **Its `name` follows the rule of a change's `made_by`** (A change, below): what that user's member in the campaign is called now, an archived one too, or null when they have none there. A client says something of its own for null, so that somebody is not left out unseen ([The look](look.md), The panel, has the words).
 
@@ -132,7 +135,7 @@ Every read of what the notebook records answers this:
 - **`things` has every thing the change touched**, also in the history of one entity, where a change comes once however many of its things it touched. What else is there may be of another entity: an entry says of which by its `entity_id`. The order is first by `kind`, in the order campaign, list, member, entity, session, entry, and then in the order the things were added.
 - **`value` is the whole thing as the change left it**, with the names and forms the resources have. It has what is recorded and nothing worked out, which a later change would make untrue. The thing's `id` stands beside it, and its campaign is the one in the address.
 - **A session has its `date`, its `title` (null for none) and its `place`** among the campaign's sessions of that date. Its number is worked out, so it is not here: a session added before it later would change it.
-- **An entry has its `entity_id`, its `session_id` and its whole `text`.** Adding to an entry makes a version with all of it, what was there before included. `entity_id` is null for an entry in the campaign's own journal, which no route writes yet.
+- **An entry has its `entity_id`, its `session_id` and its whole `text`.** Adding to an entry makes a version with all of it, what was there before included. The entities that it mentions stand in it by their `id` only, without their titles, which are worked out as the text is read. `entity_id` is null for an entry in the campaign's own journal, which no route writes yet.
 - **`changed` names the members of `value` that differ from the version before**, all of them for a new thing. A thing that was `removed` has the `value` it had before, and so nothing in `changed`. An emptied entry is such a thing. When it is brought back, it is there with `removed` false and is held against what it had before: `changed` has `text`, or nothing when it got the same text back.
 - **A client passes over a `kind` it does not know**: later parts of the notebook add kinds.
 - **What a request to add something was recognised by is not shown** (Adding: `request_id`, below).
@@ -213,7 +216,7 @@ def add_entity(campaign_id: CampaignId, new: EntityToAdd, request: Request, ...)
 
 `POST /api/campaigns/{campaign_id}/entities` takes a `first_entry` beside the entity's own fields: its `text`, and the session it is for, as either `session_id` or `start`. These three are as in a text for a journal (Adding text to a journal, below): which session they mean, what is refused, and that the text is stored as it was sent.
 
-- **The entity, the entry and the session it starts are one change, or none of them is saved.** An unknown list or session, a blank text, or a start of which nobody can tell which session it means leaves nothing behind, and the `request_id` is still free.
+- **The entity, the entry and the session it starts are one change, or none of them is saved.** An unknown list or session, a blank text, a mention of an entity the campaign does not have, or a start of which nobody can tell which session it means leaves nothing behind, and the `request_id` is still free.
 - **An entity without a first entry leaves `first_entry` out.** Null is a 422, as for `session_id` and `start`: there is one way to say that there is none. It gets no entry, and starts no session.
 - **The answer has `session` and `session_started` beside `data`**, with the meaning they have for a text. Without a first entry `session` is null and `session_started` false, whatever was written about the entity since.
 - **A repeat is recognised by its `request_id` before the list, the session or the start is looked at.** It adds nothing and starts nothing, also when others have started sessions or written in the entry since, and tells the same `session_started` as the first arrival.
@@ -232,6 +235,7 @@ def add_entity(campaign_id: CampaignId, new: EntityToAdd, request: Request, ...)
 - **Exactly one of `session_id` and `start` is sent.** Neither, both, or null for one of them is a 422. The description says so with a `oneOf`; the client's generated type has both as optional and does not hold it.
 - **Blank text is refused** with [`invalid-request`](errors.md#invalid-request). What is blank is decided by `with_text_added` in `whatshisname.domain.entries`; the pattern in the description lets a text of only the control characters U+001C to U+001F through, which gets the same answer.
 - **Anything else is stored as it was sent**, as a title is, and has no longest length.
+- **A text may mention entities of its campaign**, as `@[e:<id>]` with the `id` as the API writes it (A journal, above), its own entity among them. A text that mentions one the campaign does not have is a 404, with the `detail` "The text mentions an entity that this campaign does not have". That holds for the text that is sent, not for what the entry holds already. The answer is the same whether another campaign has the entity or none does, and does not say which mention it is about. What is not exactly such a mention is no mistake but plain text.
 - **The campaign's own journal has no such route**: it comes with [Finding it again](https://github.com/pvliesdonk/whatshisname/milestone/6).
 
 ### Changing: `based_on`
@@ -252,7 +256,8 @@ def add_entity(campaign_id: CampaignId, new: EntityToAdd, request: Request, ...)
 - **Blank text empties the entry**: the journal no longer has it, its session no longer counts for the entity's latest one, and its versions stay in the history. What is blank is the same as for an addition. Any other text is stored as it was sent, and has no longest length.
 - **`text` has to be sent.** Leaving it out is a 422 and so is null, so that nobody empties an entry by mistake.
 - **An emptied entry is still at its address**, with an empty text. Emptying it again is answered with 200 and changes nothing, and a text brings it back with its `id`.
-- **A refusal has the `text` as it is now**, an empty one for an entry that was emptied since. Someone's addition to the entry counts as a change too.
+- **A refusal has the `text` as it is now**, an empty one for an entry that was emptied since, and the `mentioned_entities` of that text. Someone's addition to the entry counts as a change too.
+- **What the whole text mentions has to be in the campaign**, as for an addition, or the correction is a 404 with the same `detail`, also when the text was changed since. That holds for a mention that stood in the text before too. Sending the text that the entry already has changes nothing, so it is not looked at.
 - **An entry the campaign never had is a 404**, and so is one in the campaign's own journal, which comes with [Finding it again](https://github.com/pvliesdonk/whatshisname/milestone/6).
 - **Which session an entry is for cannot be corrected** ([ontology](ontology.md), Entry); a request that names one is a 422.
 

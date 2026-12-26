@@ -221,7 +221,7 @@ Writing at the table always adds, so that two phones that write about one entity
 - **Both texts stay exactly as they were typed**, with the spaces and line breaks at their ends. The empty line is added whatever they end and begin with, so more than one can come between them; the panel shows that as one new paragraph.
 - **An entry that was emptied is continued**: a text for that entity and session brings it back with the `id` it had ([ontology](ontology.md), Entry), which its versions still have. The text begins afresh, with nothing of what was emptied before it.
 - **Blank text is refused** with `BlankTextError`, since an entry without text does not exist. Blank is empty, or only what Python's `str.strip` takes away.
-- **An entity or a session the campaign does not have** is `NoSuchEntityError` or `NoSuchSessionError`. Like an unknown list, that is only looked at once the request turns out to be new, and a refused request is not remembered. Whether the text is blank is looked at after both. A start is judged where a session would be looked for, and refused with `SessionMovedOnError`.
+- **An entity or a session the campaign does not have** is `NoSuchEntityError` or `NoSuchSessionError`. Like an unknown list, that is only looked at once the request turns out to be new, and a refused request is not remembered. Whether the text is blank is looked at after both. A start is judged where a session would be looked for, and refused with `SessionMovedOnError`. What the text mentions is looked at last (Mentions in a text, below).
 - **A request that arrives again adds nothing**, however often it arrives and whatever others added since. It gives what the first arrival gave: the entry it wrote, found by the version its change made (`find_entry_written_by`), that entry's session, and whether the request started it, which it did when the same change made a version of a session. Nothing is recorded for that, and the first arrival is answered from its change too, also when someone empties the entry before that answer is read.
 - **A repeat whose entry was emptied since is refused** with `SavedAndRemovedError`: the text did arrive, and there is nothing to send again. Once the entry is written again it is there, and the repeat is answered as any other.
 - **An addition inside a write that does more** is `add_text_within(write, addition)`, in the block of that write's `record_change`. The entity may be one the same write added before it, and all of it is one change.
@@ -235,13 +235,26 @@ That the user may add text is for the caller to know. `tests/domain/test_entries
 
 A member replaces the whole text of an entry, of any session, and never overwrites a text they have not seen ([flow page](../superpowers/specs/2026-12-20-capture-flow.md), section 2). `correct_entry(database, correction, user_id=...)` in `whatshisname.storage.entries` does it, in one database transaction, and gives the entity whose journal the entry is in. An `EntryCorrection` has the campaign, the entry, the text and the position of what its user had read. The route is in [API](api.md), Correcting an entry.
 
-- **It goes in the order of the correction of an entity** (A correction that meets another, above): first whether there is such an entry, then whether it has that text already, which changes nothing whatever the position is, then whether the text was changed since. An addition since is such a change. The refusal has the whole text as it is now.
+- **It goes in the order of the correction of an entity** (A correction that meets another, above): first whether there is such an entry, then whether it has that text already, which changes nothing whatever the position is, then whether the campaign has all that the new text mentions (Mentions in a text, below), then whether the text was changed since. An addition since is such a change. The refusal, `TextChangedSinceError`, has the whole text as it is now, and the entities it mentions, with their titles read in the same database transaction.
 - **Blank text empties the entry**, blank as for an addition; the rule is `corrected_text` in `whatshisname.domain.entries`. Its row in `entry` goes, and its versions stay, the last one with `removed` 1 and the text it had. So it is in no journal, and its session no longer counts for the entity's latest one; the change counts as one of the entity (The changes of an entity, below). Any other text is stored as it was typed.
 - **The text of an emptied entry is empty**, for a correction. Emptying it again changes nothing. Any other text, based on an earlier read, is refused, with an empty text as the one there is now. Based on a read since, it brings the entry back with its `id`, its entity and its session. For this an entry is found by its last version.
 - **An entry the campaign never had** is `NoSuchEntryError`, and so is one in the campaign's own journal, which nothing writes yet.
 - **Nothing in `entry` points at the session of an emptied entry**, so no key keeps that session. Nothing takes back a session yet; what will do so has to settle what a text for the entry then does, whose session would be gone.
 
 That the user may correct it is for the caller to know. `tests/storage/test_entries.py` has each of these, with two corrections at the same moment.
+
+### Mentions in a text
+
+A text for an entry holds a mention ([ontology](ontology.md), Mention) as `@[e:<id>]`, where `<id>` is the entity's identifier. So the text follows a rename without being touched. No table records who mentions whom: the text is the only place that says so. `mentioned_in` in `whatshisname.domain.mentions` finds the mentions.
+
+- **Only that exact form is a mention**, with the identifier as the API writes one: 32 lower-case figures with their four dashes. Anything near it, such as one with a capital in the identifier, is text somebody typed, and is stored as such.
+- **A text is refused when it mentions an entity the campaign does not have**, with `NoSuchMentionedEntityError`, in the database transaction of the write, so nothing of that write stays. The error does not tell an entity of another campaign from one that is nowhere ([threat model](threat-model.md), T27). An entity that the same write added before counts as there.
+- **Of an addition only the added text is looked at**, since the rest is not what its user wrote; the empty line before it keeps the two from making a mention together. Of a correction the whole new text is looked at, unless it is the one the entry has.
+- **A text from before this check stays as it is.** What in it looks like a mention and names no entity of the campaign is given as text, without a title, also when another campaign has that entity. It can be added to. A correction of it has to leave that part out.
+- **A mention is no change of the entity it mentions**, which keeps its place in the order, its history and its latest session. An entry can mention its own entity.
+- **The titles are read with the text** (Reading a journal, below), never stored in it.
+
+`tests/domain/test_mentions.py` has what is a mention, and `tests/storage/test_mentions.py` the rest.
 
 ### The tables of the history
 
@@ -344,13 +357,14 @@ The titles that match what a user types ([API](api.md), Titles that match) are f
 
 ### Reading a journal
 
-`find_journal(connection, entity_id, sessions)` in `whatshisname.storage.entries` gives the entries of an entity's journal in the order of the campaign's sessions, which its caller has read with `find_sessions` to give each its number. Each has its session, its text and who wrote it.
+`find_journal(connection, campaign_id, entity_id, sessions)` in `whatshisname.storage.entries` gives the entries of an entity's journal in the order of the campaign's sessions, which its caller has read with `find_sessions` to give each its number. Each has its session, its text, the entities the text mentions and who wrote it.
 
 - **Who wrote an entry are the users of the changes that made its versions**, each once, in the order in which they first did. The rule is `writers` in `whatshisname.domain.entries`. It makes no difference between adding, correcting and emptying, as the [storage design](../superpowers/specs/2026-12-22-storage-design.md), section 5, has it: an entry that is written again after it was emptied has everyone who wrote it before too. A change the notebook itself made has no user and names nobody.
 - **Each has the present name of their member in the campaign**, archived or not, and none without one, joined as in the history (`MEMBER_OF_ITS_USER` in `whatshisname.storage.history`).
-- **It takes two queries, however many entries there are**, and no index was added for it: the entries are found in the index on an entity and a session, and their versions in the primary key of `entry_version`, which has all that is read of them. In a campaign with 300 entities, 100 sessions and 15,450 versions of entries, a journal of 10 entries took 0.5 ms and one of 100 entries, each changed five times, 2.7 ms, on a development machine, 25 December 2026.
+- **The entities a text mentions come with the title they have now**, each once, in the order in which they first come.
+- **It takes two queries, however many entries there are**, and a third when a text has a mention. That one reads the title of every entity of the campaign, not only of the mentioned ones: a text can mention more than a statement takes parameters. It took 0.5 ms with 300 entities and 4 ms with 3,000, on a development machine, 26 December 2026. For the two others, no index was added: the entries are found in the index on an entity and a session, and their versions in the primary key of `entry_version`, which has all that is read of them. In a campaign with 300 entities, 100 sessions and 15,450 versions of entries, a journal of 10 entries took 0.5 ms and one of 100 entries, each changed five times, 2.7 ms, on a development machine, 25 December 2026.
 
-`tests/storage/test_entries.py` has each of these but the times, and `tests/domain/test_entries.py` the rule.
+`tests/storage/test_entries.py` has each of these but the times and the mentions, which are in `tests/storage/test_mentions.py`, and `tests/domain/test_entries.py` the rule.
 
 ### The latest session of each entity
 

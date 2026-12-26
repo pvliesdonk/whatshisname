@@ -117,6 +117,7 @@ export function entry(
 		session_id: `session-${String(session)}`,
 		session_number: session,
 		text,
+		mentioned_entities: [],
 		written_by: names.map((name, at) => ({ user_id: `user-${String(at)}`, name }))
 	};
 }
@@ -384,7 +385,10 @@ async function correctEntryOf(id: string, request: Request, notebook: Notebook):
 	const since = notebook.corrections.slice(correctionsBefore(sent.based_on));
 	if (text !== found.entry.text) {
 		if (since.some((each) => 'entry' in each && each.entry === id))
-			return changedSince(afterCorrections('position-12', notebook), { text: found.entry.text });
+			return changedSince(afterCorrections('position-12', notebook), {
+				text: found.entry.text,
+				mentioned_entities: found.entry.mentioned_entities
+			});
 		correctText(notebook, id, text);
 	}
 	const body: Schemas['Answer_EntityWithJournal_'] = {

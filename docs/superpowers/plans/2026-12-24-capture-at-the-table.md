@@ -673,7 +673,7 @@ Branch `feat/511-remove-entry`. Refs #511. Done: [#587](https://github.com/pvlie
 
 ### 31f. feat(client): show both versions when an entry meets another
 
-Branch `feat/511-entry-versions`. Closes #511.
+Branch `feat/511-entry-versions`. Closes #511. Done: [#588](https://github.com/pvliesdonk/whatshisname/pull/588).
 
 The sheet with both versions, `BothTexts.svelte`, for an entry too. How it works: [The look](../../design/look.md), The panel, Correct replaces the text of an entry.
 
@@ -688,7 +688,12 @@ The sheet with both versions, `BothTexts.svelte`, for an entry too. How it works
 
 Branch `feat/516-mentions`. Refs #516.
 
-The token `@[e:<id>]`, checked to name an entity of the campaign, and the present titles beside each text.
+The token `@[e:<id>]`, checked to name an entity of the campaign, and the present titles beside each text. How it works: [Storage](../../design/storage.md), Mentions in a text, and [API](../../design/api.md), A journal and Adding text to a journal.
+
+- **For section 33:** both ways to add a text go through `add_text_within`, and its check (`_check_mentioned`) finds entities that the same write added before it. `@[new:<key>]` is plain text today, so an older text can hold it. `find_entity_written_by` expects one entity to a change, which a save that creates several no longer has. A correction has no `request_id`, and one that creates entities needs what makes it safe to arrive twice.
+- **For sections 33 to 36:** a text that is refused for a mention is a 404 with a `detail` of its own. The client knows the other ones only: `refusalToAdd` in `client/src/lib/api/client.ts` takes an unknown one for a list that is not there. That matters once the client sends mentions itself.
+- **For section 34:** `mentioned_entities` stands beside `text` in an entry of a journal and in a refused correction (`changed-since`). Whatever `@[e:<id>]` has no `id` there is plain text. The history has no titles.
+- **For sections 34 and 35:** the server takes an identifier in lower case only, as it gives it.
 
 ### 33. feat(api): create the entities a text mentions with its save
 

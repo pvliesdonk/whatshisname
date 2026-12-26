@@ -109,7 +109,14 @@ describe('an entity that is not saved yet', { tags: ['small'] }, () => {
 
 	describe('once an earlier try did add it', () => {
 		const journal = [
-			{ id: 'e', session_id: 's', session_number: 13, text: 'Empty.', written_by: [] }
+			{
+				id: 'e',
+				session_id: 's',
+				session_number: 13,
+				text: 'Empty.',
+				mentioned_entities: [],
+				written_by: []
+			}
 		];
 
 		/** The Old Mill sent without a first entry and then with one, both answers lost; a third, changed again, is refused. */

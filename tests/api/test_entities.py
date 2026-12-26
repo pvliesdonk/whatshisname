@@ -156,6 +156,7 @@ async def test_each_entry_of_a_journal_names_its_session_and_who_wrote_it(
             "session_id": str(second),
             "session_number": 41,
             "text": " It creaks. \r\n\n\n It creaks. \r\n",
+            "mentioned_entities": [],
             "written_by": [
                 {"user_id": str(anna), "name": "Anna"},
                 {"user_id": str(guest), "name": None},
