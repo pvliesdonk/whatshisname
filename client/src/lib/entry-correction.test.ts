@@ -13,7 +13,7 @@ import {
 	serving,
 	type Notebook
 } from '../../tests/support/campaign.ts';
-import { noSuchEntry } from '../../tests/support/problems.ts';
+import { noSuchEntry, noSuchMention } from '../../tests/support/problems.ts';
 import { createApi } from './api/client.ts';
 import { UnsavedEntryCorrection } from './entry-correction.svelte.ts';
 
@@ -225,5 +225,20 @@ describe('a correction of an entry that is not saved yet', { tags: ['small'] }, 
 		expect(correction.problem).toMatchObject({ reason: 'no-such-entry' });
 		expect(correction.text).toBe('Burned down.');
 		expect(correction.mayHaveArrived).toBe(false);
+	});
+
+	it('keeps a text that mentions what is not there, to be changed and not tried as it was', async () => {
+		const notebook = withJournal();
+		const { save } = serverWith(notebook, noSuchMention);
+		const correction = correcting('Ask @[e:gone].');
+
+		await save(correction);
+
+		expect(correction.problem).toMatchObject({ reason: 'no-such-mention' });
+		expect(correction.text).toBe('Ask @[e:gone].');
+		expect([correction.retries, correction.mayHaveArrived]).toEqual([false, false]);
+		correction.text = 'Ask.';
+		await save(correction);
+		expect(textIn(notebook)).toBe('Ask.');
 	});
 });

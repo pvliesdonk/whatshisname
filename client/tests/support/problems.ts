@@ -115,6 +115,11 @@ export function noSuchSession(): Response {
 	return notThere('There is no such session in this campaign');
 }
 
+/** What the server answers to a text that mentions an entity the campaign does not have. */
+export function noSuchMention(): Response {
+	return notThere('The text mentions an entity that this campaign does not have');
+}
+
 /** The same answer as a `Response`, a new one each time, since a body is read once. */
 export function notLoggedIn(): Response {
 	const { body, ...init } = NOT_LOGGED_IN;

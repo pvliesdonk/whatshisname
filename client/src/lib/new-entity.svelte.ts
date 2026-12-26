@@ -118,10 +118,11 @@ export interface EntityKeeper {
 const NOT_AGAIN: ReadonlySet<EntityProblem['reason']> = new Set<EntityProblem['reason']>([
 	'saved-before',
 	'session-moved-on',
-	'no-such-session'
+	'no-such-session',
+	'no-such-mention'
 ]);
 
-/** After these what is sent next is another request: another entity, or one for another list, session or user. */
+/** After these what is sent next is another request: another entity, or one with another first entry or for another list, session or user. */
 const ANOTHER_REQUEST: ReadonlySet<EntityProblem['reason']> = new Set<EntityProblem['reason']>([
 	...NOT_AGAIN,
 	'no-such-list',

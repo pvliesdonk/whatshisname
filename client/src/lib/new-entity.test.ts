@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { entry } from '../../tests/support/campaign.ts';
 import {
 	noSuchEntity,
+	noSuchMention,
 	noSuchSession,
 	savedAndRemoved,
 	savedBefore,
@@ -313,6 +314,21 @@ describe('an entity that is not saved yet', { tags: ['small'] }, () => {
 		});
 	});
 
+	it('keeps a first entry that mentions what is not there, to be changed and not sent as it was', async () => {
+		const { api, sent } = answeringInTurn(noSuchMention, () => added(session13));
+		const entity = oldMill();
+		entity.entry = 'Ask @[e:gone].';
+
+		await entity.save(api, 'salt-road', inSession13);
+
+		expect(entity.problem).toMatchObject({ reason: 'no-such-mention' });
+		expect([entity.title, entity.entry]).toEqual(['The Old Mill', 'Ask @[e:gone].']);
+		expect([entity.retries, entity.mayHaveArrived]).toEqual([false, false]);
+		entity.entry = 'Ask.';
+		await entity.save(api, 'salt-road', inSession13);
+		expect(sent[1]?.request_id).toBe(sent[0]?.request_id);
+	});
+
 	describe('when an entity that is there already is written on instead', () => {
 		const inn = {
 			id: 'inn',
@@ -416,6 +432,7 @@ describe('an entity that is not saved yet', { tags: ['small'] }, () => {
 			['a lost answer', lost, false],
 			['the entity being gone', () => noSuchEntity(), true],
 			['its session being gone', () => noSuchSession(), true],
+			['a mention of what is not there', () => noSuchMention(), true],
 			['its entry there being removed', () => savedAndRemoved(), true]
 		])('after %s goes back only if the text cannot be in that journal', async (_, answer, goes) => {
 			const { api } = answeringInTurn(answer);
