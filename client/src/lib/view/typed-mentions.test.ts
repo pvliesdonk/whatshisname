@@ -8,6 +8,7 @@ import {
 	mentionLabel,
 	storedText,
 	typedText,
+	withMention,
 	type TypedText
 } from './typed-mentions.ts';
 
@@ -106,6 +107,41 @@ describe('an edit', { tags: ['small'] }, () => {
 	});
 });
 
+describe('an entity chosen for an @', { tags: ['small'] }, () => {
+	/** Chooses the ferry for the `@` and the letters after it, up to the `|`. */
+	const chosenIn = (marked: string) => {
+		const before = typedText(marked.replace('|', ''), ENTITIES);
+		const [upTo = ''] = typedText(marked, ENTITIES).shown.split('|');
+		const at = upTo.lastIndexOf('@');
+		const { after, replacement } = withMention(before, FERRY, { at, typed: upTo.slice(at + 1) });
+		const { start, end, text } = replacement;
+		// What the field is told to do gives the letters that the text is said to have.
+		expect(before.shown.slice(0, start) + text + before.shown.slice(end)).toBe(after.shown);
+		return { stored: storedText(after), after, caret: start + text.length };
+	};
+
+	it.each([
+		['at the end, with a space after it', 'Ask @the fe|', `Ask ${toFerry} `, 15],
+		['in the middle, with the space that is there', 'Ask @fe| now', `Ask ${toFerry} now`, 15],
+		['before other letters, with a space between', 'Ask @fe|, now', `Ask ${toFerry} , now`, 15],
+		['before a line break, which is no space', 'Ask @fe|\nNow', `Ask ${toFerry} \nNow`, 15],
+		['for a bare @', '@|', `${toFerry} `, 11],
+		['behind a mention', `${toMill} @fe|`, `${toMill} ${toFerry} `, 21],
+		['right before a mention', `@fe|${toMill}!`, `${toFerry} ${toMill}!`, 11],
+		['between two', `${toMill} @fe| ${toMill}`, `${toMill} ${toFerry} ${toMill}`, 21]
+	])('is stored as its token %s', (_, marked, stored, caret) => {
+		expect(chosenIn(marked)).toMatchObject({ stored, caret });
+	});
+
+	it('is a mention of its title alone, and leaves the letters of the others', () => {
+		expect(lettersOf(chosenIn(`${toMill} @fe| ${toMill}`).after)).toEqual([
+			'@Old Mill',
+			'@The ferry',
+			'@Old Mill'
+		]);
+	});
+});
+
 describe('the stored form of a typed text', { tags: ['small'] }, () => {
 	it('is a mention again when its token was typed by hand, as the server reads it', () => {
 		const typed = replaced(typedText('', ENTITIES), 0, 0, `See ${toMill}`);
@@ -160,6 +196,40 @@ describe('any text and any edits', { tags: ['small'] }, () => {
 					expect(typed.mentions).toEqual(left);
 				}
 			})
+		);
+	});
+
+	it('stay as they are around an entity that is chosen', async () => {
+		await fc.assert(
+			fc.property(
+				stored,
+				typing,
+				stored,
+				fc.constantFrom(...ENTITIES),
+				(one, query, other, entity) => {
+					const [before, behind] = [typedText(one, ENTITIES), typedText(other, ENTITIES)];
+					const at = before.shown.length;
+					const shift = at + 1 + query.length;
+					const text = {
+						shown: `${before.shown}@${query}${behind.shown}`,
+						mentions: [
+							...before.mentions,
+							...behind.mentions.map((mention) => ({
+								...mention,
+								start: mention.start + shift,
+								end: mention.end + shift
+							}))
+						]
+					};
+
+					const { after } = withMention(text, entity, { at, typed: query });
+
+					const space = behind.shown.startsWith(' ') ? '' : ' ';
+					expect(storedText(after)).toBe(
+						storedText(before) + tokenOf(entity) + space + storedText(behind)
+					);
+				}
+			)
 		);
 	});
 

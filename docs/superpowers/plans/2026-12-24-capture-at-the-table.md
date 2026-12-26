@@ -739,7 +739,7 @@ In the sheet with both versions a mention is its title in the tint, without a li
 
 Branch `feat/517-mention-not-there`, on 34b. Refs #517. Done: [#597](https://github.com/pvliesdonk/whatshisname/pull/597).
 
-Section 35 is six pull requests: the popup needs a field that shows a mention by its title, and such a field needs to know which of its characters are one. This is the first: the client told the 404 for such a text as a list that is gone, or as an error of the server. How it works: [The look](../../design/look.md), The sheet, "When the first entry mentions an entity that the campaign does not have".
+Section 35 is eight pull requests: the popup needs a field that shows a mention by its title, and such a field needs to know which of its characters are one. This is the first: the client told the 404 for such a text as a list that is gone, or as an error of the server. How it works: [The look](../../design/look.md), The sheet, "When the first entry mentions an entity that the campaign does not have".
 
 - **What holds for the whole section:** the unsaved texts and what the browser keeps of them stay in the stored form, `@[e:<id>]`. Only the field knows the shown text, and which ranges of it stand for which token. So a repeat, a comparison and a value kept by an earlier version stay as they are.
 
@@ -780,12 +780,12 @@ The panel's bar, "Yours, not saved" of an entry and of a text that arrived befor
 - **A sheet's field takes its layer's height,** not the one m3-svelte's script gives it: since 35c it stayed as high as a long text in WebKit, once a short one took its place.
 - **The layer's letters are drawn by the style sheet,** no longer written: tests that looked for a text on the page found it there too.
 - **No field shows a token now,** but for one that was typed by hand, until it is saved or read back, and one that names no entity the way the server does. In a title and a summary it is text. The sample's fields show what was typed.
-- **For section 35f:** the bar's field stands in `MentionLayer.svelte`, not in the bar itself, so a row above it goes in the bar's grid.
-- **For sections 35e and 35f:** a field now has the `@` of each mention among its letters, "@The Old Mill", and that one asks nothing, also with the caret in or behind the mention. `MentionLayer.svelte` gives out which letters are a mention, since section 35e.
+- **For section 35h:** the bar's field stands in `MentionLayer.svelte`, not in the bar itself, so a row above it goes in the bar's grid.
+- **For sections 35e to 35h:** a field now has the `@` of each mention among its letters, "@The Old Mill", and that one asks nothing, also with the caret in or behind the mention. `MentionLayer.svelte` gives out which letters are a mention, since section 35e.
 
 ### 35e. feat(client): know what is typed after an @
 
-Branch `feat/517-mention-query`, on 35d. Refs #517.
+Branch `feat/517-mention-query`, on 35d. Refs #517. Done: [#602](https://github.com/pvliesdonk/whatshisname/pull/602).
 
 Two modules without a component: what is asked, and what matches (`client/src/lib/view/mention-search.svelte.ts`, `client/src/lib/title-matches.svelte.ts`). How it works: [The look](../../design/look.md), What is typed after an @.
 
@@ -795,21 +795,38 @@ Two modules without a component: what is asked, and what matches (`client/src/li
 - **A blank right after the `@`** ends it, so "@ the mill" asks nothing.
 - **Typing starts a search and a moved caret ends it,** so a tap in a text with an `@` in it asks nothing, and no answer comes in for another place.
 - **During a composition** it asks as at any other time, since a phone's keyboard can compose every word it types.
-- **For section 35f:** make one `MentionSearch` for each open field, with a `TitleMatches` of its own. Call `typed` after each input, with the field's `shown.typed` and the text area, `moved` at each `selectionchange`, and `stop` on a choice, on Esc and when the field loses focus. After Esc the next letter starts the search again, so the popup has to remember which `@` it was closed for (`query.at`). Give no campaign once the login has ended.
+- **For section 35g:** make one `MentionSearch` for each open field, with a `TitleMatches` of its own, and give no campaign once the login has ended.
 
-### 35f. feat(client): offer the entities that match after an @
+### 35f. feat(client): make a chosen entity a mention in the text
 
-Branch `feat/517-popup`, on 35e. Refs #517.
+Branch `feat/517-choose-mention`, on 35e. Refs #517.
 
-The popup, `MentionPopup.svelte`, in every field that takes a mention.
+The popup came to nine source files, so it was split before it was coded: what a choice does to the text, the popup in the sheets, and the popup in the bar. This is the first, without a screen. How it works: [The look](../../design/look.md), Choosing what an @ means.
 
-- **Its place is in the flow:** a row above the field in the bar; in the sheets above Cancel and Add, with the line of the `@` scrolled clear of it.
-- **Keys:** nothing is selected at first, so Enter breaks the line. Up and Down select, Enter and Tab choose, Esc closes the popup alone. Back is not caught.
-- **A choice** goes in by `execCommand('insertText')`, which keeps undo in Chromium and in Playwright's WebKit, with one space after it unless one follows. A row keeps the focus in the field by preventing `mousedown`.
-- **For a screen reader** a textarea may have no role but `textbox`, and no `aria-expanded`. So it gets `aria-autocomplete`, `aria-haspopup`, `aria-controls` and `aria-activedescendant`, and a polite line says how many match.
-- **To hold in tests:** an answer that comes after the caret has moved, or after another `@`, neither opens nor fills the popup; a sentence typed on after "no match" is not sent letter by letter.
+- **`MentionOffer`** (`client/src/lib/view/mention-offer.svelte.ts`) has one field's `MentionSearch`, the entity that is selected, the keys, and the `@` that Esc closed it for. Nothing is selected at first, so Enter breaks the line.
+- **The field's `choose`** (`MentionLayer.svelte`) puts the entity in by `execCommand('insertText')`, which keeps the undo, and knows that the letters are a mention: letters alone never become one. After an undo and a redo they are letters only, which is left so.
+- **In the middle of a composition** Chromium keeps every letter. What an iPhone's input method does can only be seen on one.
+- **For section 35g:** make one `MentionOffer` for each open field, with `shown.choose`. Call `typed` after each input, `moved` at each `selectionchange`, `pressed` at each `keydown`, and `stop` when the field loses focus or is being saved. A row calls `choose`. Call `moved` too once the text was changed from outside, as when it was sent: the offer remembers by its place which `@` Esc closed it for.
+
+### 35g. feat(client): offer the entities that match after an @ in a sheet
+
+Branch `feat/517-popup`, on 35f. Refs #517.
+
+The popup, `MentionPopup.svelte`, in the fields of `SheetEntry.svelte`.
+
+- **What the search needs** comes through a Svelte context that `+page.svelte` sets, read at each use: the campaign, its lists and whether the login has ended. A field without it offers nothing, as on the sample.
+- **Its place is in the flow,** above Cancel and Add, with the line of the `@` scrolled clear of it.
+- **A row keeps the focus in the field** by preventing `mousedown`. Back is not caught.
+- **For a screen reader** a textarea may have no role but `textbox`, and no `aria-expanded`. So it gets `aria-autocomplete`, `aria-haspopup`, `aria-controls` and `aria-activedescendant`, and a polite line says how many match. axe exempts a list that scrolls from its rule on keyboard access only under a `combobox`, so the markup is settled first.
 - **The threat model's T25** is extended: what follows an `@` now goes to the server as it is typed.
 - **For section 36:** "Create" is a second group of options, and there the search goes on without matches.
+
+### 35h. feat(client): offer the entities that match after an @ in the bar
+
+Branch `feat/517-popup-in-bar`, on 35g. Refs #517.
+
+A row above the field in the bar's grid, and the popup in "Yours, not saved" beside another version (`BothTexts.svelte`), which has no `SheetEntry`.
+
 - **For the owner to try** on an iPhone, once 35c and this one run.
 
 ### 36. feat(client): create an entity from a mention

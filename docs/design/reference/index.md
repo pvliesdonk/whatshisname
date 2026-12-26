@@ -200,9 +200,10 @@ frontmatter of every page and of this bundle.
   or IndexedDB.
 - [What a text area reports while its text is changed](text-input-events.md):
   what its value and caret are at each `input`, for typing, pasting, undoing,
-  dragging and composing, line breaks and emoji, and where Chromium and WebKit
-  differ. Read it before reading an edit from a field, or writing to one while
-  the user types.
+  dragging and composing, line breaks and emoji, what letters that a script puts
+  in do to the undo and to a composition, and where Chromium and WebKit differ.
+  Read it before reading an edit from a field, or writing to one while the user
+  types.
 - [Colouring words in a text area with a layer under it](text-over-a-layer.md):
   what makes both break their lines in the same places in Chromium and
   WebKit, what only an iPhone gives a text area, the height, a text area that

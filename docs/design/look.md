@@ -359,6 +359,20 @@ An `@` typed in an entry's text looks for the entity it can mean ([#517](https:/
 
 `client/src/lib/view/mention-search.test.ts` checks what counts as typed after an `@`, what is offered and asked for it, which answers no longer count, and when nothing more is asked. `client/src/lib/title-matches.test.ts` checks that no matches and a failure are told apart. `client/src/lib/view/MentionLayer.svelte.test.ts` checks that a field is told which of its letters are a mention.
 
+## Choosing what an @ means
+
+One of the entities that an `@` can mean is chosen, and becomes a mention in the text ([#517](https://github.com/pvliesdonk/whatshisname/issues/517); capture flow, section 4). No screen offers them yet: `src/lib/view/mention-offer.svelte.ts` holds what a field offers and what its keys do, and `MentionLayer.svelte` puts the choice in the text. What the capture flow does not say is the agent's call, open to the owner.
+
+- **Nothing is selected at first,** nor after each input, so Enter breaks the line and Tab leaves the field unless the user went to an entity. The arrows go through them, and past an end to the other; Enter and Tab choose the one that is selected. A newer answer keeps it selected if it has that entity too.
+- **Esc closes the offer** and nothing else: the key does not reach the sheet. It stays closed, and nothing is asked, while the same `@` is typed on. Another `@` opens it again, and so does typing at the same one after the caret was elsewhere.
+- **A key with Shift, Ctrl, Alt or Command, and every key during a composition,** stays the field's or the input method's.
+- **The choice takes the place of the `@` and what was typed after it,** with one space behind it, unless a space follows already; the caret comes behind that space. Before a comma or a line break it gets one too. It is stored as its token, and the other mentions stay as they were. When the letters it was chosen for are not there any more, as when another tab changed the text, nothing happens.
+- **It is one step to undo,** apart from what is typed after it, and undoing it brings back what was typed. Doing it again after that brings back the letters and not the mention: letters do not become one by what they spell (A field with mentions).
+- **In the middle of a composition** the choice takes the place of the unfinished word too. No letter is lost or doubled in Chromium. On an iPhone an input method that goes on with the old word could still change letters of the mention, which then ends as after any other change: the field shows what will be saved. That waits for a real phone ([reference](reference/text-input-events.md), Letters put in by a script). Letters of an unfinished word that are behind the caret stay.
+- **Where a browser does not put the letters in as asked,** the field sets its whole text itself: then it is right, but cannot be undone.
+
+`client/src/lib/view/mention-offer.test.ts` checks what is offered and selected, what each key does, and that an answer that comes late neither opens nor fills the offer. `client/src/lib/view/typed-mentions.test.ts` checks the text a choice gives, also with generated texts, and `client/src/lib/view/MentionLayer.svelte.test.ts` that the field stores the token, also where the browser puts the letters in half or not at all. `client/e2e/replace-letters.spec.ts` checks the undo in Chromium and WebKit, and a composition in Chromium.
+
 ## Not in the roster
 
 A user without a member in the campaign reads everything and writes nothing. In place of ＋ and every field for writing, but for what they had typed before they lost their member (The sheet; The panel), they read why ([#515](https://github.com/pvliesdonk/whatshisname/issues/515); capture flow, section 6; the canvas, "Not in the roster"), in `src/lib/view/NotInRoster.svelte`:

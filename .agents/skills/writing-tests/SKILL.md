@@ -111,6 +111,7 @@ I/O.
   | timers and the date, in Vitest | fake timers, `vi.useFakeTimers()` and `vi.setSystemTime()`, installed before the code under test runs |
   | a dialog's `showModal()` and `close()`, and `scrollIntoView()`, which jsdom lacks | `standInForDialogs()` from `client/tests/support/dialog.ts` |
   | `navigator.clipboard`, which jsdom lacks | `standInForClipboard()` from `client/tests/support/clipboard.ts`; in a browser test, `allowCopying()` from `client/e2e/clipboard.ts` |
+  | `document.execCommand('insertText')`, which jsdom lacks | `standInForInsertText()` from `client/tests/support/insert-text.ts`; only a browser test shows what it leaves to undo |
   | `window.visualViewport`, which jsdom lacks | `FakeVisualViewport` from `client/tests/support/viewport.ts` |
   | `window.matchMedia`, which jsdom lacks | `mediaQueries()` from `client/tests/support/media.ts`, a phone's window without reduced motion unless told otherwise |
   | the browser's storage | Node's own `sessionStorage` in a small test, jsdom's `localStorage` in a component's; one that refuses or has no room, and what another tab writes, are `refused()`, `full()` and `FakeWindow` from `client/tests/support/storage.ts`; in a browser test, `refuseToKeep()` from `client/e2e/campaign.ts` |

@@ -34,8 +34,12 @@ sources:
     resource: https://github.com/chromium/chromium/blob/136bf8ed5d8d5b311d0ca0d6fa5e05bb71f112d9/third_party/blink/renderer/core/editing/ime/input_method_controller.cc
     accessed: 2026-12-26
   - id: webkit-editor
-    title: "WebKit source, Editor.cpp (setComposition, appliedEditing)"
+    title: "WebKit source, Editor.cpp (setComposition, appliedEditing, compositionRange)"
     resource: https://github.com/WebKit/WebKit/blob/1fac082f767e8d022669039bfafd3c7036673f3a/Source/WebCore/editing/Editor.cpp
+    accessed: 2026-12-26
+  - id: webkit-page
+    title: "WebKit source, WebPage.cpp (didChangeSelection)"
+    resource: https://github.com/WebKit/WebKit/blob/1fac082f767e8d022669039bfafd3c7036673f3a/Source/WebKit/WebProcess/WebPage/WebPage.cpp
     accessed: 2026-12-26
   - id: webkit-command
     title: "WebKit source, EditCommand.cpp (inputTypeNameForEditingAction)"
@@ -51,9 +55,9 @@ sources:
 
 ## Scope
 
-- Covers: what `value` and `selectionEnd` of a `<textarea>` hold when `input` fires, for typing, deleting, pasting, undoing, dragging and composing (an input method, or the word a phone's keyboard underlines).
+- Covers: what `value` and `selectionEnd` of a `<textarea>` hold when `input` fires, for typing, deleting, pasting, undoing, dragging and composing (an input method, or the word a phone's keyboard underlines), and what letters that a script puts in do to its text, its undo and a composition.
 - Does not cover: `contenteditable`, `EditContext`, key events, and cancelling an edit in `beforeinput`.
-- Depended on by: `client/src/lib/view/typed-mentions.ts`, which reads an edit from the text before and after an `input` and the caret.
+- Depended on by: `client/src/lib/view/typed-mentions.ts`, which reads an edit from the text before and after an `input` and the caret, and `client/src/lib/view/replace-letters.ts`, which puts letters in a field as the user would.
 
 "Observed" below means a page with one text area and a listener that logs each event, driven by Playwright on 26 December 2026. Chromium's compositions were made with the DevTools protocol's `Input.imeSetComposition` and `Input.insertText`. Playwright has no such call for WebKit, so what is said of a composition there comes from its source.
 
@@ -89,9 +93,21 @@ sources:
 - In WebKit both find the final text, with the caret at the start of the field. [observed: WebKit 27.2] So the text changed in two places since the last event, and the caret says nothing of either.
 - Undoing the drag is one event for both changes, in both engines. [observed: Ctrl+Z after that drag]
 
+### Letters put in by a script
+
+What `setSelectionRange` over some letters and then `document.execCommand('insertText')` do to a text area that has focus.
+
+- The new letters take the place of the selected ones, the caret stands behind them, and one `input` of the type `insertText` finds that text. WebKit fires `beforeinput` before it, Chromium does not. [observed: both engines, for letters without a line break]
+- One undo brings back the letters that were replaced, with those selected, and one redo the new ones. [observed: both engines] After `setRangeText` and after setting `value` an undo changed nothing. [observed: Chromium]
+- What is typed right behind the new letters is undone together with them. Once the caret was set elsewhere and back, an undo takes only what was typed after. [observed: both engines] Held by `client/e2e/replace-letters.spec.ts`.
+- A field that is read-only stays as it was, and the call returns false. [observed: both engines] In a field without focus Chromium puts the letters in, since setting the selection gave it focus, and WebKit does not. [observed: both engines]
+- In the middle of a composition Chromium replaces the unfinished letters as any other: with "mil" of "@mil" being composed, "@Old Mill" took their place with no letter lost or doubled, and one undo brought "@mil" back. That ends the composition without a `compositionend`: the next update starts a new one behind the new letters. [observed: Chromium, also with a word that was there taken up again, and with the caret inside the composed letters] Held by `client/e2e/replace-letters.spec.ts`. A keyboard that goes on with the old word puts it behind the new letters. [observed: Chromium, told to compose "mill" after it]
+- In WebKit it depends on the system. When a script moves the selection during a composition, WebKit gives the composition up and tells the input method, leaving its letters, but only on a Mac. [source: webkit-page] (`didChangeSelection`, within `HAVE(TOUCH_BAR)`, which `PlatformHave.h` sets for a Mac alone) Elsewhere, so on an iPhone, nothing read here gives it up, and it is kept as a place in the text, from which letter to which. [source: webkit-editor] (`compositionRange`) So an iPhone's input method that goes on composing could change letters of what was put in. [unverified] Playwright cannot compose in WebKit; choosing an entity with a Japanese keyboard on an iPhone, and typing on, would show it.
+
 ### What only a phone can show
 
 - Which of these a phone's keyboard does for a word next to the caret: composing it again, or deleting and inserting it. [unverified] Typing after, in and before a mention on an iPhone and on an Android phone, with autocorrection on, would show it.
+- Whether an Android phone's keyboard forgets the word it was composing once a script has replaced it, as Chromium does. [unverified]
 - Whether dragging a selection within a field on an iPhone is reported as Playwright's WebKit does. [unverified]
 
 ## Where this project departs from the subject
