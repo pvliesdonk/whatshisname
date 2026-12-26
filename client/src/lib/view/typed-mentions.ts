@@ -28,6 +28,8 @@ export interface TypedText {
 export interface FieldInLayer {
 	/** The letters to show, and to change: `bind:value={shown.value}`. */
 	value: string;
+	/** The same letters, with those that are a mention. */
+	readonly typed: TypedText;
 	/** For the text area, as `{@attach shown.attach}`. */
 	readonly attach: Attachment<HTMLTextAreaElement>;
 }

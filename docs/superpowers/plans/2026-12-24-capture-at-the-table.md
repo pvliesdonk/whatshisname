@@ -771,7 +771,7 @@ A field of its own, `MentionField.svelte`, for the first entry and the correctio
 
 ### 35d. feat(client): show a mention by its title in every other field
 
-Branch `feat/517-mention-in-fields`, on 35c. Refs #517.
+Branch `feat/517-mention-in-fields`, on 35c. Refs #517. Done: [#601](https://github.com/pvliesdonk/whatshisname/pull/601).
 
 The panel's bar, "Yours, not saved" of an entry and of a text that arrived before, and the read-only field on the lists for a text whose entity is gone. That last one shows "@Old Mill" without a tint.
 
@@ -781,17 +781,21 @@ The panel's bar, "Yours, not saved" of an entry and of a text that arrived befor
 - **The layer's letters are drawn by the style sheet,** no longer written: tests that looked for a text on the page found it there too.
 - **No field shows a token now,** but for one that was typed by hand, until it is saved or read back, and one that names no entity the way the server does. In a title and a summary it is text. The sample's fields show what was typed.
 - **For section 35f:** the bar's field stands in `MentionLayer.svelte`, not in the bar itself, so a row above it goes in the bar's grid.
-- **For sections 35e and 35f:** a field now has the `@` of each mention among its letters, "@The Old Mill", and that one asks nothing, also with the caret in or behind the mention. Which letters are a mention only `MentionLayer.svelte` knows (`typed`); it has to give that out.
+- **For sections 35e and 35f:** a field now has the `@` of each mention among its letters, "@The Old Mill", and that one asks nothing, also with the caret in or behind the mention. `MentionLayer.svelte` gives out which letters are a mention, since section 35e.
 
 ### 35e. feat(client): know what is typed after an @
 
 Branch `feat/517-mention-query`, on 35d. Refs #517.
 
-Two modules without a component: what is asked, and what matches (`mention-search.svelte.ts`, `title-matches.svelte.ts`).
+Two modules without a component: what is asked, and what matches (`client/src/lib/view/mention-search.svelte.ts`, `client/src/lib/title-matches.svelte.ts`). How it works: [The look](../../design/look.md), What is typed after an @.
 
 - **The query** is the text between the `@` and the caret, read from the input and the selection, not from keys. An `@` counts at the start, after a blank and after opening punctuation, so an e-mail address asks nothing. It ends at a line break, at `. , ; : ! ? ) ] }` and at a closing double quote, not at an apostrophe or a hyphen.
 - **A bare `@`** shows the first 20 entities of the campaign's last read, without those of an archived list. From one letter on the server answers, through `TitleMatches`.
-- **After an answer without matches** nothing more is asked until a letter is removed, so that a sentence typed on does not go to the server letter by letter. `TitleMatches` has to tell no matches from a failure for that.
+- **After an answer without matches** nothing more is asked while the text still begins with the one that matched nothing, so that a sentence typed on does not go to the server letter by letter. `TitleMatches` tells no matches from a failure for that. After signs alone it does ask again, since the server reads those in another way.
+- **A blank right after the `@`** ends it, so "@ the mill" asks nothing.
+- **Typing starts a search and a moved caret ends it,** so a tap in a text with an `@` in it asks nothing, and no answer comes in for another place.
+- **During a composition** it asks as at any other time, since a phone's keyboard can compose every word it types.
+- **For section 35f:** make one `MentionSearch` for each open field, with a `TitleMatches` of its own. Call `typed` after each input, with the field's `shown.typed` and the text area, `moved` at each `selectionchange`, and `stop` on a choice, on Esc and when the field loses focus. After Esc the next letter starts the search again, so the popup has to remember which `@` it was closed for (`query.at`). Give no campaign once the login has ended.
 
 ### 35f. feat(client): offer the entities that match after an @
 

@@ -84,11 +84,14 @@ SPDX-License-Identifier: MIT
 
 	const shown: FieldInLayer = {
 		get value() {
-			// Read once more after an input, also one that took the field off the page.
-			return gone && made ? made.typed.shown : typed.shown;
+			return shown.typed.shown;
 		},
 		set value(changed) {
 			change(changed);
+		},
+		get typed() {
+			// Read once more after an input, also one that took the field off the page.
+			return gone && made ? made.typed : typed;
 		},
 		attach: follow
 	};
