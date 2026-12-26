@@ -1,5 +1,9 @@
 # Reference research log
 
+## 2026-12-27
+
+- For #517: added to [checking the quality floor in a browser](quality-floor-checks.md) what axe says of a list that scrolls, when it leaves that undecided, and where Tab then goes, from axe-core's source at 4.14.1, ARIA in HTML and the ARIA Authoring Practices Guide, and observed in Chromium 161 and WebKit 27.2. Its other claims were not read again, so its `verified` date stays.
+
 ## 2026-12-26
 
 - For #517: added to [what a text area reports while its text is changed](text-input-events.md) what `execCommand('insertText')` does to its text, its undo and an unfinished composition, observed in Chromium 161 and, but for the composition, WebKit 27.2. What an iPhone does in the middle of a composition was read from WebKit's source only and stays unverified. The page's other claims were not read again, so its `verified` date stays.

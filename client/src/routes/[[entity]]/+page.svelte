@@ -20,6 +20,7 @@ SPDX-License-Identifier: MIT
 	import TopBar from '#lib/view/TopBar.svelte';
 	import { dateOn } from '#lib/view/dates.ts';
 	import { entryView } from '#lib/view/entry.ts';
+	import { setMentionSource } from '#lib/view/mention-offer.svelte.ts';
 	import { typedText } from '#lib/view/typed-mentions.ts';
 	import {
 		createApi,
@@ -1225,6 +1226,20 @@ SPDX-License-Identifier: MIT
 			asks: sentFor ? undefined : asks,
 			onanswer: answerSession
 		};
+	});
+
+	// For the field of any text that can mention an entity. Read at each use, since the
+	// campaign is read again and the login can end while a field is open.
+	setMentionSource({
+		api,
+		known: () =>
+			content && !login.ended
+				? {
+						campaign: content.campaign.id,
+						lists: content.lists.data,
+						entities: content.entities.data
+					}
+				: undefined
 	});
 
 	const matches = new TitleMatches(api);

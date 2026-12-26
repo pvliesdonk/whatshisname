@@ -9,6 +9,7 @@
 import type { Attachment } from 'svelte/attachments';
 import type { Entity } from '#lib/api/client.ts';
 import { partsAmong } from './entry.ts';
+import type { MentionOffer } from './mention-offer.svelte.ts';
 import type { MentionQuery } from './mention-search.svelte.ts';
 import type { Replacement } from './replace-letters.ts';
 
@@ -37,6 +38,8 @@ export interface FieldInLayer {
 	 * Without those letters there, as when the text was changed from outside, it does nothing.
 	 */
 	readonly choose: (entity: Pick<Entity, 'id' | 'title'>, query: MentionQuery) => void;
+	/** What the field offers for an @, if its caller shows that. Its attributes are for the text area. */
+	readonly offer: MentionOffer | undefined;
 	/** For the text area, as `{@attach shown.attach}`. */
 	readonly attach: Attachment<HTMLTextAreaElement>;
 }

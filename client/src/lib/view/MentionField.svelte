@@ -8,6 +8,7 @@ SPDX-License-Identifier: MIT
 	import type { HTMLTextareaAttributes } from 'svelte/elements';
 	import type { Entity } from '#lib/api/client.ts';
 	import MentionLayer from './MentionLayer.svelte';
+	import type { MentionOffer } from './mention-offer.svelte.ts';
 	import type { FieldInLayer } from './typed-mentions.ts';
 
 	/**
@@ -18,6 +19,7 @@ SPDX-License-Identifier: MIT
 		label,
 		value = $bindable(),
 		entities,
+		onoffer,
 		...more
 	}: {
 		/** What the field is for. */
@@ -26,14 +28,22 @@ SPDX-License-Identifier: MIT
 		value: string;
 		/** The entities whose titles are known. */
 		entities: readonly Pick<Entity, 'id' | 'title'>[];
+		/** Called as the field comes in with what it offers for an @, as MentionLayer.svelte says. */
+		onoffer?: (offer: MentionOffer) => void;
 		/** An attachment for the field, as for any element. */
 		[attachment: symbol]: Attachment<HTMLTextAreaElement> | false | null | undefined;
 	} & Pick<HTMLTextareaAttributes, 'readonly' | 'autofocus' | 'aria-describedby'> = $props();
 </script>
 
-<MentionLayer bind:value {entities}>
+<MentionLayer bind:value {entities} {onoffer}>
 	{#snippet field(shown: FieldInLayer)}
-		<TextFieldMultiline {label} bind:value={shown.value} {...more} {@attach shown.attach} />
+		<TextFieldMultiline
+			{label}
+			bind:value={shown.value}
+			{...shown.offer?.attributes}
+			{...more}
+			{@attach shown.attach}
+		/>
 	{/snippet}
 </MentionLayer>
 

@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: "Checking the quality floor in a browser: emulated preferences, keyboard focus, animations, axe and the sizes behind the floor"
-description: How Playwright emulates colour scheme and reduced motion, when :focus-visible matches, what getAnimations() returns, what axe-core's target-size and color-contrast rules check and leave undecided, how m3-svelte draws keyboard focus, and the WCAG and Material sizes the floor's numbers come from.
+description: How Playwright emulates colour scheme and reduced motion, when :focus-visible matches, what getAnimations() returns, what axe-core's target-size, color-contrast and scrollable-region-focusable rules check and leave undecided, how m3-svelte draws keyboard focus, and the WCAG and Material sizes the floor's numbers come from.
 subject_version: "Playwright 1.66.1 (Chromium 161, WebKit 27.2); axe-core 4.14.1 with @axe-core/playwright 4.14.1; Selectors 4 ED 10 Nov 2026; Web Animations 1 ED 15 Dec 2026; CSS Animations 2 ED 18 Dec 2026; CSS Transitions 2 ED 22 Apr 2026; WCAG 2.2 (Rec. 12 Dec 2024); m3-svelte 7.3.0"
 valid_for: "Playwright 1.x; axe-core 4.x; m3-svelte 7.x"
 generated:
@@ -69,6 +69,18 @@ sources:
     title: axe-core v4.14.1, lib/checks/color/color-contrast.json and color-contrast-evaluate.js
     resource: https://github.com/dequelabs/axe-core/blob/v4.14.1/lib/checks/color/color-contrast.json
     accessed: 2026-12-21
+  - id: axe-scrollable-region
+    title: axe-core v4.14.1, lib/rules/scrollable-region-focusable.json and scrollable-region-focusable-matches.js, lib/checks/keyboard/focusable-content-evaluate.js and focusable-element-evaluate.js
+    resource: https://github.com/dequelabs/axe-core/blob/v4.14.1/lib/rules/scrollable-region-focusable-matches.js
+    accessed: 2026-12-27
+  - id: html-aria-textarea
+    title: ARIA in HTML, W3C, the textarea element
+    resource: https://www.w3.org/TR/html-aria/#el-textarea
+    accessed: 2026-12-27
+  - id: apg-combobox
+    title: ARIA Authoring Practices Guide, W3C, Combobox Pattern (Listbox Popup Keyboard Interaction)
+    resource: https://www.w3.org/WAI/ARIA/apg/patterns/combobox/
+    accessed: 2026-12-27
   - id: wcag22
     title: Web Content Accessibility Guidelines 2.2, W3C Recommendation 12 December 2024
     resource: https://www.w3.org/TR/WCAG22/
@@ -97,9 +109,9 @@ What the browser, Playwright, axe-core and m3-svelte do underneath the quality-f
 
 ## Scope
 
-- Covers: emulating `prefers-color-scheme` and `prefers-reduced-motion` in Playwright; when `:focus-visible` matches; what `getAnimations()` returns; axe-core's `target-size` and `color-contrast` rules; how m3-svelte draws keyboard focus; the WCAG 2.2 and Material sizes behind 44 px, 24 px and a 2 px ring.
+- Covers: emulating `prefers-color-scheme` and `prefers-reduced-motion` in Playwright; when `:focus-visible` matches; what `getAnimations()` returns; axe-core's `target-size`, `color-contrast` and `scrollable-region-focusable` rules; how m3-svelte draws keyboard focus; the WCAG 2.2 and Material sizes behind 44 px, 24 px and a 2 px ring.
 - Does not cover: WebKit and Firefox; `forced-colors`, but for what it does to a shadow, a background and an outline; text-size settings; what a screen reader announces.
-- Depended on by: `client/e2e/floor.ts`, `client/e2e/quality-floor.spec.ts`, `client/e2e/floor-checks.spec.ts`, `client/src/lib/theme/theme.css` (its reduced-motion rule), `client/src/lib/view/MentionedText.svelte` (a mention in forced colours), [The look](../look.md), The quality floor.
+- Depended on by: `client/e2e/floor.ts`, `client/e2e/quality-floor.spec.ts`, `client/e2e/floor-checks.spec.ts`, `client/e2e/mention-popup.spec.ts` and `client/src/lib/view/MentionPopup.svelte` (the list that scrolls), `client/src/lib/theme/theme.css` (its reduced-motion rule), `client/src/lib/view/MentionedText.svelte` (a mention in forced colours), [The look](../look.md), The quality floor.
 
 ## Claims
 
@@ -142,6 +154,9 @@ What the browser, Playwright, axe-core and m3-svelte do underneath the quality-f
 - A rule disabled by default still runs when the run selects it by tag: `rule-should-run.js` checks `rule.enabled` only when no tag is included. [source: axe-rule-should-run] With `withTags([... 'wcag22aa'])`, `target-size` appears among the results. [observed: a probe spec on today's page, @axe-core/playwright 4.14.1, 2026-12-21]
 - `color-contrast` expects 4.5:1 for normal text and 3:1 for large text. It leaves a node undecided ("incomplete") when it cannot work out the background: a background image or gradient, an overlapping or partly hidden element, alpha transparency, a pseudo-element covering more than a quarter of the element, text outside the viewport, complex text shadows. [source: axe-color-contrast] An undecided node is neither a pass nor a violation, which is why the check fails on undecided contrast too.
 - In the dark scheme axe decides every pair on today's page with its open menu (7 nodes pass, none undecided): it reads the computed colours, which `light-dark()` has already resolved. [observed: a probe spec, Chromium, 2026-12-21]
+- `scrollable-region-focusable` (WCAG 2.1.1) looks at an element that scrolls with something out of its sight, but for the popup of a `combobox`. It passes one that Tab reaches or that has something in it Tab reaches, leaves it undecided when what is in it has only a negative `tabindex`, since "Elements with a tabindex can be given focus by script, which cannot be determined automatically", and otherwise names it. [source: axe-scrollable-region]
+- A `<textarea>` may have no role but `textbox` [source: html-aria-textarea], so a list that belongs to one gets no such exemption. The practices for a listbox popup keep "DOM focus" on the field and move within the list by `aria-activedescendant`. [source: apg-combobox]
+- For a `listbox` that scrolls, in both engines: without any `tabindex` axe names it; with `tabindex="-1"` on its options it is undecided, and in Chromium Tab then stops at the list itself; with `tabindex="-1"` on the list too it is undecided, and Tab goes past it to the next control; with `tabindex="0"` on the list it passes, and Tab stops there. [observed: a probe spec on a plain page, Chromium 161 and WebKit 27.2, axe-core 4.14.1, 2026-12-27]
 
 ### The sizes behind the floor
 
@@ -181,6 +196,7 @@ Observed with Playwright 1.66.1's WebKit 27.2 (Linux, iPhone 17 emulated), on 21
 - axe also leaves undecided text that another element lies over where the text is scrolled under it: at an iPhone's height (402 × 681), Correct on the last entry of a panel, under the panel's sticky bar ("bgOverlap"). [observed: a probe spec on `#/sample/find-the-ferryman`, Chromium 161 and WebKit 27.2, axe-core 4.14.1, 2026-12-21] And text a drawn pseudo-element lies over, as m3-svelte's state layer does at 12% on a focused control ("pseudoContent"). [source: axe-color-contrast] And text scrolled out of the sight of the box it is in: the sheet's heading, above its first entry on a screen 334 CSS px high ("elmPartiallyObscured"). [observed: `client/e2e/quality-floor.spec.ts` on that state, Chromium 161 and WebKit 27.2, axe-core 4.14.1, 2026-12-25] So the check measures such text, and text axe finds partly hidden ("elmPartiallyObscuring"), against the backgrounds of the text's element and its ancestors, with the element's drawn pseudo-elements laid over them at their opacity, when every one is a plain rgb() colour and one is opaque, each pseudo-element covers the whole element (absolutely positioned at 0 on every side, as the state layer is), and neither the element nor an ancestor is faded by `opacity`; anything else stays undecided and fails. A pseudo-element with `display: none` is not drawn and not counted. The element lying over the text is not counted, since the page scrolls it away, or the text back. Held by `client/e2e/floor-checks.spec.ts`: the two tests on a state layer, the one on a hidden pseudo-element, the one on a layer over half the text or a faded one, the one on a bar, and the two on text scrolled out of its box, each failing without what it holds.
 - m3-svelte's text field takes the focus ring away (`--m3-focus-none`) and shows focus only as a thicker underline and the label's colour [observed: package, m3-svelte 7.3.0, `forms/TextField.svelte`], so the focus check finds no ring on it. The theme gives it m3-svelte's inward ring, as it does the tabs' labels.
 - What the page shows for a time only is held for the checks by keeping the page's timers of a second or more from ending (`holdLongTimers` in `client/e2e/floor.ts`), and not by pausing Playwright's clock: with the clock paused (`install`, then `pauseAt`), axe on a page of one heading gave no answer in 20 seconds; with it installed and running, it did at once. [observed: a probe spec, Chromium and WebKit, 2026-12-25]
+- The accessibility check fails on what axe names and on undecided contrast, not on another rule left undecided. The list of entities after an `@` (`client/src/lib/view/MentionPopup.svelte`) has `tabindex="-1"` on itself and on its options, so axe leaves `scrollable-region-focusable` undecided there and the check does not say so. It is not passed: `client/e2e/mention-popup.spec.ts` answers what axe leaves open, that the arrows bring each row into sight and that Tab does not stop in the list, in both engines.
 
 ## Not covered
 

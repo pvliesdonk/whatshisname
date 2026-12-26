@@ -799,7 +799,7 @@ Two modules without a component: what is asked, and what matches (`client/src/li
 
 ### 35f. feat(client): make a chosen entity a mention in the text
 
-Branch `feat/517-choose-mention`, on 35e. Refs #517.
+Branch `feat/517-choose-mention`, on 35e. Refs #517. Done: [#603](https://github.com/pvliesdonk/whatshisname/pull/603).
 
 The popup came to nine source files, so it was split before it was coded: what a choice does to the text, the popup in the sheets, and the popup in the bar. This is the first, without a screen. How it works: [The look](../../design/look.md), Choosing what an @ means.
 
@@ -812,14 +812,15 @@ The popup came to nine source files, so it was split before it was coded: what a
 
 Branch `feat/517-popup`, on 35f. Refs #517.
 
-The popup, `MentionPopup.svelte`, in the fields of `SheetEntry.svelte`.
+The popup, `MentionPopup.svelte`, in the fields of `SheetEntry.svelte`. How it works: [The look](../../design/look.md), The popup after an @.
 
-- **What the search needs** comes through a Svelte context that `+page.svelte` sets, read at each use: the campaign, its lists and whether the login has ended. A field without it offers nothing, as on the sample.
+- **What the search needs** comes through a typed Svelte context that `+page.svelte` sets (`setMentionSource`), read at each use: the campaign, its lists and whether the login has ended. A field without it offers nothing, as on the sample.
 - **Its place is in the flow,** above Cancel and Add, with the line of the `@` scrolled clear of it.
 - **A row keeps the focus in the field** by preventing `mousedown`. Back is not caught.
-- **For a screen reader** a textarea may have no role but `textbox`, and no `aria-expanded`. So it gets `aria-autocomplete`, `aria-haspopup`, `aria-controls` and `aria-activedescendant`, and a polite line says how many match. axe exempts a list that scrolls from its rule on keyboard access only under a `combobox`, so the markup is settled first.
+- **For a screen reader** a textarea may have no role but `textbox`, and no `aria-expanded`. So it gets `aria-autocomplete`, `aria-haspopup`, `aria-controls` and `aria-activedescendant`, and a polite line says how many match. axe exempts a list that scrolls from its rule on keyboard access only under a `combobox`. The list and its options have `tabindex="-1"`, so axe leaves that rule undecided, not passed, and `client/e2e/mention-popup.spec.ts` answers it.
 - **The threat model's T25** is extended: what follows an `@` now goes to the server as it is typed.
-- **For section 36:** "Create" is a second group of options, and there the search goes on without matches.
+- **For section 36:** "Create" is a second group of options, and there the search goes on without matches. The popup shows nothing while there are none, so that changes too.
+- **For section 35h:** a field offers only where its caller takes `onoffer`, and that caller shows the `MentionPopup`, calls `stop` when the text is being saved, and keeps the line of the `@` (`[data-asked]` in the layer) in sight, also when the visual viewport is resized. The list's height comes from `--sheet-room`, which the bar does not have.
 
 ### 35h. feat(client): offer the entities that match after an @ in the bar
 

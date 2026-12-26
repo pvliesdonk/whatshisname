@@ -7,7 +7,7 @@
 
 import { m } from '#lib/paraglide/messages.js';
 import type { components } from '#lib/api/generated/schema.ts';
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { entry } from '../tests/support/campaign.ts';
 import { NOT_LOGGED_IN, sessionMovedOn } from '../tests/support/problems.ts';
 import {
@@ -420,10 +420,9 @@ const STARTS: State[] = [
 	}
 ];
 
-/** Opens the sheet on six entities that match the title typed. */
-async function openMatches(page: Page): Promise<void> {
+/** Has six entities match whatever is typed. */
+async function giveSixMatches(page: Page): Promise<void> {
 	const lists = (await servedCampaign(page.request)).lists;
-	await openCampaign(page);
 	await giveMatches(
 		page,
 		Array.from({ length: 6 }, (_, at) => ({
@@ -434,6 +433,12 @@ async function openMatches(page: Page): Promise<void> {
 			latest_session_number: at === 0 ? null : at
 		}))
 	);
+}
+
+/** Opens the sheet on six entities that match the title typed. */
+async function openMatches(page: Page): Promise<void> {
+	await openCampaign(page);
+	await giveSixMatches(page);
 	await page.getByRole('button', { name: m.add_entity() }).click();
 	const sheet = page.getByRole('dialog', { name: m.sheet_heading() });
 	await sheet.getByRole('textbox', { name: m.sheet_title() }).fill('The hooded str');
@@ -901,7 +906,60 @@ const MOVES: State[] = [
 	}
 ];
 
+/** Types an @ and more in a sheet's field, which offers six entities, and goes to the second. */
+async function askForMention(field: Locator): Promise<void> {
+	const page = field.page();
+	await field.pressSequentially('Ask @the');
+	const offered = page.getByRole('listbox').getByRole('option');
+	await expect(offered).toHaveCount(6);
+	await field.press('ArrowDown');
+	await field.press('ArrowDown');
+	await expect(offered.nth(1)).toHaveAttribute('aria-selected', 'true');
+	await atRest(page);
+}
+
+/** What a sheet offers for an @, on a phone, above its keyboard and on a tablet. */
+const MENTIONS: State[] = [
+	{
+		name: 'the sheet with entities to mention, and those that match the title',
+		reach: async (page) => {
+			await openMatches(page);
+			await askForMention(
+				page.getByRole('dialog').getByRole('textbox', { name: m.sheet_first_entry() })
+			);
+		}
+	},
+	{
+		name: 'the sheet that writes on an entity, with entities to mention',
+		reach: async (page) => {
+			await writeOnMatch(page, '');
+			await askForMention(page.getByRole('dialog').getByRole('textbox', { name: m.bar_label() }));
+		}
+	},
+	{
+		name: 'the sheet that corrects an entry, with entities to mention',
+		reach: async (page) => {
+			await openEntity(page);
+			await giveSixMatches(page);
+			await page.getByRole('button', { name: m.entry_correct_session({ number: 3 }) }).click();
+			const field = page.getByRole('dialog').getByRole('textbox', { name: m.correct_entry_text() });
+			await field.press('ControlOrMeta+End');
+			await field.press('Enter');
+			await askForMention(field);
+		}
+	}
+];
+
 const STATES: State[] = [
+	...MENTIONS,
+	...MENTIONS.map(({ name, reach }) => ({
+		name: `${name}, above an on-screen keyboard`,
+		reach: async (page: Page) => {
+			// What a keyboard left of the page on the owner's phone (#548).
+			await page.setViewportSize({ width: 411, height: 334 });
+			await reach(page);
+		}
+	})),
 	...STARTS,
 	...MOVES,
 	{
@@ -1368,6 +1426,7 @@ const TABLET_STATES: State[] = [
 		...CHOICES,
 		...CORRECTIONS,
 		...ENTRY_CORRECTIONS,
+		...MENTIONS,
 		...MOVES
 	].map(({ name, reach }) => ({
 		name: `a tablet with ${name}`,

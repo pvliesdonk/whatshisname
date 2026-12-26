@@ -5,6 +5,7 @@ SPDX-License-Identifier: MIT
 <script lang="ts">
 	import { onDestroy, untrack, type Snippet } from 'svelte';
 	import type { Entity } from '#lib/api/client.ts';
+	import { offerHere, type MentionOffer } from './mention-offer.svelte.ts';
 	import { queryAt, type MentionQuery } from './mention-search.svelte.ts';
 	import { replaceLetters } from './replace-letters.ts';
 	import {
@@ -30,6 +31,7 @@ SPDX-License-Identifier: MIT
 		value = $bindable(),
 		entities,
 		scrolls = false,
+		onoffer,
 		field
 	}: {
 		/** The text as it is stored. */
@@ -38,6 +40,8 @@ SPDX-License-Identifier: MIT
 		entities: readonly Pick<Entity, 'id' | 'title'>[];
 		/** Whether the field has a height of its own, in which it scrolls; without it, it is as high as its text. */
 		scrolls?: boolean;
+		/** Called as the field comes in with what it offers for an @, for its caller to show; without it, or where the page has set no source, it offers nothing. */
+		onoffer?: ((offer: MentionOffer) => void) | undefined;
 		/** The text area. */
 		field: Snippet<[shown: FieldInLayer]>;
 	} = $props();
@@ -70,12 +74,16 @@ SPDX-License-Identifier: MIT
 				? choosing
 				: afterInput(typed, shown, area?.selectionEnd ?? shown.length);
 		if (after !== typed) take(after);
+		if (area) offer?.typed(typed, area);
 	}
 
 	function take(after: TypedText): void {
 		made = { stored: storedText(after), typed: after };
 		value = made.stored;
 	}
+
+	const offer = untrack(() => onoffer) && offerHere(choose);
+	if (offer) untrack(() => onoffer)?.(offer);
 
 	function choose(entity: Pick<Entity, 'id' | 'title'>, query: MentionQuery): void {
 		if (!area || area.readOnly || !isThere(query)) return;
@@ -97,17 +105,60 @@ SPDX-License-Identifier: MIT
 	let gone = false;
 	onDestroy(() => {
 		gone = true;
+		offer?.stop();
 	});
+
+	/** Tells the offer that the caret may have moved, unless what the field holds is still to be read. */
+	function moved(text: TypedText): void {
+		if (area?.value === text.shown) offer?.moved(text, area);
+	}
+	// Also when the text was changed from outside.
+	$effect(() => {
+		const text = typed;
+		untrack(() => {
+			moved(text);
+		});
+	});
+
+	/** Gives the offer the keys and the caret of the field, for as long as it has focus or the list does. */
+	function listen(element: HTMLTextAreaElement, { signal }: AbortController): void {
+		if (!offer) return;
+		element.addEventListener(
+			'keydown',
+			(event) => {
+				offer.pressed(event);
+			},
+			{ signal }
+		);
+		element.addEventListener(
+			'blur',
+			({ relatedTarget: to }) => {
+				// A screen reader can give a row focus before it presses it.
+				if (!(to instanceof Element && to.closest(`#${offer.id}`))) offer.stop();
+			},
+			{ signal }
+		);
+		document.addEventListener(
+			'selectionchange',
+			() => {
+				if (document.activeElement === element) moved(typed);
+			},
+			{ signal }
+		);
+	}
 
 	/** Has the layer follow the field, wherever a finger, the caret or the page scrolls that to. */
 	function follow(element: HTMLTextAreaElement): () => void {
 		area = element;
+		const listening = new AbortController();
+		listen(element, listening);
 		const scroll = () => {
 			if (layer) layer.scrollTop = element.scrollTop;
 		};
 		element.addEventListener('scroll', scroll, { passive: true });
 		return () => {
 			element.removeEventListener('scroll', scroll);
+			listening.abort();
 		};
 	}
 
@@ -123,28 +174,42 @@ SPDX-License-Identifier: MIT
 			return gone && made ? made.typed : typed;
 		},
 		choose,
+		offer,
 		attach: follow
 	};
 
-	/** What the layer holds: the text, cut at its mentions. */
+	/** What is typed for a mention, where it stands in the text. */
+	const asked = $derived.by(() => {
+		const query = offer?.query;
+		return query && isThere(query)
+			? [{ start: query.at, end: query.at + 1 + query.typed.length, mention: false }]
+			: [];
+	});
+
+	/** What the layer holds: the text, cut at its mentions and at what is typed for one. */
 	const pieces = $derived.by(() => {
 		const { shown, mentions } = typed;
 		let from = 0;
-		const cut = mentions.flatMap(({ start, end }) => {
-			const before = { text: shown.slice(from, start), mention: false };
+		const parts = [...mentions.map((each) => ({ ...each, mention: true })), ...asked];
+		parts.sort((one, other) => one.start - other.start);
+		const cut = parts.flatMap(({ start, end, mention }) => {
+			const before = { text: shown.slice(from, start), mention: false, asked: false };
 			from = end;
-			return [before, { text: shown.slice(start, end), mention: true }];
+			return [before, { text: shown.slice(start, end), mention, asked: !mention }];
 		});
 		// A field has a line after a line break at its end, and other elements only once a
 		// character stands on it.
 		const rest = shown.slice(from) + (shown.endsWith('\n') ? '\u200b' : '');
-		return [...cut, { text: rest, mention: false }];
+		return [...cut, { text: rest, mention: false, asked: false }];
 	});
 </script>
 
 <div class="mentions">
 	<div class={['under type-body-large', { scrolls }]} aria-hidden="true" inert bind:this={layer}>
-		{#each pieces as { text, mention }, at (at)}<span class={{ mention }} data-text={text}
+		{#each pieces as { text, mention, asked }, at (at)}<span
+				class={{ mention }}
+				data-text={text}
+				data-asked={asked || undefined}
 			></span>{/each}
 	</div>
 	{@render field(shown)}
