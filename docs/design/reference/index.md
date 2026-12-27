@@ -204,6 +204,10 @@ frontmatter of every page and of this bundle.
   in do to the undo and to a composition, and where Chromium and WebKit differ.
   Read it before reading an edit from a field, or writing to one while the user
   types.
+- [In what order a press moves the focus and clicks](press-focus-and-click.md):
+  when a field loses the focus to a mouse and to a finger, what a click hits
+  when the page moves in between, and when a browser does not say that a press
+  ended. Read it before moving or removing something as a field loses the focus.
 - [Colouring words in a text area with a layer under it](text-over-a-layer.md):
   what makes both break their lines in the same places in Chromium and
   WebKit, what only an iPhone gives a text area, the height, a text area that

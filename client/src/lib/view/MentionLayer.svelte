@@ -120,6 +120,47 @@ SPDX-License-Identifier: MIT
 		});
 	});
 
+	/**
+	 * Closes the list once the field loses the focus, but behind the click that took it: closing
+	 * moves what stands above the list, and the click would miss it. A mouse takes the focus as
+	 * it is pressed, a finger as it is let go, just before its click
+	 * (docs/design/reference/press-focus-and-click.md).
+	 */
+	function closeOnLeaving(
+		element: HTMLTextAreaElement,
+		offered: MentionOffer,
+		signal: AbortSignal
+	): void {
+		let pressed = false;
+		let left = false;
+		const close = () => {
+			if (!left || pressed) return;
+			left = false;
+			setTimeout(() => {
+				offered.stop();
+			});
+		};
+		// A browser need not say that a press ended, as when it opens a menu: a key says so too.
+		for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'keydown'])
+			document.addEventListener(
+				type,
+				() => {
+					pressed = type === 'pointerdown';
+					close();
+				},
+				{ capture: true, signal }
+			);
+		element.addEventListener(
+			'blur',
+			({ relatedTarget: to }) => {
+				// A screen reader can give a row focus before it presses it.
+				left = !(to instanceof Element && to.closest(`#${offered.id}`));
+				close();
+			},
+			{ signal }
+		);
+	}
+
 	/** Gives the offer the keys and the caret of the field, for as long as it has focus or the list does. */
 	function listen(element: HTMLTextAreaElement, { signal }: AbortController): void {
 		if (!offer) return;
@@ -130,14 +171,7 @@ SPDX-License-Identifier: MIT
 			},
 			{ signal }
 		);
-		element.addEventListener(
-			'blur',
-			({ relatedTarget: to }) => {
-				// A screen reader can give a row focus before it presses it.
-				if (!(to instanceof Element && to.closest(`#${offer.id}`))) offer.stop();
-			},
-			{ signal }
-		);
+		closeOnLeaving(element, offer, signal);
 		document.addEventListener(
 			'selectionchange',
 			() => {

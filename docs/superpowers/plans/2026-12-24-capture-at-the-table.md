@@ -810,7 +810,7 @@ The popup came to nine source files, so it was split before it was coded: what a
 
 ### 35g. feat(client): offer the entities that match after an @ in a sheet
 
-Branch `feat/517-popup`, on 35f. Refs #517.
+Branch `feat/517-popup`, on 35f. Refs #517. Done: [#606](https://github.com/pvliesdonk/whatshisname/pull/606).
 
 The popup, `MentionPopup.svelte`, in the fields of `SheetEntry.svelte`. How it works: [The look](../../design/look.md), The popup after an @.
 
@@ -826,15 +826,28 @@ The popup, `MentionPopup.svelte`, in the fields of `SheetEntry.svelte`. How it w
 
 Branch `feat/517-popup-in-bar`, on 35g. Refs #517.
 
-A row above the field in the bar's grid, and the popup in "Yours, not saved" beside another version (`BothTexts.svelte`), which has no `SheetEntry`.
+A row above the field in the bar's grid, and the popup in "Yours, not saved" beside another version (`BothTexts.svelte`), which has no `SheetEntry`. How it works: [The look](../../design/look.md), The popup after an @.
 
+- **What keeps the line of the `@` in sight** is in `client/src/lib/view/mention-sight.svelte.ts`: `whileOffered` for the bar, which scrolls its own field, and `keepClearOfFoot` for a sheet, which moved there from `SheetEntry.svelte`.
+- **The list closes behind the click** (`closeOnLeaving` in `MentionLayer.svelte`). In 35g it closed as the field lost the focus, which moved "New entity instead" and the question's answers away under the mouse, so that the click was lost. This mends it in the sheets too.
+- **In the bar the list gives way,** down to a row, by its row in the grid of `EntryBar.svelte`, which also sets `--popup-room` for its greatest height.
 - **For the owner to try** on an iPhone, once 35c and this one run.
 
 ### 36. feat(client): create an entity from a mention
 
 Branch `feat/517-create-from-mention`. Closes #517.
 
-What it has to do stands above, in the notes for section 36.
+What it has to do stands above, in the notes for section 36. What sections 35e to 35h leave it:
+
+- **To use again:** `MentionSearch` finds the `@` and asks, `MentionOffer` has the selection and the keys, `MentionPopup.svelte` draws the rows, the context of `setMentionSource` has the lists, and `whileOffered` keeps the line in sight. One popup serves all five fields, so "Create" in it is in all of them.
+- **The offer goes by the entities that match.** `MentionOffer` counts, selects and handles keys only while `entities` has some, `MentionPopup.svelte` shows itself only then, and so do `whileOffered`, the class `offers` in `EntryBar.svelte` and `offered` in `SheetEntry.svelte`. With nothing but "Create" to choose, each of them has to count that too.
+- **When nothing matches the search stops asking** for the rest of the sentence (`#isKnownToMatchNothing` in `mention-search.svelte.ts`). "Create" would stand there for every word typed on after a loose `@`: settle when it goes. No answer from the server also gives no entities, and is not the same as no match.
+- **"Create" is a second group of options** in the same `listbox`: each needs an id for `aria-activedescendant`, and a place in `aria-posinset` and `aria-setsize`. "To mention: 6" counts the entities only.
+- **A choice puts in a mention of an entity that has no id yet.** `withMention` writes `@[e:<id>]`, and `typedText` and `partsAmong` read only that form (`MENTION` in `entry.ts`). `@[new:<key>]` needs its title beside the text, in the field, in what the browser keeps, and in both versions of `BothTexts.svelte`; without it a reload shows the token.
+- **A mention ends as soon as its letters change,** and an undo brings back the letters alone. So `new_entities` has to be worked out from the text as it is sent, not from what was chosen.
+- **What was sent is compared to tell whether an earlier try arrived.** The entry that comes back has identifiers where the text sent has keys, so `arrivedAmong` in `journal.svelte.ts`, which looks for the text as sent, does not find it.
+- **A row that scrolls out of sight** leaves axe undecided, not passed (The quality floor). `client/e2e/mention-popup.spec.ts` has to reach the new rows by the arrows too.
+- **What stands above the list moves when it closes or changes height.** A press must keep the field's focus (`onmousedown` on the list), and the list goes only behind the click.
 
 ### 37. refactor(client): remove the sample page
 

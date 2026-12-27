@@ -137,6 +137,8 @@ SPDX-License-Identifier: MIT
 <style>
 	.popup {
 		flex: 1 0 100%;
+		display: flex;
+		flex-direction: column;
 		min-width: 0;
 	}
 
@@ -156,10 +158,11 @@ SPDX-License-Identifier: MIT
 
 	/* Three rows and a half at most, and one and a half at least: half a row says that there
 	   are more. In between, what the sheet's heading, a line of the field and the buttons
-	   leave of its height. */
+	   leave of its height, or the panel's bar of the window's. In the bar it can get less,
+	   down to a row. */
 	ul {
 		box-sizing: border-box;
-		max-height: clamp(4.75rem, var(--sheet-room) - 16rem, 10.75rem);
+		max-height: clamp(4.75rem, var(--popup-room, var(--sheet-room)) - 16rem, 10.75rem);
 		margin: 0;
 		padding: 0;
 		overflow-y: auto;

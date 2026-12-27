@@ -178,6 +178,13 @@ async function failToWrite(page: Page): Promise<void> {
 	await atRest(page);
 }
 
+/** Has the bar of the open panel ask which session it is, as a while after the latest one. */
+async function haveBarAsk(page: Page): Promise<void> {
+	await giveSessions(page, [{ ...latestSession(3), asks_from: '2026-12-06T00:00:00.000Z' }]);
+	await returnToPage(page);
+	await expect(page.getByRole('button', { name: m.session_add({ number: 3 }) })).toBeVisible();
+}
+
 /** What the bar of an entity's panel shows, on a phone and on a tablet. */
 const WRITINGS: State[] = [
 	{
@@ -195,9 +202,7 @@ const WRITINGS: State[] = [
 		name: "an entity's panel whose bar asks a while after the latest session, with text in it",
 		reach: async (page) => {
 			await openEntity(page);
-			await giveSessions(page, [{ ...latestSession(3), asks_from: '2026-12-06T00:00:00.000Z' }]);
-			await returnToPage(page);
-			await expect(page.getByRole('button', { name: m.session_add({ number: 3 }) })).toBeVisible();
+			await haveBarAsk(page);
 			await page.getByRole('textbox', { name: m.bar_label() }).fill('He left his cloak.');
 		}
 	},
@@ -906,7 +911,7 @@ const MOVES: State[] = [
 	}
 ];
 
-/** Types an @ and more in a sheet's field, which offers six entities, and goes to the second. */
+/** Types an @ and more in a field, which offers six entities, and goes to the second. */
 async function askForMention(field: Locator): Promise<void> {
 	const page = field.page();
 	await field.pressSequentially('Ask @the');
@@ -918,7 +923,13 @@ async function askForMention(field: Locator): Promise<void> {
 	await atRest(page);
 }
 
-/** What a sheet offers for an @, on a phone, above its keyboard and on a tablet. */
+/** Does so in the bar of the open panel. */
+async function askInBar(page: Page): Promise<void> {
+	await giveSixMatches(page);
+	await askForMention(page.getByRole('textbox', { name: m.bar_label() }));
+}
+
+/** What a sheet and the panel's bar offer for an @, on a phone, above its keyboard and on a tablet. */
 const MENTIONS: State[] = [
 	{
 		name: 'the sheet with entities to mention, and those that match the title',
@@ -946,6 +957,37 @@ const MENTIONS: State[] = [
 			await field.press('ControlOrMeta+End');
 			await field.press('Enter');
 			await askForMention(field);
+		}
+	},
+	{
+		name: 'both versions of an entry to choose from, with entities to mention',
+		reach: async (page) => {
+			await refuseEntryCorrection(page);
+			await giveSixMatches(page);
+			await askForMention(page.getByRole('textbox', { name: m.both_yours() }));
+		}
+	},
+	{
+		name: "an entity's panel with entities to mention in its bar",
+		reach: async (page) => {
+			await openEntity(page);
+			await askInBar(page);
+		}
+	},
+	{
+		name: "an entity's panel with entities to mention in its bar, which asks which session it is",
+		reach: async (page) => {
+			await openEntity(page);
+			await haveBarAsk(page);
+			await askInBar(page);
+		}
+	},
+	{
+		name: "an entity's panel with entities to mention in its bar, whose text was not saved and is not kept",
+		reach: async (page) => {
+			await refuseToKeep(page);
+			await failToWrite(page);
+			await askInBar(page);
 		}
 	}
 ];

@@ -1,20 +1,25 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// The list of entities that a sheet's field offers for an @: that it is in sight and in reach
-// of the keyboard, a finger and a screen reader. axe leaves undecided whether a keyboard reaches
-// what its box has scrolled out of sight; the tests here answer that
+// The list of entities that a field offers for an @, in a sheet and in the panel's bar: that it
+// is in sight and in reach of the keyboard, a finger and a screen reader. axe leaves undecided
+// whether a keyboard reaches what its box has scrolled out of sight; the tests here answer that
 // (docs/design/reference/quality-floor-checks.md, axe-core).
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { m } from '#lib/paraglide/messages.js';
 import { entry } from '../tests/support/campaign.ts';
 import {
+	answerEntryCorrection,
+	answerText,
 	giveEntities,
 	giveJournal,
 	giveMatches,
 	giveSessions,
 	latestSession,
+	refuseAsChanged,
+	refuseToKeep,
+	returnToPage,
 	servedCampaign
 } from './campaign.ts';
 import { settled } from './floor.ts';
@@ -59,8 +64,8 @@ async function openNew(page: Page, text: string): Promise<Locator> {
 	return field;
 }
 
-/** Opens each sheet that has a field for an entry's text, with this text in it. */
-const SHEETS = {
+/** Opens each sheet that has a field for an entry's text, and the panel for its bar, with this text in it. */
+const PLACES = {
 	'the sheet that adds an entity': openNew,
 	'the sheet that writes on an entity': async (page: Page, text: string) => {
 		await openNew(page, '');
@@ -74,15 +79,51 @@ const SHEETS = {
 		await page.goto('/#/stranger-1');
 		await page.getByRole('button', { name: m.entry_correct_session({ number: 3 }) }).click();
 		return page.getByRole('dialog').getByRole('textbox', { name: m.correct_entry_text() });
+	},
+	'the sheet with both versions': async (page: Page, text: string) => {
+		await answerEntryCorrection(page, (route) =>
+			refuseAsChanged(route, { text: 'It stopped.', mentioned_entities: [] })
+		);
+		await giveTwenty(page, 'Gone by morning.');
+		await page.goto('/#/stranger-1');
+		await page.getByRole('button', { name: m.entry_correct_session({ number: 3 }) }).click();
+		const sheet = page.getByRole('dialog');
+		await sheet.getByRole('textbox', { name: m.correct_entry_text() }).fill('He left.');
+		await sheet.getByRole('button', { name: m.correct_save() }).click();
+		const field = page.getByRole('textbox', { name: m.both_yours() });
+		await field.fill(text);
+		return field;
+	},
+	"the panel's bar": async (page: Page, text: string) => {
+		// A journal that scrolls, on a tablet too.
+		await giveTwenty(page, LONG.repeat(5));
+		await page.goto('/#/stranger-1');
+		const field = page.getByRole('textbox', { name: m.bar_label() });
+		await field.fill(text);
+		return field;
 	}
 };
+type Place = keyof typeof PLACES;
+const BAR: Place = "the panel's bar";
+const VERSIONS: Place = 'the sheet with both versions';
+
+/** The control that Tab goes to from a field, past its list. */
+function next(page: Page, where: Place): Locator {
+	if (where === BAR) return page.getByRole('button', { name: m.bar_send() });
+	const name = where === VERSIONS ? m.versions_leave() : m.sheet_cancel();
+	return page.getByRole('button', { name });
+}
+
+/** What the list has to stay clear of below it: the field in the bar, the buttons in a sheet. */
+const below = (page: Page, where: Place) =>
+	where === BAR ? page.getByRole('textbox', { name: m.bar_label() }) : next(page, where);
 
 /** What the list offers, apart from the choices of a sheet's own field for the list. */
 const optionsOf = (page: Page) => page.getByRole('listbox').getByRole('option');
 
-/** Opens a sheet's field on this text, and types an @ at its end. */
-async function typeAt(page: Page, where: keyof typeof SHEETS, text = 'Ask '): Promise<Locator> {
-	const field = await SHEETS[where](page, text);
+/** Opens a field on this text, and types an @ at its end. */
+async function typeAt(page: Page, where: Place, text = 'Ask '): Promise<Locator> {
+	const field = await PLACES[where](page, text);
 	await field.press('ControlOrMeta+End');
 	await field.pressSequentially('@');
 	await expect(optionsOf(page)).toHaveCount(TITLES.length);
@@ -90,10 +131,10 @@ async function typeAt(page: Page, where: keyof typeof SHEETS, text = 'Ask '): Pr
 	return field;
 }
 
-/** Whether an entity's row is whole in sight: within its list and the window, above Cancel, with nothing over it. */
-async function isInSight(row: Locator): Promise<boolean> {
-	const cancel = await row.page().getByRole('button', { name: m.sheet_cancel() }).boundingBox();
-	if (!cancel) throw new Error('no Cancel');
+/** Whether an entity's row is whole in sight: within its list and the window, above what is below it, with nothing over it. */
+async function isInSight(row: Locator, where: Place): Promise<boolean> {
+	const under = await below(row.page(), where).boundingBox();
+	if (!under) throw new Error('nothing below the list');
 	return row.evaluate((node, above) => {
 		const list = node.closest('[role=listbox]');
 		if (!list) throw new Error('not in the list');
@@ -106,18 +147,25 @@ async function isInSight(row: Locator): Promise<boolean> {
 		// next row at a phone's pixel ratio.
 		const isWhole = top >= from - 0.01 && bottom <= to + 0.01;
 		return isWhole && isSeen(top + 2) && isSeen(bottom - 2);
-	}, cancel.y);
+	}, under.y);
 }
 
-/** Whether the line with the @ is in sight in the sheet, clear of the list. */
-function isLineInSight(page: Page): Promise<boolean> {
-	return page.getByRole('dialog').evaluate((sheet) => {
-		const line = sheet.querySelector('[data-asked]')?.getBoundingClientRect();
-		const said = sheet.querySelector('[role=listbox]')?.previousElementSibling;
-		if (!line || !said) throw new Error('nothing is offered');
+/** Whether the line with the @ is in sight: in the field, in the sheet or the bar and in the window, clear of the list. */
+function isLineInSight(field: Locator): Promise<boolean> {
+	return field.evaluate((area) => {
+		const around = area.closest('dialog, .bar');
+		const boxOf = (part: Element | null | undefined) => {
+			if (!part) throw new Error('nothing is offered');
+			return part.getBoundingClientRect();
+		};
+		const line = boxOf(area.closest('.mentions')?.querySelector('[data-asked]'));
+		const list = boxOf(around?.querySelector('.popup:has([role=listbox])'));
+		const boxes = [boxOf(area), boxOf(around), { top: 0, bottom: innerHeight }];
+		// In the bar the list is above the field, in a sheet below it.
+		const isClear = line.bottom <= list.top || line.top >= list.bottom;
 		return (
-			line.top >= sheet.getBoundingClientRect().top &&
-			line.bottom <= said.getBoundingClientRect().top
+			isClear &&
+			boxes.every(({ top, bottom }) => line.top >= top - 0.5 && line.bottom <= bottom + 0.5)
 		);
 	});
 }
@@ -125,44 +173,44 @@ function isLineInSight(page: Page): Promise<boolean> {
 const LONG = 'He paid in old coins that nobody knew.\n'.repeat(12);
 
 for (const { width, height } of WINDOWS)
-	for (const where of Object.keys(SHEETS) as (keyof typeof SHEETS)[])
+	for (const where of Object.keys(PLACES) as Place[])
 		test(
 			`the arrows bring each entity into sight above the buttons, with the line of the @, in ${where} at ${String(width)} × ${String(height)}`,
 			{ tag: '@large' },
 			async ({ page }) => {
 				await page.setViewportSize({ width, height });
 				const field = await typeAt(page, where, LONG);
-				await expect.poll(() => isLineInSight(page)).toBe(true);
+				await expect.poll(() => isLineInSight(field)).toBe(true);
 
 				await field.press('ArrowUp');
 
 				const selected = optionsOf(page).and(page.getByRole('option', { selected: true }));
 				await expect(selected).toContainText(LAST);
-				await expect.poll(() => isInSight(selected)).toBe(true);
-				expect(await isLineInSight(page)).toBe(true);
+				await expect.poll(() => isInSight(selected, where)).toBe(true);
+				expect(await isLineInSight(field)).toBe(true);
 				for (const title of [...TITLES, TITLES[0]]) {
 					await field.press('ArrowDown');
 					await expect(selected).toHaveCount(1);
 					await expect(selected.getByText(`@${String(title)}`, { exact: true })).toBeVisible();
-					expect(await isInSight(selected), title).toBe(true);
+					expect(await isInSight(selected, where), title).toBe(true);
 				}
 				await expect(field).toBeFocused();
-				expect(await isLineInSight(page)).toBe(true);
+				expect(await isLineInSight(field)).toBe(true);
 			}
 		);
 
-for (const where of Object.keys(SHEETS) as (keyof typeof SHEETS)[]) {
+for (const where of Object.keys(PLACES) as Place[]) {
 	test(
 		`the line of the @ stays in sight when the window changes with the list open, in ${where}`,
 		{ tag: '@large' },
 		async ({ page }) => {
 			await page.setViewportSize({ width: 411, height: 800 });
-			await typeAt(page, where, LONG);
+			const field = await typeAt(page, where, LONG);
 
 			for (const height of [334, 800, 420]) {
 				await page.setViewportSize({ width: 411, height });
 				await expect.poll(() => page.evaluate(() => innerHeight)).toBe(height);
-				await expect.poll(() => isLineInSight(page), String(height)).toBe(true);
+				await expect.poll(() => isLineInSight(field), String(height)).toBe(true);
 			}
 		}
 	);
@@ -174,7 +222,7 @@ for (const where of Object.keys(SHEETS) as (keyof typeof SHEETS)[]) {
 			const field = await typeAt(page, where);
 
 			await page.keyboard.press('Tab');
-			await expect(page.getByRole('button', { name: m.sheet_cancel() })).toBeFocused();
+			await expect(next(page, where)).toBeFocused();
 			await expect(page.getByRole('listbox')).toHaveCount(0);
 
 			await page.keyboard.press('Shift+Tab');
@@ -183,7 +231,7 @@ for (const where of Object.keys(SHEETS) as (keyof typeof SHEETS)[]) {
 	);
 
 	test(
-		`Esc closes the list and then the sheet, in ${where}`,
+		`Esc closes the list alone, and once more the sheet it is in, in ${where}`,
 		{ tag: '@large' },
 		async ({ page }) => {
 			const field = await typeAt(page, where);
@@ -193,7 +241,7 @@ for (const where of Object.keys(SHEETS) as (keyof typeof SHEETS)[]) {
 			await expect(field).toBeFocused();
 
 			await field.press('Escape');
-			await expect(page.getByRole('dialog')).toHaveCount(0);
+			await expect(field).toHaveCount(where === BAR ? 1 : 0);
 		}
 	);
 
@@ -275,5 +323,164 @@ test(
 
 		await expect(field).toHaveValue(`Ask ${LAST} `);
 		await expect(field).toBeFocused();
+	}
+);
+
+/** Presses a button as a mouse does, which takes the focus at once and is let go later, or as a finger, which takes it as it lets go. */
+const PRESSES = {
+	'a click': (button: Locator) => button.click({ delay: 100 }),
+	'a tap': (button: Locator) => button.tap()
+};
+
+/** Has the bar ask which session it is, as a while after the latest one. */
+async function haveBarAsk(page: Page): Promise<void> {
+	await giveSessions(page, [{ ...latestSession(3), asks_from: '2026-12-06T00:00:00.000Z' }]);
+	await returnToPage(page);
+}
+
+for (const [how, press] of Object.entries(PRESSES)) {
+	test(
+		`${how} on “New entity instead” above the list does it, and the list goes`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await typeAt(page, 'the sheet that writes on an entity');
+
+			await press(page.getByRole('button', { name: m.sheet_add_instead() }));
+
+			await expect(
+				page.getByRole('dialog').getByRole('textbox', { name: m.sheet_title() })
+			).toBeVisible();
+			await expect(page.getByRole('listbox')).toHaveCount(0);
+		}
+	);
+
+	for (const height of [334, 800])
+		test(
+			`${how} answers the bar's question above the list, which goes, and the field has the focus, at a height of ${String(height)}`,
+			{ tag: '@large' },
+			async ({ page }) => {
+				await page.setViewportSize({ width: 411, height });
+				await PLACES[BAR](page, '');
+				await haveBarAsk(page);
+				const answer = page.getByRole('button', { name: m.session_add({ number: 3 }) });
+				await expect(answer).toBeVisible();
+				const field = page.getByRole('textbox', { name: m.bar_label() });
+				await field.fill('Ask ');
+				await field.pressSequentially('@');
+				await expect(optionsOf(page)).toHaveCount(TITLES.length);
+				await expect(answer).toBeInViewport({ ratio: 1 });
+				await expect(field).toBeInViewport({ ratio: 1 });
+
+				await press(answer);
+
+				await expect(answer).toHaveCount(0);
+				await expect(page.getByRole('listbox')).toHaveCount(0);
+				await expect(field).toBeFocused();
+				await expect(field).toHaveValue('Ask @');
+			}
+		);
+}
+
+/** Opens the panel with a text in its bar that was not saved and is not kept, which the bar says in two warnings. */
+async function failInBar(page: Page) {
+	await refuseToKeep(page);
+	await answerText(page, (route) => route.abort('connectionrefused'));
+	const field = await PLACES[BAR](page, 'He left.');
+	const bar = page.locator('.bar').filter({ has: page.getByRole('textbox') });
+	const send = bar.getByRole('button').last();
+	await send.click();
+	const alert = bar.getByRole('alert');
+	await expect(alert).toBeVisible();
+	await field.press('ControlOrMeta+End');
+	return { bar, field, send, warnings: [alert, bar.getByText(m.text_not_kept())] };
+}
+
+// Also as low as holds it all only once the list gives way.
+for (const { width, height } of [...WINDOWS, { width: 411, height: 300 }])
+	test(
+		`the list leaves the field, send and both warnings of the bar in sight, and the journal where it was, at ${String(width)} × ${String(height)}`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.setViewportSize({ width, height });
+			const { bar, field, send, warnings } = await failInBar(page);
+			const scrolled = () =>
+				page.evaluate(() =>
+					[document.scrollingElement, ...document.querySelectorAll('article, article *')]
+						.filter((part) => part && !part.closest('.bar'))
+						.map((part) => part?.scrollTop ?? 0)
+				);
+			// Half way, and at the end, where the bar that grows takes the room.
+			for (const share of [0.5, 1]) {
+				await page.evaluate((to) => {
+					const parts = [document.scrollingElement, ...document.querySelectorAll('*')];
+					for (const part of parts)
+						if (part && !part.closest('.bar'))
+							part.scrollTop = to * (part.scrollHeight - part.clientHeight);
+				}, share);
+				await settled(page);
+				const before = await scrolled();
+				expect(Math.max(...before)).toBeGreaterThan(100);
+
+				await field.pressSequentially(' @');
+				await expect(optionsOf(page)).toHaveCount(TITLES.length);
+				await settled(page);
+
+				for (const part of [field, send, ...warnings])
+					await expect(part).toBeInViewport({ ratio: 1 });
+				// The list gives way, before the bar scrolls, and is no higher than in a sheet.
+				expect(await bar.evaluate((box) => box.scrollHeight - box.clientHeight)).toBe(0);
+				const rows = await page.getByRole('listbox').boundingBox();
+				expect(rows?.height).toBeLessThanOrEqual(172);
+				expect(await isInSight(optionsOf(page).first(), BAR)).toBe(true);
+				expect(await scrolled()).toEqual(before);
+
+				await field.press('Escape');
+				await expect(page.getByRole('listbox')).toHaveCount(0);
+				expect(await scrolled()).toEqual(before);
+			}
+		}
+	);
+
+test(
+	'the bar scrolls to its field and the list where the window is too low for all it holds',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.setViewportSize({ width: 411, height: 240 });
+		const { bar, field, send } = await failInBar(page);
+
+		await field.pressSequentially(' @');
+		await expect(optionsOf(page)).toHaveCount(TITLES.length);
+		await settled(page);
+
+		expect(await bar.evaluate((box) => box.scrollHeight - box.clientHeight)).toBeGreaterThan(0);
+		for (const part of [field, send]) await expect(part).toBeInViewport({ ratio: 1 });
+		expect(await isInSight(optionsOf(page).first(), BAR)).toBe(true);
+	}
+);
+
+test(
+	'send closes the list, and an answer that comes after it opens none',
+	{ tag: '@large' },
+	async ({ page }) => {
+		// Never answered.
+		await answerText(page, () => undefined);
+		const field = await typeAt(page, BAR);
+		const answer = Promise.withResolvers<undefined>();
+		await page.route('**/api/campaigns/*/title_matches?*', async (route) => {
+			await answer.promise;
+			await route.fallback();
+		});
+		const asked = page.waitForRequest('**/api/campaigns/*/title_matches?*');
+		await field.pressSequentially('the');
+		await asked;
+
+		await next(page, BAR).tap();
+		await expect(page.getByRole('listbox')).toHaveCount(0);
+		await expect(field).toBeFocused();
+
+		answer.resolve(undefined);
+		await expect(page.getByText(m.sheet_saving())).toBeVisible();
+		await page.evaluate(() => new Promise(requestAnimationFrame));
+		await expect(page.getByRole('listbox')).toHaveCount(0);
 	}
 );
