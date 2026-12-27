@@ -49,6 +49,8 @@
 	"not_saved_no_entity": "This entity is no longer there.",
 	"not_saved_no_entry": "This entry is no longer there.",
 	"not_saved_no_mention": "The text mentions an entity that is not in the notebook. Take that mention out, and save again.",
+	"not_saved_no_mention_list": "The text mentions a new entity for a list that is no longer there. Take that mention out, and save again.",
+	"mention_unlinked": "Nothing tells any more which entity “{title}” is, so in your text it is no longer a mention. Type @ there to mention it again.",
 	"not_saved_another_user": "Someone else is logged in now, so it was not sent.",
 	"not_saved_unconfirmed": "Your last try was not confirmed. You can try again: nothing is added twice.",
 	"text_kept": "Your text is kept on this phone.",

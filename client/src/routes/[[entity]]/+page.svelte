@@ -336,13 +336,17 @@ SPDX-License-Identifier: MIT
 	});
 	const notSaved = $derived.by(() => {
 		if (!text || text.isBlank || text.saving || versions) return undefined;
+		return withUnlinked(whyNotSent(text), text);
+	});
+	/** Why the text in the open panel is not saved, if a save failed or an earlier try arrived. */
+	function whyNotSent(text: UnsavedText): string | undefined {
 		// Also when an earlier page tried to save it.
 		if (text.choice) return m.not_saved_text_before();
 		if (text.problem) return whyNotAdded(text.problem);
 		if (text.removed) return m.not_saved_text_removed();
 		// Why it failed is not said: that may be over, as an ended login is once this page is read.
 		return text.tried ? m.not_saved_unconfirmed() : undefined;
-	});
+	}
 
 	/** A correction in a sheet: whose it is, which entity or which entry it is of, and what is typed. */
 	type Correcting =
@@ -866,6 +870,15 @@ SPDX-License-Identifier: MIT
 		}
 	}
 
+	/** The same, and which mentions in what is typed are plain letters since. */
+	function withUnlinked(
+		why: string | undefined,
+		{ unlinked }: UnsavedText | UnsavedEntity
+	): string | undefined {
+		const said = unlinked.map((title) => m.mention_unlinked({ title }));
+		return [why, ...said].filter(Boolean).join(' ') || undefined;
+	}
+
 	/** What to say of a text or a correction that is not saved, where it is typed in or from the panel. */
 	function whyNotAdded(problem: TextProblem): string | undefined {
 		switch (problem.reason) {
@@ -875,6 +888,8 @@ SPDX-License-Identifier: MIT
 				return m.not_saved_text_before();
 			case 'saved-and-removed':
 				return m.not_saved_text_removed();
+			case 'no-such-list':
+				return m.not_saved_no_mention_list();
 			case 'session-moved-on':
 			case 'no-such-session':
 			case 'which-session':
@@ -1317,7 +1332,8 @@ SPDX-License-Identifier: MIT
 
 	/** The same as the sheet says it, and that the text is kept, for as long as the browser does. */
 	function notSavedInSheet(entity: UnsavedEntity): string | undefined {
-		const why = entity.toSave.saving || versions ? undefined : whyNotInSheet(entity);
+		const { toSave } = entity;
+		const why = toSave.saving || versions ? undefined : withUnlinked(whyNotInSheet(entity), toSave);
 		return why && entity.kept ? `${why} ${m.text_kept()}` : why;
 	}
 

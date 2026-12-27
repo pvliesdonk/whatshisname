@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
+import * as fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { entry } from '../../tests/support/campaign.ts';
 import {
@@ -12,6 +13,7 @@ import {
 import { FakeWindow, full, refused } from '../../tests/support/storage.ts';
 import { createApi, type AddedText, type TextToAdd } from './api/client.ts';
 import { KeptTexts } from './kept-texts.svelte.ts';
+import { newMention } from './new-mentions.ts';
 
 const NOW = new Date('2026-12-25T20:00:00Z');
 const inn = { user: 'user-zoe', entity: 'inn', title: 'The Bitter Cup' };
@@ -85,6 +87,62 @@ describe('KeptTexts', { tags: ['small'] }, () => {
 
 		expect(loaded().of(inn).text).toBe('Closed. ');
 		expect(loaded().of(mill).text).toBe('');
+	});
+
+	it('gives it an entity that its text is to make too, whatever the title, and sends that', async () => {
+		const unit = fc.constantFrom(...Array.from('()[]:%"\'@ aé\n😀ש\u202e'));
+		const title = fc.string({ unit, minLength: 1 }).filter((each) => each.trim() !== '');
+		await fc.assert(
+			fc.property(title, async (each) => {
+				sessionStorage.clear();
+				loaded().of(inn).text = `At ${newMention('places', each)}.`;
+				const there = server('user-zoe', lost, lost);
+
+				await save(loaded(), there);
+				// As the same request, from a page loaded after that.
+				await save(loaded(), there);
+
+				expect(there.sent[0]).toMatchObject({
+					text: 'At @[new:1].',
+					new_entities: [{ title: each, list_id: 'places' }]
+				});
+				expect(there.sent[1]).toEqual(there.sent[0]);
+			}),
+			// Each run is two pages and two saves.
+			{ numRuns: 40 }
+		);
+	});
+
+	it('tells that what arrived was the text another tab sent meanwhile', async () => {
+		const answer = Promise.withResolvers<Response>();
+		const asked = Promise.withResolvers<undefined>();
+		const page = loaded();
+		page.of(inn).text = 'Dark.';
+		const saving = save(
+			page,
+			server('user-zoe', () => {
+				asked.resolve(undefined);
+				return answer.promise;
+			})
+		);
+		await asked.promise;
+		const other = loaded();
+		other.of(inn).text = 'Dark by nine.';
+		await save(other, server('user-zoe', lost));
+
+		answer.resolve(
+			savedBefore({
+				id: 'inn',
+				list_id: 'places',
+				title: 'The Bitter Cup',
+				summary: '',
+				latest_session_number: 3,
+				journal: [entry(3, 'Dark by nine.')]
+			})
+		);
+		await saving;
+
+		expect(page.of(inn).choice?.saved).toBe('Dark by nine.');
 	});
 
 	it('keeps in one value the text, its request, the title and the moment of the last input', () => {

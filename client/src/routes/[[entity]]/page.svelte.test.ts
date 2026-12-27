@@ -42,6 +42,7 @@ import {
 	savedBefore,
 	sessionMovedOn
 } from '../../../tests/support/problems.ts';
+import { newMention } from '#lib/new-mentions.ts';
 import Page from './+page.svelte';
 
 const zoe = Promise.resolve<Answer<User>>({
@@ -1773,6 +1774,36 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 		await vi.waitFor(() => {
 			expect(readsSince).toBeGreaterThan(0);
 		});
+	});
+
+	it('says that the list of an entity to make is gone, and keeps the text', async () => {
+		open(withJournal(), noSuchList);
+		const text = `At ${newMention('gone', 'The Dam')}.`;
+
+		await write(text);
+
+		await vi.waitFor(() => {
+			expect(alert()).toBe(notSaved(m.not_saved_no_mention_list()));
+		});
+		expect((await field()).value).toBe(text);
+	});
+
+	it('says which mention is plain text once nothing tells what an earlier try made', async () => {
+		const answers = [() => Promise.reject(new TypeError()), savedAndRemoved];
+		open(withJournal(), () => answers.shift()?.());
+		await write(`At ${newMention('places', 'The Dam')}.`);
+		await vi.waitFor(() => {
+			expect(alert()).toBe(notSaved(m.server_unreachable()));
+		});
+
+		await press(m.sheet_retry());
+
+		await vi.waitFor(() => {
+			expect(alert()).toBe(
+				notSaved(`${m.not_saved_text_removed()} ${m.mention_unlinked({ title: 'The Dam' })}`)
+			);
+		});
+		expect((await field()).value).toBe('At @The Dam.');
 	});
 
 	describe('once an earlier try turns out to have arrived', () => {
@@ -3610,6 +3641,29 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			expect(title()).toHaveProperty('value', 'The Old Mill');
 		}
 	);
+
+	it('says which mention in the first entry is plain text once two entities fit it', async () => {
+		const notebook = saltRoad();
+		const dam = { list_id: 'places', title: 'The Dam', summary: '', latest_session_number: null };
+		notebook.entities.push({ ...dam, id: 'one' }, { ...dam, id: 'other' });
+		const mill = { ...dam, id: 'mill', list_id: 'quests', title: 'The Mill', journal: [] };
+		answeringAdd(notebook, () => savedBefore(mill));
+		await typeOldMill();
+		const first = screen.getByRole<HTMLTextAreaElement>('textbox', { name: m.sheet_first_entry() });
+		await fireEvent.input(first, {
+			target: { value: `Near ${newMention('places', 'The Dam')}.` }
+		});
+
+		await press(m.sheet_add());
+		await closeChoice();
+
+		expect((await screen.findByRole('alert')).textContent.trim()).toBe(
+			notSaved(
+				`${m.not_saved_before({ title: 'The Mill' })} ${m.mention_unlinked({ title: 'The Dam' })}`
+			)
+		);
+		expect(first.value).toBe('Near @The Dam.');
+	});
 
 	it('reads the campaign again when a refusal says that it changed, and asks for another list', async () => {
 		const notebook = saltRoad();

@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { entry, saltRoad, serving } from '../../tests/support/campaign.ts';
 import {
+	noSuchList,
 	noSuchMention,
 	noSuchSession,
 	savedAndRemoved,
@@ -12,6 +13,7 @@ import {
 } from '../../tests/support/problems.ts';
 import { createApi, type AddedText, type Session, type TextToAdd } from './api/client.ts';
 import { JournalReader, UnsavedText } from './journal.svelte.ts';
+import { asSent, newMention } from './new-mentions.ts';
 
 function readerOf(fetch: (request: Request) => Promise<Response>): JournalReader {
 	return new JournalReader(createApi({ baseUrl: 'http://api.test', fetch }), 'salt-road', 'inn');
@@ -413,5 +415,240 @@ describe('a text that is not saved yet', { tags: ['small'] }, () => {
 
 		expect(sent).toHaveLength(1);
 		expect(unsaved.text).toBe(left);
+	});
+});
+
+describe('a text that makes the entity it mentions', { tags: ['small'] }, () => {
+	const dam = newMention('places', 'The Dam');
+	const made = [{ key: '1', list_id: 'places', title: 'The Dam' }];
+	/** An entry with these words, which mention the dam that was made. */
+	const saying = (text: string, title = 'The Dam') => ({
+		...entry(3, text),
+		mentioned_entities: [{ id: 'dam', title }]
+	});
+	const answering =
+		(text: string, status = 201) =>
+		() =>
+			Response.json(
+				{
+					position: 'p',
+					data: { ...inn, journal: [saying(text)] },
+					session: third,
+					session_started: false
+				},
+				{ status }
+			);
+	const entity = (id: string) => ({
+		id,
+		list_id: 'places',
+		title: 'The Dam',
+		summary: '',
+		latest_session_number: null
+	});
+
+	/** A text typed, as `typed` has it, on a server that also gives these entities, or no answer about them. */
+	function typedNear(
+		text: string,
+		answers: (() => Response | Promise<Response>)[],
+		entities: () => string[] | undefined = () => undefined
+	) {
+		const sent: TextToAdd[] = [];
+		const api = createApi({
+			baseUrl: 'http://api.test',
+			fetch: async (request) => {
+				if (request.method === 'GET') {
+					const found = entities();
+					return found ? Response.json({ position: 'p', data: found.map(entity) }) : lost();
+				}
+				sent.push((await request.json()) as TextToAdd);
+				const answer = answers[sent.length - 1];
+				if (!answer) throw new Error('one request more than the test expects');
+				return answer();
+			}
+		});
+		const unsaved = new UnsavedText();
+		unsaved.text = text;
+		return { unsaved, sent, save: () => unsaved.save(api, 'salt-road', 'inn', into('third')) };
+	}
+
+	it('is sent the very same again after a lost answer', async () => {
+		const { unsaved, sent, save } = typedNear(`At ${dam}.`, [lost, answering('At @[e:dam].', 200)]);
+
+		await save();
+		expect(unsaved.repeats).toBe(true);
+		await save();
+
+		expect(sent[0]).toMatchObject({ text: 'At @[new:1].', new_entities: made });
+		expect(sent[1]).toEqual(sent[0]);
+		expect(unsaved.text).toBe('');
+	});
+
+	it('makes nothing again of what was typed on during the save', async () => {
+		const answer = Promise.withResolvers<Response>();
+		const { unsaved, sent, save } = typedNear(`At ${dam}.`, [
+			() => answer.promise,
+			answering('It leaks.')
+		]);
+		const first = save();
+		unsaved.text = `At ${dam}. ${dam} leaks, says ${newMention('people', 'Bram')}.`;
+
+		answer.resolve(answering('At @[e:dam].')());
+		await first;
+		await save();
+
+		expect(sent[1]).toMatchObject({
+			text: '@[e:dam] leaks, says @[new:1].',
+			new_entities: [{ key: '1', list_id: 'people', title: 'Bram' }]
+		});
+	});
+
+	it('leaves plain letters, and says so, where the entry no longer tells what it made', async () => {
+		const answer = Promise.withResolvers<Response>();
+		const { unsaved, save } = typedNear(`At ${dam}.`, [() => answer.promise]);
+		const first = save();
+		unsaved.text = `At ${dam}. ${dam} leaks.`;
+
+		answer.resolve(answering('Near @[e:dam].', 200)());
+		await first;
+
+		expect(unsaved.text).toBe('@The Dam leaks.');
+		expect(unsaved.unlinked).toEqual(['The Dam']);
+		unsaved.text = 'It leaks.';
+		expect(unsaved.unlinked).toEqual([]);
+	});
+
+	it('makes nothing again once an earlier try did arrive and its words are in the journal', async () => {
+		const { unsaved, sent, save } = typedNear(`At ${dam}.`, [
+			lost,
+			() => savedBefore({ ...inn, journal: [saying('At @[e:dam].')] }),
+			answering('At @[e:dam] again.')
+		]);
+		await save();
+		unsaved.text = `At ${dam} again.`;
+		await save();
+
+		// Both by the entity's id, for whoever chooses between them.
+		expect(unsaved.choice?.isSame).toBe(false);
+		expect(asSent(unsaved.choice?.saved ?? '')).toEqual({ text: 'At @[e:dam].' });
+		unsaved.addToo();
+		await save();
+
+		expect(sent[2]).toMatchObject({ text: 'At @[e:dam] again.' });
+		expect(sent[2]).not.toHaveProperty('new_entities');
+	});
+
+	it('still makes the entity when the try that arrived did not mention it', async () => {
+		const { unsaved, sent, save } = typedNear('Dark.', [
+			lost,
+			() => savedBefore({ ...inn, journal: [entry(3, 'Dark.')] }),
+			answering('At @[e:dam].')
+		]);
+		await save();
+		unsaved.text = `At ${dam}.`;
+		await save();
+		unsaved.addToo();
+
+		await save();
+
+		expect(sent[2]).toMatchObject({ text: 'At @[new:1].', new_entities: made });
+	});
+
+	describe('and whose entry no longer has its words', () => {
+		const refusals = [
+			['was removed', savedAndRemoved, 'saved-and-removed'],
+			['was corrected', () => savedBefore({ ...inn, journal: [entry(3, 'Gone.')] }), 'saved-before']
+		] as const;
+
+		it.each(refusals)(
+			'is about the entity that is there, once its entry %s',
+			async (_, refusal) => {
+				const { unsaved, sent, save } = typedNear(
+					`At ${dam}.`,
+					[lost, refusal, answering('At @[e:dam].')],
+					() => ['dam']
+				);
+				await save();
+				await save();
+				unsaved.addToo();
+
+				await save();
+
+				expect(sent[2]).toMatchObject({ text: 'At @[e:dam].' });
+				expect(sent[2]).not.toHaveProperty('new_entities');
+				expect(sent[2]?.request_id).not.toBe(sent[0]?.request_id);
+			}
+		);
+
+		it.each(refusals)(
+			'has plain letters and says so when two entities fit, once its entry %s',
+			async (_, refusal) => {
+				const { unsaved, save } = typedNear(`At ${dam}.`, [lost, refusal], () => ['dam', 'other']);
+				await save();
+				await save();
+
+				expect([unsaved.text, unsaved.unlinked]).toEqual(['At @The Dam.', ['The Dam']]);
+			}
+		);
+
+		it.each(refusals)(
+			'is not confirmed while the server does not say what is there, once its entry %s',
+			async (_, refusal, reason) => {
+				let known: string[] | undefined = undefined;
+				const { unsaved, sent, save } = typedNear(
+					`At ${dam}.`,
+					[lost, refusal, refusal],
+					() => known
+				);
+				await save();
+				await save();
+				expect(unsaved.problem).toMatchObject({ reason: 'unreachable' });
+				expect([unsaved.text, unsaved.repeats]).toEqual([`At ${dam}.`, true]);
+				known = ['dam'];
+
+				await save();
+
+				expect(sent[2]).toEqual(sent[0]);
+				expect(unsaved.problem).toMatchObject({ reason });
+				expect(asSent(unsaved.text)).toEqual({ text: 'At @[e:dam].' });
+			}
+		);
+
+		it('has plain letters when it was removed and no entity fits any more, since it was made', async () => {
+			const { unsaved, save } = typedNear(`At ${dam}.`, [lost, savedAndRemoved], () => []);
+			await save();
+			await save();
+
+			expect([unsaved.text, unsaved.unlinked]).toEqual(['At @The Dam.', ['The Dam']]);
+		});
+
+		it('still makes the entity when none fits and another try may have been the one', async () => {
+			const { unsaved, sent, save } = typedNear(
+				'Dark.',
+				[
+					lost,
+					() => savedBefore({ ...inn, journal: [entry(3, 'Gone.')] }),
+					answering('At @[e:dam].')
+				],
+				() => []
+			);
+			await save();
+			unsaved.text = `At ${dam}.`;
+			await save();
+			unsaved.addToo();
+
+			await save();
+
+			expect(sent[2]).toMatchObject({ text: 'At @[new:1].', new_entities: made });
+		});
+	});
+
+	it('is kept, and not sent as it was, when the campaign has no such list', async () => {
+		const { unsaved, save } = typedNear(`At ${dam}.`, [noSuchList]);
+
+		await save();
+
+		expect(unsaved.problem).toMatchObject({ reason: 'no-such-list' });
+		expect(unsaved.text).toBe(`At ${dam}.`);
+		expect([unsaved.retries, unsaved.mayHaveArrived]).toEqual([false, false]);
 	});
 });

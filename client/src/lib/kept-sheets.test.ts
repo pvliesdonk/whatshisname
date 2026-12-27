@@ -6,6 +6,7 @@
 // value, and a text for an entity that is there already.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { entry } from '../../tests/support/campaign.ts';
 import {
 	noSuchEntity,
 	noSuchList,
@@ -500,6 +501,29 @@ describe('KeptSheets', { tags: ['small'] }, () => {
 	});
 
 	describe('with another tab', () => {
+		it('tells that what arrived was the entity another tab sent meanwhile', async () => {
+			const answer = Promise.withResolvers<Response>();
+			const asked = Promise.withResolvers<undefined>();
+			const sheet = typeMill(loaded());
+			const intoThird = () => Promise.resolve({ session_id: 'third' });
+			const here = server('user-zoe', () => {
+				asked.resolve(undefined);
+				return answer.promise;
+			});
+			const saving = sheet.save(here.api, 'salt-road', intoThird);
+			await asked.promise;
+			const other = sheetOf(loaded());
+			other.title = 'The Older Mill';
+			const there = server('user-zoe', () => Promise.reject(new TypeError('connection lost')));
+			await other.save(there.api, 'salt-road', intoThird);
+
+			const journal = [entry(3, 'Empty.')];
+			answer.resolve(savedBefore({ ...inn, title: 'The Older Mill', journal }));
+			await saving;
+
+			expect(sheet.choice?.saved).toMatchObject({ title: 'The Older Mill', entry: 'Empty.' });
+		});
+
 		/** Expects a sheet to hold what the browser keeps, ready to be saved. */
 		function expectAsKept(sheet: UnsavedEntity): void {
 			const all = ({ title, entry, writingOn, toSave }: UnsavedEntity) => [
