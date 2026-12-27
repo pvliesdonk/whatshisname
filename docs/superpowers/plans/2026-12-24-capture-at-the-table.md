@@ -507,7 +507,7 @@ The text was changed after "Not saved" and the first attempt had arrived. The no
 - **What is kept:** every text that was sent with one `request_id` (`sentTexts`, `sentContents`), since the refusal says that one arrived and not which. This page said before that the arrived words were still in `sent` at the refusal. They were not: the changed request takes its place before it goes. A value kept by an earlier build is still read, and its words then count as not known.
 - **To confirm by the owner:** that the choice is between adding the changed text too and throwing it away; that for an entity, adding makes another one; that a text can be changed in the choice; the words.
 - **`BothTexts.svelte`** shows two versions and knows nothing of requests. Its caller gives the heading, what happened, both versions and the words of the choice to add.
-- **For section 27 and 31:** it can show a correction that met another too: the canvas has the same sheet for both. Since section 27 its caller gives all its words but "Yours, not saved" and what is said when both are the same. The choices mean something else there: a correction takes the place of what is there. `choice` and `sentTexts` are of additions and no use for a correction, which has `based_on` and no `request_id`.
+- **For section 27 and 31:** it can show a correction that met another too: the canvas has the same sheet for both. Since section 27 its caller gives all its words but "Yours, not saved" and what is said when both are the same. The choices mean something else there: a correction takes the place of what is there. `choice` and `sentTexts` are of additions and no use for a correction, which has `based_on`. Since section 36b one that adds entities has a `request_id` too, and keeps what was sent with it by itself (`adding`).
 - **For sections 28 and 30:** what arrived is found by its own words in the journal, and for an entity by its title and list. A title can be corrected since section 26, and once a list and an entry can be changed too, someone can have done so between the try and the refusal. The words then count as not known, and nothing is claimed.
 - **For section 30:** `saved-and-removed` is another refusal for the same moment: what arrived was taken out since. There is no saved version to show then.
 - **For section 33:** a text goes to the server from the choice through the same saves as from the bar and the sheet (`saveText`, `saveSheet`).
@@ -714,7 +714,7 @@ A correction with `new_entities` carries a `request_id` beside `based_on` ([API 
 
 - **For section 34:** an entry can hold `@[new:…]` from before section 33 as plain text; show it as text. A correction that keeps it is a 422.
 - **For sections 35 and 36:** a correction has `request_id` and `new_entities` together, or neither. The generated type has both as optional and does not hold that. The `request_id` is made for the unsaved correction and kept with it, as for a text that is added, also when it is edited or chosen again after `changed-since`; a correction from which the last new mention was removed goes without both.
-- **For section 36:** a correction with new entities can also be refused as `request-id-reused` and `saved-and-removed`, and with a 404 for a list. `correctEntry` in `client/src/lib/api/client.ts` knows none of these yet: the first two are what `addText` tells already. The browser keeps no `request_id` with an entry's correction (`isKeptEntryCorrection`).
+- **For section 36:** a correction with new entities can also be refused as `request-id-reused` and `saved-and-removed`, and with a 404 for a list. Since 36b `correctEntry` in `client/src/lib/api/client.ts` tells these apart, and the browser keeps the `request_id` with an entry's correction (`adding`).
 
 ### 34a. feat(client): open an entity from a mention
 
@@ -863,17 +863,22 @@ Issue #517, in six pull requests, 36a to 36f. What they have to do together stan
 
 #### 36a. feat(client): save the entities an added text mentions with it
 
-Branch `feat/517-new-mentions-added`, on 35h. Refs #517.
+Branch `feat/517-new-mentions-added`, on 35h. Refs #517. Done: [#609](https://github.com/pvliesdonk/whatshisname/pull/609).
 
 `client/src/lib/new-mentions.ts` has the token. `addText` and `addEntity` send what it stands for, and `UnsavedText` and `UnsavedEntity` learn which entities an earlier try made.
 
 - **For section 36b:** `asSent` gives a correction's text and `new_entities` too. `findMade` in `journal.svelte.ts` and `madeBy`, `madeIn` and `withMade` in `new-mentions.ts` do for a correction what they do for a text that is added.
 - **For section 36c:** nothing shows the token yet but as its letters. `cut` in `new-mentions.ts` finds it, and is not exported.
-- **For section 36f:** `newMention(list, title)` gives the token to put in. The stand-in for the server in `client/tests/support/campaign.ts` does not make the entities of `new_entities` yet.
+- **For section 36f:** `newMention(list, title)` gives the token to put in. The stand-in for the server in `client/tests/support/campaign.ts` makes the entities of `new_entities` for a corrected entry since 36b, and not yet for a text that is added.
 
 #### 36b. feat(client): save the entities a corrected entry mentions with it
 
 Branch `feat/517-new-mentions-corrected`, on 36a. Refs #517.
+
+`correctEntry` sends what the token stands for. `UnsavedEntryCorrection` has the `request_id` for it, kept with the correction as `adding` in `unsaved-fields.svelte.ts`, and learns which entities an earlier try made. That such a try arrived becomes what the page already does for a refused correction: it goes over the user's own words by itself, or shows both versions.
+
+- **For section 36c:** both versions of an entry (`versionsOfEntry` in `entry-versions.ts`) can have the token in the user's own. It shows as its letters there too.
+- **For section 36f:** no request has the token in it any more, whichever field it is in.
 
 #### 36c. feat(client): show a mention of an entity that is still to be made
 

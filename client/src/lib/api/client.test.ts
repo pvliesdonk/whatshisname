@@ -42,9 +42,10 @@ import {
 	readTitleMatches,
 	readVersion,
 	startSession,
+	type EntryToCorrect,
 	type Session
 } from './client.ts';
-import { newMention } from '../new-mentions.ts';
+import { newMention } from '#lib/new-mentions.ts';
 
 const BASE = 'http://api.test';
 
@@ -405,7 +406,7 @@ describe('addEntity', { tags: ['small'] }, () => {
 		[
 			'an earlier try with other content was saved',
 			() => savedBefore(earlier),
-			{ reason: 'saved-before', saved: earlier }
+			{ reason: 'saved-before', position: 'a-position', saved: earlier }
 		],
 		['the login has ended', notLoggedIn, { reason: 'login-ended' }],
 		[
@@ -604,7 +605,7 @@ describe('addText', { tags: ['small'] }, () => {
 		[
 			'an earlier try with other content was saved',
 			() => savedBefore(mill),
-			{ reason: 'saved-before', saved: mill }
+			{ reason: 'saved-before', position: 'a-position', saved: mill }
 		],
 		['the text was saved and removed since', savedAndRemoved, { reason: 'saved-and-removed' }],
 		['the login has ended', notLoggedIn, { reason: 'login-ended' }],
@@ -637,9 +638,17 @@ describe('addText', { tags: ['small'] }, () => {
 });
 
 describe('correctEntry', { tags: ['small'] }, () => {
-	const toCorrect = { based_on: 'p', text: 'The inn burned down.' };
-	const correct = (fetch: (request: Request) => Promise<Response>) =>
-		correctEntry(createApi({ baseUrl: BASE, fetch }), 'salt-road', 'entry-3', toCorrect);
+	const toCorrect: EntryToCorrect = { based_on: 'p', text: 'The inn burned down.' };
+	const inn = {
+		id: 'inn',
+		list_id: 'places',
+		title: 'The Bitter Cup',
+		summary: '',
+		latest_session_number: null,
+		journal: []
+	};
+	const correct = (fetch: (request: Request) => Promise<Response>, correction = toCorrect) =>
+		correctEntry(createApi({ baseUrl: BASE, fetch }), 'salt-road', 'entry-3', correction);
 
 	it('patches the entry with its whole text, and gives the entity whose journal it is in', async () => {
 		const body = { position: 'q', data: { id: 'inn', journal: [] } };
@@ -655,9 +664,38 @@ describe('correctEntry', { tags: ['small'] }, () => {
 		expect(await request?.json()).toEqual(toCorrect);
 	});
 
+	it('names the entities that the text is to make beside it, and sends no token', async () => {
+		const server = answering(() => new Response(null, { status: 503 }));
+		const text = `Near ${newMention('places', 'The Dam')}.`;
+
+		await correct(server.fetch, { ...toCorrect, text, request_id: 'r' });
+
+		expect(await server.requests[0]?.json()).toEqual({
+			based_on: 'p',
+			text: 'Near @[new:1].',
+			new_entities: [{ key: '1', list_id: 'places', title: 'The Dam' }],
+			request_id: 'r'
+		});
+	});
+
+	it('leaves out the request_id of a text that makes nothing, as the server wants it', async () => {
+		const server = answering(() => new Response(null, { status: 503 }));
+
+		await correct(server.fetch, { ...toCorrect, request_id: 'r' });
+
+		expect(await server.requests[0]?.json()).toEqual(toCorrect);
+	});
+
 	it.each([
 		['the user has no member', notAMember, { reason: 'not-a-member' }],
 		['the campaign has no such entry', noSuchEntry, { reason: 'no-such-entry' }],
+		['the campaign has no list for an entity to make', noSuchList, { reason: 'no-such-list' }],
+		[
+			'an earlier correction with other content was saved',
+			() => savedBefore(inn),
+			{ reason: 'saved-before', position: 'a-position', saved: inn }
+		],
+		['it was saved, and its entry removed since', savedAndRemoved, { reason: 'saved-and-removed' }],
 		[
 			'the text mentions what the campaign does not have',
 			noSuchMention,

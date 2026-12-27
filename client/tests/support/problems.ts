@@ -24,19 +24,22 @@ export const NOT_LOGGED_IN = {
 	body: JSON.stringify(notLoggedInProblem)
 };
 
-/** What the server answers to an entity or a text whose `request_id` came before with other content, which was about `saved`. */
-export function savedBefore(saved: components['schemas']['EntityWithJournal']): Response {
+/** What the server answers to an entity, a text or a correction whose `request_id` came before with other content, which was about `saved`. */
+export function savedBefore(
+	saved: components['schemas']['EntityWithJournal'],
+	position = 'a-position'
+): Response {
 	const problem: components['schemas']['RequestIdReused_EntityWithJournal_'] = {
 		type: 'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#request-id-reused',
 		title: 'Another request with this request_id was saved before',
 		status: 409,
-		position: 'a-position',
+		position,
 		data: saved
 	};
 	return Response.json(problem, { status: problem.status });
 }
 
-/** What the server answers to a text it had already, whose entry was removed since. */
+/** What the server answers to a text, or a correction that adds entities, which it had already and whose entry was removed since. */
 export function savedAndRemoved(): Response {
 	const problem: components['schemas']['SavedAndRemoved'] = {
 		type: 'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#saved-and-removed',
@@ -95,7 +98,7 @@ function notThere(detail: string): Response {
 	return Response.json(problem, { status: problem.status });
 }
 
-/** What the server answers to an entity for a list the campaign does not have. */
+/** What the server answers to an entity, also one that a text mentions, for a list the campaign does not have. */
 export function noSuchList(): Response {
 	return notThere('There is no such list in this campaign');
 }

@@ -15,6 +15,9 @@ import type { Entity, Entry, NewEntities } from '#lib/api/client.ts';
  */
 const TOKEN = /@\[new:([\w-]{1,64})\]\(([^\s()[\]:]+)(?::([^\s()[\]:]+))?\)/g;
 
+/** What is stored of an entry's text: the words, and the entities they mention. */
+export type StoredText = Pick<Entry, 'text' | 'mentioned_entities'>;
+
 /** A mention of an entity, of which the server only has to make those without an `entity`. */
 interface NewMention {
 	/** The id of the list. */
@@ -168,7 +171,7 @@ export function madeIn(text: string, known: Made = new Map()): Made {
  * @param journal - The entries.
  * @returns What it made; `undefined` when the text is in no entry with the titles it gave.
  */
-export function madeBy(text: string, journal: readonly Entry[]): Made | undefined {
+export function madeBy(text: string, journal: readonly StoredText[]): Made | undefined {
 	const parts = cut(`\n\n${text}\n\n`).map((part) =>
 		typeof part !== 'string' && part.entity !== undefined ? `@[e:${part.entity}]` : part
 	);
@@ -183,7 +186,7 @@ export function madeBy(text: string, journal: readonly Entry[]): Made | undefine
 }
 
 /** The entities that a text can have made, for each place in an entry where it can stand. */
-function readIn(entry: Entry, parts: readonly (string | NewMention)[]): Map<string, string>[] {
+function readIn(entry: StoredText, parts: readonly (string | NewMention)[]): Map<string, string>[] {
 	const stored = `\n\n${entry.text}\n\n`;
 	const titles = new Map(entry.mentioned_entities.map(({ id, title }) => [id, title]));
 	const start = typeof parts[0] === 'string' ? parts[0] : '';

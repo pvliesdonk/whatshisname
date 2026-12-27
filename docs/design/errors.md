@@ -18,7 +18,7 @@ This page is also where the address in a problem's `type` leads. **Neither this 
 | `detail` | Left out unless there is more to say about this one occurrence, in English |
 
 - `title` and `detail` are for whoever builds a client. Each client writes the text its user reads.
-- **No error repeats what was sent**: `request-id-reused` shows only the entity that an earlier request of the same user added or wrote about, as every read gives it, and `changed-since` and `session-moved-on` what the notebook has now. And a failure of the server says nothing about itself: its traceback goes to the server's log only.
+- **No error repeats what was sent**: `request-id-reused` shows only the entity that an earlier request of the same user added, wrote about, or corrected an entry of, as every read gives it, and `changed-since` and `session-moved-on` what the notebook has now. And a failure of the server says nothing about itself: its traceback goes to the server's log only.
 - A client ignores a member it does not know, and treats a `type` it does not know by its status.
 - Every problem carries `Cache-Control: no-store`, and keeps the header fields its error came with, such as the `Allow` of a 405. The answer to a `HEAD` request has the same status and header fields.
 
@@ -74,7 +74,7 @@ One more member, `errors`, lists each mistake:
 
 Two more members show what was saved then: `data`, the entity that request added, wrote about or corrected an entry of, with its journal, as it is now, never one that it added because the text mentions it, and `position`, up to which change that is true. They are as in the answer to a read. `data` can be in another campaign than the address, when that is where the first request went. It is the same whether the first request added an entity, a text or both, or corrected an entry, and does not say which.
 
-The client can offer the edited text as a correction of what is there, or as a new addition elsewhere, with a new `request_id`. It should not send it with a new one unasked, nor make a new one whenever the text is edited: the notebook would then have both texts. The notebook's own page shows both and lets the user choose ([The look](look.md), The panel, When an earlier try did arrive).
+The client can offer the edited text as a correction of what is there, or as a new addition elsewhere, with a new `request_id`. It should not send it with a new one unasked, nor make a new one whenever the text is edited: the notebook would then have both texts. The notebook's own page shows both and lets the user choose ([The look](look.md), The panel, When an earlier try did arrive). For the correction of an entry it does as after [`changed-since`](#changed-since): it sends the edited text by itself where the entry still has the user's own words, and shows both where someone changed it since ([The look](look.md), An entity that is still to be made).
 
 ### changed-since
 
@@ -102,7 +102,7 @@ The notebook's own page does so in one sheet for all refused fields ([The look](
 
 `https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#saved-and-removed`, status 410. The request adds text to a journal, or corrects an entry and adds the entities that its text mentions; the same request was saved before, and the entry the text went into was emptied since ([API](api.md), Adding: `request_id`). Nothing is changed. The text did arrive, so there is nothing to send again: a client that still holds it can let go of it. A user who wants the text there all the same adds it with a new `request_id`, which continues the entry. Only these two can answer it: any other correction is not remembered, and gets `changed-since` then.
 
-The notebook's own page keeps the text and says so, and sends it again only when the user does ([The look](look.md), The panel, When the entry of an earlier try was removed).
+The notebook's own page keeps the text and says so, and sends it again only when the user does ([The look](look.md), The panel, When the entry of an earlier try was removed). For the correction of an entry it shows that the entry was removed, and the user chooses.
 
 ### session-moved-on
 
