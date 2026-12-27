@@ -447,3 +447,21 @@ frontmatter of every page and of this bundle.
   misreports in process, its seeds and stateful tests, Spectral, Redocly CLI
   and vacuum against a pytest walk, and oasdiff. Read it before adding
   generated API tests or a check of an API convention.
+- [Models of who may do what, and holding a web API to one](access-control-guidance.md):
+  the role, attribute and relation-tuple models, which one OWASP prefers,
+  ASVS 5.0.0 chapter V8, tenants in one application, 403 or 404, the first
+  administrator, a permission that changes, and the authorization matrix as
+  test input. Read it before changing who may read or change something, or
+  the check that holds the routes to it.
+- [What the standards, Authelia, FastAPI and Python libraries offer for
+  deciding who may do what](authorization-mechanisms.md): that OpenID Connect
+  defines no claim for groups or roles, how fresh Authelia's `groups` are and
+  what a client's authorization policy can do, FastAPI's `Security` and
+  Starlette's `requires`, which Python libraries run in one process beside
+  SQLite, and what SQLite cannot check. Read it before taking a permission
+  from the login service or adding a library for it.
+- [Who may do what in comparable applications for small groups](membership-in-comparable-apps.md):
+  how Kanka, Foundry and nine others get their first administrator, how
+  someone joins a space, which roles a space has, what an outsider sees and
+  who sees the list of users. Read it before designing how a user gets a
+  member, or who may start or archive a campaign.
