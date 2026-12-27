@@ -47,7 +47,8 @@ function tokenOf({ list, title, entity }: NewMention): string {
 	const written = encodeURIComponent(title.toWellFormed())
 		.replaceAll('(', '%28')
 		.replaceAll(')', '%29');
-	return `@[new:${list}](${written}${entity === undefined ? '' : `:${entity}`})`;
+	const parts = entity === undefined ? written : `${written}:${entity}`;
+	return `@[new:${list}](${parts})`;
 }
 
 /** The title a token has; `undefined` when it cannot be read, or is blank, which no entity's is. */
