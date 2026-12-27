@@ -118,10 +118,10 @@ The published models of permission, the one the guidance prefers, and what it as
 ## Scope
 
 - Covers: the role-based, attribute-based and relation-tuple models; OWASP's preference; ASVS 5.0.0 chapter V8; where a check is enforced; tenants; 401, 403 and 404; the first administrator; a permission that changes; tests; logging.
-- Does not cover: what the login service, FastAPI and Python libraries offer for it ([mechanisms](authorization-mechanisms.md)); how other applications do it ([comparable applications](membership-in-comparable-apps.md)); how a user logs in ([browser login practice](browser-app-oauth-practice.md)); how FastAPI attaches a check ([shared checks](fastapi-shared-checks.md)).
-- Depended on by: `src/whatshisname/api/campaigns.py` (`require_member`), `tests/api/test_conventions.py`, and the model of who may do what that research issue [#328](https://github.com/pvliesdonk/whatshisname/issues/328) decides.
+- Does not cover: what the login service, FastAPI and Python libraries offer for it ([mechanisms](authorization-mechanisms.md)); what the documentation of other applications says ([comparable applications](membership-in-comparable-apps.md)); how a user logs in ([browser login practice](browser-app-oauth-practice.md)); how FastAPI attaches a check ([shared checks](fastapi-shared-checks.md)).
+- Depended on by: the model of who may do what that research issue [#328](https://github.com/pvliesdonk/whatshisname/issues/328) decides; no code depends on it yet. Today's check, `require_member` in `src/whatshisname/api/campaigns.py`, and its test in `tests/api/test_conventions.py` are what it is held against (Where this project departs from the subject).
 
-Each source was read on 27 December 2026; OWASP addresses name a tag or commit. Words in double quotes are the source's, as are role, tenant and administrator.
+Each source was read on 27 December 2026; OWASP addresses name a tag or commit. Words in double quotes are the source's, as are role, tenant, administrator and account.
 
 ## Claims
 
@@ -243,7 +243,8 @@ Each source was read on 27 December 2026; OWASP addresses name a tag or commit. 
 Read in the repository on 27 December 2026. The notebook has one permission and no roles: a user who has a member in a campaign may change things there ([ontology](../ontology.md), Member). Research issue [#328](https://github.com/pvliesdonk/whatshisname/issues/328) is where the model is decided.
 
 - Reading is not kept apart between campaigns: `require_member` in `src/whatshisname/api/campaigns.py` returns at once for a method in `SAFE_METHODS`, and every user who is logged in reads every campaign ([API](../api.md), Resources). This bears on Tenants in one application. The pinned test covers only the routes that may change something.
-- A campaign's existence is not hidden: the same function answers 404 for a campaign there is not and 403 for one in which the user has no member.
+- A campaign's existence is not hidden: the same function answers 404 for a campaign there is not and 403 for one in which the user has no member ([API](../api.md), Who may change something in a campaign).
+- A 401 of the notebook carries no `WWW-Authenticate` header ([access tokens for programs](program-access-tokens.md), Where this project departs from the subject). This bears on 401, 403 and 404.
 - The check and the write are two database transactions ([API](../api.md), Who may change something in a campaign): `require_member` reads in a `read_notebook` of its own before the route writes. This bears on ASVS 15.4.2.
 - The notebook does not log a refused write: `require_member` raises `ProblemError` without a log call, and the handler in `src/whatshisname/api/problems.py` only answers. uvicorn's access log has the address ([threat model](../threat-model.md), T25). This bears on ASVS 16.3.2.
 

@@ -9,7 +9,7 @@ generated:
   at: 2026-12-27T09:17:00+01:00
 verified:
   - by: process:researching-references
-    at: 2026-12-27T09:55:00+01:00
+    at: 2026-12-27T10:03:00+01:00
 stale_after: 2027-06-27T00:00:00+00:00
 status: stable
 sources:
@@ -102,7 +102,8 @@ Foundry VTT, a project in LegendKeeper and Vikunja, a group in Mealie and
 Nextcloud, a collection in Outline, a shared album in Immich, a repository in
 Forgejo. BookStack and Paperless-ngx have
 none: BookStack gives rights by server-wide roles, Paperless-ngx by an owner
-and grants on each object. Every count below counts what the pages state, not
+and grants on each object. A count that names either of them counts what its
+pages say of those roles, groups and objects. Every count below counts what the pages state, not
 what the products do, and names the products whose pages are silent. A
 count's markers cite the products that have no claim of their own after it, a file by
 its name alone where that is unique in the source.
@@ -172,7 +173,7 @@ Nextcloud's manual only a part was read.
 - Nine of the eleven say something (not BookStack, not LegendKeeper): a setting or a permission limits it in 5 (Kanka, Vikunja, Forgejo, Nextcloud, Paperless-ngx), members see each other in 2 (Outline, Foundry VTT), and only an administrator's page or command is described in 2 (Mealie, Immich). [source: vikunja-site] (settings.mdx, Privacy settings) [source: forgejo-docs] (config-cheat-sheet.md, `DISABLE_USERS_PAGE`) [source: nextcloud-manual] (file_sharing_configuration.rst) [source: paperless-docs] (usage.md, Detailed Explanation of Global Permissions) [source: outline-guide] (Users & roles, Editor) [source: foundry-users] (Configuration Elements) [source: mealie-docs] (permissions-and-public-access.md) [source: immich-docs] (user-management.mdx; FAQ.mdx)
 - Kanka has a setting per campaign for "who can see the campaign's member list": "Only visible to admins" or "Visible to members". [source: kanka-docs] (campaign-settings.md, Campaign's member list) [source: kanka-strings] (`ui.members`)
 
-### Who creates, archives or deletes a space
+### Who creates or deletes a space
 
 - Eight of the eleven say something (not LegendKeeper, not Immich; Paperless-ngx has no space): a user creates one, with no limit named by default, in 4 (Kanka, Vikunja, Outline, Forgejo), an administration area in 3 (Foundry VTT, Mealie, Nextcloud), a role permission in 1 (BookStack); deleting is for the space's admin or owner in 3 (Kanka, Vikunja, Forgejo). [source: kanka-docs] (campaign-settings.md) [source: foundry-worlds] (Deleting Worlds) [source: vikunja-site] (projects.mdx; trash.mdx) [source: outline-guide] (Collections, Create a collection) [source: forgejo-docs] (config-cheat-sheet.md, `MAX_CREATION_LIMIT`; repo-permissions.md) [source: mealie-docs] (features.md, Server Administration) [source: nextcloud-manual] (user_configuration.rst) [source: bookstack-docs] (roles-and-permissions.md)
 - Kanka: a campaign is deleted by "an admin of the campaign" who is "the only member left in the campaign". [source: kanka-docs] (deleting.md)
@@ -198,7 +199,10 @@ permission", and "**DM** (or GM) is not a concept"
 ([ontology](../ontology.md), The group). Until members can be added in the
 app, the operator writes them in a file, each with a name and a `subject`,
 "her identifier at the login service, never a username or an email address"
-([storage](../storage.md), Temporary: the roster from a file). Who links a
+([storage](../storage.md), Temporary: the roster from a file). That file leaves
+out a member whose user has never logged in, until the first start after that
+login, so as built no member exists before a first login (the same section).
+Who links a
 user to a member and who may make a campaign are open
 ([ontology](../ontology.md), Open); research issue
 [#328](https://github.com/pvliesdonk/whatshisname/issues/328) is where the

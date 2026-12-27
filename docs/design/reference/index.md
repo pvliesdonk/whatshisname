@@ -461,7 +461,7 @@ frontmatter of every page and of this bundle.
   SQLite, and what SQLite cannot check. Read it before taking a permission
   from the login service or adding a library for it.
 - [Who may do what in comparable applications for small groups](membership-in-comparable-apps.md):
-  how Kanka, Foundry and nine others get their first administrator, how
-  someone joins a space, which roles a space has, what an outsider sees and
-  who sees the list of users. Read it before designing how a user gets a
-  member, or who may start or archive a campaign.
+  what the documentation of Kanka, Foundry VTT and nine other applications
+  says about the first administrator, joining a space, the roles in one, what
+  an outsider sees and who sees the list of users. Read it before designing
+  how a user gets a member, or who may make a campaign.
