@@ -3,9 +3,11 @@
 
 // The tint of a mention in a field lies behind the letters it belongs to, which no other
 // test can see: it is drawn in a layer under the field, that breaks its lines by itself
-// (docs/design/reference/text-over-a-layer.md).
+// (docs/design/reference/text-over-a-layer.md). So is the line under a mention, for which
+// the layer lies over the field in forced colours.
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { newMention, withMade } from '#lib/new-mentions.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { entry } from '../tests/support/campaign.ts';
 import {
@@ -179,7 +181,7 @@ async function lettersApart(
 }
 
 const TEXT =
-	'From @[e:mill]@[e:long], over the  bridge   to @[e:mill].\n\n' +
+	`From @[e:mill]@[e:long], over the  bridge   to ${newMention('places', LONG)}.\n\n` +
 	`${'He paid in old coins, @[e:mill] saw it 😀. '.repeat(9)}\n` +
 	`${'Ten\u00a0gold pieces\u00a0 for  the ferry  '.repeat(6)}\nBack at @[e:long]\n`;
 
@@ -301,23 +303,46 @@ function contrast(one: number[], other: number[]): number {
 	return (light + 0.05) / (dark + 0.05);
 }
 
-/**
- * Which part of what is seen of an element has this colour, or one next to it.
- *
- * @param style - Styles for the picture alone.
- */
-async function shareOf(
-	page: Page,
-	element: Locator,
-	colour: number[],
-	style = ''
-): Promise<number> {
+type Box = NonNullable<Awaited<ReturnType<Locator['boundingBox']>>>;
+
+/** Where each line of an element's text is in the window. */
+const linesOf = (element: Locator): Promise<Box[]> =>
+	element.evaluate((node) =>
+		[...node.getClientRects()].map(({ x, y, width, height }) => ({ x, y, width, height }))
+	);
+
+/** The part of a line of text above the feet of its letters. */
+const upperPart = (box: Box): Box => ({ ...box, height: box.height * 0.6 });
+
+/** The page without the lines under the mentions, and without anything that the layer draws. */
+const WITHOUT_LINES = '[inert] .mention { text-decoration: none !important }';
+const WITHOUT_LAYER = '[data-measured] [inert] { visibility: hidden !important }';
+
+/** Which part of a piece of the window looks otherwise with this style, with all else as it is. */
+async function changedBy(page: Page, clip: Box, style: string): Promise<number> {
+	const picture = (more = '') => page.screenshot({ clip, animations: 'disabled', style: more });
+	const as = await pointsOf(page, await picture());
+	const without = await pointsOf(page, await picture(style));
+	expect(without).toHaveLength(as.length);
+	let other = 0;
+	for (let at = 0; at < as.length; at += 4)
+		if ([0, 1, 2].some((of) => Math.abs((as[at + of] ?? 0) - (without[at + of] ?? 0)) > 60))
+			other++;
+	return other / (as.length / 4);
+}
+
+/** What the page is asked to look like. */
+const LOOKS = {
+	light: { colorScheme: 'light' },
+	dark: { colorScheme: 'dark' },
+	'forced colours': { forcedColors: 'active' }
+} as const;
+
+/** Which part of what is seen of an element has this colour, or one next to it. */
+async function shareOf(page: Page, element: Locator, colour: number[]): Promise<number> {
 	const clip = await element.boundingBox();
 	if (!clip) throw new Error('not in sight');
-	const points = await pointsOf(
-		page,
-		await page.screenshot({ clip, animations: 'disabled', style })
-	);
+	const points = await pointsOf(page, await page.screenshot({ clip, animations: 'disabled' }));
 	let same = 0;
 	for (let at = 0; at < points.length; at += 4)
 		if ([0, 1, 2].every((of) => Math.abs((points[at + of] ?? 0) - (colour[of] ?? 0)) <= 2)) same++;
@@ -351,11 +376,62 @@ for (const where of ['a sheet', "the panel's bar"] as const) {
 			await expect(mention).toHaveCSS('text-decoration-line', 'underline');
 			await expect(mention).toHaveCSS('color', 'rgba(0, 0, 0, 0)');
 			await expect(mention).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-			// Drawn, and not hidden behind the field's own ground. The field's letters have its colour too,
-			// and forced colours let no style take that from them: they are moved out of sight.
-			const line = await colourOf(mention, 'text-decoration-color');
-			const withoutLetters = 'textarea { text-indent: -100vw !important; }';
-			expect(await shareOf(page, mention, line, withoutLetters)).toBeGreaterThan(0.02);
+			// Seen, and not hidden behind the field's own ground or what the browser draws behind its letters.
+			const [line] = await linesOf(mention);
+			if (!line) throw new Error('not in sight');
+			expect(await changedBy(page, line, WITHOUT_LINES)).toBeGreaterThan(0.02);
+			// The layer lies over the letters there, and hides none.
+			expect(await changedBy(page, upperPart(line), WITHOUT_LAYER)).toBe(0);
+		}
+	);
+
+	for (const [how, media] of Object.entries(LOOKS))
+		test(
+			`an entity still to be made has a dashed line under each line of its name in the field of ${where}, in ${how}`,
+			{ tag: '@large' },
+			async ({ page }) => {
+				await page.emulateMedia(media);
+				const weir = newMention('places', 'The Weir');
+				const made = withMade(weir, new Map([[weir, 'weir']]));
+				const text = `${'He left.\n'.repeat(12)}At @[e:mill] and ${made} by ${newMention('places', LONG)}.`;
+				const field = await openOn(page, where, text);
+				await scrollTo(field, 'end');
+				await together(field);
+				const mentions = page.locator('[data-measured] .mention');
+				const last = mentions.last();
+
+				for (const there of [mentions.nth(0), mentions.nth(1)])
+					await expect(there).not.toHaveCSS('text-decoration-style', 'dashed');
+				await expect(last).toHaveCSS('text-decoration-line', 'underline');
+				await expect(last).toHaveCSS('text-decoration-style', 'dashed');
+				const lines = await linesOf(last);
+				expect(lines.length).toBeGreaterThan(1);
+				for (const box of lines) {
+					expect(await changedBy(page, upperPart(box), WITHOUT_LINES)).toBe(0);
+					expect(await changedBy(page, box, WITHOUT_LINES)).toBeGreaterThan(0.01);
+				}
+			}
+		);
+
+	test(
+		`an entity still to be made in the field of ${where} is plain letters once they change, also after undo`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			const field = await openOn(page, where, `At ${newMention('places', 'The Dam')}`);
+			const mention = page.locator('[data-measured] .mention');
+			await field.press('ControlOrMeta+End');
+			await field.press('!');
+			await expect(mention).toHaveAttribute('data-text', '@The Dam');
+			await field.press('Backspace');
+			await expect(mention).toHaveAttribute('data-text', '@The Dam');
+
+			await field.press('Backspace');
+			await expect(field).toHaveValue('At @The Da');
+			await expect(mention).toHaveCount(0);
+			await field.press('ControlOrMeta+z');
+
+			await expect(field).toHaveValue(/^At @The Dam!?$/);
+			await expect(mention).toHaveCount(0);
 		}
 	);
 
@@ -366,15 +442,18 @@ for (const where of ['a sheet', "the panel's bar"] as const) {
 			const field = await openOn(page, where, 'He asked at @[e:long] twice.');
 
 			expect((await page.locator('body').ariaSnapshot()).split(`@${LONG}`)).toHaveLength(2);
-			await field.press('ControlOrMeta+Home');
-			// Where the tint is, whatever takes the tap there.
-			const tint = await page.locator('[data-measured] .mention').boundingBox();
-			if (!tint) throw new Error('not in sight');
-			await page.mouse.click(tint.x + tint.width / 2, tint.y + tint.height / 2);
-			expect(
-				await field.evaluate((area: HTMLTextAreaElement) => area.selectionStart)
-			).toBeGreaterThan('He asked at '.length);
-			await expect(field).toBeFocused();
+			for (const forcedColors of ['none', 'active'] as const) {
+				await page.emulateMedia({ forcedColors });
+				await field.press('ControlOrMeta+Home');
+				// Where the mention is drawn, whatever takes the tap there.
+				const drawn = await page.locator('[data-measured] .mention').boundingBox();
+				if (!drawn) throw new Error('not in sight');
+				await page.mouse.click(drawn.x + drawn.width / 2, drawn.y + drawn.height / 2);
+				expect(
+					await field.evaluate((area: HTMLTextAreaElement) => area.selectionStart)
+				).toBeGreaterThan('He asked at '.length);
+				await expect(field).toBeFocused();
+			}
 		}
 	);
 }

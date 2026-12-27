@@ -752,7 +752,7 @@ A module without a component, `client/src/lib/view/typed-mentions.ts`: from the 
 - **How an edit is read:** by comparing the text before and after an `input`, with the end of the selection to place it. An edit before or after a range moves it; one that touches its letters ends it, and those letters are plain text then. Not by comparing with the title, which a rename changes. What browsers report, during a composition too: [What a text area reports while its text is changed](../../design/reference/text-input-events.md).
 - **A field that is open does not follow a rename;** opened again it shows the new title. An unknown `id` shows as "@an entity", as `partsAmong` has it, and keeps its token.
 - **The form of a mention is one function,** `mentionLabel`, so that `@[Old Mill]` is a change in one place. Any run of blanks in a title is one space there, since a title can hold line breaks.
-- **A range holds a token, not an `id`,** so that `@[new:<key>]` of section 36 fits. `typedText` does not know that token yet: it stays plain text.
+- **A range holds a token, not an `id`,** so that `@[new:<key>]` of section 36 fits. `typedText` knows that token since section 36c2.
 - **A token typed by hand** is plain text in the field. The stored form cannot say so: once saved it is a mention, as the server reads it, and shows as one when the field is opened again.
 - **For section 35c:** call `afterInput` at every `input`, also during a composition, with the field's `value` and `selectionEnd`. Set the field's `value` only when it differs, since a changed one ends a composition. Write a text to the notebook's unsaved one only after an `input`: `storedText` of a text that nobody touched has `\n` where the stored one had `\r\n`.
 - **What ends a mention although nobody changed its letters:** taking a letter away and undoing it, a drag across it within the field in WebKit, and an input method of WebKit's that takes its word away and puts it back. The tint goes, so it shows; the popup can mention the entity again.
@@ -841,7 +841,7 @@ Issue #517, in seven pull requests, 36a to 36f with 36c in two. What they have t
 - **The offer goes by the entities that match.** `MentionOffer` counts, selects and handles keys only while `entities` has some, `MentionPopup.svelte` shows itself only then, and so do `whileOffered`, the class `offers` in `EntryBar.svelte` and `offered` in `SheetEntry.svelte`. With nothing but "Create" to choose, each of them has to count that too.
 - **When nothing matches the search stops asking** for the rest of the sentence (`#isKnownToMatchNothing` in `mention-search.svelte.ts`). "Create" would stand there for every word typed on after a loose `@`: settle when it goes. No answer from the server also gives no entities, and is not the same as no match.
 - **"Create" is a second group of options** in the same `listbox`: each needs an id for `aria-activedescendant`, and a place in `aria-posinset` and `aria-setsize`. "To mention: 6" counts the entities only.
-- **A choice puts in a mention of an entity that has no id yet.** `withMention` writes `@[e:<id>]`, and `typedText` and `partsAmong` read only that form (`MENTION` in `entry.ts`). `@[new:<key>]` needs its title beside the text, in the field, in what the browser keeps, and in both versions of `BothTexts.svelte`; without it a reload shows the token.
+- **A choice puts in a mention of an entity that has no id yet.** `withMention` writes `@[e:<id>]`, and `typedText` and `partsAmong` read only that form (`MENTION` in `entry.ts`). `@[new:<key>]` needs its title beside the text, in the field, in what the browser keeps, and in both versions of `BothTexts.svelte`; without it a reload shows the token. Since 36c and 36c2 both read the token of a new entity too; `withMention` is left to 36f.
 - **A mention ends as soon as its letters change,** and an undo brings back the letters alone. So `new_entities` has to be worked out from the text as it is sent, not from what was chosen.
 - **What was sent is compared to tell whether an earlier try arrived.** The entry that comes back has identifiers where the text sent has keys, so `arrivedAmong` in `journal.svelte.ts`, which looks for the text as sent, does not find it.
 - **A row that scrolls out of sight** leaves axe undecided, not passed (The quality floor). `client/e2e/mention-popup.spec.ts` has to reach the new rows by the arrows too.
@@ -882,18 +882,20 @@ Branch `feat/517-new-mentions-corrected`, on 36a. Refs #517. Done: [#610](https:
 
 #### 36c. feat(client): show a mention of an entity that is still to be made
 
-Branch `feat/517-new-mention-shown`, on 36b. Refs #517.
+Branch `feat/517-new-mention-shown`, on 36b. Refs #517. Done: [#611](https://github.com/pvliesdonk/whatshisname/pull/611).
 
-Where a text is read and not typed: the sheet with both versions, outside its field. `partsAmong` gives a new kind of part, `newMention`, and `MentionedText.svelte` draws it by its title. A field shows and stores the token as before.
+Where a text is read and not typed: the sheet with both versions, outside its field. `partsAmong` gives a new kind of part, `newMention`, and `MentionedText.svelte` draws it by its title.
 
-- **For section 36c2:** the part has the `token` letter for letter, which `typedText` has to give back in `storedText`; it now shows it as letters. `withTitles` in `+page.svelte`, which names a text whose entity is gone over the lists, goes through `typedText` too.
+- **For section 36c2:** the part has the `token` letter for letter, which `storedText` has to give back. `withTitles` in `+page.svelte`, which names a text whose entity is gone over the lists, goes through `typedText` too.
 - **For the owner:** a screen reader reads the title alone. Whether it should say that the entity is still to be made, and in what words, is open.
 
 #### 36c2. feat(client): show an entity still to be made by its name while typing
 
 Branch `feat/517-new-mention-typed`, on 36c. Refs #517.
 
-The same in every field: `typed-mentions.ts` takes the `newMention` part for a mention, "@The Dam", and `MentionLayer.svelte` draws the tint and the dashed line behind it. To check: that both lie right under the letters, also of a mention over two lines.
+The same in every field: `typed-mentions.ts` takes the `newMention` part for a mention, "@The Dam", and `MentionLayer.svelte` draws the tint and the dashed line with it. In forced colours the layer now lies over the field, since Chromium hid the underline of every mention there.
+
+- **For section 36f:** a mention in a field knows whether its entity is there (`isMade` of `TypedMention`). `withMention` puts in one of an entity that is there, and has to learn to put in the other.
 
 #### 36d. refactor(client): have the offer say how much it offers
 

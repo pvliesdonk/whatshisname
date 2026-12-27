@@ -3,7 +3,7 @@
 
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { newMention } from '#lib/new-mentions.ts';
+import { newMention, withMade } from '#lib/new-mentions.ts';
 import {
 	afterInput,
 	mentionLabel,
@@ -18,6 +18,8 @@ const FERRY = { id: '019b2a00-0000-7000-8000-0000000000ef', title: 'The ferry' }
 /** Its title has what could be taken for the end of a mention, its start, or two characters for one. */
 const ODD = { id: '019b2a00-0000-7000-8000-000000000123', title: ' @[e:😀]\r\n@Old Mill ' };
 const ENTITIES = [MILL, FERRY, ODD];
+/** A token typed by hand, with a sign that newMention() encodes and one it encodes in capitals. */
+const ODDLY_WRITTEN = '@[new:places](The%20Dam%21%2f)';
 
 const tokenOf = ({ id }: { id: string }) => `@[e:${id}]`;
 const toMill = tokenOf(MILL);
@@ -32,8 +34,8 @@ describe('a stored text in a field', { tags: ['small'] }, () => {
 		expect(typedText(`At ${toMill}${toFerry}, *there*`, ENTITIES)).toEqual({
 			shown: 'At @Old Mill@The ferry, *there*',
 			mentions: [
-				{ token: toMill, start: 3, end: 12 },
-				{ token: toFerry, start: 12, end: 22 }
+				{ token: toMill, start: 3, end: 12, isMade: true },
+				{ token: toFerry, start: 12, end: 22, isMade: true }
 			]
 		});
 	});
@@ -45,24 +47,55 @@ describe('a stored text in a field', { tags: ['small'] }, () => {
 		expect(storedText(typed)).toBe(`At ${toMill}`);
 	});
 
-	// Written by hand with a sign that newMention() would write in another way.
-	it.each([newMention('places', 'The Dam'), '@[new:places](The%20Dam!%2f)'])(
-		'has what stands for an entity that is still to be made, %s, as it is, letter for letter',
-		(token) => {
-			const text = `At ${token} and ${toMill}`;
+	it.each([
+		['The Dam', '@The Dam'],
+		['The (old) [Dam]: 100% @[e:x]', '@The (old) [Dam]: 100% @[e:x]'],
+		['Übung 水門 😀 שער', '@Übung 水門 😀 שער'],
+		[' The\r\nDam\u2028by\u00a0night ', '@The Dam by night']
+	])('shows an entity still to be made by the title %j, and keeps its token', (title, label) => {
+		const token = newMention('places', title);
 
-			const typed = typedText(text, ENTITIES);
+		const typed = typedText(`At ${token}!`, ENTITIES);
 
-			expect(typed.shown).toBe(`At ${token} and @Old Mill`);
-			expect(lettersOf(typed)).toEqual(['@Old Mill']);
-			expect(storedText(typed)).toBe(text);
-		}
-	);
+		expect(typed).toEqual({
+			shown: `At ${label}!`,
+			mentions: [{ token, start: 3, end: 3 + label.length, isMade: false }]
+		});
+		expect(storedText(typed)).toBe(`At ${token}!`);
+	});
+
+	it('keeps a token letter for letter that newMention() would write in another way', () => {
+		const text = `At ${ODDLY_WRITTEN}`;
+
+		const typed = typedText(text, ENTITIES);
+
+		expect(typed.shown).toBe('At @The Dam!/');
+		expect(storedText(typed)).toBe(text);
+	});
+
+	it('keeps apart two entities of one title that are to be made in different lists', () => {
+		const [place, quest] = [newMention('places', 'The Dam'), newMention('quests', 'The Dam')];
+		const typed = typedText(`${place} ${quest}`, ENTITIES);
+		expect(typed.shown).toBe('@The Dam @The Dam');
+
+		expect(storedText(replaced(typed, 0, 9, ''))).toBe(quest);
+		expect(storedText(replaced(typed, 8, 17, ''))).toBe(place);
+	});
+
+	it('knows an entity that was made since from one that is still to be made', () => {
+		const dam = newMention('places', 'The Dam');
+		const made = withMade(dam, new Map([[dam, 'dam-1']]));
+
+		expect(typedText(made, ENTITIES)).toEqual({
+			shown: '@The Dam',
+			mentions: [{ token: made, start: 0, end: 8, isMade: true }]
+		});
+	});
 
 	it('has the line breaks a field has, so that the characters counted are the same', () => {
 		expect(typedText(`One\r\ntwo\rthree\n${toMill}`, ENTITIES)).toEqual({
 			shown: 'One\ntwo\nthree\n@Old Mill',
-			mentions: [{ token: toMill, start: 14, end: 23 }]
+			mentions: [{ token: toMill, start: 14, end: 23, isMade: true }]
 		});
 	});
 });
@@ -99,6 +132,14 @@ describe('an edit', { tags: ['small'] }, () => {
 		['that empties the field', 0, 21, '', []]
 	])('%s, leaves the mentions it did not touch', (_, start, end, typed, left) => {
 		expect(lettersOf(replaced(text, start, end, typed))).toEqual(left);
+	});
+
+	it('leaves an entity that is still to be made to be made, until its name changes', () => {
+		const dam = newMention('places', 'The Dam');
+		const before = replaced(typedText(`At ${dam}.`, ENTITIES), 0, 2, 'Behind');
+		expect(storedText(before)).toBe(`Behind ${dam}.`);
+
+		expect(storedText(replaced(before, 12, 15, 'Mill'))).toBe('Behind @The Mill.');
 	});
 
 	it('that brings back the letters of a mention does not make them one', () => {
@@ -149,11 +190,10 @@ describe('an entity chosen for an @', { tags: ['small'] }, () => {
 	});
 
 	it('is a mention of its title alone, and leaves the letters of the others', () => {
-		expect(lettersOf(chosenIn(`${toMill} @fe| ${toMill}`).after)).toEqual([
-			'@Old Mill',
-			'@The ferry',
-			'@Old Mill'
-		]);
+		const { after } = chosenIn(`${toMill} @fe| ${toMill}`);
+
+		expect(lettersOf(after)).toEqual(['@Old Mill', '@The ferry', '@Old Mill']);
+		expect(after.mentions[1]).toMatchObject({ token: toFerry, isMade: true });
 	});
 });
 
@@ -169,8 +209,14 @@ describe('the stored form of a typed text', { tags: ['small'] }, () => {
 /** A letter that a mention, a token or a line can have too, so that edits meet their like. */
 const letter = fc.constantFrom('@', '[', 'e', ':', ']', 'O', 'l', 'd', ' ', 'M', 'i', '\n', '😀');
 const typing = fc.string({ unit: letter, maxLength: 6 });
+const TOKENS = [
+	...ENTITIES.map(tokenOf),
+	newMention('places', ODD.title),
+	newMention('quests', ODD.title),
+	ODDLY_WRITTEN
+];
 const stored = fc
-	.array(fc.oneof(typing, fc.constant('\r\n'), fc.constantFrom(...ENTITIES.map(tokenOf))))
+	.array(fc.oneof(typing, fc.constant('\r\n'), fc.constantFrom(...TOKENS)))
 	.map((parts) => parts.join(''));
 const edits = fc.array(fc.record({ at: fc.nat(), length: fc.nat(12), typed: typing }), {
 	maxLength: 5

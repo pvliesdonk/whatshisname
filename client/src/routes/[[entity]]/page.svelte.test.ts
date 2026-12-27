@@ -1803,6 +1803,8 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			);
 		});
 		expect((await field()).value).toBe('At @The Dam.');
+		// What is kept has the letters too: a mention would show the same.
+		expect(JSON.stringify(localStorage)).toContain('\\"At @The Dam.\\"');
 	});
 
 	describe('once an earlier try turns out to have arrived', () => {
@@ -2508,7 +2510,7 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 		it('shows over the lists once its entity is gone, with the titles of its mentions, until it is thrown away', async () => {
 			const notebook = withJournal();
 			open(notebook);
-			await type('Ask @[e:ferryman].');
+			await type(`Ask @[e:ferryman] at ${newMention('places', 'The Dam')}.`);
 			notebook.entities = notebook.entities.filter(({ id }) => id !== 'inn');
 
 			returnToThePage();
@@ -2516,7 +2518,7 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			const left = await screen.findByRole<HTMLTextAreaElement>('textbox', {
 				name: m.text_left_over({ title: 'The Bitter Cup' })
 			});
-			expect(left.value).toBe('Ask @Find the ferryman.');
+			expect(left.value).toBe('Ask @Find the ferryman at @The Dam.');
 			await press(m.text_throw_away());
 			expect(screen.queryByText(m.text_left_over({ title: 'The Bitter Cup' }))).toBeNull();
 			expect(document.activeElement).toBe(screen.getByRole('main'));

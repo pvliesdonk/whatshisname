@@ -189,13 +189,15 @@ async function haveBarAsk(page: Page): Promise<void> {
 /** What the bar of an entity's panel shows, on a phone and on a tablet. */
 const WRITINGS: State[] = [
 	{
-		name: "an entity's panel with a text longer than its bar shows, which mentions an entity",
+		name: "an entity's panel with a text longer than its bar shows, which mentions an entity and one still to be made",
 		reach: async (page) => {
 			await openEntity(page);
 			const field = page.getByRole('textbox', { name: m.bar_label() });
-			await field.fill(`${'He left.\n'.repeat(12)}Ask @[e:hooded-stranger].`);
+			await field.fill(
+				`${'He left.\n'.repeat(12)}Ask @[e:hooded-stranger] at ${newMention('places', 'The Dam')}.`
+			);
 			await page.reload();
-			await expect(field).toHaveValue(/\nAsk @The hooded stranger\.$/);
+			await expect(field).toHaveValue(/\nAsk @The hooded stranger at @The Dam\.$/);
 			await atRest(page);
 		}
 	},

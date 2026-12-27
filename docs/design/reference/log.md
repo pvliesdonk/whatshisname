@@ -2,6 +2,7 @@
 
 ## 2026-12-27
 
+- For #517: added to [colouring words in a text area with a layer under it](text-over-a-layer.md) that forced colours can put a ground behind the letters of a text area, from CSS Color Adjustment Level 1 and observed in Chromium 161. Its other claims were not read again, so its `verified` date stays.
 - For #517: added [in what order a press moves the focus and clicks](press-focus-and-click.md), from the draft of Pointer Events and the community group's Touch Events, and observed in Chromium 161 and WebKit 27.2. What a real phone and a browser's own menu do stays unverified.
 - For #517: added to [checking the quality floor in a browser](quality-floor-checks.md) what axe says of a list that scrolls, when it leaves that undecided, and where Tab then goes, from axe-core's source at 4.14.1, ARIA in HTML and the ARIA Authoring Practices Guide, and observed in Chromium 161 and WebKit 27.2. Its other claims were not read again, so its `verified` date stays.
 

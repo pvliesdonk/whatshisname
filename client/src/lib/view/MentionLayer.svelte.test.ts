@@ -6,6 +6,7 @@
 import { render, screen } from '@testing-library/svelte';
 import { createRawSnippet, flushSync } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
+import { newMention, withMade } from '#lib/new-mentions.ts';
 import { standInForInsertText } from '../../../tests/support/insert-text.ts';
 import MentionLayer from './MentionLayer.svelte';
 import type { FieldInLayer } from './typed-mentions.ts';
@@ -73,12 +74,12 @@ describe('a text area in a layer', { tags: ['medium'] }, () => {
 
 	it('is told at each input which of its letters are a mention', () => {
 		const { type, typed } = areaOn(`At ${toMill}`);
-		expect(typed()?.mentions).toEqual([{ token: toMill, start: 3, end: 12 }]);
+		expect(typed()?.mentions).toEqual([{ token: toMill, start: 3, end: 12, isMade: true }]);
 
 		type('Look at @Old Mill', 5);
 		expect(typed()).toEqual({
 			shown: 'Look at @Old Mill',
-			mentions: [{ token: toMill, start: 8, end: 17 }]
+			mentions: [{ token: toMill, start: 8, end: 17, isMade: true }]
 		});
 
 		type('Look at @Old Mil', 16);
@@ -117,6 +118,20 @@ describe('a text area in a layer', { tags: ['medium'] }, () => {
 			expect(stored()).toBe(`Ask ${toFerry} now`);
 		}
 	);
+
+	it('is told which of its mentions have their entity since a save, also after what was typed', () => {
+		const dam = newMention('places', 'The Dam');
+		const made = withMade(dam, new Map([[dam, 'dam-1']]));
+		const { give, stored, type, typed } = areaOn(`At ${dam}`);
+		type('Look at @The Dam', 5);
+		expect(typed()?.mentions).toEqual([{ token: dam, start: 8, end: 16, isMade: false }]);
+
+		give(`Look at ${made}`);
+
+		expect(typed()?.mentions).toEqual([{ token: made, start: 8, end: 16, isMade: true }]);
+		type('Look at @The Dam!', 17);
+		expect(stored()).toBe(`Look at ${made}!`);
+	});
 
 	it('stays a mention as the user types on behind it', () => {
 		takeAway = standInForInsertText();

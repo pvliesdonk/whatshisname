@@ -19,6 +19,8 @@ export interface TypedMention {
 	readonly token: string;
 	readonly start: number;
 	readonly end: number;
+	/** Whether its entity is there: the save of the text makes one that is not. */
+	readonly isMade: boolean;
 }
 
 /** What a field shows, and its mentions in the order in which they stand there. */
@@ -70,7 +72,8 @@ function tokenFor(id: string): string {
  *     stored: The text, as it is stored or as the browser has it. Its line breaks become the
  *         ones a text area has, since the characters are counted in what the field holds.
  *     entities: The entities whose titles are known. One that is not among them is shown in
- *         general words, and still stands for what it did.
+ *         general words, or by the title it was given where the save of the text makes it, or
+ *         made it, and still stands for what it did.
  *
  * Returns:
  *     The text to show, with its mentions.
@@ -82,16 +85,17 @@ export function typedText(
 	let shown = '';
 	const mentions: TypedMention[] = [];
 	for (const part of partsAmong(stored, entities)) {
-		if ('mention' in part) {
-			const { id, title } = part.mention;
-			const start = shown.length;
-			shown += mentionLabel(title);
-			mentions.push({ token: tokenFor(id), start, end: shown.length });
-		} else {
-			// One of an entity that is still to be made shows as the letters of its token.
-			const letters = 'text' in part ? part.text : part.newMention.token;
-			shown += letters.replace(/\r\n?/g, '\n');
+		if ('text' in part) {
+			shown += part.text.replace(/\r\n?/g, '\n');
+			continue;
 		}
+		const { token, title, isMade } =
+			'mention' in part
+				? { token: tokenFor(part.mention.id), title: part.mention.title, isMade: true }
+				: part.newMention;
+		const start = shown.length;
+		shown += mentionLabel(title);
+		mentions.push({ token, start, end: shown.length, isMade });
 	}
 	return { shown, mentions };
 }
@@ -176,7 +180,7 @@ export function withMention(
 			shown: before.shown.slice(0, start) + text + before.shown.slice(end),
 			mentions: [
 				...before.mentions.filter((mention) => mention.end <= start),
-				{ token: tokenFor(id), start, end: start + label.length },
+				{ token: tokenFor(id), start, end: start + label.length, isMade: true },
 				...following
 			]
 		},

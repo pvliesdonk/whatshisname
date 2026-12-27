@@ -6,6 +6,7 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import { describe, expect, it } from 'vitest';
+import { newMention, withMade } from '#lib/new-mentions.ts';
 import MentionField from './MentionField.svelte';
 
 const MILL = { id: '019b2a00-0000-7000-8000-00000000abcd', title: 'Old Mill' };
@@ -92,6 +93,19 @@ describe('a field with mentions', { tags: ['medium'] }, () => {
 			entities: [{ ...MILL, title: 'New Mill' }]
 		});
 		expect(screen.getByRole('textbox')).toHaveProperty('value', 'At @New Mill.');
+	});
+
+	it('leaves the caret where it is once a save made an entity that the text mentions', async () => {
+		const dam = newMention('places', 'The Dam');
+		const { field, give, stored, type } = fieldFor(`At ${dam}, dark.`);
+		await type('Look at @The Dam, dark.', 5);
+
+		const made = new Map([[dam, 'dam-1']]);
+		give(withMade(stored(), made));
+
+		expect(stored()).toBe(`Look at ${withMade(dam, made)}, dark.`);
+		expect(field.value).toBe('Look at @The Dam, dark.');
+		expect([field.selectionStart, field.selectionEnd]).toEqual([5, 5]);
 	});
 
 	it('shows another text that its caller gives, with the titles of that moment', async () => {
