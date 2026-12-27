@@ -22,6 +22,11 @@ export class TitleMatches {
 	 */
 	entities: readonly Entity[] = $state.raw([]);
 	/**
+	 * Whether the server answers: from its first answer on, until `stop` or a request that
+	 * failed.
+	 */
+	answered: boolean = $state(false);
+	/**
 	 * The last text of which the server said that nothing matches it, until `stop`. A
 	 * request that failed says nothing of its text.
 	 */
@@ -59,6 +64,7 @@ export class TitleMatches {
 	/** Look for nothing any more: give up what was asked last, have nothing match, and forget what matched nothing. */
 	stop(): void {
 		this.show([]);
+		this.answered = false;
 		this.unmatched = undefined;
 	}
 
@@ -72,6 +78,7 @@ export class TitleMatches {
 		const answer = await readTitleMatches(this.#api, campaign, typed, givenUp);
 		if (givenUp.aborted) return;
 		this.entities = answer.ok ? answer.value.data : [];
+		this.answered = answer.ok;
 		if (answer.ok && this.entities.length === 0) this.unmatched = typed;
 	}
 }

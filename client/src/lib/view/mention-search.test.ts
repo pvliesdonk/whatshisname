@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { saltRoad, serving } from '../../../tests/support/campaign.ts';
 import { createApi } from '#lib/api/client.ts';
-import { TitleMatches, TYPING_PAUSE } from '#lib/title-matches.svelte.ts';
+import { LONGEST_TYPED, TitleMatches, TYPING_PAUSE } from '#lib/title-matches.svelte.ts';
 import { MentionSearch, queryAt, type KnownCampaign } from './mention-search.svelte.ts';
 import { typedText } from './typed-mentions.ts';
 
@@ -307,5 +307,197 @@ describe('the entities an @ can mean', { tags: ['small'] }, () => {
 		expect(search.query).toBeUndefined();
 		expect(titles()).toEqual([]);
 		expect(asked).toEqual([]);
+	});
+});
+
+describe('the title that what is typed after an @ gives a new entity', { tags: ['small'] }, () => {
+	beforeEach(() => {
+		vi.useFakeTimers();
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	/** Types each of these in turn, with a pause after it. */
+	async function typing(...marked: string[]) {
+		const field = searching();
+		for (const each of marked) {
+			field.type(each);
+			await field.pause();
+		}
+		return field;
+	}
+
+	it.each([
+		['when nothing matches', '@Bob|', 'Bob'],
+		['when others match', '@bitter|', 'bitter'],
+		['when an entity has just that title', '@The Bitter Cup|', 'The Bitter Cup'],
+		['when all that match are in an archived list', '@well|', 'well'],
+		[
+			'without the blank at its end, and with one for a run of them',
+			'@Old \u00a0 Mill |',
+			'Old Mill'
+		],
+		['of a digit', '@7|', '7'],
+		['with the signs around its letters', '@(Bob’s|', '(Bob’s']
+	])('is what was typed %s', async (_, marked, title) => {
+		const { search } = await typing(marked);
+
+		expect(search.newTitle).toBe(title);
+	});
+
+	it.each([
+		['a loose @', '@|'],
+		['only blanks', '@  |'],
+		['only signs', '@-’|']
+	])('is none for %s, also after a title', async (_, marked) => {
+		const { search } = await typing('@Bob|', marked);
+
+		expect(search.newTitle).toBeUndefined();
+	});
+
+	it.each(['@Bob\n|', '@Bob.|', '@Bob @|'])('is none any more after %j', async (marked) => {
+		const { search } = await typing('@Bob|', marked);
+
+		expect(search.newTitle).toBeUndefined();
+	});
+
+	it('is none any more once the search is stopped, as after a choice, or the login has ended', async () => {
+		const { search, known } = await typing('@Bob|');
+		known.now = undefined;
+		expect(search.newTitle).toBeUndefined();
+
+		const other = await typing('@Bob|');
+		other.search.stop();
+		expect(other.search.newTitle).toBeUndefined();
+	});
+
+	it('waits for the first answer, and then is that of what is typed, also while a newer answer is under way', async () => {
+		const { search, asked, type, pause } = searching();
+		type('@Bit|');
+		expect(search.newTitle).toBeUndefined();
+		await pause();
+		expect(search.newTitle).toBe('Bit');
+
+		for (const [marked, title] of [
+			['@Bit c|', 'Bit c'],
+			['@Bit|', 'Bit'],
+			['@|', undefined],
+			['@F|', 'F']
+		] as const) {
+			type(marked);
+			expect(search.newTitle).toBe(title);
+		}
+		await pause();
+		expect(search.newTitle).toBe('F');
+		expect(asked).toEqual(['Bit', 'F']);
+	});
+
+	it('waits for an answer again for another @', async () => {
+		const { search, type, pause } = searching();
+		type('@Bob|');
+		await pause();
+
+		type('@Bob @Bob|');
+		expect(search.newTitle).toBeUndefined();
+		await pause();
+		expect(search.newTitle).toBe('Bob');
+	});
+
+	it('is not given by an answer that comes late, for a text typed before', async () => {
+		const late = Promise.withResolvers<undefined>();
+		const server = serving(saltRoad());
+		const { search, type, pause } = searching(async (request) => {
+			if (request.url.endsWith('=fer')) await late.promise;
+			return server(request);
+		});
+		type('@fer|');
+		await pause();
+		type('@ferry|');
+
+		late.resolve(undefined);
+		await vi.advanceTimersByTimeAsync(0);
+		expect(search.newTitle).toBeUndefined();
+
+		await pause();
+		expect(search.newTitle).toBe('ferry');
+	});
+
+	it('grows at once with a text that goes on from what nothing matched, and asks nothing for it', async () => {
+		const { search, type, asked, pause } = searching();
+		type('@Bob|');
+		await pause();
+
+		type('@Bob the|');
+		expect(search.newTitle).toBe('Bob the');
+		type('@Bob the Miller |');
+		expect(search.newTitle).toBe('Bob the Miller');
+
+		await pause();
+		expect(asked).toEqual(['Bob']);
+	});
+
+	it('is none after a request that failed, until the next answer', async () => {
+		const server = serving(saltRoad());
+		const { search, type, pause } = searching((request) =>
+			request.url.endsWith('=ferry')
+				? Promise.reject(new TypeError('connection lost'))
+				: server(request)
+		);
+		type('@fer|');
+		await pause();
+		type('@ferry|');
+		await pause();
+		expect(search.newTitle).toBeUndefined();
+
+		type('@ferry m|');
+		expect(search.newTitle).toBeUndefined();
+		await pause();
+		expect(search.newTitle).toBe('ferry m');
+	});
+
+	it('is there after a request that failed for what goes on from a text that nothing matched', async () => {
+		const server = serving(saltRoad());
+		const { search, type, pause } = searching((request) =>
+			request.url.endsWith('=Bo')
+				? Promise.reject(new TypeError('connection lost'))
+				: server(request)
+		);
+		type('@Bob|');
+		await pause();
+		type('@Bo|');
+		await pause();
+		expect(search.newTitle).toBeUndefined();
+
+		type('@Bobby|');
+		expect(search.newTitle).toBe('Bobby');
+	});
+
+	// 𝔸 takes two units of a string, and is one character to the server.
+	it.each(['a', '𝔸'])(
+		'has at most as many characters as can be asked for, of %s',
+		async (letter) => {
+			const longest = letter.repeat(LONGEST_TYPED);
+			const { search, type, asked, pause } = searching();
+			type(`@${longest}|`);
+			await pause();
+			expect(search.newTitle).toBe(longest);
+
+			type(`@${longest}  |`);
+			expect(search.newTitle).toBe(longest);
+			type(`@${longest}${letter}|`);
+			expect(search.newTitle).toBeUndefined();
+
+			await pause();
+			expect(search.newTitle).toBeUndefined();
+			expect(asked).toEqual([longest]);
+		}
+	);
+
+	it('is none for a longer text that nothing is known of', async () => {
+		const { search, asked } = await typing('@bitter|', `@${'a'.repeat(LONGEST_TYPED + 1)}|`);
+
+		expect(search.newTitle).toBeUndefined();
+		expect(asked).toEqual(['bitter']);
 	});
 });

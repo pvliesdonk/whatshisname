@@ -149,6 +149,31 @@ describe('the titles that match what is typed', { tags: ['small'] }, () => {
 		expect(matches.unmatched).toBeUndefined();
 	});
 
+	it('say whether the server answers, from its first answer until it is stopped or a request fails', async () => {
+		const server = serving(saltRoad());
+		const { matches } = matchesFrom((request) =>
+			request.url.includes('cup')
+				? Promise.reject(new TypeError('connection lost'))
+				: server(request)
+		);
+		for (const [typed, before, after] of [
+			['ferry', false, true],
+			['xyz', true, true],
+			['cup', true, false],
+			['bitter', false, true]
+		] as const) {
+			matches.ask('salt-road', typed);
+			expect(matches.answered).toBe(before);
+			await vi.advanceTimersByTimeAsync(TYPING_PAUSE);
+			expect(matches.answered).toBe(after);
+		}
+
+		matches.show([]);
+		expect(matches.answered).toBe(true);
+		matches.stop();
+		expect(matches.answered).toBe(false);
+	});
+
 	it('are what is given to show, until the answer to what is asked next', async () => {
 		const { matches, asked, titles } = matchesFrom(serving(saltRoad()));
 		matches.ask('salt-road', 'cup');
