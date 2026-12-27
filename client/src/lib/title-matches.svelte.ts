@@ -21,6 +21,11 @@ export class TitleMatches {
 	 * each letter.
 	 */
 	entities: readonly Entity[] = $state.raw([]);
+	/**
+	 * The last text of which the server said that nothing matches it, until `stop`. A
+	 * request that failed says nothing of its text.
+	 */
+	unmatched: string | undefined;
 
 	readonly #api: Api;
 	/** Gives up what was asked last: the wait before it, or the request itself. */
@@ -51,15 +56,22 @@ export class TitleMatches {
 		};
 	}
 
-	/** Look for nothing any more: give up what was asked last, and have nothing match. */
+	/** Look for nothing any more: give up what was asked last, have nothing match, and forget what matched nothing. */
 	stop(): void {
+		this.show([]);
+		this.unmatched = undefined;
+	}
+
+	/** Give up what was asked last, and hold these until something else is asked and answered. */
+	show(entities: readonly Entity[]): void {
 		this.#giveUp();
-		this.entities = [];
+		this.entities = entities;
 	}
 
 	async #read(campaign: string, typed: string, givenUp: AbortSignal): Promise<void> {
 		const answer = await readTitleMatches(this.#api, campaign, typed, givenUp);
 		if (givenUp.aborted) return;
 		this.entities = answer.ok ? answer.value.data : [];
+		if (answer.ok && this.entities.length === 0) this.unmatched = typed;
 	}
 }

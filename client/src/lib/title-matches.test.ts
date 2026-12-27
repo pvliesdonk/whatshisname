@@ -127,4 +127,39 @@ describe('the titles that match what is typed', { tags: ['small'] }, () => {
 		await vi.advanceTimersByTimeAsync(TYPING_PAUSE);
 		expect(titles()).toEqual(['Find the ferryman']);
 	});
+
+	it('say which text the server found nothing for, and not after a request that failed', async () => {
+		const server = serving(saltRoad());
+		const { matches } = matchesFrom((request) =>
+			request.url.includes('cup')
+				? Promise.reject(new TypeError('connection lost'))
+				: server(request)
+		);
+		for (const typed of ['cup', 'ferry']) {
+			matches.ask('salt-road', typed);
+			await vi.advanceTimersByTimeAsync(TYPING_PAUSE);
+			expect(matches.unmatched).toBeUndefined();
+		}
+
+		matches.ask('salt-road', 'xyz');
+		await vi.advanceTimersByTimeAsync(TYPING_PAUSE);
+		expect(matches.unmatched).toBe('xyz');
+
+		matches.stop();
+		expect(matches.unmatched).toBeUndefined();
+	});
+
+	it('are what is given to show, until the answer to what is asked next', async () => {
+		const { matches, asked, titles } = matchesFrom(serving(saltRoad()));
+		matches.ask('salt-road', 'cup');
+
+		matches.show(saltRoad().entities.slice(1, 2));
+		await vi.advanceTimersByTimeAsync(TYPING_PAUSE);
+		expect(asked).toEqual([]);
+		matches.ask('salt-road', 'ferry');
+		expect(titles()).toEqual(['The well sings']);
+
+		await vi.advanceTimersByTimeAsync(TYPING_PAUSE);
+		expect(titles()).toEqual(['Find the ferryman']);
+	});
 });
