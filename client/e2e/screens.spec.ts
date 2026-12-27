@@ -631,7 +631,8 @@ test(
 	async ({ page }) => {
 		await giveSaltRoad(page);
 		await page.goto('/#/salt-tithe');
-		const title = page.getByRole('heading', { level: 1 });
+		// By its name: the top bar's title is a heading of this level too, there until the campaign is read.
+		const title = page.getByRole('heading', { level: 1, name: /^Carry the salt tithe/ });
 		await expect(title).toBeVisible();
 		const box = await title.boundingBox();
 		if (!box) throw new Error('the title has no box');
