@@ -10,6 +10,7 @@
 
 import createClient from 'openapi-fetch';
 import type { components, paths } from '#lib/api/generated/schema.ts';
+import { asSent } from '#lib/new-mentions.ts';
 
 export type VersionInfo = components['schemas']['VersionInfo'];
 export type User = components['schemas']['User'];
@@ -28,7 +29,12 @@ export type AddedEntity = components['schemas']['AnswerToNewEntity'];
 
 /** Which session a text is for: one there is, or a start of it. The generated type does not hold that it is exactly one. */
 export type SessionOfText = { readonly session_id: string } | { readonly start: SessionToStart };
-/** Text to add to an entity's entry for a session. */
+/** The entities a text mentions that the server adds with it, as a request names them. */
+export type NewEntities = NonNullable<components['schemas']['TextToAdd']['new_entities']>;
+/**
+ * Text to add to an entity's entry for a session. Entities to add with it are mentioned in it
+ * as the browser writes them (`new-mentions.ts`), as in a first entry; the request names them apart.
+ */
 export type TextToAdd = Pick<components['schemas']['TextToAdd'], 'request_id' | 'text'> &
 	SessionOfText;
 /** An entity to add, and the first entry about it, left out when there is none. */
@@ -103,7 +109,8 @@ export type AddEntityFailure =
 /**
  * Why a text was not added to a journal: a failure any call can have, the user
  * has no member in the campaign (any more), the campaign does not have the entity,
- * the session or an entity that the text mentions (any more), an earlier request
+ * the session, an entity that the text mentions or the list of one to add with it
+ * (any more), an earlier request
  * with this `request_id` and other content was saved after all, about the entity
  * `saved`, this one was, into an entry that was removed since, or nobody can tell
  * which session its start means
@@ -113,6 +120,7 @@ export type AddTextFailure =
 	| StartSessionFailure
 	| { reason: 'no-such-entity' }
 	| { reason: 'no-such-session' }
+	| { reason: 'no-such-list' }
 	| { reason: 'no-such-mention' }
 	| { reason: 'saved-before'; saved: EntityWithJournal }
 	| { reason: 'saved-and-removed' };
@@ -284,11 +292,20 @@ export function readSessions(api: Api, campaign: string): Promise<Answer<Read<Se
 	);
 }
 
-/** Ask the server for a campaign's entities, of all lists together, most recently changed first. */
-export function readEntities(api: Api, campaign: string): Promise<Answer<Read<Entity[]>>> {
+/**
+ * Ask the server for a campaign's entities, of all lists together, most recently changed first.
+ *
+ * @param signal - Aborted when the answer is no longer waited for, which is then `unreachable`.
+ */
+export function readEntities(
+	api: Api,
+	campaign: string,
+	signal?: AbortSignal
+): Promise<Answer<Read<Entity[]>>> {
 	return answerOf(
 		api.GET('/api/campaigns/{campaign_id}/entities', {
-			params: { path: { campaign_id: campaign } }
+			params: { path: { campaign_id: campaign } },
+			signal: signal ?? null
 		})
 	);
 }
@@ -386,10 +403,13 @@ export function addEntity(
 	campaign: string,
 	entity: EntityToAdd
 ): Promise<Answer<AddedEntity, AddEntityFailure>> {
+	const { first_entry } = entity;
 	return answerOf(
 		api.POST('/api/campaigns/{campaign_id}/entities', {
 			params: { path: { campaign_id: campaign } },
-			body: entity,
+			body: first_entry
+				? { ...entity, first_entry: { ...first_entry, ...asSent(first_entry.text) } }
+				: entity,
 			signal: AbortSignal.timeout(SAVE_TIMEOUT)
 		}),
 		refusalToAdd
@@ -439,6 +459,9 @@ const NO_SUCH_ENTITY = 'There is no such entity in this campaign';
 const SAVED_AND_REMOVED: components['schemas']['SavedAndRemoved']['type'] =
 	'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#saved-and-removed';
 
+/** The words of the 404 for a list the campaign does not have, as for a session. */
+const NO_SUCH_LIST = 'There is no such list in this campaign';
+
 /** The refusals that adding text has beside those of any call. */
 function refusalToAddText(error: unknown): Exclude<AddTextFailure, Failure> | undefined {
 	switch (notThere(error)) {
@@ -446,6 +469,8 @@ function refusalToAddText(error: unknown): Exclude<AddTextFailure, Failure> | un
 			return { reason: 'no-such-entity' };
 		case NO_SUCH_SESSION:
 			return { reason: 'no-such-session' };
+		case NO_SUCH_LIST:
+			return { reason: 'no-such-list' };
 		case NO_SUCH_MENTION:
 			return { reason: 'no-such-mention' };
 		default:
@@ -469,7 +494,7 @@ export function addText(
 	return answerOf(
 		api.POST('/api/campaigns/{campaign_id}/entities/{entity_id}/journal/append', {
 			params: { path: { campaign_id: campaign, entity_id: entity } },
-			body: text,
+			body: { ...text, ...asSent(text.text) },
 			signal: AbortSignal.timeout(SAVE_TIMEOUT)
 		}),
 		refusalToAddText

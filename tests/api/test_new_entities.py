@@ -169,6 +169,30 @@ async def test_a_text_and_its_new_entities_have_to_name_the_same(
 
 
 @pytest.mark.parametrize(
+    "made", ["", ":019b2a00-0000-7000-8000-0000000000ef"], ids=["still to be made", "made since"]
+)
+async def test_the_clients_own_token_for_a_new_entity_is_refused_and_not_stored(
+    notebook: Database,
+    writer: httpx2.AsyncClient,
+    asking: dict[str, Any],
+    write: Write,
+    made: str,
+) -> None:
+    """The client writes it so for that: an older page in another tab sends one as it is."""
+    text = f"Asked for @[new:{asking['new_entities'][0]['list_id']}](Old%20Aldric{made})."
+    if write.method == "PATCH":
+        # Such a page corrects without one.
+        del write.beside["request_id"]
+    before = rows(notebook, CHANGE)
+
+    refused = await write.send(writer, {"session_id": asking["session_id"], "text": text})
+
+    assert (refused.status_code, refused.json()["type"]) == (422, INVALID_REQUEST)
+    assert refused.json()["errors"] == [{"place": write.place, "kind": "value_error"}]
+    assert rows(notebook, CHANGE) == before
+
+
+@pytest.mark.parametrize(
     ("wrong", "kind"),
     [
         ({"key": "a key"}, "string_pattern_mismatch"),

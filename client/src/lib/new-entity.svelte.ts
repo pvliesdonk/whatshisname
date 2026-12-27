@@ -12,6 +12,7 @@ import {
 	type AddedEntity,
 	type AddedText,
 	type AddEntityFailure,
+	type Answer,
 	type Api,
 	type Entity,
 	type EntityToAdd,
@@ -21,11 +22,13 @@ import {
 } from '#lib/api/client.ts';
 import {
 	arrivedAmong,
+	findMade,
 	isSameText,
 	notTheirs,
 	UnsavedText,
 	type TextAsTyped
 } from '#lib/journal.svelte.ts';
+import { unlinkedIn, withMade, type Made } from '#lib/new-mentions.ts';
 
 /**
  * Why an entity is not saved: its save failed, the user has yet to say which session
@@ -165,11 +168,20 @@ function withContents(
 	);
 }
 
+/** Why an entity is not saved, with what is known by then of an earlier try. */
+interface Refusal {
+	readonly problem: EntityProblem;
+	/** What that try added, where that is known. */
+	readonly arrived?: EntityContent | undefined;
+	/** What became of the entities that the first entry was to make; `undefined` when no journal tells. */
+	readonly made?: Made | undefined;
+}
+
 /** Which of the contents sent with one `request_id` the server added, as for a text: it does not say. */
 function contentAmong(
 	contents: readonly EntityContent[],
 	saved: EntityWithJournal
-): EntityContent | undefined {
+): Pick<Refusal, 'arrived' | 'made'> {
 	const alike = contents.filter(
 		({ title, list }) => title === saved.title && list === saved.list_id
 	);
@@ -178,7 +190,9 @@ function contentAmong(
 		saved.journal
 	);
 	// Without an entry of it in the journal, it can only be one that was sent without.
-	return alike.find((each) => each.entry === (entry ?? ''));
+	const arrived = alike.find((each) => each.entry === (entry?.text ?? ''));
+	if (!arrived || !entry) return { arrived };
+	return { arrived: { ...arrived, entry: withMade(entry.text, entry.made) }, made: entry.made };
 }
 
 /** What the server has now, by its answer to a request. */
@@ -203,6 +217,8 @@ export class UnsavedEntity {
 	problem: EntityProblem | undefined = $state.raw();
 	/** Whether the browser keeps all of it as it is now, or refused to; `undefined` with nothing typed or without a keeper. */
 	kept: boolean | undefined = $state();
+	/** As in an `UnsavedText`, for the first entry. */
+	unlinked: readonly string[] = $state.raw([]);
 	/** Where the sheet was opened (`EntityAsTyped`), kept with the next input. */
 	beside: string | undefined;
 
@@ -359,6 +375,7 @@ export class UnsavedEntity {
 		this.#takeTries(typed, isSame);
 		this.#typedAt = typed.typedAt;
 		this.beside = typed.beside;
+		this.unlinked = [];
 		this.kept = true;
 		if (isSame && (this.saving || this.#writing) && this.toSave.mayHaveArrived)
 			this.#takeOnItsWay(typed);
@@ -397,6 +414,7 @@ export class UnsavedEntity {
 	drop(): void {
 		this.#title = '';
 		this.#entry = '';
+		this.unlinked = [];
 		this.#startRequest();
 		this.#tried = false;
 		this.#turnTo(undefined);
@@ -420,6 +438,7 @@ export class UnsavedEntity {
 	}
 
 	#keepInput(): void {
+		this.unlinked = [];
 		this.#typedAt = Date.now();
 		this.#keep();
 	}
@@ -637,6 +656,7 @@ export class UnsavedEntity {
 		if (this.saving || this.#isElsewhere()) return undefined;
 		this.saving = true;
 		this.problem = undefined;
+		this.unlinked = [];
 		const id = this.#requestId;
 		const request = await this.#request(sessionOfText);
 		if (!request) {
@@ -645,12 +665,13 @@ export class UnsavedEntity {
 			return undefined;
 		}
 		const answer = await this.#send(api, campaign, request);
+		// As for a text: another tab may have sent what arrived.
+		this.#catchUp();
+		const refusal = await this.#learn(api, campaign, answer);
 		this.#catchUp();
 		this.saving = false;
-		if (!answer?.ok) {
-			this.#fail(answer, request);
-			return undefined;
-		}
+		if (refusal) this.#fail(refusal, request);
+		if (!answer?.ok) return undefined;
 		// Nothing more to say of earlier tries, while the sheet closes.
 		this.#tried = false;
 		this.#arrived = undefined;
@@ -724,18 +745,36 @@ export class UnsavedEntity {
 		return session && { ...entity, first_entry: { text, ...session } };
 	}
 
-	#fail(problem: EntityProblem | undefined, request: EntityToAdd): void {
-		if (!problem || !this.#stillAdds(request.request_id)) return;
+	/** Finds out what an earlier try added, as an `UnsavedText` does. */
+	async #learn(
+		api: Api,
+		campaign: string,
+		problem: Answer<AddedEntity, EntityProblem> | undefined
+	): Promise<Refusal | undefined> {
+		if (!problem || problem.ok) return undefined;
+		if (problem.reason !== 'saved-before') return { problem };
+		const { arrived, made } = contentAmong(this.#sentContents, problem.saved);
+		if (made) return { problem, arrived, made };
+		const texts = this.#sentContents.map(({ entry }) => entry);
+		const found = await findMade(api, campaign, texts);
+		return found.ok ? { problem, arrived, made: found.value } : { problem: found };
+	}
+
+	#fail({ problem, arrived, made }: Refusal, request: EntityToAdd): void {
+		if (!this.#stillAdds(request.request_id)) return;
 		this.problem = problem;
 		this.#tried = true;
 		// The value belongs to what was saved then. The user is told so, and a
 		// save they still ask for is of another entity.
 		if (problem.reason === 'saved-before') {
-			const content = contentAmong(this.#sentContents, problem.saved);
 			this.#startRequest();
 			this.#arrived = problem.saved.title;
-			this.#arrivedContent = content;
+			this.#arrivedContent = arrived;
 			this.#tried = false;
+		}
+		if (made) {
+			this.unlinked = unlinkedIn(this.#entry, made);
+			this.#entry = withMade(this.#entry, made);
 		}
 		if (NOT_AGAIN.has(problem.reason)) this.#sent = undefined;
 		this.#keep();

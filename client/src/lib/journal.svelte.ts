@@ -8,16 +8,27 @@
 import {
 	addText,
 	readCurrentUser,
+	readEntities,
 	readEntity,
 	SAVE_TIMEOUT,
 	type AddedText,
 	type AddTextFailure,
+	type Answer,
 	type Api,
 	type Entry,
 	type Failure,
 	type SessionOfText,
 	type TextToAdd
 } from '#lib/api/client.ts';
+import {
+	madeAmong,
+	madeBy,
+	madeIn,
+	makesEntities,
+	unlinkedIn,
+	withMade,
+	type Made
+} from '#lib/new-mentions.ts';
 
 /**
  * Reads one entity's journal, and holds what the last read gave. Another entity
@@ -100,6 +111,7 @@ const NOT_AGAIN: ReadonlySet<TextProblem['reason']> = new Set<TextProblem['reaso
 	'saved-and-removed',
 	'session-moved-on',
 	'no-such-session',
+	'no-such-list',
 	'no-such-mention'
 ]);
 
@@ -161,6 +173,12 @@ export interface TextChoice {
 	readonly isSame: boolean;
 }
 
+/** A text that was sent and did arrive, and the entities it made. */
+export interface ArrivedText {
+	readonly text: string;
+	readonly made: Made;
+}
+
 /**
  * Which of the texts sent with one `request_id` is in a journal: the server says that one
  * arrived, not which. It adds a text as it was typed, with an empty line between two (docs/design/storage.md),
@@ -169,10 +187,36 @@ export interface TextChoice {
 export function arrivedAmong(
 	texts: readonly string[],
 	journal: readonly Entry[]
-): string | undefined {
+): ArrivedText | undefined {
 	return texts
-		.filter((text) => journal.some((entry) => `\n\n${entry.text}\n\n`.includes(`\n\n${text}\n\n`)))
-		.toSorted((a, b) => b.length - a.length)[0];
+		.flatMap((text) => {
+			const made = madeBy(text, journal);
+			return made ? [{ text, made }] : [];
+		})
+		.toSorted((a, b) => b.text.length - a.text.length)[0];
+}
+
+/**
+ * Ask the server which entities some texts made, of which one arrived and is in no journal
+ * as it was sent: without knowing that, a next try would make them again.
+ */
+export async function findMade(
+	api: Api,
+	campaign: string,
+	texts: readonly string[]
+): Promise<Answer<Made>> {
+	if (!texts.some(makesEntities)) return { ok: true, value: madeAmong([], []) };
+	const answer = await readEntities(api, campaign, AbortSignal.timeout(SAVE_TIMEOUT));
+	return answer.ok ? { ok: true, value: madeAmong(texts, answer.value.data) } : answer;
+}
+
+/** Why a text is not saved, with what is known by then of an earlier try. */
+interface Refusal {
+	readonly problem: TextProblem;
+	/** What that try added, where that is known. */
+	readonly arrived?: ArrivedText | undefined;
+	/** What became of the entities that the text was to make. */
+	readonly made?: Made;
 }
 
 /** What is typed to add to one entity's journal, and what became of saving it. */
@@ -185,6 +229,11 @@ export class UnsavedText {
 	kept: boolean | undefined = $state();
 	/** Where the last text went, until the user goes on typing. */
 	added: { readonly session: number; readonly wasThere: boolean } | undefined = $state.raw();
+	/**
+	 * The titles of entities that an earlier try made and that nothing tells from others, until
+	 * the user goes on: their mentions are plain letters now, since another try would make them again.
+	 */
+	unlinked: readonly string[] = $state.raw([]);
 
 	/**
 	 * What the server recognises a repeat by. It stays when the text is edited,
@@ -225,6 +274,7 @@ export class UnsavedText {
 
 	set text(text: string) {
 		this.#text = text;
+		this.unlinked = [];
 		this.#typedAt = Date.now();
 		this.#keep();
 	}
@@ -253,6 +303,7 @@ export class UnsavedText {
 		this.#typedAt = typedAt;
 		this.kept = true;
 		this.added = undefined;
+		this.unlinked = [];
 		this.#settleEmptied();
 	}
 
@@ -274,6 +325,7 @@ export class UnsavedText {
 		// With nothing here to drop, what is said is of a text this page saved itself.
 		if (!this.isBlank) this.added = undefined;
 		this.#text = '';
+		this.unlinked = [];
 		this.#startRequest();
 		this.#tried = undefined;
 		this.kept = undefined;
@@ -399,7 +451,8 @@ export class UnsavedText {
 	 * another does nothing. A text that is kept for a user goes only as theirs: another
 	 * tab can have logged in as someone else, so the server is asked first. Each of the
 	 * two requests has `SAVE_TIMEOUT`, so without any answer it takes twice that at most,
-	 * after what `sessionOfText` takes.
+	 * after what `sessionOfText` takes; and once more where a refusal leaves open which
+	 * entities an earlier try made, since the server is then asked for those too.
 	 *
 	 * @param entity - The id of the entity it is about.
 	 * @param sessionOfText - Which session it goes into, asked unless this repeats a
@@ -416,6 +469,7 @@ export class UnsavedText {
 		this.saving = true;
 		this.problem = undefined;
 		this.added = undefined;
+		this.unlinked = [];
 		const id = this.#requestId;
 		const request = await this.#request(sessionOfText);
 		if (!request) {
@@ -424,15 +478,16 @@ export class UnsavedText {
 			return undefined;
 		}
 		const answer = await this.#send(api, campaign, entity, request);
+		// Also of what another tab sent as the same request, which may be what arrived.
+		this.#catchUp();
+		const refusal = await this.#learn(api, campaign, answer, request);
 		this.saving = false;
 		this.#catchUp();
-		if (!answer?.ok) {
-			this.#fail(answer, request);
-			return undefined;
-		}
+		if (refusal) this.#fail(refusal, request);
+		if (!answer?.ok) return undefined;
 		const { session, session_started } = answer.value;
 		this.added = { session: session.number, wasThere: 'start' in request && !session_started };
-		this.#confirm(request);
+		this.#confirm(request, answer.value.data.journal);
 		return answer.value;
 	}
 
@@ -474,7 +529,7 @@ export class UnsavedText {
 	}
 
 	/** Takes what was saved from the field, unless another tab has gone on to a next text already. */
-	#confirm(request: TextToAdd): void {
+	#confirm(request: TextToAdd, journal: readonly Entry[]): void {
 		if (request.request_id !== this.#requestId) return;
 		this.#startRequest();
 		this.#tried = undefined;
@@ -482,6 +537,7 @@ export class UnsavedText {
 		// text changed in the middle meanwhile, everything stays: nothing typed is lost.
 		if (this.#text.startsWith(request.text))
 			this.#text = this.#text.slice(request.text.length).trimStart();
+		this.#settle(madeBy(request.text, journal) ?? madeIn(request.text));
 		this.#keep();
 	}
 
@@ -496,17 +552,43 @@ export class UnsavedText {
 		return session && { ...asked, ...session };
 	}
 
-	#fail(problem: TextProblem | undefined, request: TextToAdd): void {
-		if (!problem || request.request_id !== this.#requestId) return;
+	/** Has what is typed no longer make the entities that are there already. */
+	#settle(made: Made): void {
+		this.unlinked = unlinkedIn(this.#text, made);
+		this.#text = withMade(this.#text, made);
+	}
+
+	/**
+	 * Finds out what an earlier try made, where a refusal says that one arrived. While the
+	 * server does not tell, that try counts as not confirmed, so that a next one asks again.
+	 */
+	async #learn(
+		api: Api,
+		campaign: string,
+		problem: Answer<AddedText, TextProblem> | undefined,
+		{ text }: TextToAdd
+	): Promise<Refusal | undefined> {
+		if (!problem || problem.ok) return undefined;
+		const isRemoved = problem.reason === 'saved-and-removed';
+		if (!isRemoved && problem.reason !== 'saved-before') return { problem };
+		const arrived = isRemoved ? undefined : arrivedAmong(this.#sentTexts, problem.saved.journal);
+		if (arrived) return { problem, arrived, made: arrived.made };
+		const found = await findMade(api, campaign, isRemoved ? [text] : this.#sentTexts);
+		if (!found.ok) return { problem: found };
+		// This very text arrived, so what it was to make was made, also where no entity fits by now.
+		return { problem, made: isRemoved ? madeIn(text, found.value) : found.value };
+	}
+
+	#fail({ problem, arrived, made }: Refusal, request: TextToAdd): void {
+		if (request.request_id !== this.#requestId) return;
 		this.problem = problem;
 		this.#tried = request.text;
 		// The value belongs to what was saved then. The user is told so, and a save
 		// they still ask for is of another text.
 		if (problem.reason === 'saved-before') {
-			const text = arrivedAmong(this.#sentTexts, problem.saved.journal);
 			this.#startRequest();
 			this.#arrived = true;
-			this.#arrivedText = text;
+			this.#arrivedText = arrived && withMade(arrived.text, arrived.made);
 			this.#tried = undefined;
 		}
 		// This one was saved then. It stays, for a user who wants it in the journal all the
@@ -516,6 +598,7 @@ export class UnsavedText {
 			this.#removed = true;
 			this.#tried = undefined;
 		}
+		if (made) this.#settle(made);
 		if (NOT_AGAIN.has(problem.reason)) this.#sent = undefined;
 		this.#keep();
 	}

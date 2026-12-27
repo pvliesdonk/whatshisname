@@ -13,6 +13,7 @@ import {
 } from '../../tests/support/problems.ts';
 import { createApi, type EntityToAdd } from './api/client.ts';
 import { UnsavedEntity } from './new-entity.svelte.ts';
+import { asSent, newMention } from './new-mentions.ts';
 
 const session13 = {
 	id: 'session-13',
@@ -29,7 +30,8 @@ function answeringInTurn(...answers: (() => Response | Promise<Response>)[]) {
 	const api = createApi({
 		baseUrl: 'http://api.test',
 		fetch: async (request) => {
-			sent.push((await request.json()) as EntityToAdd);
+			// A read is counted too, and has no body.
+			sent.push(JSON.parse((await request.text()) || '{}') as EntityToAdd);
 			const answer = answers[sent.length - 1];
 			if (!answer) throw new Error('one request more than the test expects');
 			return answer();
@@ -327,6 +329,91 @@ describe('an entity that is not saved yet', { tags: ['small'] }, () => {
 		entity.entry = 'Ask.';
 		await entity.save(api, 'salt-road', inSession13);
 		expect(sent[1]?.request_id).toBe(sent[0]?.request_id);
+	});
+
+	describe('with a first entry that makes the entity it mentions', () => {
+		const dam = newMention('places', 'The Dam');
+		const theDam = {
+			id: 'dam',
+			list_id: 'places',
+			title: 'The Dam',
+			summary: '',
+			latest_session_number: null
+		};
+		const written = {
+			...entry(13, 'Near @[e:dam].'),
+			mentioned_entities: [{ id: 'dam', title: 'The Dam' }]
+		};
+		const readingEntities =
+			(...found: object[]) =>
+			() =>
+				Response.json({ position: 'p', data: found });
+
+		/** The mill added near the dam, whose answer was lost, and once more under another title with these answers. */
+		async function changedAfterLoss(...answers: (() => Response | Promise<Response>)[]) {
+			const { api, sent } = answeringInTurn(lost, ...answers);
+			const entity = oldMill();
+			entity.entry = `Near ${dam}.`;
+			await entity.save(api, 'salt-road', inSession13);
+			entity.title = 'The Older Mill';
+			const save = () => entity.save(api, 'salt-road', inSession13);
+			await save();
+			return { entity, sent, save };
+		}
+
+		it('is another entity about the same one, once an earlier try did arrive', async () => {
+			const { entity, sent, save } = await changedAfterLoss(
+				() => savedBefore({ ...mill, journal: [written] }),
+				() => added(session13)
+			);
+			expect(entity.choice?.saved?.title).toBe('The Old Mill');
+			expect(asSent(entity.choice?.saved?.entry ?? '')).toEqual({ text: 'Near @[e:dam].' });
+			entity.addToo();
+
+			await save();
+
+			expect(sent[2]?.first_entry).toEqual({ text: 'Near @[e:dam].', session_id: 'session-13' });
+		});
+
+		it.each([
+			['the entity that fits', [theDam], { text: 'Near @[e:dam].' }, []],
+			[
+				'plain letters when two fit',
+				[theDam, { ...theDam, id: 'other' }],
+				{ text: 'Near @The Dam.' },
+				['The Dam']
+			]
+		])(
+			'gets %s from the campaign once its entry is not in the journal',
+			async (_, found, now, unlinked) => {
+				const { entity } = await changedAfterLoss(
+					() => savedBefore(mill),
+					readingEntities(...found)
+				);
+
+				expect(asSent(entity.entry)).toEqual(now);
+				expect(entity.unlinked).toEqual(unlinked);
+				entity.entry = 'Near.';
+				expect(entity.unlinked).toEqual([]);
+			}
+		);
+
+		it('is not confirmed while the server does not say what is there', async () => {
+			const { entity, sent, save } = await changedAfterLoss(
+				() => savedBefore(mill),
+				lost,
+				() => savedBefore(mill),
+				readingEntities(theDam)
+			);
+			expect(entity.problem).toMatchObject({ reason: 'unreachable' });
+			expect([entity.retries, entity.choice]).toEqual([true, undefined]);
+
+			await save();
+
+			expect(sent[3]).toEqual(sent[1]);
+			expect(entity.choice?.title).toBe('The Old Mill');
+			expect(asSent(entity.entry)).toEqual({ text: 'Near @[e:dam].' });
+		});
 	});
 
 	describe('when an entity that is there already is written on instead', () => {

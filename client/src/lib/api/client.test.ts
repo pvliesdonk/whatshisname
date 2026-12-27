@@ -44,6 +44,7 @@ import {
 	startSession,
 	type Session
 } from './client.ts';
+import { newMention } from '../new-mentions.ts';
 
 const BASE = 'http://api.test';
 
@@ -342,6 +343,25 @@ describe('addEntity', { tags: ['small'] }, () => {
 		expect(await request?.json()).toEqual(toAdd);
 	});
 
+	it('names the entities that the first entry is to make beside its text, and sends no token', async () => {
+		const server = answering(() => Response.json({ position: 'p', data: {} }, { status: 201 }));
+		const text = `Near ${newMention('places', 'The Dam')}.`;
+
+		await addEntity(createApi({ baseUrl: BASE, fetch: server.fetch }), 'salt-road', {
+			...toAdd,
+			first_entry: { text, session_id: 'session-3' }
+		});
+
+		expect(await server.requests[0]?.json()).toEqual({
+			...toAdd,
+			first_entry: {
+				text: 'Near @[new:1].',
+				session_id: 'session-3',
+				new_entities: [{ key: '1', list_id: 'places', title: 'The Dam' }]
+			}
+		});
+	});
+
 	it('gives the entity as the server has it, with where its first entry went', async () => {
 		const body = {
 			position: 'p',
@@ -537,8 +557,8 @@ describe('addText', { tags: ['small'] }, () => {
 		journal: []
 	};
 	const toAdd = { request_id: 'r', text: 'Closed.\nAgain.', session_id: 'fourth' };
-	const append = (fetch: (request: Request) => Promise<Response>) =>
-		addText(createApi({ baseUrl: BASE, fetch }), 'salt-road', 'mill', toAdd);
+	const append = (fetch: (request: Request) => Promise<Response>, text = toAdd.text) =>
+		addText(createApi({ baseUrl: BASE, fetch }), 'salt-road', 'mill', { ...toAdd, text });
 
 	it("posts the text to the entity's journal and gives the answer, with where it went", async () => {
 		const body = { position: 'p', data: mill, session, session_started: false };
@@ -554,9 +574,22 @@ describe('addText', { tags: ['small'] }, () => {
 		expect(await request?.json()).toEqual(toAdd);
 	});
 
+	it('names the entities that the text is to make beside it, and sends no token', async () => {
+		const server = answering(() => new Response(null, { status: 503 }));
+
+		await append(server.fetch, `Near ${newMention('places', 'The Dam')}.`);
+
+		expect(await server.requests[0]?.json()).toEqual({
+			...toAdd,
+			text: 'Near @[new:1].',
+			new_entities: [{ key: '1', list_id: 'places', title: 'The Dam' }]
+		});
+	});
+
 	it.each([
 		['the user has no member', notAMember, { reason: 'not-a-member' }],
 		['the campaign has no such entity', noSuchEntity, { reason: 'no-such-entity' }],
+		['the campaign has no list for an entity to make', noSuchList, { reason: 'no-such-list' }],
 		['the campaign has no such session', noSuchSession, { reason: 'no-such-session' }],
 		[
 			'the text mentions what the campaign does not have',
