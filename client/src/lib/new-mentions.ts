@@ -64,16 +64,27 @@ function titleIn(written: string): string | undefined {
 	}
 }
 
-/** Cut a text at its tokens. What only looks like one is plain text. */
-function cut(text: string): (string | NewMention)[] {
-	const parts: (string | NewMention)[] = [];
+/** A mention as it stands in a text, with the very letters of its token. */
+interface FoundMention extends NewMention {
+	readonly token: string;
+}
+
+/**
+ * Cut a text at its tokens.
+ *
+ * @param text - The text, as the browser has it.
+ * @returns The text around the tokens, and what each token says. What only looks like one is
+ *     plain text.
+ */
+export function cut(text: string): (string | FoundMention)[] {
+	const parts: (string | FoundMention)[] = [];
 	let from = 0;
 	for (const { 0: token, 1: list = '', 2: written = '', 3: entity, index } of text.matchAll(
 		TOKEN
 	)) {
 		const title = titleIn(written);
 		if (title === undefined) continue;
-		parts.push(text.slice(from, index), { list, title, entity });
+		parts.push(text.slice(from, index), { token, list, title, entity });
 		from = index + token.length;
 	}
 	return [...parts, text.slice(from)];

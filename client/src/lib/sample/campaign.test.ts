@@ -100,7 +100,12 @@ describe('sampleCampaign', { tags: ['small'] }, () => {
 
 /** The text of an entry, its mentions shown by their titles. */
 function entryText(entry: EntryView): string {
-	return entry.parts.map((part) => ('text' in part ? part.text : part.mention.title)).join('');
+	return entry.parts
+		.map((part) => {
+			if ('text' in part) return part.text;
+			return 'mention' in part ? part.mention.title : part.newMention.title;
+		})
+		.join('');
 }
 
 const listOf = new Map(entities.map((entity) => [entity.id, entity.list_id]));

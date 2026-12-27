@@ -67,8 +67,8 @@ function tokenFor(id: string): string {
  * Gives a stored text as a field shows it.
  *
  * Args:
- *     stored: The text, as it is stored or was sent. Its line breaks become the ones a text
- *         area has, since the characters are counted in what the field holds.
+ *     stored: The text, as it is stored or as the browser has it. Its line breaks become the
+ *         ones a text area has, since the characters are counted in what the field holds.
  *     entities: The entities whose titles are known. One that is not among them is shown in
  *         general words, and still stands for what it did.
  *
@@ -88,7 +88,9 @@ export function typedText(
 			shown += mentionLabel(title);
 			mentions.push({ token: tokenFor(id), start, end: shown.length });
 		} else {
-			shown += part.text.replace(/\r\n?/g, '\n');
+			// One of an entity that is still to be made shows as the letters of its token.
+			const letters = 'text' in part ? part.text : part.newMention.token;
+			shown += letters.replace(/\r\n?/g, '\n');
 		}
 	}
 	return { shown, mentions };
