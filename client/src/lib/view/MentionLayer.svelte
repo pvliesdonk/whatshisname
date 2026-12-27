@@ -14,6 +14,7 @@ SPDX-License-Identifier: MIT
 		typedText,
 		withMention,
 		type FieldInLayer,
+		type Mentionable,
 		type TypedText
 	} from './typed-mentions.ts';
 
@@ -85,7 +86,7 @@ SPDX-License-Identifier: MIT
 	const offer = untrack(() => onoffer) && offerHere(choose);
 	if (offer) untrack(() => onoffer)?.(offer);
 
-	function choose(entity: Pick<Entity, 'id' | 'title'>, query: MentionQuery): void {
+	function choose(entity: Mentionable, query: MentionQuery): void {
 		if (!area || area.readOnly || !isThere(query)) return;
 		const { after, replacement } = withMention(typed, entity, query);
 		choosing = after;

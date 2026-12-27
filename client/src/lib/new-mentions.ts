@@ -90,6 +90,49 @@ export function cut(text: string): (string | FoundMention)[] {
 	return [...parts, text.slice(from)];
 }
 
+/**
+ * Tell whether a name chosen again is the entity that a token stands for: in the same list,
+ * and the same once both are in capitals. It is that entity also once it is made.
+ *
+ * @param token - The token of any mention, also of an entity that was there already.
+ * @param list - The id of the list chosen.
+ * @param title - The title chosen.
+ */
+export function isNewMentionOf(token: string, list: string, title: string): boolean {
+	return cut(token).some(
+		(part) =>
+			typeof part !== 'string' &&
+			part.list === list &&
+			inCapitals(part.title) === inCapitals(title.toWellFormed())
+	);
+}
+
+/**
+ * Give a title in capitals, to compare (docs/design/look.md, An entity that is still to be
+ * made). Small letters first: ẞ is a capital already, and only its small ß becomes SS. An
+ * accent can be a character of its own, which NFC joins to its letter.
+ */
+function inCapitals(title: string): string {
+	return title.toLowerCase().toUpperCase().normalize('NFC');
+}
+
+/**
+ * Tell what became of the entity of a mention, also when it was made of the name in other
+ * capitals.
+ *
+ * @returns The mention by the title it was made of, with the id of its entity, or without one
+ *     where nothing tells which that is; `undefined` for an entity that is still to be made.
+ */
+function outcomeOf({ list, title }: NewMention, made: Made): NewMention | undefined {
+	const exact = tokenOf({ list, title });
+	const token = made.has(exact)
+		? exact
+		: [...made.keys()].find((each) => isNewMentionOf(each, list, title));
+	if (token === undefined) return undefined;
+	const found = cut(token).find((part) => typeof part !== 'string');
+	return { list, title: found?.title ?? title, entity: made.get(token) };
+}
+
 /** The mentions in some texts of entities that are still to be made. */
 function toMakeIn(texts: readonly string[]): NewMention[] {
 	return texts
@@ -148,10 +191,9 @@ export function withMade(text: string, made: Made): string {
 	return cut(text)
 		.map((part) => {
 			if (typeof part === 'string') return part;
-			const token = tokenOf(part);
-			if (part.entity !== undefined || !made.has(token)) return token;
-			const entity = made.get(token);
-			return entity === undefined ? `@${part.title}` : tokenOf({ ...part, entity });
+			const outcome = part.entity === undefined ? outcomeOf(part, made) : undefined;
+			if (!outcome) return tokenOf(part);
+			return outcome.entity === undefined ? `@${part.title}` : tokenOf(outcome);
 		})
 		.join('');
 }
@@ -159,8 +201,8 @@ export function withMade(text: string, made: Made): string {
 /** The titles, each once, of what `withMade` leaves as plain letters in a text. */
 export function unlinkedIn(text: string, made: Made): readonly string[] {
 	const unlinked = toMakeIn([text]).filter((mention) => {
-		const token = tokenOf(mention);
-		return made.has(token) && made.get(token) === undefined;
+		const outcome = outcomeOf(mention, made);
+		return outcome !== undefined && outcome.entity === undefined;
 	});
 	return [...new Set(unlinked.map(({ title }) => title))];
 }

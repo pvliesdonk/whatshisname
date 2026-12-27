@@ -7,6 +7,7 @@ import { entry } from '../../tests/support/campaign.ts';
 import type { Entity } from './api/client.ts';
 import {
 	asSent,
+	isNewMentionOf,
 	madeAmong,
 	madeBy,
 	makesEntities,
@@ -71,6 +72,34 @@ describe('a text with entities to make', { tags: ['small'] }, () => {
 	])('is plain text where a token %s', (_, text) => {
 		expect(asSent(text)).toEqual({ text });
 		expect(withMade(text, new Map([[mill, 'mill-1']]))).toBe(text);
+	});
+});
+
+describe('a token', { tags: ['small'] }, () => {
+	it.each([
+		['other capitals', 'Old Mill', 'oLD mILL'],
+		['a letter whose capitals are two', 'Straße', 'STRASSE'],
+		['the one capital of that letter', 'Straße', 'STRAẞE'],
+		['a dotless i, which has the capital of an i', 'kız', 'kiz'],
+		['an accent that is a character of its own', 'Éowyn', 'e\u0301OWYN'],
+		['a name cut off in a character', 'Mill \ud800', 'mill \ud800']
+	])('stands for a name chosen again with %s', (_, title, again) => {
+		expect(isNewMentionOf(newMention('places', title), 'places', again)).toBe(true);
+	});
+
+	it.each([
+		['another list', mill, 'quests', 'Old Mill'],
+		['a longer name', mill, 'places', 'Old Mills'],
+		['a name without its accent', newMention('places', 'Éowyn'), 'places', 'Eowyn'],
+		['an entity that was there', '@[e:places]', 'places', 'Old Mill']
+	])('does not stand for %s', (_, token, list, title) => {
+		expect(isNewMentionOf(token, list, title)).toBe(false);
+	});
+
+	it('stands for the name also once its entity is made', () => {
+		const made = withMade(mill, new Map([[mill, 'mill-1']]));
+
+		expect(isNewMentionOf(made, 'places', 'old mill')).toBe(true);
 	});
 });
 
@@ -178,6 +207,31 @@ describe('a text of which entities are made', { tags: ['small'] }, () => {
 			new_entities: [{ key: '1', list_id: 'quests', title: 'Old Mill' }]
 		});
 		expect(unlinkedIn(text, new Map([[mill, 'a']]))).toEqual([]);
+	});
+
+	it('has the id also of one that was typed again in other capitals since', () => {
+		const again = newMention('places', 'old mill');
+
+		const made = new Map([[mill, 'a']]);
+
+		expect(asSent(withMade(`At ${again}.`, made))).toEqual({ text: 'At @[e:a].' });
+		// The very same text, so that the page does not take them for two.
+		expect(withMade(again, made)).toBe(withMade(mill, made));
+		expect(withMade(`At ${again}.`, madeIn(mill))).toBe('At @old mill.');
+		expect(unlinkedIn(again, madeIn(mill))).toEqual(['old mill']);
+		expect(withMade(newMention('quests', 'old mill'), madeIn(mill))).toBe(
+			newMention('quests', 'old mill')
+		);
+	});
+
+	it('has the id of the one in the same capitals, where a text made two', () => {
+		const other = newMention('places', 'old mill');
+		const made = new Map([
+			[mill, 'a'],
+			[other, 'b']
+		]);
+
+		expect(asSent(withMade(`${other} ${mill}`, made))).toEqual({ text: '@[e:b] @[e:a]' });
 	});
 
 	it('has the plain letters of one that nothing tells from another, and names it once', () => {

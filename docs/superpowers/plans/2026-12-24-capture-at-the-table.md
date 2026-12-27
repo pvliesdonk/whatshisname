@@ -908,7 +908,7 @@ Branch `feat/517-offer-size`, on 36c2. Refs #517. Done: [#617](https://github.co
 
 #### 36e. feat(client): know when a typed name can become an entity
 
-Branch `feat/517-name-to-create`, on 36d. Refs #517.
+Branch `feat/517-name-to-create`, on 36d. Refs #517. Done: [#618](https://github.com/pvliesdonk/whatshisname/pull/618).
 
 `MentionSearch` has `newTitle`, the title that what is typed after an `@` gives a new entity, or nothing. It asks the server no more than before. How it works: [The look](../../design/look.md), What is typed after an @.
 
@@ -918,7 +918,9 @@ Branch `feat/517-name-to-create`, on 36d. Refs #517.
 
 Branch `feat/517-new-mention-put`, on 36e. Refs #517.
 
-`withMention` in `typed-mentions.ts`, and the `choose` of a field in `MentionLayer.svelte`, take an entity that is still to be made too. `new-mentions.ts` tells when the same name and list are chosen again in one text, whatever the capitals. No user can reach it.
+`withMention` in `typed-mentions.ts`, and the `choose` of a field in `MentionLayer.svelte`, take an entity that is still to be made too, as its list and its title. The same name and list chosen again in one text is the same entity, whatever the capitals, and shows as the first one does. No user can reach it.
+
+- **For section 36f2:** `MentionOffer` gets its `choose` from `offerHere`, and passes on entities only. "Create" gives it `{ list, title }`, with `newTitle` of the search.
 
 #### 36f2. feat(client): create an entity from a mention
 
