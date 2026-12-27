@@ -99,7 +99,7 @@ SPDX-License-Identifier: MIT
 	}
 </script>
 
-<div class={{ bar: true, offers: offer && offer.entities.length > 0 }} {@attach aboveKeyboard}>
+<div class={{ bar: true, offers: offer && offer.size > 0 }} {@attach aboveKeyboard}>
 	<!-- Kept while it is empty, so that a question that comes while the panel is open is announced. -->
 	<div class="question" aria-live="polite">
 		{#if asks}

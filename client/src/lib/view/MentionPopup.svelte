@@ -58,8 +58,9 @@ SPDX-License-Identifier: MIT
 	let field: HTMLElement | null = null;
 	let changing = false;
 	$effect.pre(() => {
-		// Read first, so that this runs again whenever they change.
-		if (entities.length === 0 && !list) return;
+		// Read first: the size reads the entities, so this runs again whenever they change, also
+		// when there are as many as before.
+		if (offer.size === 0 && !list) return;
 		if (!list?.contains(document.activeElement)) return;
 		changing = true;
 		void tick().then(() => {
@@ -87,12 +88,12 @@ SPDX-License-Identifier: MIT
 	}
 </script>
 
-<div class={{ popup: true, empty: count === 0 }} bind:this={popup}>
+<div class={{ popup: true, empty: offer.size === 0 }} bind:this={popup}>
 	<!-- Kept while it is empty, so that what it says is announced. -->
 	<p class="type-label-medium" aria-live="polite">
 		{#if count > 0}{m.mention_offer_count({ count })}{/if}
 	</p>
-	{#if count > 0}
+	{#if offer.size > 0}
 		<!-- Reached with the arrows from the field, so no stop for Tab: a browser makes a box that
 		     scrolls one unless it says otherwise. A press would take the field's focus, and a
 		     phone's keyboard with it. -->
@@ -117,7 +118,7 @@ SPDX-License-Identifier: MIT
 					role="option"
 					aria-selected={entity.id === offer.selected?.id}
 					aria-posinset={at + 1}
-					aria-setsize={count}
+					aria-setsize={offer.size}
 					tabindex="-1"
 					onkeydown={(event) => {
 						pressed(event, entity);

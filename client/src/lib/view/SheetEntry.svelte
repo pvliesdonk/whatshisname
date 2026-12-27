@@ -86,7 +86,7 @@ SPDX-License-Identifier: MIT
 
 	/** What the field offers for an @ typed in it, which stands with the buttons at the foot. */
 	let offer: MentionOffer | undefined = $state.raw();
-	const offered = $derived(offer?.entities.length ?? 0);
+	const offered = $derived(offer?.size ?? 0);
 	$effect(() => {
 		if (saving) offer?.stop();
 	});
