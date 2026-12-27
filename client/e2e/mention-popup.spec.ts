@@ -567,7 +567,7 @@ test(
 	async ({ page }) => {
 		await page.setViewportSize({ width: 411, height: 300 });
 		await giveManyLists(page);
-		const { field, send, warnings } = await failInBar(page);
+		const { bar, field, send, warnings } = await failInBar(page);
 		await giveMatches(page, []);
 		await field.press('ControlOrMeta+End');
 		await field.pressSequentially(` @${LONG_NAME}`);
@@ -580,6 +580,8 @@ test(
 		const shown = Number(box?.y) + Number(box?.height) - Number(button?.y);
 		// Its edge and the top of its letters, 17 px, which say that there is more to scroll to.
 		expect(shown).toBeGreaterThanOrEqual(16);
+		// All of the bar, also in a wide font, in which a warning takes a line more (#625).
+		expect(await bar.evaluate((box) => box.scrollHeight - box.clientHeight)).toBe(0);
 		for (const part of [field, send, ...warnings]) await expect(part).toBeInViewport({ ratio: 1 });
 	}
 );
