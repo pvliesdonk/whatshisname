@@ -206,8 +206,10 @@ frontmatter of every page and of this bundle.
   types.
 - [In what order a press moves the focus and clicks](press-focus-and-click.md):
   when a field loses the focus to a mouse and to a finger, what a click hits
-  when the page moves in between, and when a browser does not say that a press
-  ended. Read it before moving or removing something as a field loses the focus.
+  when the page moves in between, when a browser does not say that a press
+  ended, and how to know a click that has no press. Read it before moving or
+  removing something as a field loses the focus, or before letting a press
+  decide about a click.
 - [Colouring words in a text area with a layer under it](text-over-a-layer.md):
   what makes both break their lines in the same places in Chromium and
   WebKit, what only an iPhone gives a text area, the height, a text area that

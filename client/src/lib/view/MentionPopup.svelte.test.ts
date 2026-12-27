@@ -128,6 +128,9 @@ const offered = () =>
 /** The row that makes a new entity of this title in a list. */
 const making = (title: string, name: string) =>
 	screen.getByRole('option', { name: m.mention_create_in({ title, list: name }) });
+/** Clicks as this pointer, or as none by -1, which a browser gives such a click. */
+const clickAs = (pointerId: number, on: Element) =>
+	fireEvent(on, new PointerEvent('click', { bubbles: true, cancelable: true, pointerId }));
 /** What each row says of its place in the list. */
 const places = () =>
 	screen
@@ -244,7 +247,8 @@ describe('the list for an @ in a sheet', { tags: ['medium'] }, () => {
 			await pause();
 
 			await fireEvent.pointerDown(where());
-			await fireEvent.click(making('The Dam', 'Places'));
+			await fireEvent.pointerUp(making('The Dam', 'Places'));
+			await clickAs(2, making('The Dam', 'Places'));
 			expect(stored()).toBe('Ask @The Dam');
 			expect(list()).not.toBeNull();
 
@@ -270,6 +274,19 @@ describe('the list for an @ in a sheet', { tags: ['medium'] }, () => {
 
 		await press(making('The Dam', 'Quests'));
 		await fireEvent.click(making('The Dam', 'Places'));
+
+		expect(stored()).toBe(`Ask ${newMention('places', 'The Dam')} `);
+	});
+
+	it('is chosen from by a click that no pointer made after a press on its scrollbar, which ends without a click', async () => {
+		const { stored, type, pause } = sheetWith('');
+		await type('Ask @The Dam');
+		await pause();
+		const scrolled = screen.getByRole('listbox');
+
+		await fireEvent.pointerDown(scrolled);
+		await fireEvent.pointerUp(scrolled);
+		await clickAs(-1, making('The Dam', 'Places'));
 
 		expect(stored()).toBe(`Ask ${newMention('places', 'The Dam')} `);
 	});

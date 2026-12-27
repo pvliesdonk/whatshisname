@@ -82,16 +82,21 @@ SPDX-License-Identifier: MIT
 		offer.choose(option);
 	}
 
-	/** The id of the row on which the press under way began, empty for one that began elsewhere. */
+	/**
+	 * The id of the row on which the last press began, empty for one that began elsewhere. It can
+	 * outlast the press: one on the scrollbar ends without a click, and of a drag WebKit tells no end.
+	 */
 	let began: string | undefined;
 
 	/**
 	 * Chooses a row by a click, but for one whose press began elsewhere: an answer can move the
-	 * rows under a finger, and a browser then clicks the row that came there
-	 * (docs/design/reference/press-focus-and-click.md). A screen reader can click without a press.
+	 * rows under a finger, and a browser then clicks the row that came there. A click that no
+	 * pointer made, as a screen reader can give, has no press, so the last one says nothing of it
+	 * (docs/design/reference/press-focus-and-click.md).
 	 */
-	function clicked(option: MentionOption): void {
-		if (began === undefined || began === offer.rowId(option)) offer.choose(option);
+	function clicked(event: MouseEvent, option: MentionOption): void {
+		const byNoPointer = event instanceof PointerEvent && event.pointerId === -1;
+		if (byNoPointer || began === undefined || began === offer.rowId(option)) offer.choose(option);
 	}
 
 	/** Offers nothing more once the focus is elsewhere, but where a browser says so of a row that is taken away. */
@@ -131,8 +136,8 @@ SPDX-License-Identifier: MIT
 		onkeydown={(event) => {
 			pressed(event, option);
 		}}
-		onclick={() => {
-			clicked(option);
+		onclick={(event) => {
+			clicked(event, option);
 		}}
 	>
 		{@render content()}
