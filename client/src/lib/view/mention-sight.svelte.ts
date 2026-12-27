@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// Keeps the line with an @ in sight while its field offers entities for it
+// Keeps the line with an @ in sight while its field offers something for it
 // (docs/design/look.md, The popup after an @).
 
 import type { MentionOffer } from './mention-offer.svelte.ts';

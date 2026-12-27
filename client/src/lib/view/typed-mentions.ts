@@ -46,8 +46,9 @@ export interface FieldInLayer {
 	/** The same letters, with those that are a mention. */
 	readonly typed: TypedText;
 	/**
-	 * Puts an entity, there or still to be made, in the text as a mention, in place of the @ and what was typed after it.
-	 * Without those letters there, as when the text was changed from outside, it does nothing.
+	 * Puts a mention in the text, in place of the @ and what was typed after it. Its entity can
+	 * be one that is still to be made. When those letters are not there any more, as after a
+	 * change from outside, it does nothing.
 	 */
 	readonly choose: (entity: Mentionable, query: MentionQuery) => void;
 	/** What the field offers for an @, if its caller shows that. Its attributes are for the text area. */

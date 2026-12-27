@@ -646,6 +646,48 @@ test(
 	}
 );
 
+// On the real server, in one go. src/routes/[[entity]]/page.svelte.test.ts checks each step by itself.
+test(
+	'a name typed after an @ becomes an entity in the list tapped, once, though the page was loaded again and the first answer lost, and its mention opens it',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const { id: campaign, lists } = await servedCampaign(page.request);
+		await haveSession(page.request, campaign);
+		const { id, title } = await haveEntity(page);
+		await page.goto(`/#/${id}`);
+		const panel = page.getByRole('article', { name: title });
+		const name = `Dam ${randomUUID()}`;
+		const [, list] = lists;
+		if (!list) throw new Error('the campaign has one list');
+		const field = panel.getByRole('textbox', { name: m.bar_label() });
+		await field.pressSequentially(`At @${name}`);
+		await page
+			.getByRole('option', { name: m.mention_create_in({ title: name, list: list.name }) })
+			.tap();
+		await expect(field).toHaveValue(`At @${name} `);
+
+		await page.reload();
+		await expect(field).toHaveValue(`At @${name} `);
+		let sent = 0;
+		await answerText(page, async (route) => {
+			sent += 1;
+			if (sent > 1) return route.fallback();
+			await route.fetch();
+			return route.abort('connectionreset');
+		});
+		await panel.getByRole('button', { name: m.bar_send() }).tap();
+		await panel.getByRole('button', { name: m.sheet_retry() }).tap();
+
+		await panel.getByRole('link', { name }).tap();
+		await expect(page.getByRole('article', { name })).toBeVisible();
+		const read = await page.request.get(`/api/campaigns/${campaign}/entities`);
+		const { data } = (await read.json()) as Schemas['Answer_list_Entity__'];
+		const made = data.filter(({ title }) => title === name);
+		expect(made).toMatchObject([{ list_id: list.id }]);
+		expect(sent).toBe(2);
+	}
+);
+
 // On the real server: its own refusal has to say that the entry was removed. What is made of
 // it: src/lib/journal.test.ts and src/lib/kept-texts.test.ts.
 test(
