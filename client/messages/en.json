@@ -22,7 +22,6 @@
 	"log_out_not_possible": "Logging out is not possible with this login.",
 	"log_out_failed": "Logging out failed.",
 	"log_out_still_logged_in": "Logging out failed. You are still logged in.",
-	"sample_notice": "A sample campaign, made up to try the screens on. Nothing here is saved.",
 	"list_empty": "Nothing in {list} yet.",
 	"row_latest_session": "Session {number}",
 	"add_entity": "Add an entity",

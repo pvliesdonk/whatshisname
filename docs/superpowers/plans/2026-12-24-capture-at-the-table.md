@@ -13,8 +13,8 @@ Status: agent-authored, 24 December 2026. Milestone [Capture at the table](https
 What holds for every section:
 
 - **The server works out what is worked out** (API design, section 10), and the client shows it. A moment is served, never a yes or no that the clock changes: the shapes `entrySession` and `askSession` of `client/src/lib/view/types.ts` came before that design and go.
-- **The screens take the API's generated types.** `types.ts` goes as each screen is connected.
-- **The sample page** at `#/sample` stays while a later section still needs it, and goes in the last one.
+- **The screens take the API's generated types.** What `types.ts` has in place of the API's own shapes goes as each screen is connected.
+- **The sample page** at `#/sample` stays while a later section still needs it, and goes in section 37b.
 - **What is typed is never replaced** by something read from the server.
 - **The drawings** are on the [canvas](https://claude.ai/artifact/6DyRJLtqfHg4S7BriUrD82), read again before a screen is built from one.
 
@@ -936,7 +936,7 @@ Every screen runs on the campaign, so the sample, its data and its page go. Most
 
 #### 37a. test(client): run the sample's browser tests on the notebook's own page
 
-Branch `test/502-tests-on-page`, on 36f2. Refs #502.
+Branch `test/502-tests-on-page`, on 36f2. Refs #502. Done: [#621](https://github.com/pvliesdonk/whatshisname/pull/621).
 
 The tests of `client/e2e/sample.spec.ts` move to `client/e2e/screens.spec.ts`, which gives the notebook's page a campaign of its own; `page.spec.ts` was too long to take them. The sample's tests in `safe-areas.spec.ts` and its states in `quality-floor.spec.ts` move to the notebook's page in place. A test or state that another one held already goes, once a change that breaks the behaviour was seen to fail that other one. What the sample's component test held of the one answer that settles the bar and both sheets is in the component test of the notebook's page too. No file of the client but tests changes.
 
@@ -948,6 +948,13 @@ Branch `refactor/502-remove-sample`, on 37a. Refs #502.
 
 - **What goes whole:** `client/src/routes/sample/`, `client/src/lib/sample/` with its entry in `REUSE.toml`, `client/e2e/sample.spec.ts`, and `sample_notice` in `client/messages/en.json`.
 - **What only it used:** `CampaignView` in `client/src/lib/view/types.ts`, with `entrySession`, `askSession` and `nextSession`. `SessionView`, `EntryPart` and `EntryView` stay: the screens take them.
-- **What only it left out:** a bar without a menu (`TopBar`), and the paths in `EntryBar`, `EntityPanel`, `NewEntitySheet` and `SessionSheet` for a caller that saves nothing, which clear a field or close a sheet by themselves. Making those inputs required touches every one of these components and the tests that render them without a caller that saves, so weigh it against the limit of five source files; it can be a pull request of its own. An input that is left out for a user without a member stays optional.
 - **What only names it:** the addresses `#/sample/…` in the tests of `EntityList` and `MainScreen`.
 - **The documents:** `README.md`, `architecture.md`, `look.md`, `roadmap.md`, and the reference pages on hash navigation, component tests and static testing. What a reference page observed on the sample stays, as what was observed then.
+- **What an old address does:** `#/sample` is the notebook's page now, which takes `sample` for an entity's identity and says that there is no entity to show, over the lists. `#/sample/<id>` has no page, and shows SvelteKit's own "404 Not Found", as every address of two parts does.
+
+#### 37c. refactor(client): require what only the sample page left out
+
+Branch `refactor/502-required-inputs`, on 37b. Refs #502.
+
+- **What goes:** a bar without a menu (`TopBar`); the paths in `EntryBar`, `EntityPanel` and `NewEntitySheet` for a caller that saves nothing, which clear a field or close the sheet by themselves; and in `SessionSheet` what stands in for a caller that gives no `follows`, `start` or `oncancel`; with the tests that hold them. These inputs become required.
+- **What stays optional:** an input that is left out for a user without a member, while the campaign has no session, or while there is nothing to give yet, such as the entries of a journal that is still being read.
