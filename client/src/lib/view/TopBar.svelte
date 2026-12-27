@@ -12,8 +12,7 @@ SPDX-License-Identifier: MIT
 	/**
 	 * The app's top bar: a title, then the session button, "Session N", when the
 	 * caller gives a session, or "Start session N" for one that is not started yet,
-	 * and at its trailing edge a button that opens a menu
-	 * the caller fills; a caller that gives no menu gets a bar without one. The
+	 * and at its trailing edge a button that opens a menu the caller fills. The
 	 * menu is a popover (docs/design/reference/popover-menu.md): the browser
 	 * closes it on Escape and on a tap outside, with no script.
 	 */
@@ -30,22 +29,17 @@ SPDX-License-Identifier: MIT
 		 * started, and what choosing the button does: open the session sheet.
 		 */
 		session?: { number: number; toStart?: boolean; onopen: () => void } | undefined;
-	} & (
-		| {
-				/** What the menu's button is called to assistive technology. */
-				menuLabel: string;
-				/** The menu's content, given the menu's id, so a control in it can close it. */
-				menu: Snippet<[menuId: string]>;
-		  }
-		| { menuLabel?: undefined; menu?: undefined }
-	) = $props();
+		/** What the menu's button is called to assistive technology. */
+		menuLabel: string;
+		/** The menu's content, given the menu's id, so a control in it can close it. */
+		menu: Snippet<[menuId: string]>;
+	} = $props();
 
 	const barId = $props.id();
 	const menuId = `${barId}-menu`;
 </script>
 
-<!-- With a menu, its button's own padding sets the bar's trailing edge. -->
-<header class={{ 'with-menu': menu !== undefined }}>
+<header>
 	<h1 class="type-title-large">{title}</h1>
 	{#if session}
 		<!-- One button for both, so that focus comes back to it from a sheet that
@@ -59,22 +53,20 @@ SPDX-License-Identifier: MIT
 			{/if}
 		</Button>
 	{/if}
-	{#if menu}
-		<!-- type="button": without an onclick, m3-svelte's Button is a submit
-		     button, and a submit button in a form opens no popover. -->
-		<Button
-			variant="text"
-			iconType="full"
-			type="button"
-			popovertarget={menuId}
-			aria-label={menuLabel}
-		>
-			<Icon icon={iconMore} />
-		</Button>
-		<div id={menuId} popover="auto" class="menu">
-			<Menu>{@render menu(menuId)}</Menu>
-		</div>
-	{/if}
+	<!-- type="button": without an onclick, m3-svelte's Button is a submit
+	     button, and a submit button in a form opens no popover. -->
+	<Button
+		variant="text"
+		iconType="full"
+		type="button"
+		popovertarget={menuId}
+		aria-label={menuLabel}
+	>
+		<Icon icon={iconMore} />
+	</Button>
+	<div id={menuId} popover="auto" class="menu">
+		<Menu>{@render menu(menuId)}</Menu>
+	</div>
 </header>
 
 <style>
@@ -87,13 +79,10 @@ SPDX-License-Identifier: MIT
 		gap: 0.25rem;
 		min-height: var(--bar-height);
 		padding-block-start: env(safe-area-inset-top);
-		padding-inline: 1rem;
+		/* The menu's button has a padding of its own, which sets the trailing edge. */
+		padding-inline: 1rem 0.25rem;
 		background-color: var(--m3c-surface);
 		color: var(--m3c-on-surface);
-	}
-
-	.with-menu {
-		padding-inline-end: 0.25rem;
 	}
 
 	h1 {

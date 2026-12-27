@@ -1593,7 +1593,7 @@ SPDX-License-Identifier: MIT
 			{aboutJournal}
 			href={addressOf}
 			{listName}
-			entities={content?.entities.data}
+			entities={content?.entities.data ?? []}
 			{...bar}
 			{...canCorrect && { onedit: openCorrection }}
 			{...content?.member && { onmove: openMove }}
@@ -1633,7 +1633,6 @@ SPDX-License-Identifier: MIT
 	<NewEntitySheet
 		bind:this={sheet}
 		lists={content.lists.data}
-		list={entity.list}
 		unsaved={entity}
 		entityNow={content.entities.data.find(({ id }) => id === writesOn)}
 		entities={content.entities.data}

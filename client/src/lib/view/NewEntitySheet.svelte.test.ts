@@ -28,6 +28,12 @@ describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
 		takeAway();
 	});
 
+	/** What every sheet gets: nothing typed, on the list Places, with no entity that matches. */
+	function given() {
+		const callbacks = { onsave: vi.fn(), oncancel: vi.fn(), onclose: vi.fn() };
+		return { lists, unsaved: new UnsavedEntity('places'), entities: [], matches: [], ...callbacks };
+	}
+
 	function sheet(
 		props: {
 			session?: number;
@@ -37,8 +43,7 @@ describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
 		} = {}
 	): HTMLElement {
 		render(NewEntitySheet, {
-			lists,
-			list: 'places',
+			...given(),
 			session: props.session,
 			asks: props.asks,
 			onanswer: props.onanswer ?? vi.fn(),
@@ -47,7 +52,7 @@ describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
 		return screen.getByRole('dialog', { name: m.sheet_heading() });
 	}
 
-	it('opens as a dialog named by its heading, on the list it is given', () => {
+	it('opens as a dialog named by its heading, on the list it starts on', () => {
 		sheet();
 
 		const list = screen.getByRole('combobox', { name: m.sheet_list() });
@@ -93,14 +98,14 @@ describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
 		expect(add).toHaveProperty('disabled', false);
 	});
 
-	it.each([m.sheet_cancel(), m.sheet_add()])('closes on %s, and says so', async (name) => {
+	it('closes on Cancel, and says so', async () => {
 		const onclose = vi.fn();
 		const dialog = sheet({ onclose });
 		await fireEvent.input(screen.getByRole('textbox', { name: m.sheet_title() }), {
 			target: { value: 'The hooded stranger' }
 		});
 
-		await fireEvent.click(screen.getByRole('button', { name }));
+		await fireEvent.click(screen.getByRole('button', { name: m.sheet_cancel() }));
 
 		expect(dialog.hasAttribute('open')).toBe(false);
 		expect(onclose).toHaveBeenCalledOnce();
@@ -116,7 +121,7 @@ describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
 		unsaved.title = 'The hooded stranger';
 		change(unsaved);
 		const props = { onsave: vi.fn(), oncancel: vi.fn(), onclose: vi.fn() };
-		render(NewEntitySheet, { lists, list: 'quests', unsaved, notSaved, onanswer, ...props });
+		render(NewEntitySheet, { ...given(), unsaved, notSaved, onanswer, ...props });
 		return { unsaved, ...props };
 	}
 
@@ -210,7 +215,7 @@ describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
 			remove: () => undefined
 		};
 		const unsaved = new UnsavedEntity('places', keeper);
-		render(NewEntitySheet, { lists, list: 'places', unsaved, onclose: vi.fn() });
+		render(NewEntitySheet, { ...given(), unsaved });
 		const warning = () => screen.queryByText(m.text_not_kept());
 		expect(warning()).toBeNull();
 
@@ -241,19 +246,12 @@ describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
 
 	/** The sheet with what matches the title, which `show` changes as a new answer does. */
 	async function matchingSheet(entities: Entity[]) {
-		const props = (each: Entity[]) => ({
-			lists,
-			list: 'places',
-			matches: each,
-			session: 13,
-			onanswer: vi.fn(),
-			onclose: vi.fn()
-		});
-		const { rerender } = render(NewEntitySheet, props(entities));
+		const props = { ...given(), matches: entities, session: 13, onanswer: vi.fn() };
+		const { rerender } = render(NewEntitySheet, props);
 		await fireEvent.input(screen.getByRole('textbox', { name: m.sheet_title() }), {
 			target: { value: 'The hooded str' }
 		});
-		return { show: (next: Entity[]) => rerender(props(next)) };
+		return { show: (next: Entity[]) => rerender({ matches: next }) };
 	}
 
 	const stranger = {
@@ -293,7 +291,7 @@ describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
 	});
 
 	it('offers no match to write on without a field for a text', () => {
-		render(NewEntitySheet, { lists, list: 'places', matches: [inn], onclose: vi.fn() });
+		render(NewEntitySheet, { ...given(), matches: [inn] });
 
 		expect(matches()).toEqual([]);
 		expect(screen.queryByText(m.sheet_matches())).toBeNull();
@@ -392,7 +390,7 @@ describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
 		if (!text) throw new Error('the sheet did not turn');
 		change(text);
 		const props = { onanswer: vi.fn(), onsave: vi.fn(), oncancel: vi.fn(), onclose: vi.fn() };
-		render(NewEntitySheet, { lists, list: 'places', unsaved, ...more, ...props });
+		render(NewEntitySheet, { ...given(), unsaved, ...more, ...props });
 		return { text, ...props };
 	}
 

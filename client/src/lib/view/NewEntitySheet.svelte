@@ -8,7 +8,7 @@ SPDX-License-Identifier: MIT
 	import { Button, Select, TextField } from 'm3-svelte';
 	import { tick } from 'svelte';
 	import type { Entity, List } from '#lib/api/client.ts';
-	import { UnsavedEntity, type Match } from '#lib/new-entity.svelte.ts';
+	import type { Match, UnsavedEntity } from '#lib/new-entity.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import Sheet from './Sheet.svelte';
 	import SheetEntry from './SheetEntry.svelte';
@@ -23,12 +23,11 @@ SPDX-License-Identifier: MIT
 	 * Retry where trying again is the same request. When the browser refuses to
 	 * keep what is typed, it says so above the fields, for as long as it does.
 	 *
-	 * Under the title it shows the entities whose title matches it, if its caller
-	 * looks for them, each with its list and its latest session, if anyone wrote
-	 * about it. A tap on one turns the sheet into writing on that entity, with the
-	 * first entry typed so far as the text, and a button turns it back; so it shows
-	 * none without a field for a text. A match never stops Add: two entities may
-	 * share a title.
+	 * Under the title it shows the entities whose title matches it, each with its
+	 * list and its latest session, if anyone wrote about it. A tap on one turns the
+	 * sheet into writing on that entity, with the first entry typed so far as the
+	 * text, and a button turns it back; so it shows none without a field for a text.
+	 * A match never stops Add: two entities may share a title.
 	 *
 	 * For a caller that takes a first entry it has a field for it too, with the
 	 * session that entry goes into, or, a while after the latest session started,
@@ -37,8 +36,7 @@ SPDX-License-Identifier: MIT
 	 */
 	let {
 		lists,
-		list,
-		unsaved = new UnsavedEntity(list),
+		unsaved,
 		entityNow,
 		entities,
 		notSaved,
@@ -52,28 +50,26 @@ SPDX-License-Identifier: MIT
 	}: {
 		/** The lists to choose from, in the campaign's order: those the main screen is given. */
 		lists: readonly List[];
-		/** The id of the list a new entity starts on: the list in view. */
-		list: string;
-		/** What is typed, which the caller keeps when the sheet closes; without it, that goes with the sheet. */
-		unsaved?: UnsavedEntity;
+		/** What is typed and the list chosen, which the caller keeps when the sheet closes. */
+		unsaved: UnsavedEntity;
 		/** The entity it writes on as its caller shows it elsewhere, which may have been corrected since the user chose it; none once it is gone. */
 		entityNow?: Match | undefined;
-		/** The campaign's entities, whose titles its texts show for a mention; without them a mention shows as it is stored. */
-		entities?: readonly Entity[] | undefined;
+		/** The campaign's entities, whose titles its texts show for a mention. */
+		entities: readonly Entity[];
 		/** Why the last save failed, in the user's words, if it did. */
 		notSaved?: string | undefined;
 		/** The entities whose title matches the one typed, the best first. */
-		matches?: readonly Entity[];
+		matches: readonly Entity[];
 		/** The number of the session the text goes into, if that is known. */
 		session?: number | undefined;
 		/** The latest session and the next one's number, when a text asks which it goes into. */
 		asks?: { latest: SessionView; next: number } | undefined;
 		/** Called with the session new entries go into once the question is answered; without it there is no field for a text. */
 		onanswer?: ((session: number) => void) | undefined;
-		/** Called to save what is typed, after which the caller closes the sheet; without it Add closes it. */
-		onsave?: () => void;
+		/** Called to save what is typed, after which the caller closes the sheet. */
+		onsave: () => void;
 		/** Called when Cancel is chosen, before the sheet closes: what is typed is to be thrown away. */
-		oncancel?: () => void;
+		oncancel: () => void;
 		/** Called once the sheet has closed, whichever way. */
 		onclose: () => void;
 	} = $props();
@@ -106,7 +102,7 @@ SPDX-License-Identifier: MIT
 	// Without a list to name, as when it is archived, no screen shows the entity.
 	// Without a field for a text there is nothing to write on one with.
 	const matching = $derived(
-		onanswer ? (matches ?? []).filter((entity) => listName(entity) !== undefined) : []
+		onanswer ? matches.filter((entity) => listName(entity) !== undefined) : []
 	);
 
 	const id = $props.id();
@@ -134,7 +130,7 @@ SPDX-License-Identifier: MIT
 	});
 
 	function cancel(): void {
-		oncancel?.();
+		oncancel();
 		close();
 	}
 </script>
@@ -189,7 +185,7 @@ SPDX-License-Identifier: MIT
 			action={text.retries && !text.saving ? m.sheet_retry() : m.sheet_add()}
 			ready={text.text.trim() !== '' && (session !== undefined || text.repeats)}
 			oncancel={cancel}
-			onsave={onsave ?? close}
+			{onsave}
 			field={{ autofocus: true, 'aria-describedby': headingId }}
 		/>
 	{:else}
@@ -201,33 +197,31 @@ SPDX-License-Identifier: MIT
 				readonly={unsaved.saving}
 				autofocus
 			/>
-			{#if matches}
-				<!-- Kept while it is empty, so that it is announced when the first matches
-				     come, and not again at each letter. -->
-				<p id={matchesId} class="type-label-medium" aria-live="polite">
-					{#if matching.length > 0}{m.sheet_matches()}{/if}
-				</p>
-				{#if matching.length > 0}
-					<ul aria-labelledby={matchesId}>
-						{#each matching as entity (entity.id)}
-							<li>
-								<button
-									type="button"
-									class="match m3-layer"
-									onclick={() => {
-										unsaved.writeOn(entity);
-									}}
-								>
-									<span class="words">
-										<span class="title">{entity.title}</span>
-										{@render about(entity)}
-									</span>
-									<span class="write type-label-large">{m.sheet_write_on()}</span>
-								</button>
-							</li>
-						{/each}
-					</ul>
-				{/if}
+			<!-- Kept while it is empty, so that it is announced when the first matches
+			     come, and not again at each letter. -->
+			<p id={matchesId} class="type-label-medium" aria-live="polite">
+				{#if matching.length > 0}{m.sheet_matches()}{/if}
+			</p>
+			{#if matching.length > 0}
+				<ul aria-labelledby={matchesId}>
+					{#each matching as entity (entity.id)}
+						<li>
+							<button
+								type="button"
+								class="match m3-layer"
+								onclick={() => {
+									unsaved.writeOn(entity);
+								}}
+							>
+								<span class="words">
+									<span class="title">{entity.title}</span>
+									{@render about(entity)}
+								</span>
+								<span class="write type-label-large">{m.sheet_write_on()}</span>
+							</button>
+						</li>
+					{/each}
+				</ul>
 			{/if}
 		</div>
 		<Select
@@ -250,7 +244,7 @@ SPDX-License-Identifier: MIT
 			action={unsaved.retries ? m.sheet_retry() : m.sheet_add()}
 			ready={complete}
 			oncancel={cancel}
-			onsave={onsave ?? close}
+			{onsave}
 		/>
 	{/if}
 </Sheet>

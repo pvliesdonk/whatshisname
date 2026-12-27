@@ -7,6 +7,7 @@ import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 import type { Entity } from '#lib/api/client.ts';
+import { UnsavedText } from '#lib/journal.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
 import EntityPanel from './EntityPanel.svelte';
 import type { EntryView } from './types.ts';
@@ -32,20 +33,34 @@ const journal: EntryView[] = [
 	{ session: 3, writtenBy: ['Joost', 'Sanne'], parts: [{ text: 'Gone by morning.' }] }
 ];
 
+/** What every panel gets, with nothing to say of the journal. */
+const given = {
+	entity: stranger,
+	aboutJournal: createRawSnippet(() => ({ render: () => '<p></p>' })),
+	href: (entity: string) => `#/${entity}`,
+	listName: 'People & things',
+	entities: [],
+	beside: false,
+	onback: () => undefined
+};
+
+/** What a panel with a bar gets too, for a new entry in session 13. */
+function forBar() {
+	const text = new UnsavedText();
+	return { text, session: 13, asks: undefined, onanswer: vi.fn(), onsave: vi.fn() };
+}
+
 function panel({
 	entity = stranger,
 	entries = journal,
 	onback = vi.fn()
 }: { entity?: Entity; entries?: EntryView[]; onback?: () => void } = {}): HTMLElement {
 	render(EntityPanel, {
+		...given,
+		...forBar(),
 		entity,
 		entries,
-		listName: 'People & things',
-		session: 13,
-		asks: undefined,
-		onanswer: vi.fn(),
 		oncorrect: vi.fn(),
-		beside: false,
 		onback
 	});
 	return screen.getByRole('article', { name: entity.title });
@@ -89,11 +104,8 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 
 	it('says what its caller has to say of the journal, politely, and not that there are no entries', () => {
 		render(EntityPanel, {
-			entity: stranger,
-			aboutJournal: createRawSnippet(() => ({ render: () => '<p>On its way</p>' })),
-			listName: 'People & things',
-			beside: false,
-			onback: vi.fn()
+			...given,
+			aboutJournal: createRawSnippet(() => ({ render: () => '<p>On its way</p>' }))
 		});
 
 		const journal = within(screen.getByRole('region', { name: m.panel_journal() }));
@@ -133,12 +145,8 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 		const title = '<b>The Bitter Cup</b>';
 		const inn = { mention: { id: 'bitter-cup', title } };
 		render(EntityPanel, {
-			entity: stranger,
-			entries: [{ session: 2, writtenBy: [], parts: [inn, { text: ' or ' }, inn] }],
-			href: (entity: string) => `#/${entity}`,
-			listName: 'People & things',
-			beside: false,
-			onback: vi.fn()
+			...given,
+			entries: [{ session: 2, writtenBy: [], parts: [inn, { text: ' or ' }, inn] }]
 		});
 
 		const links = screen.getAllByRole('link', { name: title });
@@ -174,28 +182,18 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 	});
 
 	it('has no bar for a caller that adds nothing', () => {
-		render(EntityPanel, {
-			entity: stranger,
-			entries: journal,
-			listName: 'People & things',
-			session: 13,
-			beside: false,
-			onback: vi.fn()
-		});
+		render(EntityPanel, { ...given, entries: journal });
 
 		expect(screen.queryByRole('textbox')).toBeNull();
 	});
 
 	it('has the bar, asking, when a new entry asks which session it goes into', () => {
 		render(EntityPanel, {
-			entity: stranger,
+			...given,
+			...forBar(),
 			entries: journal,
-			listName: 'People & things',
 			session: undefined,
-			asks: { latest: { number: 3, date: '2026-12-05' }, next: 4 },
-			onanswer: vi.fn(),
-			beside: false,
-			onback: vi.fn()
+			asks: { latest: { number: 3, date: '2026-12-05' }, next: 4 }
 		});
 
 		expect(screen.getByRole('textbox', { name: m.bar_label() })).toBeTruthy();
@@ -210,16 +208,12 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 
 	it('has no Back beside the list, which is in view, and keeps Edit and More', () => {
 		render(EntityPanel, {
-			entity: stranger,
+			...given,
+			...forBar(),
 			entries: journal,
-			listName: 'People & things',
-			session: 13,
-			asks: undefined,
-			onanswer: vi.fn(),
 			onedit: vi.fn(),
 			onmove: vi.fn(),
-			beside: true,
-			onback: vi.fn()
+			beside: true
 		});
 
 		expect(
@@ -243,11 +237,8 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 	it('says so when Edit, the choice under More or Correct is chosen', async () => {
 		const chosen: string[] = [];
 		render(EntityPanel, {
-			entity: stranger,
+			...given,
 			entries: journal,
-			listName: 'People & things',
-			beside: false,
-			onback: vi.fn(),
 			onedit: () => chosen.push('edit'),
 			onmove: () => chosen.push('move'),
 			oncorrect: (session) => chosen.push(`correct ${String(session)}`)
@@ -263,10 +254,8 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 
 	it('says what became of a move where More is, politely, and beside the list also without a control', async () => {
 		const shown = render(EntityPanel, {
-			entity: stranger,
-			listName: 'Places',
+			...given,
 			beside: true,
-			onback: vi.fn(),
 			onmove: vi.fn()
 		});
 		const more = screen.getByRole('button', { name: m.panel_more() });
@@ -284,18 +273,16 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 	it.each([
 		['on a phone', false, [m.panel_back({ list: 'People & things' })]],
 		['beside the list', true, []]
-	])('offers and says nothing of what its caller does not give, %s', (_, beside, buttons) => {
-		render(EntityPanel, {
-			entity: stranger,
-			listName: 'People & things',
-			beside,
-			onback: vi.fn()
-		});
+	])(
+		'offers nothing that its caller does not give, and says nothing of entries not known yet, %s',
+		(_, beside, buttons) => {
+			render(EntityPanel, { ...given, beside });
 
-		const offered = screen.queryAllByRole('button');
-		expect(offered.map((button) => button.getAttribute('aria-label'))).toEqual(buttons);
-		expect(screen.queryByRole('textbox')).toBeNull();
-		expect(screen.getAllByRole('heading')).toHaveLength(1);
-		expect(screen.queryByText(m.panel_no_entries())).toBeNull();
-	});
+			const offered = screen.queryAllByRole('button');
+			expect(offered.map((button) => button.getAttribute('aria-label'))).toEqual(buttons);
+			expect(screen.queryByRole('textbox')).toBeNull();
+			expect(screen.queryAllByRole('heading', { level: 3 })).toEqual([]);
+			expect(screen.queryByText(m.panel_no_entries())).toBeNull();
+		}
+	);
 });

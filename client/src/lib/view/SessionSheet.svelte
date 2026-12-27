@@ -19,17 +19,16 @@ SPDX-License-Identifier: MIT
 	 * removed. The question keeps to the session it was asked about, whatever the
 	 * caller reads meanwhile.
 	 *
-	 * Confirming calls onstart, and the caller closes the sheet once a session was
-	 * started: at once, or after saving the start. While that is under way the
-	 * sheet says so and is held. It says why when that fails, with Retry, and goes
-	 * back to the latest session when the start turned out to mean one that was
-	 * there or none. It calls onclose when it closes: by Close, its caller, Esc or
-	 * a tap on the scrim.
+	 * Confirming calls onstart: the caller saves the start, and closes the sheet
+	 * once a session was started. While that is under way the sheet says so and is
+	 * held. It says why when that fails, with Retry, and goes back to the latest
+	 * session when the start turned out to mean one that was there or none. It
+	 * calls onclose when it closes: by Close, its caller, Esc or a tap on the scrim.
 	 */
 	let {
 		session,
 		next,
-		follows = null,
+		follows,
 		start = $bindable(),
 		today,
 		takesEntries,
@@ -43,9 +42,9 @@ SPDX-License-Identifier: MIT
 		/** The number a session started now takes, as the server says; while it is not known there is no Start. */
 		next?: number | undefined;
 		/** The id of the latest session, which a start follows; null when there is none. */
-		follows?: string | null;
-		/** The start that is asked about or tried, which the caller may keep and begin with. */
-		start?: SessionStart | undefined;
+		follows: string | null;
+		/** The start that is asked about or tried, which the caller keeps and may begin with. */
+		start: SessionStart | undefined;
 		/** The phone's date, as YYYY-MM-DD. */
 		today: string;
 		/** Whether a new entry goes into this session, as the server says. */
@@ -55,7 +54,7 @@ SPDX-License-Identifier: MIT
 		/** Called when the start is confirmed or tried again; without it there is no Start. */
 		onstart?: ((start: SessionStart) => void) | undefined;
 		/** Called when the question is cancelled, before the sheet goes back to the session. */
-		oncancel?: () => void;
+		oncancel: () => void;
 		/** Called once the sheet has closed, whichever way. */
 		onclose: () => void;
 	} = $props();
@@ -96,7 +95,7 @@ SPDX-License-Identifier: MIT
 	}
 
 	function cancel(): void {
-		oncancel?.();
+		oncancel();
 		start = undefined;
 		cancelled = true;
 		// With no session there is nothing to go back to.

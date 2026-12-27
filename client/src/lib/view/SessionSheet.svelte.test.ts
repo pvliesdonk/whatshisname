@@ -17,6 +17,19 @@ import type { SessionView } from './types.ts';
 
 const third: SessionView = { number: 3, date: '2026-12-05' };
 
+/** What every sheet gets: on session 3 a while later, with no start asked about. */
+const given = () => ({
+	session: third,
+	next: 4,
+	follows: 'third',
+	start: undefined,
+	today: '2026-12-21',
+	takesEntries: true,
+	onstart: vi.fn(),
+	oncancel: vi.fn(),
+	onclose: vi.fn()
+});
+
 describe('the session sheet', { tags: ['medium'] }, () => {
 	let takeAway: () => void;
 	beforeEach(() => {
@@ -35,14 +48,7 @@ describe('the session sheet', { tags: ['medium'] }, () => {
 			onclose?: () => void;
 		} = {}
 	): HTMLElement {
-		render(SessionSheet, {
-			session: props.session ?? third,
-			next: 4,
-			today: props.today ?? '2026-12-21',
-			takesEntries: props.takesEntries ?? true,
-			onstart: props.onstart ?? vi.fn(),
-			onclose: props.onclose ?? vi.fn()
-		});
+		render(SessionSheet, { ...given(), ...props });
 		return screen.getByRole('dialog', { name: m.session_name({ number: 3 }) });
 	}
 
@@ -67,12 +73,9 @@ describe('the session sheet', { tags: ['medium'] }, () => {
 	// A title is empty or, as the API gives one that was never set, null.
 	it.each([[''], [null]])('shows no title for a session whose title is %j', (title) => {
 		const { container } = render(SessionSheet, {
+			...given(),
 			session: { ...third, title },
-			next: 4,
-			today: '2026-12-21',
-			takesEntries: false,
-			onstart: vi.fn(),
-			onclose: vi.fn()
+			takesEntries: false
 		});
 
 		expect(container.ownerDocument.querySelectorAll('dialog p')).toHaveLength(1);
@@ -101,13 +104,7 @@ describe('the session sheet', { tags: ['medium'] }, () => {
 	});
 
 	it('offers no Start when its caller can start none', () => {
-		render(SessionSheet, {
-			session: third,
-			next: 4,
-			today: '2026-12-21',
-			takesEntries: true,
-			onclose: vi.fn()
-		});
+		render(SessionSheet, { ...given(), onstart: undefined });
 
 		expect(screen.getAllByRole('button').map((each) => each.textContent.trim())).toEqual([
 			m.session_close()
@@ -159,14 +156,7 @@ describe('the session sheet', { tags: ['medium'] }, () => {
 	it('keeps asking about the session it was asked about when a later one comes', async () => {
 		const onstart = vi.fn();
 		const start = new SessionStart('third', 4);
-		const props = { today: '2026-12-21', takesEntries: true, onstart, onclose: vi.fn() };
-		const { rerender } = render(SessionSheet, {
-			...props,
-			session: third,
-			next: 4,
-			follows: 'third',
-			start
-		});
+		const { rerender } = render(SessionSheet, { ...given(), start, onstart });
 
 		await rerender({ session: { number: 4, date: '2026-12-21' }, next: 5, follows: 'fourth' });
 
@@ -179,13 +169,8 @@ describe('the session sheet', { tags: ['medium'] }, () => {
 
 	it('goes back to the session when its caller can no longer start one, with Close focused', async () => {
 		const { rerender } = render(SessionSheet, {
-			session: third,
-			next: 4,
-			start: new SessionStart('third', 4),
-			today: '2026-12-21',
-			takesEntries: true,
-			onstart: vi.fn(),
-			onclose: vi.fn()
+			...given(),
+			start: new SessionStart('third', 4)
 		});
 		expect(
 			screen.getByRole('dialog', { name: m.session_start_question({ number: 4 }) })
@@ -200,11 +185,12 @@ describe('the session sheet', { tags: ['medium'] }, () => {
 	it('is on its question at once with no session, and Cancel then closes it', async () => {
 		const onclose = vi.fn();
 		render(SessionSheet, {
+			...given(),
+			session: undefined,
 			next: 1,
+			follows: null,
 			start: new SessionStart(null, 1),
-			today: '2026-12-21',
 			takesEntries: false,
-			onstart: vi.fn(),
 			onclose
 		});
 		expect(
@@ -216,7 +202,7 @@ describe('the session sheet', { tags: ['medium'] }, () => {
 		expect(onclose).toHaveBeenCalledOnce();
 	});
 
-	describe('whose caller saves the start', () => {
+	describe('while the start is saved, and after', () => {
 		const fourth: Session = {
 			id: 'fourth',
 			number: 4,
@@ -233,11 +219,8 @@ describe('the session sheet', { tags: ['medium'] }, () => {
 			const onclose = vi.fn();
 			let sending: Promise<unknown> = Promise.resolve();
 			const page = render(SessionSheet, {
-				session: third,
-				next: 4,
+				...given(),
 				start,
-				today: '2026-12-21',
-				takesEntries: true,
 				notStarted,
 				onstart: (each: SessionStart) => {
 					sending = each.send(api, 'salt-road');
