@@ -12,10 +12,12 @@ import { saltRoad, serving } from '../../../tests/support/campaign.ts';
 import { standInForDialogs } from '../../../tests/support/dialog.ts';
 import { standInForInsertText } from '../../../tests/support/insert-text.ts';
 import { createApi } from '#lib/api/client.ts';
+import { newMention } from '#lib/new-mentions.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { TYPING_PAUSE } from '#lib/title-matches.svelte.ts';
 import { setMentionSource, type MentionSource } from './mention-offer.svelte.ts';
 import SheetEntry from './SheetEntry.svelte';
+import type { SessionView } from './types.ts';
 
 const CUP = '@The Bitter Cup';
 const FERRYMAN = '@Find the ferryman';
@@ -26,6 +28,7 @@ function sheetWith(stored: string, { source = true } = {}) {
 	let saving = $state(false);
 	let known = $state(true);
 	let reads = $state(0);
+	let asks: { latest: SessionView; next: number } | undefined = $state.raw();
 	const { lists, entities: read } = saltRoad();
 	const entities = read.map((entity) =>
 		entity.title === 'Find the ferryman' ? { ...entity, latest_session_number: 2 } : entity
@@ -64,7 +67,9 @@ function sheetWith(stored: string, { source = true } = {}) {
 			},
 			notSaved: undefined,
 			session: 3,
-			asks: undefined,
+			get asks() {
+				return asks;
+			},
 			onanswer: vi.fn(),
 			action: 'Save',
 			ready: true,
@@ -97,6 +102,10 @@ function sheetWith(stored: string, { source = true } = {}) {
 			reads++;
 			flushSync();
 		},
+		ask: () => {
+			asks = { latest: { number: 2, date: '2026-12-23' }, next: 3 };
+			flushSync();
+		},
 		endLogin: () => {
 			known = false;
 			flushSync();
@@ -110,9 +119,20 @@ function sheetWith(stored: string, { source = true } = {}) {
 }
 
 const list = () => screen.queryByRole('listbox', { name: m.mention_offer() });
-/** The names of the rows, without the list and the session after them. */
+/** The names of the entities in it, without the list and the session after them. */
 const offered = () =>
-	screen.queryAllByRole('option').map((row) => row.firstElementChild?.textContent);
+	screen
+		.queryAllByRole('option')
+		.map((row) => row.firstElementChild?.textContent)
+		.filter((name) => name !== undefined);
+/** The row that makes a new entity of this title in a list. */
+const making = (title: string, name: string) =>
+	screen.getByRole('option', { name: m.mention_create_in({ title, list: name }) });
+/** What each row says of its place in the list. */
+const places = () =>
+	screen
+		.queryAllByRole('option')
+		.map((each) => `${String(each.ariaPosInSet)} of ${String(each.ariaSetSize)}`);
 /** What the line above the list says. */
 const said = () => document.querySelector('.popup [aria-live=polite]')?.textContent;
 /** What a row says after the title. */
@@ -145,10 +165,127 @@ describe('the list for an @ in a sheet', { tags: ['medium'] }, () => {
 		expect(offered()).toEqual([FERRYMAN]);
 		expect(said()).toBe(m.mention_offer_count({ count: 1 }));
 
-		await type('Ask @ferx');
-		await pause();
+		await type('Ask @ferx,');
 		expect(list()).toBeNull();
 		expect(said()).toBe('');
+	});
+
+	it('comes by itself with an answer that brings no entities, to make one in each list in use', async () => {
+		const { field, type, pause } = sheetWith('');
+		await type('Ask @');
+		await type('Ask @ferx');
+		await pause();
+
+		expect(offered()).toEqual([]);
+		expect(said()).toBe(m.mention_offer_none());
+		const rows = [making('ferx', 'Quests'), making('ferx', 'Places')];
+		expect(screen.getAllByRole('option')).toEqual(rows);
+		expect(rows.map((each) => each.textContent.trim())).toEqual(['Quests', 'Places']);
+		expect(places()).toEqual(['1 of 2', '2 of 2']);
+		expect(list()?.textContent).toContain(m.mention_create({ title: 'ferx' }));
+		expect(field.getAttribute('aria-controls')).toBe(list()?.id);
+	});
+
+	it('has the lists after the entities that match, and counts the entities alone above them', async () => {
+		const { field, type, press, pause } = sheetWith('');
+		await type('Ask @fer');
+		await pause();
+
+		expect(offered()).toEqual([FERRYMAN]);
+		expect(said()).toBe(m.mention_offer_count({ count: 1 }));
+		expect(places()).toEqual(['1 of 3', '2 of 3', '3 of 3']);
+		expect(screen.getAllByRole('option').at(-1)).toBe(making('fer', 'Places'));
+
+		await press('ArrowUp');
+		expect(field.getAttribute('aria-activedescendant')).toBe(making('fer', 'Places').id);
+		expect(screen.getAllByRole('option', { selected: true })).toEqual([making('fer', 'Places')]);
+	});
+
+	it('has the new name follow each letter, in the same rows, while an answer is under way', async () => {
+		const { field, type, press, pause } = sheetWith('');
+		await type('Ask @fer');
+		await pause();
+		const inPlaces = making('fer', 'Places');
+		await press('ArrowUp');
+
+		await type('Ask @fern ');
+
+		expect(offered()).toEqual([FERRYMAN]);
+		expect(making('fern', 'Places')).toBe(inPlaces);
+		expect(inPlaces.getAttribute('aria-selected')).toBe('false');
+		expect(field.hasAttribute('aria-activedescendant')).toBe(false);
+	});
+
+	it.each([
+		['Enter', async (press: (key: string) => Promise<boolean>) => press('Enter')],
+		['a click alone', () => fireEvent.click(making('The Dam', 'Places'))],
+		['Space on the row', () => fireEvent.keyDown(making('The Dam', 'Places'), { key: ' ' })]
+	])('puts an entity to be made in the text by %s, and goes', async (_, choose) => {
+		const { field, stored, type, press, pause } = sheetWith('');
+		await type('Ask @The Dam');
+		await pause();
+		await press('ArrowUp');
+
+		await choose(press);
+
+		expect(field.value).toBe('Ask @The Dam ');
+		expect(stored()).toBe(`Ask ${newMention('places', 'The Dam')} `);
+		expect(list()).toBeNull();
+	});
+
+	it.each([
+		['another row', () => making('The Dam', 'Quests')],
+		['something else', () => document.body]
+	])(
+		'makes nothing by a click whose press began on %s, as when the rows moved under a finger',
+		async (_, where) => {
+			const { stored, type, pause } = sheetWith('');
+			await type('Ask @The Dam');
+			await pause();
+
+			await fireEvent.pointerDown(where());
+			await fireEvent.click(making('The Dam', 'Places'));
+			expect(stored()).toBe('Ask @The Dam');
+			expect(list()).not.toBeNull();
+
+			// The next one, also without a press, as by a screen reader.
+			await fireEvent.click(making('The Dam', 'Places'));
+			expect(stored()).toBe(`Ask ${newMention('places', 'The Dam')} `);
+		}
+	);
+
+	it.each([
+		[
+			'became a scroll',
+			async (row: Element) => {
+				await fireEvent.pointerDown(row);
+				await fireEvent.pointerCancel(row);
+			}
+		],
+		['was a right click', (row: Element) => fireEvent.pointerDown(row, { button: 2 })]
+	])('is chosen from by a click without a press after one that %s', async (_, press) => {
+		const { stored, type, pause } = sheetWith('');
+		await type('Ask @The Dam');
+		await pause();
+
+		await press(making('The Dam', 'Quests'));
+		await fireEvent.click(making('The Dam', 'Places'));
+
+		expect(stored()).toBe(`Ask ${newMention('places', 'The Dam')} `);
+	});
+
+	it('has the sheet show the line with the @ when something comes in it, also with only lists to choose from', async () => {
+		const { type, pause, ask } = sheetWith('');
+		await type('Ask @ferx');
+		await pause();
+		const shown: unknown[] = [];
+		vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
+			shown.push(this);
+		});
+
+		ask();
+
+		expect(shown.at(-1)).toBe(document.querySelector('[data-asked]'));
 	});
 
 	it('is what the field names to a screen reader, with the entity that is selected', async () => {
@@ -243,6 +380,12 @@ describe('the list for an @ in a sheet', { tags: ['medium'] }, () => {
 		await type('@fer');
 		await pause();
 
+		expect(list()).toBe(shown);
+		expect(shown.scrollTop).toBe(0);
+
+		shown.scrollTop = 100;
+		await type('@ferx');
+		await pause();
 		expect(list()).toBe(shown);
 		expect(shown.scrollTop).toBe(0);
 	});

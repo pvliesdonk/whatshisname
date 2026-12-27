@@ -9,7 +9,7 @@ import { MentionOffer, type Key } from './mention-offer.svelte.ts';
 import { MentionSearch } from './mention-search.svelte.ts';
 
 /** The offer of a field in which nothing is a mention yet, and what is chosen from it. */
-function offering(answer = serving(saltRoad())) {
+function offering(answer = serving(saltRoad()), { lists, entities } = saltRoad()) {
 	const asked: (string | null)[] = [];
 	const api = createApi({
 		baseUrl: 'http://api.test',
@@ -18,16 +18,26 @@ function offering(answer = serving(saltRoad())) {
 			return answer(request);
 		}
 	});
-	const { lists, entities } = saltRoad();
+	const inUse = lists.filter(({ archived }) => !archived);
 	const search = new MentionSearch(new TitleMatches(api), () => ({
 		campaign: 'salt-road',
-		lists: lists.filter(({ archived }) => !archived),
+		lists: inUse,
 		entities
 	}));
 	const chosen: unknown[] = [];
-	const offer = new MentionOffer(search, ({ title }, query) => {
-		chosen.push({ title, ...query });
-	});
+	const offer = new MentionOffer(
+		search,
+		() => inUse,
+		(mentioned, query) => {
+			const { title } = mentioned;
+			chosen.push({ title, ...('list' in mentioned && { list: mentioned.list }), ...query });
+		}
+	);
+	/** The title of the entity that is selected, or the name of the list. */
+	const selected = () => {
+		const option = offer.selected;
+		return option && ('title' in option ? option.title : option.name);
+	};
 	/** A text with its caret where the `|` is. */
 	const at = (marked: string) => {
 		const caret = marked.indexOf('|');
@@ -40,6 +50,7 @@ function offering(answer = serving(saltRoad())) {
 		offer,
 		asked,
 		chosen,
+		selected,
 		titles: () => offer.entities.map(({ title }) => title),
 		type: (marked: string) => {
 			offer.typed(...at(marked));
@@ -95,12 +106,12 @@ describe('what is offered for an @', { tags: ['small'] }, () => {
 		[['ArrowDown', 'ArrowUp'], FERRYMAN],
 		[['ArrowUp', 'ArrowUp'], CUP]
 	])('is gone through by %j, past an end to the other', (keys, title) => {
-		const { type, press, offer } = offering();
+		const { type, press, selected } = offering();
 		type('@|');
 
 		expect(keys.map((key) => press(key))).not.toContain(false);
 
-		expect(offer.selected?.title).toBe(title);
+		expect(selected()).toBe(title);
 	});
 
 	it.each(['Enter', 'Tab'])(
@@ -155,30 +166,36 @@ describe('what is offered for an @', { tags: ['small'] }, () => {
 		]);
 	});
 
-	it('has nothing selected any more once the user types on', async () => {
-		const { type, press, offer, pause } = offering();
+	it.each([
+		['an entity', 'ArrowDown', FERRYMAN],
+		['a list', 'ArrowUp', 'Places']
+	])('has %s selected no more once the user types on', async (_, key, name) => {
+		const { type, press, offer, selected, pause } = offering();
 		type('@f|');
 		await pause();
-		press('ArrowDown');
+		press(key);
+		expect(selected()).toBe(name);
 
 		type('@fe|');
 
-		expect(offer.selected).toBeUndefined();
+		expect(selected()).toBeUndefined();
+		expect(offer.attributes['aria-activedescendant']).toBeUndefined();
+		expect(press('Enter')).toBe(false);
 	});
 
 	it('keeps the selected one when the answer comes that has it too, and only then', async () => {
-		const { type, press, offer, pause } = offering();
+		const { type, press, selected, pause } = offering();
 		type('@|');
 		type('@f|');
 		press('ArrowDown');
-		expect(offer.selected?.title).toBe(CUP);
+		expect(selected()).toBe(CUP);
 		await pause();
-		expect(offer.selected).toBeUndefined();
+		expect(selected()).toBeUndefined();
 
 		type('@fe|');
 		press('ArrowDown');
 		await pause();
-		expect(offer.selected?.title).toBe(FERRYMAN);
+		expect(selected()).toBe(FERRYMAN);
 	});
 
 	it('stays closed by Esc while that @ is typed on, and asks nothing', async () => {
@@ -248,4 +265,98 @@ describe('what is offered for an @', { tags: ['small'] }, () => {
 			expect(titles()).toEqual(now);
 		}
 	);
+
+	it('counts what there is to choose from, entities, lists to make one in, or both', async () => {
+		const { type, offer, pause } = offering();
+		const names = () => offer.lists.map(({ name }) => name);
+		expect([offer.size, names()]).toEqual([0, []]);
+
+		type('@|');
+		expect([offer.size, names()]).toEqual([2, []]);
+
+		type('@fer|');
+		await pause();
+		expect([offer.size, names()]).toEqual([3, ['Quests', 'Places']]);
+
+		type('@ferx|');
+		await pause();
+		expect([offer.size, names()]).toEqual([2, ['Quests', 'Places']]);
+
+		offer.stop();
+		expect([offer.size, names()]).toEqual([0, []]);
+	});
+
+	it('offers to make nothing in a campaign without a list in use', async () => {
+		const { type, offer, pause } = offering(undefined, { ...saltRoad(), lists: [] });
+
+		type('@ferx|');
+		await pause();
+
+		expect([offer.size, offer.lists]).toEqual([0, []]);
+	});
+
+	it.each([
+		[['ArrowDown', 'ArrowDown'], 'Quests'],
+		[['ArrowDown', 'ArrowDown', 'ArrowDown'], 'Places'],
+		[['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown'], FERRYMAN],
+		[['ArrowUp'], 'Places'],
+		[['ArrowUp', 'ArrowUp', 'ArrowUp'], FERRYMAN]
+	])('is gone through by %j from the entities into the lists, and round', async (keys, name) => {
+		const { type, press, selected, pause } = offering();
+		type('@fer|');
+		await pause();
+		expect(selected()).toBeUndefined();
+
+		for (const key of keys) press(key);
+
+		expect(selected()).toBe(name);
+	});
+
+	it.each(['Enter', 'Tab'])(
+		'gives on %s what is typed now, for the list that is selected, and closes',
+		async (key) => {
+			const { type, press, offer, chosen, pause } = offering();
+			type('Ask @the  da|');
+			await pause();
+			type('Ask @the  dam |');
+			press('ArrowUp');
+
+			expect(press(key)).toBe(true);
+
+			expect(chosen).toEqual([{ title: 'the dam', list: 'places', at: 4, typed: 'the  dam ' }]);
+			expect(offer.size).toBe(0);
+		}
+	);
+
+	it('breaks the line on Enter after more words, though an arrow key went into the lists before them', async () => {
+		const { type, press, selected, chosen, pause } = offering();
+		type('Met @them|');
+		await pause();
+		press('ArrowUp');
+		expect(selected()).toBe('Places');
+
+		type('Met @them and left|');
+		await pause();
+
+		expect(selected()).toBeUndefined();
+		expect(press('Enter')).toBe(false);
+		expect(chosen).toEqual([]);
+	});
+
+	it.each([
+		['brings an entity', '@ferx|', '@fer|', [FERRYMAN]],
+		['takes the entity away', '@fer|', '@ferx|', []]
+	])('keeps a list selected when an answer comes that %s', async (_, before, now, matching) => {
+		const { type, press, selected, titles, pause } = offering();
+		type(before);
+		await pause();
+		type(now);
+		press('ArrowUp');
+		press('ArrowUp');
+		expect(selected()).toBe('Quests');
+
+		await pause();
+
+		expect([titles(), selected()]).toEqual([matching, 'Quests']);
+	});
 });

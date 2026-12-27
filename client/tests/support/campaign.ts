@@ -4,8 +4,9 @@
 // A server that has a campaign, for tests that read one: a stand-in for the
 // routes under /api/campaigns and for /api/me (docs/design/api.md). It adds every
 // entity, with its first entry, and every text it is asked to; it starts a session, and
-// corrects an entity or an entry or refuses to, as the server does. Of the entities that a
-// text can make it makes those of a correction only, the one request it also knows again.
+// corrects an entity or an entry or refuses to, as the server does. It makes the entities that
+// any of these texts mentions as new ones. Of the requests that arrive again it knows only a
+// correction with those; `losingFirstAnswer` knows the first one that adds something.
 // Its answers have the generated types, so one that no longer matches the API's
 // description fails the type check.
 
@@ -161,14 +162,25 @@ function matching(typed: string, notebook: Notebook): Schemas['Entity'][] {
 	return notebook.entities.filter(({ title }) => title.toLowerCase().includes(looksFor));
 }
 
-/** What is written of a new entity without a first entry. */
-const WITHOUT_ENTRY = { journal: [], session: null, started: false };
+/** What a text asks to make with it. */
+type WithNewEntities = Pick<Schemas['TextForSession'], 'new_entities'>;
 
-/** A new entity's journal with its first entry, and the session that is in, or the refusal of its session. */
+/**
+ * Whether there is no list for an entity that a text is to make. The server looks at the session
+ * first, and undoes the start of one. Here the list comes first, since nothing is undone: a text
+ * with neither its session nor that list is refused for the other of the two.
+ */
+function lacksListFor({ new_entities = [] }: WithNewEntities, { lists }: Notebook): boolean {
+	return new_entities.some(({ list_id }) => !lists.some(({ id }) => id === list_id));
+}
+
+/** What is written of a new entity without a first entry. */
+const WITHOUT_ENTRY = { session: null, started: false };
+
+/** The session of a new entity's first entry, or the refusal of that or of a list. */
 function firstEntryIn(first: Schemas['TextForSession'], notebook: Notebook) {
-	const means = sessionFor(first, notebook);
-	if (!means) return noSessionFor(first, notebook);
-	return { ...means, journal: withText([], means.session, first.text) };
+	if (lacksListFor(first, notebook)) return noSuchList();
+	return sessionFor(first, notebook) ?? noSessionFor(first, notebook);
 }
 
 /**
@@ -187,8 +199,10 @@ async function add(request: Request, notebook: Notebook): Promise<Response> {
 		summary,
 		latest_session_number: written.session?.number ?? null
 	};
-	const { journal, session, started } = written;
+	const { session, started } = written;
 	notebook.entities = [entity, ...notebook.entities];
+	const text = first && withNewEntities(first, notebook);
+	const journal = text && session ? withText([], session, text, notebook) : [];
 	notebook.journals[entity.id] = journal;
 	const body: Schemas['AnswerToNewEntity'] = {
 		position: 'position-5',
@@ -241,11 +255,17 @@ async function start(request: Request, notebook: Notebook): Promise<Response> {
 function withText(
 	journal: readonly Schemas['Entry'][],
 	{ id, number }: Schemas['Session'],
-	text: string
+	added: string,
+	notebook: Notebook
 ): Schemas['Entry'][] {
 	const before = journal.find(({ session_number }) => session_number === number);
-	const written = entry(number, before ? `${before.text}\n\n${text}` : text, ['Zoë']);
-	return [...journal.filter((each) => each !== before), { ...written, session_id: id }].toSorted(
+	const text = before ? `${before.text}\n\n${added}` : added;
+	const written = {
+		...entry(number, text, ['Zoë']),
+		session_id: id,
+		mentioned_entities: mentionedIn(text, notebook)
+	};
+	return [...journal.filter((each) => each !== before), written].toSorted(
 		(one, other) => one.session_number - other.session_number
 	);
 }
@@ -274,9 +294,13 @@ async function append(id: string, request: Request, notebook: Notebook): Promise
 	const sent = (await request.json()) as Schemas['TextToAdd'];
 	const entity = notebook.entities.find((each) => each.id === id);
 	if (!entity) return noSuchEntity();
+	if (lacksListFor(sent, notebook)) return noSuchList();
 	const means = sessionFor(sent, notebook);
 	if (!means) return noSessionFor(sent, notebook);
-	const journal = withText(notebook.journals[id] ?? [], means.session, sent.text);
+	// Of all that one change touched the one added last comes first: those it makes, before this one.
+	notebook.entities = [entity, ...notebook.entities.filter((each) => each !== entity)];
+	const text = withNewEntities(sent, notebook);
+	const journal = withText(notebook.journals[id] ?? [], means.session, text, notebook);
 	const changed = {
 		...entity,
 		latest_session_number: journal.at(-1)?.session_number ?? null
@@ -289,7 +313,7 @@ async function append(id: string, request: Request, notebook: Notebook): Promise
 	notebook.removed = Object.fromEntries(
 		Object.entries(notebook.removed).filter(([each]) => each !== written?.id)
 	);
-	notebook.entities = [changed, ...notebook.entities.filter((each) => each !== entity)];
+	notebook.entities = notebook.entities.map((each) => (each === entity ? changed : each));
 	const body: Schemas['AnswerWithSession'] = {
 		position: afterCorrections('position-10', notebook),
 		data: { ...changed, journal },
@@ -386,9 +410,9 @@ function mentionedIn(text: string, { entities }: Notebook): Schemas['MentionedEn
 		.map(({ id, title }) => ({ id, title }));
 }
 
-/** Makes the entities that a correction mentions, and gives its text with an id for each. */
+/** Makes the entities that a text mentions as new ones, and gives it with an id for each. */
 function withNewEntities(
-	{ text, new_entities = [] }: Schemas['EntryToCorrect'],
+	{ text, new_entities = [] }: WithNewEntities & { text: string },
 	notebook: Notebook
 ): string {
 	return new_entities.reduce((sofar, { key, list_id, title }) => {
@@ -430,8 +454,7 @@ function refusalToCorrect(
 	{ id, text, mentioned_entities }: Schemas['Entry'],
 	notebook: Notebook
 ): Response | undefined {
-	const isList = (list: string) => notebook.lists.some((each) => each.id === list);
-	if (sent.new_entities?.some(({ list_id }) => !isList(list_id))) return noSuchList();
+	if (lacksListFor(sent, notebook)) return noSuchList();
 	if (!isChangedSince(sent.based_on, id, notebook)) return undefined;
 	return changedSince(afterCorrections('position-12', notebook), { text, mentioned_entities });
 }
@@ -578,23 +601,28 @@ export function serving(
 }
 
 /**
- * A server that holds `notebook` and has the first save, though its answer is lost, so that
- * another one with that `request_id` is refused with what the first one wrote.
+ * A server that holds `notebook` and has the first save, though its answer is lost. The same
+ * request again gets that answer, where the server gives the entity as it is by then; another
+ * one with its `request_id` is refused with what the first one wrote (docs/design/api.md,
+ * Adding: `request_id`).
  */
 export function losingFirstAnswer(notebook: Notebook): (request: Request) => Promise<Response> {
 	const server = serving(notebook);
-	let first: string | undefined;
+	let first: { id: string; sent: string; answer: Schemas['AnswerWithSession'] } | undefined;
 	return async (request) => {
 		if (request.method !== 'POST') return server(request);
-		const { request_id: id } = (await request.clone().json()) as { request_id: string };
-		if (id !== first && first !== undefined) return server(request);
-		if (first === undefined) {
-			first = id;
-			await server(request);
+		const sent = await request.clone().text();
+		const { request_id: id } = JSON.parse(sent) as { request_id: string };
+		if (!first) {
+			const answer = (await (await server(request)).json()) as Schemas['AnswerWithSession'];
+			first = { id, sent, answer };
 			throw new TypeError('connection lost');
 		}
-		const [written] = notebook.entities;
+		if (id !== first.id) return server(request);
+		if (sent === first.sent) return Response.json(first.answer);
+		const about = first.answer.data.id;
+		const written = notebook.entities.find((each) => each.id === about);
 		if (!written) throw new Error('the first save wrote nothing');
-		return savedBefore({ ...written, journal: notebook.journals[written.id] ?? [] });
+		return savedBefore({ ...written, journal: notebook.journals[about] ?? [] });
 	};
 }

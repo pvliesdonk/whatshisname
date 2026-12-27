@@ -923,14 +923,26 @@ async function askForMention(field: Locator): Promise<void> {
 	const page = field.page();
 	await field.pressSequentially('Ask @the');
 	const offered = page.getByRole('listbox').getByRole('option');
-	await expect(offered).toHaveCount(6);
+	await expect(offered.filter({ hasText: '@' })).toHaveCount(6);
 	await field.press('ArrowDown');
 	await field.press('ArrowDown');
 	await expect(offered.nth(1)).toHaveAttribute('aria-selected', 'true');
 	await atRest(page);
 }
 
-/** Does so in the bar of the open panel. */
+/** Types an @ and a name that no title matches, which can become an entity in each list, and goes to the last. */
+async function askForNew(field: Locator): Promise<void> {
+	const page = field.page();
+	await giveMatches(page, []);
+	await field.pressSequentially('Ask @the dam');
+	const last = page.getByRole('listbox').getByRole('option').last();
+	await expect(last).toHaveAccessibleName(/^Create “the dam” in /);
+	await field.press('ArrowUp');
+	await expect(last).toHaveAttribute('aria-selected', 'true');
+	await atRest(page);
+}
+
+/** Has the bar of the open panel offer six entities. */
 async function askInBar(page: Page): Promise<void> {
 	await giveSixMatches(page);
 	await askForMention(page.getByRole('textbox', { name: m.bar_label() }));
@@ -995,6 +1007,24 @@ const MENTIONS: State[] = [
 			await refuseToKeep(page);
 			await failToWrite(page);
 			await askInBar(page);
+		}
+	},
+	{
+		name: 'the sheet that corrects an entry, with lists to make an entity in',
+		reach: async (page) => {
+			await openEntity(page);
+			await page.getByRole('button', { name: m.entry_correct_session({ number: 3 }) }).click();
+			const field = page.getByRole('dialog').getByRole('textbox', { name: m.correct_entry_text() });
+			await field.press('ControlOrMeta+End');
+			await field.press('Enter');
+			await askForNew(field);
+		}
+	},
+	{
+		name: "an entity's panel with lists to make an entity in above its bar",
+		reach: async (page) => {
+			await openEntity(page);
+			await askForNew(page.getByRole('textbox', { name: m.bar_label() }));
 		}
 	}
 ];

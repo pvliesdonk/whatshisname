@@ -126,7 +126,7 @@ Brings the list the entity went into into view and highlights its row, in `secon
 How it behaves: [The look](../../design/look.md), Main screen.
 
 - **For later sections:** `MainScreen` takes the id of the entity just added (`added`), and acts once its row is there. The next ＋ therefore starts on the list the last entity went into.
-- **What counts as going on** is counted from the last tap on ＋. A section that adds an entity without ＋ (33 and 36, from a mention) gets the highlight, but its list only if nothing was touched on the main screen since.
+- **What counts as going on** is counted from the last tap on ＋. The highlight belongs to ＋ (section 3 of the capture flow, step 6): an entity made from a mention (33 and 36) gets none, and its list is not brought into view.
 - **On a tablet** the highlight has a bar beside an open panel, since the open entity's row has the same colour.
 - **In a browser test** the highlight lasts 3 seconds. `holdLongTimers` in `client/e2e/floor.ts` keeps it for the quality floor's checks.
 
@@ -870,7 +870,7 @@ Branch `feat/517-new-mentions-added`, on 35h. Refs #517. Done: [#609](https://gi
 - **For section 36b:** `asSent` gives a correction's text and `new_entities` too. `findMade` in `journal.svelte.ts` and `madeBy`, `madeIn` and `withMade` in `new-mentions.ts` do for a correction what they do for a text that is added.
 - **For section 36c:** `cut` in `new-mentions.ts` finds the token.
 - **For section 36f1:** `newMention(list, title)` gives the token to put in.
-- **For section 36f2:** the stand-in for the server in `client/tests/support/campaign.ts` makes the entities of `new_entities` for a corrected entry since 36b, and not yet for a text that is added.
+- **For section 36f2:** the stand-in for the server in `client/tests/support/campaign.ts` makes the entities of `new_entities` for a corrected entry since 36b, and for a text that is added since 36f2.
 
 #### 36b. feat(client): save the entities a corrected entry mentions with it
 
@@ -916,9 +916,9 @@ Branch `feat/517-name-to-create`, on 36d. Refs #517. Done: [#618](https://github
 
 #### 36f1. feat(client): put a mention of an entity to be made in a text
 
-Branch `feat/517-new-mention-put`, on 36e. Refs #517.
+Branch `feat/517-new-mention-put`, on 36e. Refs #517. Done: [#619](https://github.com/pvliesdonk/whatshisname/pull/619).
 
-`withMention` in `typed-mentions.ts`, and the `choose` of a field in `MentionLayer.svelte`, take an entity that is still to be made too, as its list and its title. The same name and list chosen again in one text is the same entity, whatever the capitals, and shows as the first one does. No user can reach it.
+`withMention` in `typed-mentions.ts`, and the `choose` of a field in `MentionLayer.svelte`, take an entity that is still to be made too, as its list and its title. The same name and list chosen again in one text is the same entity, whatever the capitals, and shows as the first one does. No user could reach it before 36f2.
 
 - **For section 36f2:** `MentionOffer` gets its `choose` from `offerHere`, and passes on entities only. "Create" gives it `{ list, title }`, with `newTitle` of the search.
 
@@ -928,7 +928,7 @@ Branch `feat/517-create-from-mention`, on 36f1. Closes #517.
 
 `mention-offer.svelte.ts` has options of two kinds, for what is selected, the arrows, the ids and a choice. `MentionPopup.svelte` draws "Create “old” in" with its lists. Then the texts, the stand-in for the server, the browser tests, the quality floor and `look.md`.
 
-- **To test, beside the behaviour:** `size` while the offer is closed and while it is open, with options of either kind and of both; that "To mention: 6" leaves "Create" out; that "Create" appears with an answer that brings no entities (the tests of `newTitle` do not run as Svelte does in a browser, so they do not show that it is reactive); and that the sheet scrolls to the line with the `@`. Nothing fails today when `offered` in `SheetEntry.svelte` is 0.
+- **To test, beside the behaviour:** `size` while the offer is closed and while it is open, with options of either kind and of both; that "To mention: 6" leaves "Create" out; that "Create" appears with an answer that brings no entities (the tests of `newTitle` do not run as Svelte does in a browser, so they do not show that it is reactive); and that the sheet scrolls to the line with the `@`. Before 36f2 nothing failed when `offered` in `SheetEntry.svelte` was 0.
 
 ### 37. refactor(client): remove the sample page
 

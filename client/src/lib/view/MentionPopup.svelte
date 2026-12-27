@@ -3,16 +3,17 @@ SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 SPDX-License-Identifier: MIT
 -->
 <script lang="ts">
-	import { tick, untrack } from 'svelte';
+	import { tick, untrack, type Snippet } from 'svelte';
 	import type { Entity } from '#lib/api/client.ts';
 	import { m } from '#lib/paraglide/messages.js';
-	import { mentionSource, type MentionOffer } from './mention-offer.svelte.ts';
+	import { mentionSource, type MentionOffer, type MentionOption } from './mention-offer.svelte.ts';
 	import { mentionLabel } from './typed-mentions.ts';
 
 	/**
-	 * The entities that a field offers for an @ (docs/design/look.md, The popup after an @):
-	 * how many there are, said to a screen reader too, and a list of them that scrolls in
-	 * itself. The field keeps the focus and has the keys; it names this list in its attributes.
+	 * What a field offers for an @ (docs/design/look.md, The popup after an @): how many
+	 * entities there are, said to a screen reader too, and a list that scrolls in itself: those
+	 * entities, and then the campaign's lists, in each of which what is typed can become a new
+	 * one. The field keeps the focus and has the keys; it names this list in its attributes.
 	 */
 	let {
 		offer
@@ -24,6 +25,8 @@ SPDX-License-Identifier: MIT
 	const source = mentionSource();
 	const entities = $derived(offer.entities);
 	const count = $derived(entities.length);
+	const title = $derived(offer.newTitle);
+	const selected = $derived(offer.selected && offer.rowId(offer.selected));
 
 	/** The list an entity is in and its latest session, which tell two of one title apart. */
 	function about({ list_id, latest_session_number: number }: Entity): string {
@@ -36,7 +39,7 @@ SPDX-License-Identifier: MIT
 
 	// Other entities are shown from the first, the best one. The same ones, as after another
 	// read of the campaign, stay where they were scrolled to.
-	const ids = $derived(entities.map(({ id }) => id).join(' '));
+	const ids = $derived([count, ...entities.map(({ id }) => id)].join(' '));
 	$effect(() => {
 		if (list && ids && !untrack(() => offer.selected)) list.scrollTop = 0;
 	});
@@ -70,13 +73,25 @@ SPDX-License-Identifier: MIT
 	});
 
 	/** Takes a key on a row that has focus: Enter, Tab and Space choose that one, whatever the arrows selected. */
-	function pressed(event: KeyboardEvent, entity: Entity): void {
+	function pressed(event: KeyboardEvent, option: MentionOption): void {
 		if (event.shiftKey || !['Enter', 'Tab', ' '].includes(event.key)) {
 			offer.pressed(event);
 			return;
 		}
 		event.preventDefault();
-		offer.choose(entity);
+		offer.choose(option);
+	}
+
+	/** The id of the row on which the press under way began, empty for one that began elsewhere. */
+	let began: string | undefined;
+
+	/**
+	 * Chooses a row by a click, but for one whose press began elsewhere: an answer can move the
+	 * rows under a finger, and a browser then clicks the row that came there
+	 * (docs/design/reference/press-focus-and-click.md). A screen reader can click without a press.
+	 */
+	function clicked(option: MentionOption): void {
+		if (began === undefined || began === offer.rowId(option)) offer.choose(option);
 	}
 
 	/** Offers nothing more once the focus is elsewhere, but where a browser says so of a row that is taken away. */
@@ -88,10 +103,50 @@ SPDX-License-Identifier: MIT
 	}
 </script>
 
+<svelte:document
+	onpointerdowncapture={({ target, button }) => {
+		// Of another button than the first no click comes.
+		if (button > 0) return;
+		const row = target instanceof Element ? target.closest('[role=option]') : null;
+		began = row?.id ?? '';
+	}}
+	onpointercancel={() => {
+		began = undefined;
+	}}
+	onclick={() => {
+		began = undefined;
+	}}
+/>
+
+{#snippet row(option: MentionOption, place: number, content: Snippet, name?: string)}
+	<li
+		id={offer.rowId(option)}
+		class={name === undefined ? undefined : 'create type-label-large'}
+		role="option"
+		aria-label={name}
+		aria-selected={offer.rowId(option) === selected}
+		aria-posinset={place}
+		aria-setsize={offer.size}
+		tabindex="-1"
+		onkeydown={(event) => {
+			pressed(event, option);
+		}}
+		onclick={() => {
+			clicked(option);
+		}}
+	>
+		{@render content()}
+	</li>
+{/snippet}
+
 <div class={{ popup: true, empty: offer.size === 0 }} bind:this={popup}>
 	<!-- Kept while it is empty, so that what it says is announced. -->
 	<p class="type-label-medium" aria-live="polite">
-		{#if count > 0}{m.mention_offer_count({ count })}{/if}
+		{#if count > 0}
+			{m.mention_offer_count({ count })}
+		{:else if offer.size > 0}
+			{m.mention_offer_none()}
+		{/if}
 	</p>
 	{#if offer.size > 0}
 		<!-- Reached with the arrows from the field, so no stop for Tab: a browser makes a box that
@@ -113,24 +168,27 @@ SPDX-License-Identifier: MIT
 			onfocusout={left}
 		>
 			{#each entities as entity, at (entity.id)}
-				<li
-					id={offer.rowId(entity)}
-					role="option"
-					aria-selected={entity.id === offer.selected?.id}
-					aria-posinset={at + 1}
-					aria-setsize={offer.size}
-					tabindex="-1"
-					onkeydown={(event) => {
-						pressed(event, entity);
-					}}
-					onclick={() => {
-						offer.choose(entity);
-					}}
-				>
+				{#snippet content()}
 					<span class="mention type-body-large">{mentionLabel(entity.title)}</span>
 					<span class="about type-body-medium">{about(entity)}</span>
-				</li>
+				{/snippet}
+				{@render row(entity, at + 1, content)}
 			{/each}
+			{#if title !== undefined && offer.lists.length > 0}
+				<!-- Each list has it in its name. -->
+				<li class="heading type-label-large" aria-hidden="true">
+					<span>{m.mention_create({ title })}</span>
+				</li>
+				{#each offer.lists as list, at (list.id)}
+					{#snippet content()}{list.name}{/snippet}
+					{@render row(
+						list,
+						count + at + 1,
+						content,
+						m.mention_create_in({ title, list: list.name })
+					)}
+				{/each}
+			{/if}
 		</ul>
 	{/if}
 </div>
@@ -163,6 +221,9 @@ SPDX-License-Identifier: MIT
 	   down to a row. */
 	ul {
 		box-sizing: border-box;
+		display: flex;
+		flex-wrap: wrap;
+		align-content: flex-start;
 		max-height: clamp(4.75rem, var(--popup-room, var(--sheet-room)) - 16rem, 10.75rem);
 		margin: 0;
 		padding: 0;
@@ -176,6 +237,7 @@ SPDX-License-Identifier: MIT
 
 	li {
 		box-sizing: border-box;
+		flex: 1 0 100%;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
@@ -185,6 +247,38 @@ SPDX-License-Identifier: MIT
 		color: var(--m3c-on-surface);
 		overflow-wrap: anywhere;
 		cursor: pointer;
+	}
+
+	/* What is made new is set apart from what is there. One line is enough to know the name by,
+	   which stands whole in the field, and leaves a long one's lists in sight. */
+	.heading {
+		min-width: 0;
+		min-height: 0;
+		padding-block: 0.375rem;
+		color: var(--m3c-on-surface-variant);
+		pointer-events: none;
+
+		&:not(:first-child) {
+			border-block-start: 1px solid var(--m3c-outline-variant);
+		}
+
+		> span {
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+	}
+
+	/* A button for each list, as many beside each other as there is room for. */
+	.create {
+		flex: 0 1 auto;
+		min-width: 2.75rem;
+		max-width: calc(100% - 1.5rem);
+		min-height: 2.75rem;
+		margin: 0 0 0.5rem 0.75rem;
+		padding-inline: 1rem;
+		border: 1px solid var(--m3c-outline);
+		border-radius: var(--m3-shape-small);
 	}
 
 	li:hover {

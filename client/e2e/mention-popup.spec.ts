@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// The list of entities that a field offers for an @, in a sheet and in the panel's bar: that it
-// is in sight and in reach of the keyboard, a finger and a screen reader. axe leaves undecided
-// whether a keyboard reaches what its box has scrolled out of sight; the tests here answer that
-// (docs/design/reference/quality-floor-checks.md, axe-core).
+// What a field offers for an @, entities and lists to make a new one in, in a sheet and in the
+// panel's bar: that it is in sight and in reach of the keyboard, a finger and a screen reader.
+// axe leaves undecided whether a keyboard reaches what its box has scrolled out of sight; the
+// tests here answer that (docs/design/reference/quality-floor-checks.md, axe-core).
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { m } from '#lib/paraglide/messages.js';
@@ -14,6 +14,7 @@ import {
 	answerText,
 	giveEntities,
 	giveJournal,
+	giveLists,
 	giveMatches,
 	giveSessions,
 	latestSession,
@@ -118,8 +119,14 @@ function next(page: Page, where: Place): Locator {
 const below = (page: Page, where: Place) =>
 	where === BAR ? page.getByRole('textbox', { name: m.bar_label() }) : next(page, where);
 
-/** What the list offers, apart from the choices of a sheet's own field for the list. */
-const optionsOf = (page: Page) => page.getByRole('listbox').getByRole('option');
+/** The entities on offer, apart from the choices of a sheet's own field for the list. */
+const optionsOf = (page: Page) =>
+	page.getByRole('listbox').getByRole('option').filter({ hasText: /^\s*@/ });
+/** The lists on offer to make a new entity in. */
+const listsOf = (page: Page) => page.getByRole('option', { name: /^Create “/ });
+/** The one that is selected, of either kind. */
+const selectedIn = (page: Page) =>
+	page.getByRole('listbox').getByRole('option', { selected: true });
 
 /** Opens a field on this text, and types an @ at its end. */
 async function typeAt(page: Page, where: Place, text = 'Ask '): Promise<Locator> {
@@ -150,7 +157,7 @@ async function isInSight(row: Locator, where: Place): Promise<boolean> {
 	}, under.y);
 }
 
-/** Whether the line with the @ is in sight: in the field, in the sheet or the bar and in the window, clear of the list. */
+/** Whether the line with the @ is in sight, the last one of a name that takes several: in the field, in the sheet or the bar and in the window, clear of the list. */
 function isLineInSight(field: Locator): Promise<boolean> {
 	return field.evaluate((area) => {
 		const around = area.closest('dialog, .bar');
@@ -158,7 +165,9 @@ function isLineInSight(field: Locator): Promise<boolean> {
 			if (!part) throw new Error('nothing is offered');
 			return part.getBoundingClientRect();
 		};
-		const line = boxOf(area.closest('.mentions')?.querySelector('[data-asked]'));
+		const asked = area.closest('.mentions')?.querySelector('[data-asked]');
+		const line = [...(asked?.getClientRects() ?? [])].at(-1);
+		if (!line) throw new Error('nothing is asked');
 		const list = boxOf(around?.querySelector('.popup:has([role=listbox])'));
 		const boxes = [boxOf(area), boxOf(around), { top: 0, bottom: innerHeight }];
 		// In the bar the list is above the field, in a sheet below it.
@@ -484,3 +493,265 @@ test(
 		await expect(page.getByRole('listbox')).toHaveCount(0);
 	}
 );
+
+/** The names of a campaign with many lists, one of them long. */
+const LISTS = [
+	'Quests',
+	'Places',
+	'People and things that somebody mentioned once and nobody wrote down',
+	...Array.from({ length: 7 }, (_, at) => `List ${String(at + 4)}`)
+];
+
+/** Has the campaign hold these lists, the first the one that `giveTwenty` uses. */
+async function giveManyLists(page: Page): Promise<void> {
+	const [first] = (await servedCampaign(page.request)).lists;
+	await giveLists(
+		page,
+		LISTS.map((name, at) => ({
+			...first,
+			id: at === 0 ? first.id : `list-${String(at)}`,
+			name,
+			place: at + 1
+		}))
+	);
+}
+
+/** Opens a field, and types an @ with a name that no title matches, in a campaign with many lists. */
+async function typeNew(page: Page, where: Place, name: string, text = 'Ask '): Promise<Locator> {
+	await giveManyLists(page);
+	const field = await PLACES[where](page, text);
+	await giveMatches(page, []);
+	await field.press('ControlOrMeta+End');
+	await field.pressSequentially(`@${name}`);
+	await expect(listsOf(page)).toHaveCount(LISTS.length);
+	await expect(optionsOf(page)).toHaveCount(0);
+	await settled(page);
+	return field;
+}
+
+const LONG_NAME = 'The Honourable Company of Grumpy Gondoliers by the Old Jetty in the Fog'.repeat(
+	2
+);
+
+for (const { width, height } of WINDOWS)
+	for (const where of Object.keys(PLACES) as Place[])
+		test(
+			`the arrows bring each list to make an entity in into sight, however long the names, in ${where} at ${String(width)} × ${String(height)}`,
+			{ tag: '@large' },
+			async ({ page }) => {
+				await page.setViewportSize({ width, height });
+				const field = await typeNew(page, where, LONG_NAME, LONG);
+				await expect.poll(() => isLineInSight(field)).toBe(true);
+				// Something of a button says what the words above it are for.
+				await expect(listsOf(page).first()).toBeInViewport();
+
+				for (const name of [...LISTS, LISTS[0]]) {
+					await field.press('ArrowDown');
+					await expect(selectedIn(page)).toHaveText(String(name));
+					await expect.poll(() => isInSight(selectedIn(page), where), name).toBe(true);
+				}
+
+				const box = page.getByRole('listbox');
+				expect(await box.evaluate((list) => list.scrollWidth - list.clientWidth)).toBe(0);
+				const sizes = await listsOf(page).evaluateAll((rows) =>
+					rows.map((row) => row.getBoundingClientRect()).map((row) => [row.width, row.height])
+				);
+				for (const size of sizes.flat()) expect(size).toBeGreaterThanOrEqual(44);
+				await expect(field).toBeFocused();
+			}
+		);
+
+test(
+	'the list shows a button under a long name where both warnings leave it the least room',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.setViewportSize({ width: 411, height: 300 });
+		await giveManyLists(page);
+		const { field, send, warnings } = await failInBar(page);
+		await giveMatches(page, []);
+		await field.press('ControlOrMeta+End');
+		await field.pressSequentially(` @${LONG_NAME}`);
+		await expect(listsOf(page)).toHaveCount(LISTS.length);
+		await expect(optionsOf(page)).toHaveCount(0);
+		await settled(page);
+
+		const box = await page.getByRole('listbox').boundingBox();
+		const button = await listsOf(page).first().boundingBox();
+		const shown = Number(box?.y) + Number(box?.height) - Number(button?.y);
+		// Its edge and the top of its letters, 17 px, which say that there is more to scroll to.
+		expect(shown).toBeGreaterThanOrEqual(16);
+		for (const part of [field, send, ...warnings]) await expect(part).toBeInViewport({ ratio: 1 });
+	}
+);
+
+for (const where of Object.keys(PLACES) as Place[])
+	test(
+		`a tap on a list mentions an entity to be made and leaves the field its focus, in ${where}`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			const field = await typeNew(page, where, 'The Dam');
+			await field.evaluate((area) => {
+				area.addEventListener('blur', () => {
+					area.setAttribute('data-left', '');
+				});
+			});
+
+			await listsOf(page).nth(1).tap();
+
+			await expect(field).toHaveValue('Ask @The Dam ');
+			await expect(page.getByRole('listbox')).toHaveCount(0);
+			await expect(field).toBeFocused();
+			await expect(field).not.toHaveAttribute('data-left');
+		}
+	);
+
+test(
+	'a screen reader finds the lists after the entities, by what choosing one does, and hears no line between',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const field = await typeAt(page, 'the sheet that corrects an entry');
+		const { lists } = await servedCampaign(page.request);
+		await field.pressSequentially('old');
+		await expect(listsOf(page)).toHaveCount(lists.length);
+		await field.press('ArrowUp');
+
+		const list = page.getByRole('listbox', { name: m.mention_offer(), exact: true });
+		const lines = (await list.ariaSnapshot()).split('\n').slice(1);
+		const names = lists.map(({ name }) => m.mention_create_in({ title: 'old', list: name }));
+		expect(lines).toHaveLength(TITLES.length + names.length);
+		for (const [at, name] of names.entries())
+			expect(lines[TITLES.length + at]).toContain(`option "${name}"`);
+		expect(lines.map((line) => line.includes('[selected]')).indexOf(true)).toBe(lines.length - 1);
+		const last = await listsOf(page).last().getAttribute('id');
+		await expect(field).toHaveAttribute('aria-activedescendant', String(last));
+	}
+);
+
+test(
+	'the list that is selected has an outline in forced colours, and each a border',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.emulateMedia({ forcedColors: 'active' });
+		const field = await typeNew(page, 'the sheet that corrects an entry', 'The Dam');
+
+		await field.press('ArrowDown');
+
+		await expect(selectedIn(page)).toHaveCSS('outline-style', 'solid');
+		await expect(listsOf(page).nth(1)).toHaveCSS('outline-style', 'none');
+		await expect(listsOf(page).nth(1)).toHaveCSS('border-top-style', 'solid');
+	}
+);
+
+test(
+	'an entity to be made is taken back by one undo, to the letters that were typed',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const field = await typeNew(page, BAR, 'The  Dam');
+		const dashed = page.locator('.mentions .unsaved');
+		await listsOf(page).first().tap();
+		await expect(field).toHaveValue('Ask @The Dam ');
+		await expect(dashed).toHaveCount(1);
+
+		await field.press('ControlOrMeta+z');
+
+		await expect(field).toHaveValue('Ask @The  Dam');
+		await expect(dashed).toHaveCount(0);
+	}
+);
+
+test(
+	'Enter breaks the line after more words, though an arrow key went into the lists before them',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const field = await typeNew(page, BAR, 'The Dam');
+		await field.press('ArrowUp');
+		await expect(listsOf(page).last()).toHaveAttribute('aria-selected', 'true');
+
+		await field.pressSequentially(' and on');
+		await field.press('Enter');
+
+		await expect(field).toHaveValue('Ask @The Dam and on\n');
+		await expect(page.locator('.mentions .unsaved')).toHaveCount(0);
+		await expect(page.getByRole('listbox')).toHaveCount(0);
+	}
+);
+
+/** How a press is held and let go: a finger's only where the browser can be told of one apart from its end. */
+const HOLDS = {
+	'a mouse': async (page: Page, x: number, y: number) => {
+		await page.mouse.move(x, y);
+		await page.mouse.down();
+		return () => page.mouse.up();
+	},
+	'a finger': async (page: Page, x: number, y: number) => {
+		const devtools = await page.context().newCDPSession(page);
+		await devtools.send('Input.dispatchTouchEvent', {
+			type: 'touchStart',
+			touchPoints: [{ x, y }]
+		});
+		return () => devtools.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+	}
+};
+
+for (const [how, hold] of Object.entries(HOLDS))
+	test(
+		`${how} that went down on one list makes nothing in another that an answer moved under it`,
+		{ tag: '@large' },
+		async ({ page, browserName }) => {
+			const canHold = how === 'a mouse' || browserName === 'chromium';
+			// Skipped in WebKit for a finger: Playwright holds one by the DevTools protocol, which that has not got.
+			test.skip(!canHold, 'only Chromium can be told of a touch and its end apart');
+			await giveManyLists(page);
+			const field = await PLACES['the sheet that corrects an entry'](page, 'Ask ');
+			await field.press('ControlOrMeta+End');
+			await giveMatches(page, [
+				{
+					id: 'stranger-1',
+					list_id: (await servedCampaign(page.request)).lists[0].id,
+					title: 'The hooded stranger 1',
+					summary: '',
+					latest_session_number: null
+				}
+			]);
+			await field.pressSequentially('@the');
+			await expect(optionsOf(page)).toHaveCount(1);
+			await expect(listsOf(page)).toHaveCount(LISTS.length);
+			await settled(page);
+			const answer = Promise.withResolvers<undefined>();
+			await giveMatches(page, []);
+			await page.route('**/api/campaigns/*/title_matches?*', async (route) => {
+				await answer.promise;
+				await route.fallback();
+			});
+			const asked = page.waitForRequest('**/api/campaigns/*/title_matches?*');
+			await field.pressSequentially('r');
+			await asked;
+			const button = listsOf(page).first();
+			const box = await button.boundingBox();
+			if (!box) throw new Error('the list is not there');
+			const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+			const under = () =>
+				page.evaluate(
+					([left = 0, top = 0]) =>
+						document.elementFromPoint(left, top)?.closest('[role=option]')?.id,
+					[x, y]
+				);
+			const pressed = await under();
+			expect(pressed).toBe(await button.getAttribute('id'));
+
+			const letGo = await hold(page, x, y);
+			answer.resolve(undefined);
+			await expect(optionsOf(page)).toHaveCount(0);
+			const moved = await under();
+			expect(moved).toBeDefined();
+			expect(moved).not.toBe(pressed);
+			await letGo();
+			await settled(page);
+
+			await expect(field).toHaveValue(/@ther$/);
+			await expect(listsOf(page)).toHaveCount(LISTS.length);
+			// The next tap is an ordinary one.
+			await button.tap();
+			await expect(field).toHaveValue(/@ther $/);
+		}
+	);

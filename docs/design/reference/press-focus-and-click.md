@@ -26,7 +26,7 @@ sources:
 
 - Covers: a press on a button while a text area has the focus, by a mouse and by a finger, and when the end of a press is not told.
 - Does not cover: a pen, double taps, dragging, and a press by a screen reader, which can click without a pointer.
-- Depended on by: `closeOnLeaving` in `client/src/lib/view/MentionLayer.svelte`, which closes the list for an `@` behind the click that took the focus. `client/e2e/mention-popup.spec.ts` holds it in both engines, by a click and a tap on what stands above the list.
+- Depended on by: `closeOnLeaving` in `client/src/lib/view/MentionLayer.svelte`, which closes the list for an `@` behind the click that took the focus. `client/e2e/mention-popup.spec.ts` holds it in both engines, by a click and a tap on what stands above the list. And `clicked` in `client/src/lib/view/MentionPopup.svelte`, which chooses a row only when the press began on it; the same test file holds that by a finger in Chromium. By a mouse, in both engines, it shows that a row that moved there gets no click anyway.
 
 ## Claims
 
@@ -43,6 +43,7 @@ sources:
 - When the button moves away in the `blur`, a mouse's `pointerup` and `mouseup` go to what is under the pointer then, and the button gets no `click`: the document got it. [observed: the same page, with the button moved 300 px in the `blur`, in both engines]
 - A `click` goes to "the nearest common inclusive ancestor of the corresponding pointerdown and pointerup targets", so what slid under the pointer gets none of its own either. [source: pointer-events]
 - Of a tap: "If the contents of the document have changed during processing of the touch events, then the user agent may dispatch the mouse events to a different target than the touch events." [source: touch-events]
+- Chromium does so: when another button came under a finger between its `touchstart` and its `touchend`, that other button got the `click`. [observed: the page's list for an `@`, touched through the DevTools protocol, whose rows an answer moved in between, in Chromium 161] In WebKit it was not tried, since Playwright cannot hold a finger down there. [unverified]
 
 ### A press whose end is not told
 
