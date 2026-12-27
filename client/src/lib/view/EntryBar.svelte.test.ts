@@ -14,6 +14,11 @@ import { FakeVisualViewport } from '../../../tests/support/viewport.ts';
 import { TYPING_PAUSE } from '#lib/title-matches.svelte.ts';
 import EntryBar from './EntryBar.svelte';
 
+interface Asks {
+	latest: { number: number; date: string };
+	next: number;
+}
+
 function field(): HTMLTextAreaElement {
 	return screen.getByRole<HTMLTextAreaElement>('textbox', { name: m.bar_label() });
 }
@@ -22,19 +27,27 @@ function send(): HTMLButtonElement {
 	return screen.getByRole<HTMLButtonElement>('button', { name: m.bar_send() });
 }
 
+/** The bar without a text yet, on session 13 unless it asks. */
+function bar(props: { asks?: Asks; onanswer?: (session: number) => void } = {}) {
+	const { asks, onanswer = vi.fn() } = props;
+	const session = asks ? undefined : 13;
+	const text = new UnsavedText();
+	render(EntryBar, { text, entities: [], session, asks, onanswer, onsave: vi.fn() });
+}
+
 describe("the bar that adds to tonight's entry", { tags: ['medium'] }, () => {
 	afterEach(() => {
 		vi.unstubAllGlobals();
 	});
 
 	it('names the session the entry is in', () => {
-		render(EntryBar, { session: 13, asks: undefined, onanswer: vi.fn() });
+		bar();
 
 		expect(field().placeholder).toBe(m.bar_placeholder({ number: 13 }));
 	});
 
 	it('waits for text before it sends: blanks are none', async () => {
-		render(EntryBar, { session: 13, asks: undefined, onanswer: vi.fn() });
+		bar();
 		expect(send().disabled).toBe(true);
 
 		await fireEvent.input(field(), { target: { value: ' \n ' } });
@@ -44,21 +57,11 @@ describe("the bar that adds to tonight's entry", { tags: ['medium'] }, () => {
 		expect(send().disabled).toBe(false);
 	});
 
-	it('clears the field on send for a caller that saves nothing', async () => {
-		render(EntryBar, { session: 13, asks: undefined, onanswer: vi.fn() });
-		await fireEvent.input(field(), { target: { value: 'Found his coat.' } });
-
-		await fireEvent.click(send());
-
-		expect(field().value).toBe('');
-		expect(send().disabled).toBe(true);
-	});
-
 	it('rises above an on-screen keyboard', () => {
 		const viewport = new FakeVisualViewport(915);
 		vi.stubGlobal('visualViewport', viewport);
 		vi.stubGlobal('innerHeight', 915);
-		render(EntryBar, { session: 13, asks: undefined, onanswer: vi.fn() });
+		bar();
 
 		// The keyboard takes the bottom 415 pixels.
 		viewport.move(500, 0, 'resize');
@@ -72,7 +75,7 @@ describe("the bar that adds to tonight's entry", { tags: ['medium'] }, () => {
 	const asks = { latest: { number: 3, date: '2026-12-05' }, next: 4 };
 
 	it('asks above the field, names no session, and waits for the answer before it sends', async () => {
-		render(EntryBar, { session: undefined, asks, onanswer: vi.fn() });
+		bar({ asks });
 
 		expect(screen.getByRole('button', { name: m.session_add({ number: 3 }) })).toBeTruthy();
 		expect(field().placeholder).toBe(m.bar_placeholder_asking());
@@ -82,7 +85,7 @@ describe("the bar that adds to tonight's entry", { tags: ['medium'] }, () => {
 
 	it('says the answer, and gives the field focus in place of the button that went', async () => {
 		const onanswer = vi.fn();
-		render(EntryBar, { session: undefined, asks, onanswer });
+		bar({ asks, onanswer });
 
 		await fireEvent.click(screen.getByRole('button', { name: m.session_add({ number: 3 }) }));
 
@@ -90,12 +93,12 @@ describe("the bar that adds to tonight's entry", { tags: ['medium'] }, () => {
 		expect(document.activeElement).toBe(field());
 	});
 
-	/** The bar for a caller that saves, with a text typed in it. */
+	/** The bar with a text typed in it. */
 	function saving(problem?: string) {
 		const text = new UnsavedText();
 		text.text = 'Found his coat.';
 		const onsave = vi.fn();
-		const props = { text, session: 13, asks: undefined, onanswer: vi.fn(), onsave };
+		const props = { text, entities: [], session: 13, asks: undefined, onanswer: vi.fn(), onsave };
 		return { ...render(EntryBar, { ...props, notSaved: problem }), text, onsave };
 	}
 
@@ -104,7 +107,8 @@ describe("the bar that adds to tonight's entry", { tags: ['medium'] }, () => {
 		text.text = 'Ask @[e:mill].';
 		const mill = { id: 'mill', list_id: '', title: 'Old Mill', summary: '' };
 		const entities = [{ ...mill, latest_session_number: null }];
-		render(EntryBar, { text, entities, session: 13, asks: undefined, onanswer: vi.fn() });
+		const others = { session: 13, asks: undefined, onanswer: vi.fn(), onsave: vi.fn() };
+		render(EntryBar, { text, entities, ...others });
 		expect(field().value).toBe('Ask @Old Mill.');
 		expect(screen.queryByText(/Old Mill/)).toBeNull();
 
@@ -114,7 +118,7 @@ describe("the bar that adds to tonight's entry", { tags: ['medium'] }, () => {
 		expect(document.querySelector('[inert]')?.scrollTop).toBe(24);
 	});
 
-	it('leaves the text to a caller that saves, and gives the field focus, so that the keyboard stays', async () => {
+	it('leaves the text to its caller, and gives the field focus, so that the keyboard stays', async () => {
 		const { onsave } = saving();
 		send().focus();
 
@@ -192,7 +196,8 @@ describe("the bar that adds to tonight's entry", { tags: ['medium'] }, () => {
 	it('waits to send while it is not known which session the text goes into', () => {
 		const text = new UnsavedText();
 		text.text = 'Found his coat.';
-		render(EntryBar, { text, session: undefined, asks: undefined, onanswer: vi.fn() });
+		const unknown = { session: undefined, asks: undefined };
+		render(EntryBar, { text, entities: [], ...unknown, onanswer: vi.fn(), onsave: vi.fn() });
 
 		expect(send().disabled).toBe(true);
 	});
@@ -216,10 +221,7 @@ describe('the entities that the bar offers for an @', { tags: ['medium'] }, () =
 	};
 
 	/** The bar on a page that knows a campaign, with this typed in it. */
-	async function typing(
-		shown: string,
-		asks?: { latest: { number: number; date: string }; next: number }
-	) {
+	async function typing(shown: string, asks?: Asks) {
 		const text = new UnsavedText();
 		const onanswer = vi.fn();
 		const onsave = vi.fn();
@@ -295,7 +297,7 @@ describe('the entities that the bar offers for an @', { tags: ['medium'] }, () =
 	});
 
 	it('are none on a page that sets no source', async () => {
-		render(EntryBar, { session: 3, asks: undefined, onanswer: vi.fn() });
+		bar();
 		await fireEvent.input(field(), { target: { value: '@' } });
 
 		expect(list()).toBeNull();

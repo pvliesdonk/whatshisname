@@ -26,9 +26,8 @@ SPDX-License-Identifier: MIT
 	 * tonight's entry. More opens a menu with its one choice, "Move to another
 	 * list", a popover as the top bar's is (docs/design/reference/popover-menu.md).
 	 *
-	 * What its caller cannot do yet it does not offer: without the entries and
-	 * without a word on them there is no journal, and without a control's
-	 * callback no such control.
+	 * What its caller cannot do it does not offer: without a control's callback
+	 * there is no such control, and without what the bar needs there is no bar.
 	 */
 	let {
 		entity,
@@ -36,44 +35,27 @@ SPDX-License-Identifier: MIT
 		aboutJournal,
 		href,
 		listName,
-		text,
 		entities,
-		notSaved,
-		session,
-		asks,
-		onanswer,
-		onsave,
 		onedit,
 		onmove,
 		done,
 		oncorrect,
 		beside,
-		onback
+		onback,
+		...bar
 	}: {
 		/** The entity, for its title and its summary. */
 		entity: Entity;
 		/** Its journal's entries, in session order; none given while they are not known. */
 		entries?: readonly EntryView[] | undefined;
 		/** What to say over the entries, or in their place, of reading them; it is announced when it changes. */
-		aboutJournal?: Snippet;
-		/** The address of an entity's panel, given the entity's id; without it no mention is a link. */
-		href?: (entity: string) => string;
+		aboutJournal: Snippet;
+		/** The address of an entity's panel, given the entity's id. */
+		href: (entity: string) => string;
 		/** The name of the list the entity is in. */
 		listName: string;
-		/** What is typed in the bar, which the caller saves and keeps; without it, it goes with the panel. */
-		text?: UnsavedText | undefined;
-		/** The campaign's entities, for the titles of those that it mentions. */
-		entities?: readonly Entity[] | undefined;
-		/** Why the last save of it failed, in the user's words, if it did. */
-		notSaved?: string | undefined;
-		/** The number of the session a new entry goes into, while that is known. */
-		session?: number | undefined;
-		/** The latest session and the next one's number, when a new entry asks which it goes into. */
-		asks?: { latest: SessionView; next: number } | undefined;
-		/** Called with the session new entries go into once the question is answered; without it there is no bar. */
-		onanswer?: ((session: number) => void) | undefined;
-		/** Called to save what is typed in the bar; without it, sending clears it. */
-		onsave?: (() => void) | undefined;
+		/** The campaign's entities, for the titles of those that a text in the bar mentions. */
+		entities: readonly Entity[];
 		/** Called when Edit is chosen. */
 		onedit?: () => void;
 		/** Called when "Move to another list" is chosen under More; without it there is no More. */
@@ -86,7 +68,31 @@ SPDX-License-Identifier: MIT
 		beside: boolean;
 		/** Called when Back is chosen. */
 		onback: () => void;
-	} = $props();
+	} & (
+		| {
+				/** What is typed in the bar, which the caller saves and keeps. */
+				text: UnsavedText;
+				/** Why the last save of it failed, in the user's words, if it did. */
+				notSaved?: string | undefined;
+				/** The number of the session a new entry goes into, while that is known. */
+				session: number | undefined;
+				/** The latest session and the next one's number, when a new entry asks which it goes into. */
+				asks: { latest: SessionView; next: number } | undefined;
+				/** Called with the session new entries go into once the question is answered. */
+				onanswer: (session: number) => void;
+				/** Called to save what is typed in the bar. */
+				onsave: () => void;
+		  }
+		/** None of these: there is no bar. */
+		| {
+				text?: undefined;
+				notSaved?: undefined;
+				session?: undefined;
+				asks?: undefined;
+				onanswer?: undefined;
+				onsave?: undefined;
+		  }
+	) = $props();
 
 	const titleId = $props.id();
 	const menuId = `${titleId}-menu`;
@@ -146,7 +152,7 @@ SPDX-License-Identifier: MIT
      and a keyboard could then not scroll a long journal. -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <article
-	class={{ panel: true, 'with-bar': onanswer !== undefined, beside, given }}
+	class={{ panel: true, 'with-bar': bar.text !== undefined, beside, given }}
 	aria-labelledby={titleId}
 	tabindex={beside ? 0 : -1}
 	onblur={() => {
@@ -212,46 +218,44 @@ SPDX-License-Identifier: MIT
 		{/if}
 	</div>
 
-	{#if entries ?? aboutJournal}
-		<section class="journal" aria-label={m.panel_journal()}>
-			<h2 class="type-title-small">{m.panel_journal()}</h2>
-			<!-- Kept while it is empty, so that what it says is announced. -->
-			<div aria-live="polite">{@render aboutJournal?.()}</div>
-			{#each entries ?? [] as entry (entry.session)}
-				<div class="entry">
-					<h3 class="type-title-small">
-						{m.entry_session({ number: entry.session })}
-						{#if entry.writtenBy.length > 0}
-							<span class="writers">· {entry.writtenBy.join(', ')}</span>
-						{/if}
-					</h3>
-					{#each paragraphs(entry.parts) as paragraph, index (index)}
-						<p class="type-body-large">
-							<MentionedText parts={paragraph} {href} />
-						</p>
-					{/each}
-					{#if oncorrect}
-						<div class="correct">
-							<Button
-								variant="text"
-								aria-label={m.entry_correct_session({ number: entry.session })}
-								onclick={() => {
-									oncorrect(entry.session);
-								}}
-							>
-								{m.entry_correct()}
-							</Button>
-						</div>
+	<section class="journal" aria-label={m.panel_journal()}>
+		<h2 class="type-title-small">{m.panel_journal()}</h2>
+		<!-- Kept while it is empty, so that what it says is announced. -->
+		<div aria-live="polite">{@render aboutJournal()}</div>
+		{#each entries ?? [] as entry (entry.session)}
+			<div class="entry">
+				<h3 class="type-title-small">
+					{m.entry_session({ number: entry.session })}
+					{#if entry.writtenBy.length > 0}
+						<span class="writers">· {entry.writtenBy.join(', ')}</span>
 					{/if}
-				</div>
-			{/each}
-			{#if entries?.length === 0}
-				<p class="empty type-body-large">{m.panel_no_entries()}</p>
-			{/if}
-		</section>
-	{/if}
-	{#if onanswer}
-		<EntryBar {text} {entities} {notSaved} {session} {asks} {onanswer} {onsave} />
+				</h3>
+				{#each paragraphs(entry.parts) as paragraph, index (index)}
+					<p class="type-body-large">
+						<MentionedText parts={paragraph} {href} />
+					</p>
+				{/each}
+				{#if oncorrect}
+					<div class="correct">
+						<Button
+							variant="text"
+							aria-label={m.entry_correct_session({ number: entry.session })}
+							onclick={() => {
+								oncorrect(entry.session);
+							}}
+						>
+							{m.entry_correct()}
+						</Button>
+					</div>
+				{/if}
+			</div>
+		{/each}
+		{#if entries?.length === 0}
+			<p class="empty type-body-large">{m.panel_no_entries()}</p>
+		{/if}
+	</section>
+	{#if bar.text}
+		<EntryBar {...bar} {entities} />
 	{/if}
 </article>
 

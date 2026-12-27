@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 <script lang="ts">
 	import iconSend from '@ktibow/iconset-material-symbols/send';
 	import { Button, Icon } from 'm3-svelte';
-	import { UnsavedText } from '#lib/journal.svelte.ts';
+	import type { UnsavedText } from '#lib/journal.svelte.ts';
 	import type { Entity } from '#lib/api/client.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import MentionLayer from './MentionLayer.svelte';
@@ -34,18 +34,18 @@ SPDX-License-Identifier: MIT
 	 * an @ can mean stand right above the field.
 	 */
 	let {
-		text = new UnsavedText(),
-		entities = [],
+		text,
+		entities,
 		notSaved,
 		session,
 		asks,
 		onanswer,
 		onsave
 	}: {
-		/** What is typed, which the caller saves and keeps; without it, it goes with the bar. */
-		text?: UnsavedText | undefined;
+		/** What is typed, which the caller saves and keeps. */
+		text: UnsavedText;
 		/** The campaign's entities, for the titles of those that the text mentions. */
-		entities?: readonly Entity[] | undefined;
+		entities: readonly Entity[];
 		/** Why the last save failed, in the user's words, if it did. */
 		notSaved?: string | undefined;
 		/** The number of the session tonight's entry is in, if that is known: without it send waits. */
@@ -54,8 +54,8 @@ SPDX-License-Identifier: MIT
 		asks: { latest: SessionView; next: number } | undefined;
 		/** Called with the session new entries go into once the question is answered. */
 		onanswer: (session: number) => void;
-		/** Called to save what is typed; without it send clears the field. */
-		onsave?: (() => void) | undefined;
+		/** Called to save what is typed. */
+		onsave: () => void;
 	} = $props();
 
 	let area: HTMLTextAreaElement | undefined;
@@ -85,8 +85,7 @@ SPDX-License-Identifier: MIT
 	function send(): void {
 		offer?.stop();
 		area?.focus();
-		if (onsave) onsave();
-		else text.text = '';
+		onsave();
 	}
 
 	function focus(element: HTMLElement): void {

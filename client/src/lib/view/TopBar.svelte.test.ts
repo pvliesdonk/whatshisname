@@ -14,8 +14,8 @@ const menu = createRawSnippet((menuId: () => string) => ({
 	render: () => `<p data-menu-id="${menuId()}">in the menu</p>`
 }));
 
-function renderBar() {
-	return render(TopBar, { title: 'Whatshisname', menuLabel: 'Menu', menu });
+function renderBar(session?: { number: number; toStart?: boolean; onopen: () => void }) {
+	return render(TopBar, { title: 'Whatshisname', session, menuLabel: 'Menu', menu });
 }
 
 describe('the top bar', { tags: ['medium'] }, () => {
@@ -34,16 +34,9 @@ describe('the top bar', { tags: ['medium'] }, () => {
 		expect(popover?.textContent).toBe('in the menu');
 	});
 
-	it('has no menu, and no button for one, when it is given none', () => {
-		render(TopBar, { title: 'The Salt Road' });
-
-		expect(screen.queryByRole('button', { hidden: true })).toBeNull();
-		expect(document.querySelector('[popover]')).toBeNull();
-	});
-
 	it('names the session it is given on a button that opens a dialog', async () => {
 		const onopen = vi.fn();
-		render(TopBar, { title: 'The Salt Road', session: { number: 3, onopen } });
+		renderBar({ number: 3, onopen });
 
 		const button = screen.getByRole('button', { name: m.session_name({ number: 3 }) });
 		expect(button.getAttribute('aria-haspopup')).toBe('dialog');
@@ -53,10 +46,7 @@ describe('the top bar', { tags: ['medium'] }, () => {
 
 	it('keeps its button when the session it offers to start is started', async () => {
 		const onopen = vi.fn();
-		const { rerender } = render(TopBar, {
-			title: 'The Salt Road',
-			session: { number: 1, toStart: true, onopen }
-		});
+		const { rerender } = renderBar({ number: 1, toStart: true, onopen });
 		const button = screen.getByRole('button', { name: m.session_start({ number: 1 }) });
 		expect(button.getAttribute('aria-haspopup')).toBe('dialog');
 

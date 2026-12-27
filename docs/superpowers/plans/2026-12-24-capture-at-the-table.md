@@ -59,7 +59,7 @@ The panel over the list on a phone and beside it on a tablet, with an address of
 
 - **For later sections:** `MainAndPanel` (`client/src/lib/view/`) lays out the main screen and the panel, finds the entity the address names, and holds Back, the history and the document's title. The front page and the sample share it.
 - **The address** is `#/<an entity's id>`, `resolve('/[[entity]]', { entity })`. A route added later with a name of its own goes before it.
-- **`EntityPanel` offers what it is given:** the journal with `entries` (section 19), the bar with `onanswer` and a session or a question (20), Edit with `onedit` (26), More with `onmore` (29), Correct with `oncorrect` (31), which is not told the entry yet.
+- **`EntityPanel` offers what it is given:** the journal with `entries` (section 19), the bar with `onanswer` and a session or a question (20; since section 37c with `text`, `session`, `asks`, `onanswer` and `onsave` together), Edit with `onedit` (26), More with `onmore` (29), Correct with `oncorrect` (31), which is not told the entry yet.
 - **For section 5:** the open panel follows new content in place, with its focus. When the entity itself is gone, or its list, the panel closes and the page says "There is no entity to show at this address."; focus is then nowhere.
 - **`href` of `MainScreen` is always given now**, so it can be required again, and `EntityList`'s row without a link can go.
 - **The pane says "to see its journal"**, the owner's words, which come true in section 19.
@@ -944,7 +944,7 @@ The tests of `client/e2e/sample.spec.ts` move to `client/e2e/screens.spec.ts`, w
 
 #### 37b. refactor(client): remove the sample page
 
-Branch `refactor/502-remove-sample`, on 37a. Refs #502.
+Branch `refactor/502-remove-sample`, on 37a. Refs #502. Done: [#624](https://github.com/pvliesdonk/whatshisname/pull/624).
 
 - **What goes whole:** `client/src/routes/sample/`, `client/src/lib/sample/` with its entry in `REUSE.toml`, `client/e2e/sample.spec.ts`, and `sample_notice` in `client/messages/en.json`.
 - **What only it used:** `CampaignView` in `client/src/lib/view/types.ts`, with `entrySession`, `askSession` and `nextSession`. `SessionView`, `EntryPart` and `EntryView` stay: the screens take them.
@@ -956,5 +956,5 @@ Branch `refactor/502-remove-sample`, on 37a. Refs #502.
 
 Branch `refactor/502-required-inputs`, on 37b. Refs #502.
 
-- **What goes:** a bar without a menu (`TopBar`); the paths in `EntryBar`, `EntityPanel` and `NewEntitySheet` for a caller that saves nothing, which clear a field or close the sheet by themselves; and in `SessionSheet` what stands in for a caller that gives no `follows`, `start` or `oncancel`; with the tests that hold them. These inputs become required.
-- **What stays optional:** an input that is left out for a user without a member, while the campaign has no session, or while there is nothing to give yet, such as the entries of a journal that is still being read.
+- **What goes:** a bar without a menu (`TopBar`); the paths in `EntryBar`, `EntityPanel` and `NewEntitySheet` for a caller that saves nothing, which clear a field or close the sheet by themselves; the paths there for a caller that gives no entities, no matches, no address for a mention or nothing to say of the journal; and in `SessionSheet` what stands in for a caller that gives no `follows`, `start` or `oncancel`; with the tests that hold them. These inputs become required. `NewEntitySheet` has no `list` any more: what is typed holds the list chosen. `EntityPanel` takes what its bar needs all together or not at all, and always shows its journal's section.
+- **What stays optional:** an input that is left out for a user without a member, while the campaign has no session, or while there is nothing to give yet, such as the entries of a journal that is still being read. `hasMentionSource` stays too: without a page around it a field offers nothing for an @.
