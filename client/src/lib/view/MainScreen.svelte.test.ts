@@ -41,7 +41,7 @@ const entities: Entity[] = [
 ];
 
 /** An entity's address, as the page would give it. */
-const href = (entity: string): string => `#/sample/${entity}`;
+const href = (entity: string): string => `#/${entity}`;
 
 describe('the main screen', { tags: ['medium'] }, () => {
 	// jsdom has no Web Animations and does not scroll: m3-svelte's tabs move

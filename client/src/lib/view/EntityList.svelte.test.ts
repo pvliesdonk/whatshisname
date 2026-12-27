@@ -42,7 +42,7 @@ const entities: Entity[] = [
 ];
 
 /** An entity's address, as the page would give it. */
-const href = (entity: string): string => `#/sample/${entity}`;
+const href = (entity: string): string => `#/${entity}`;
 
 function rows() {
 	return within(screen.getByRole('list', { name: 'Places' })).getAllByRole('listitem');
@@ -80,9 +80,9 @@ describe("a list's rows", { tags: ['medium'] }, () => {
 
 		const links = screen.getAllByRole('link');
 		expect(links.map((link) => link.getAttribute('href'))).toEqual([
-			'#/sample/inn',
-			'#/sample/jetty',
-			'#/sample/village'
+			'#/inn',
+			'#/jetty',
+			'#/village'
 		]);
 		expect(rows()[0]?.firstElementChild).toBe(links[0]);
 		expect(links[0]?.textContent).toBe(rows()[0]?.textContent);

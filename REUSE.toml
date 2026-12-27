@@ -25,7 +25,6 @@ path = [
   "client/package-lock.json",
   "client/package.json",
   "client/project.inlang/settings.json",
-  "client/src/lib/sample/campaign.json",
   "client/static/manifest.webmanifest",
 ]
 SPDX-FileCopyrightText = "2026 Peter van Liesdonk"

@@ -43,7 +43,7 @@ sources:
 
 ## Scope
 
-The main screen and an entity's panel are one page at two addresses: `#/` and `#/<id>` on the campaign (`client/src/routes/[[entity]]/+page.svelte`), and `#/sample` and `#/sample/<id>` on the sample (`client/src/routes/sample/[[entity]]/+page.svelte`). Both use `client/src/lib/view/MainAndPanel.svelte` ([The look](../look.md), The panel). This page records what SvelteKit's hash router does with that, as far as the panel depends on it: whether the main screen stays as it was, what a reload and the phone's back gesture do, how Back replaces the panel's place in the history, and what was weighed and not used. How the build serves a hash-routed client is [its own page](sveltekit-spa-served-by-python.md).
+The main screen and an entity's panel are one page at two addresses: `#/` and `#/<id>` (`client/src/routes/[[entity]]/+page.svelte`), which `client/src/lib/view/MainAndPanel.svelte` lays out ([The look](../look.md), The panel). This page records what SvelteKit's hash router does with that, as far as the panel depends on it: whether the main screen stays as it was, what a reload and the phone's back gesture do, how Back replaces the panel's place in the history, and what was weighed and not used. How the build serves a hash-routed client is [its own page](sveltekit-spa-served-by-python.md).
 
 ## Claims
 
@@ -52,9 +52,9 @@ The main screen and an entity's panel are one page at two addresses: `#/` and `#
 - A parameter in double brackets is optional: `[[lang]]/home` matches both `home` and `en/home`, and both are one page. [source: kit-advanced-routing] (Optional parameters)
 - Under the hash router, a link from `#/probe` to `#/probe/a`, then to `#/probe/b`, and the browser's back twice, kept one instance of the page mounted (`onMount` ran once) and kept its state, while `page.params` followed the address each time. A reload at `#/probe/b` rendered the page with that parameter. [observed: a throwaway route `src/routes/probe/[[x]]/+page.svelte` and a Playwright spec, Chromium at Pixel 7 size, 2026-12-21]
 - `afterNavigate` reported `enter` with no `from` for the first load, at `#/probe/a` as at `#/probe`; `link` for a link clicked inside the app; `popstate` for the browser's back. [source: kit-types] (`NavigationType`: `enter` "The app has hydrated/started") [observed: the same probe]
-- Setting `location.hash` from script, from `#/sample` to `#/sample/brackwater`, loaded the document again: a value set on `window` before was gone after, and the main screen was back on its first list. A link inside the app does not. [observed: a Playwright spec on the sample, Chromium, 2026-12-21] So a test reaches the panel by a link or by loading its address, not by assigning the hash.
+- Setting `location.hash` from script, from `#/sample` to `#/sample/brackwater`, loaded the document again: a value set on `window` before was gone after, and the main screen was back on its first list. A link inside the app does not. [observed: a Playwright spec on the page of a sample campaign, removed since, Chromium, 2026-12-21] So a test reaches the panel by a link or by loading its address, not by assigning the hash.
 
-- An optional parameter at the root, `src/routes/[[entity]]/`, left `#/sample` to the route `sample/[[entity]]`, and opening a row there did not run the page's `load` function again. [observed: `client/e2e/sample.spec.ts` and `client/e2e/page.spec.ts`, Chromium and WebKit, 2026-12-24]
+- An optional parameter at the root, `src/routes/[[entity]]/`, left `#/sample` to the route `sample/[[entity]]`, and opening a row there did not run the page's `load` function again. [observed: `client/e2e/page.spec.ts`, and a spec on the page of a sample campaign at `#/sample`, that page and its spec removed since, Chromium and WebKit, 2026-12-24]
 
 ### Before a navigation changes the page
 
@@ -85,9 +85,9 @@ The main screen and an entity's panel are one page at two addresses: `#/` and `#
 
 ## Where this project departs from the subject
 
-- The panel is at an address of its own, `#/<id>` or `#/sample/<id>`, not in `page.state` with shallow routing. A reload and the return from logging in again keep only the address (the layout keeps `location.hash`), so an entity's identity must be in it; the optional parameter keeps the main screen mounted under the panel, which shallow routing was the other way to get. Held by `client/e2e/screens.spec.ts`, "an entity's address shows its panel over the main screen, and a reload keeps it".
+- The panel is at an address of its own, `#/<id>`, not in `page.state` with shallow routing. A reload and the return from logging in again keep only the address (the layout keeps `location.hash`), so an entity's identity must be in it; the optional parameter keeps the main screen mounted under the panel, which shallow routing was the other way to get. Held by `client/e2e/screens.spec.ts`, "an entity's address shows its panel over the main screen, and a reload keeps it".
 - The panel's Back goes back in the history (`history.back()`) when the main screen is the entry behind it: `afterNavigate` reports one step forward from the same route without an entity, a navigation of type `link`, or of type `popstate` with `delta` 1 (the browser's forward) [source: kit-types] (`AfterNavigate`, `delta`); the main screen is then as it was left, and forward opens the panel again. Otherwise it replaces the panel's entry with the main screen's address (`replace: true`), so Back on a panel the app opened on does not leave the app, as `history.back()` would. After a reload on a panel a row opened, the page cannot tell, and Back replaces: the history then holds the main screen twice. Held by `client/e2e/screens.spec.ts`, "its Back on a panel a row opened shows the main screen as it was left, focus on the row".
 
 ## Not covered
 
-Safari's engine (#336); the back gesture on a phone, which a test stands in for with Playwright's `goBack`; the scroll position of the window itself, which the sample's page never scrolls (its lists scroll inside it).
+Safari's engine (#336); the back gesture on a phone, which a test stands in for with Playwright's `goBack`; the scroll position of the window itself, which the page never scrolls (its lists scroll inside it).
