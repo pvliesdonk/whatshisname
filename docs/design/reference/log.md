@@ -2,6 +2,7 @@
 
 ## 2026-12-27
 
+- For #594: added to [swiping between lists](swipe-between-lists.md) what a new scroll does to a smooth scroll under way, from CSSOM View and observed in Chromium 161 and WebKit 27.2. Its other claims were not read again, so its `verified` date stays.
 - For #643: added to [in what order a press moves the focus and clicks](press-focus-and-click.md) which presses end without a click and how to know a click that has no press, from Pointer Events and the source of Chromium and WebKit, and observed in Chromium 161 and WebKit 27.2. No screen reader and no real phone was tried. Its other claims were not read again.
 - For #642: added to [colouring words in a text area with a layer under it](text-over-a-layer.md) that WebKit has `box-decoration-break` by its prefixed name only, from CSS Fragmentation Level 3, WebKit's source and MDN's compatibility data, and what it does to a background that wraps, observed in Chromium 161 and WebKit 27.2. Its other claims were not read again, so its `verified` date stays.
 - For #502: [moving between a screen and an entity's panel](sveltekit-hash-navigation.md), [client component tests](client-component-tests.md) and [testing a static single-page app](sveltekit-static-testing.md) no longer name the page of the sample campaign, which is gone, but for what was observed on it. The page on component tests now also says that `MainAndPanel.svelte.test.ts` and `still.test.ts` stub `matchMedia`, found with `grep` on 27 December; no other claim changed.

@@ -2,7 +2,7 @@
 type: Reference
 title: "Swiping between lists: CSS scroll snap, scroll and scrollend events, scrollTo, inert panels, focusable scrollers and touch gestures in tests"
 description: How a horizontally scrolling, snap-paged container behaves in Chromium and WebKit (scroll-snap-type, scroll-snap-stop, re-snapping), how a page learns which panel a swipe settled on (scroll, scrollend, scrollsnapchange), how scrollTo defers to scroll-behavior, what inert does to panels out of view, what axe-core's scrollable-region-focusable rule checks, and how a test drives a touch swipe in Chromium.
-subject_version: "CSS Scroll Snap 1 ED 2 Dec 2026; CSS Scroll Snap 2 ED 9 Nov 2026; CSSOM View 1 ED 26 Oct 2026; CSS Overflow 3 ED 14 Dec 2026; Media Queries 5 WD 14 Dec 2026; WHATWG HTML (living, 21 Dec 2026); MDN browser-compat-data and web-features main (21 Dec 2026); Safari 26.2; Chromium headless shell 161.0.8219.4 with Playwright 1.66.1; axe-core 4.14.1"
+subject_version: "CSS Scroll Snap 1 ED 2 Dec 2026; CSS Scroll Snap 2 ED 9 Nov 2026; CSSOM View 1 ED 26 Oct and 15 Dec 2026; CSS Overflow 3 ED 14 Dec 2026; Media Queries 5 WD 14 Dec 2026; WHATWG HTML (living, 21 Dec 2026); MDN browser-compat-data and web-features main (21 Dec 2026); Safari 26.2; Chromium headless shell 161.0.8219.4 with Playwright 1.66.1, and WebKit 27.2 where a claim names it; axe-core 4.14.1"
 valid_for: "CSS Scroll Snap 1/2, CSSOM View, HTML inert; Chromium and WebKit current lines"
 generated:
   by: process:researching-references
@@ -25,6 +25,10 @@ sources:
     title: "CSSOM View Module Level 1, Editor's Draft 26 October 2026 (§2 scrolling area, §3.1 Scrolling, §6 scrollLeft and scrollTo, §13.2 scroll events)"
     resource: https://drafts.csswg.org/cssom-view/
     accessed: 2026-12-21
+  - id: cssom-view-december
+    title: "CSSOM View Module Level 1, Editor's Draft 15 December 2026 (perform a scroll, scroll an element)"
+    resource: https://drafts.csswg.org/cssom-view/
+    accessed: 2026-12-27
   - id: overflow3
     title: "CSS Overflow Module Level 3, Editor's Draft 14 December 2026, §4.1 scroll-behavior"
     resource: https://drafts.csswg.org/css-overflow-3/#smooth-scrolling
@@ -94,10 +98,10 @@ What the browser does under a row of lists laid side by side in a horizontally s
 ## Scope
 
 - Covers: `scroll-snap-type`, `scroll-snap-align`, `scroll-snap-stop` and re-snapping; `scroll`, `scrollend`, `scrollsnapchange` and `scrollsnapchanging`; `scrollTo()` and `scroll-behavior` under reduced motion; `inert`; keyboard-focusable scrollers and axe-core's `scrollable-region-focusable`; CDP touch input from Playwright; `scrollLeft` in right-to-left.
-- Does not cover: WebKit observed at first hand (every `[observed]` claim ran in Chromium); screen readers; what an OS-level reduced-motion setting does to a native fling.
-- Depended on by: `client/src/lib/view/swipe.ts` and `client/src/lib/view/MainScreen.svelte` (#337), the swipe in `client/e2e/screens.spec.ts`; [The look](../look.md), Main screen. The claims the client depends on say which test holds them; a pin names pytest tests only, so they say it in words.
+- Does not cover: WebKit observed at first hand (every `[observed]` claim ran in Chromium, but for the one on turning a smooth scroll round); screen readers; what an OS-level reduced-motion setting does to a native fling.
+- Depended on by: `client/src/lib/view/swipe.ts` and `client/src/lib/view/MainScreen.svelte` (#337), the swipe and the quick changes of list in `client/e2e/screens.spec.ts`; [The look](../look.md), Main screen. The claims the client depends on say which test holds them; a pin names pytest tests only, so they say it in words.
 
-The observations below ran in a scratch Playwright script (`page.setContent`, five panels of 100 % width, `scroll-snap-type: x mandatory`, `scroll-snap-align: start`, panels after the first `inert`, a Pixel 7 context), Chromium headless shell 161.0.8219.4, Playwright 1.66.1, on 2026-12-21; "the probe" below.
+The observations below ran in a scratch Playwright script (`page.setContent`, five panels of 100 % width, `scroll-snap-type: x mandatory`, `scroll-snap-align: start`, panels after the first `inert`, a Pixel 7 context), Chromium headless shell 161.0.8219.4, Playwright 1.66.1, on 2026-12-21; "the probe" below. Two observations of 2026-12-27, under Programmatic scrolling, say themselves what they ran on.
 
 ## Claims
 
@@ -125,6 +129,9 @@ The observations below ran in a scratch Playwright script (`page.setContent`, fi
 - `scrollTo()` performs a smooth scroll when `behavior` is `"smooth"`, or is `"auto"` and the element's computed `scroll-behavior` is `smooth`; otherwise an instant one; `"instant"` is always instant. The smooth scroll's timing is user-agent-defined. [source: cssom-view] `scroll-behavior` now lives in CSS Overflow 3, which adds "User agents may ignore this property". [source: overflow3]
 - In the current draft `scrollTo()` returns a promise that resolves when the scroll ends or is interrupted; Chrome 150 ships that, Safari and Firefox do not. [source: cssom-view] [source: bcd-element] The `behavior` option: Chrome 61, Safari 14; `scroll-behavior`: Safari 15.4. [source: bcd-element] [source: bcd-css]
 - A smooth `scrollTo()` across two panels fired 28 `scroll` events at intermediate positions (2, 10, 27, 56 ... px), one `scrollend`, and `scrollsnapchange` for the target only. [observed: the probe] So a handler that maps position to the chosen tab sees the lists in between while a tapped tab scrolls. Held by `client/src/lib/view/swipe.test.ts`, "chooses nothing on a tab's way to its panel, and that panel once there".
+- Every scroll of a box starts with "Abort any ongoing smooth scroll for box". Scrolling an element to where it already stands does nothing, but only when it "does not have an ongoing smooth scroll". [source: cssom-view-december] So asking for the panel a row is just leaving turns it round.
+- A `scrollTo()` to where a smooth scroll came from sent the row back, at every place tried: before it had moved, after one to three frames, and past 1, 10, 30, 45 and 60 % of the way. It never went on to the other panel. Held by `client/e2e/screens.spec.ts`, "the first list is back in view when its tab is chosen again while the row is leaving it". A `scrollTo()` to where a row at rest stands fired neither `scroll` nor `scrollend`. [observed: a row as in the probe, five runs of each, in Chromium 161 and WebKit 27.2 with Playwright 1.66.1, on 2026-12-27]
+- After a swipe it can go otherwise: a `scrollTo()` to the panel the swipe left, up to about 150 ms after the finger was let go, brought the row there, and then the row jumped to the panel the swipe was going to. One to a panel further on stayed there. [observed: the client's row, swiped with `Input.dispatchTouchEvent` and a tab tapped or clicked by script, four runs of each, in Chromium 161, on 2026-12-27] That a real finger gives the same. [unverified] A phone would settle it. In WebKit it was not tried: Playwright cannot swipe there.
 - With `scroll-behavior: smooth` on the container and `@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto } }`, `scrollTo({left})` under emulated `reduce` set `scrollLeft` before returning, with one `scroll` and one `scrollend`. [observed: the probe] Held by `client/e2e/screens.spec.ts`, "under reduced motion a tab jumps to its list", which reads the list's place at once after the tap.
 
 ### Reduced motion and snapping
@@ -169,6 +176,6 @@ What the client does, as built ([The look](../look.md), Main screen):
 
 ## Not covered
 
-- WebKit at first hand (#336): fling distance with `scroll-snap-stop`, `scrollend` on iOS 26.2, an inert in-view panel under a vertical drag, and the `scroll` fallback on iOS before 26.2.
+- WebKit at first hand (#336), but for turning a smooth scroll round: fling distance with `scroll-snap-stop`, `scrollend` on iOS 26.2, an inert in-view panel under a vertical drag, and the `scroll` fallback on iOS before 26.2.
 - Firefox, beyond its support versions.
 - What a screen reader announces for panels and tabs, and how VoiceOver's three-finger swipe interacts with snapping.

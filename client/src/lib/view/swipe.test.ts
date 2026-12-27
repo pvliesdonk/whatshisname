@@ -33,7 +33,7 @@ describe('PanelScroll', { tags: ['small'] }, () => {
 	it("chooses nothing on a tab's way to its panel, and that panel once there", () => {
 		const scroll = new PanelScroll();
 
-		expect(scroll.request(3, 0)).toBe(true);
+		scroll.request(3, 0);
 		expect(scroll.scrolled(1)).toBeUndefined();
 		expect(scroll.scrolled(2)).toBeUndefined();
 		expect(scroll.scrolled(3)).toBe(3);
@@ -41,10 +41,12 @@ describe('PanelScroll', { tags: ['small'] }, () => {
 		expect(scroll.scrolled(2)).toBe(2);
 	});
 
-	it('does not scroll to the panel the row already shows', () => {
+	it('has the next swipe choose after a tab asked for the panel the row shows', () => {
 		const scroll = new PanelScroll();
+		scroll.request(3, 2);
 
-		expect(scroll.request(2, 2)).toBe(false);
+		scroll.request(2, 2);
+
 		expect(scroll.scrolled(1)).toBe(1);
 	});
 
