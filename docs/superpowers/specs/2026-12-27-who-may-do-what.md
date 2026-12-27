@@ -1,6 +1,6 @@
 # The notebook's model of who may do what (#328)
 
-Status: agent-authored, 27 December 2026, from the owner's answers in the conversation that researched it. The agent put 30 questions to the owner (Q1 to Q29, and Q1b) in five rounds, each with a recommended answer (the round comments on [#328](https://github.com/pvliesdonk/whatshisname/issues/328), whose Decisions section has every answer with its date). The owner's answers changed the agent's recommendation five times: on the DM, on what an admin sees, on who changes a roster, on where it is kept who is an admin, and on how a user is linked. The wording and everything below the level of the answers are the agent's. The owner has not approved this page. Section 9 holds the eight questions raised while writing it, which the owner answered the same day, and section 10 lists what the agent filled in without asking.
+Status: agent-authored, 27 December 2026, from the owner's answers in the conversation that researched it. The agent put 30 questions to the owner (Q1 to Q29, and Q1b) in five rounds, each with a recommended answer (the round comments on [#328](https://github.com/pvliesdonk/whatshisname/issues/328), whose Decisions section has every answer with its date). The owner's answers changed the agent's recommendation five times: on the DM, on what an admin sees, on who changes a roster, on where it is kept who is an admin, and on how a user is linked. The wording and everything below the level of the answers are the agent's. The owner approved this page on 27 December 2026 ("Approved.", the [verdict](https://github.com/pvliesdonk/whatshisname/issues/328#issuecomment-8126468052) on #328), with the ontology's wording for Admin and Member and the rule that an archived member does not count; decision [0020](../../decisions/0020-campaigns-apart-admin-above.md) records what was decided. Section 9 holds the eight questions raised while writing it, which the owner answered the same day, and section 10 lists what the agent filled in without asking.
 
 Nothing of it is built. Once a feature builds a part, that part is described in `docs/design/`.
 
@@ -8,7 +8,7 @@ Three marks say where a line comes from:
 
 - **(Q*n*)**: the owner's answer to that question.
 - **(follows)**: what two or more answers give together; the reasoning is the agent's.
-- **(agent)**: filled in by the agent, for the owner to confirm or change.
+- **(agent)**: filled in by the agent. The owner approved these with the page; a feature that builds one may still change it with the owner.
 
 *Admin* is a term of the ontology since Q22. *DM* is the owner's word in these answers; in the ontology it stays a mark that a group may define (Q23).
 
@@ -33,7 +33,7 @@ So the server enforces one separation, between campaigns, and knows one function
 ## 2. Who
 
 - **A user** is someone who has logged in (ontology). The notebook makes and changes no users: a user exists from their first login, and who may log in at all is the login service's (Q21).
-- **A user is part of a campaign** when a member of that campaign is linked to them and is not archived (agent, as the check has it today). The owner: "A user is a member when part of a campaign." A member need not have a user, and a member without one can do nothing in the notebook: they are a name in the roster. A user has zero or more members, at most one in a campaign; a member has zero or one user (Q12).
+- **A user is part of a campaign** when a member of that campaign is linked to them and is not archived (agent, as the check has it today; approved by name with the page). The owner: "A user is a member when part of a campaign." A member need not have a user, and a member without one can do nothing in the notebook: they are a name in the roster. A user has zero or more members, at most one in a campaign; a member has zero or one user (Q12).
 - **An admin** is a user whom the operator has named in a setting of the notebook (Q16). Being an admin is something a user is in the notebook, and not something a member is in a campaign (Q7). The owner: "A user is an admin which means he can do administrative tasks over campaigns."
 - **The DM** is a member, in one campaign (Q6). The server gives a DM nothing more than a member, and a member nothing less (Q8).
 
@@ -159,6 +159,8 @@ The owner answered all eight on 27 December 2026: "All agreed" (the questions as
 - **Q29 - An admin changes a roster in a campaign they are not part of, and that change has no member's name.** The ontology has, from the owner's answer of 19 December 2026: "A user has a member in a campaign before their first write there, so that every write has a member's name." An admin who adds the first member of a new campaign cannot have one there. The history then says that an admin made the change. Recommended: yes, for changes to a roster and to a campaign's title and archiving only; whatever an admin does to what the group writes, they do as a member.
 
 ## 10. What the agent filled in without asking
+
+The owner approved these with the page; the first was named in the question.
 
 - That "part of a campaign" needs a member that is not archived, as the check has it today.
 - Three of the four things under the table in section 4: the export, backup and restore, and live updates.

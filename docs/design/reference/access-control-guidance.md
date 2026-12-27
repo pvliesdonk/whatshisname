@@ -240,7 +240,7 @@ Each source was read on 27 December 2026; OWASP addresses name a tag or commit. 
 
 ## Where this project departs from the subject
 
-Read in the repository on 27 December 2026. As built, the notebook has one permission and no roles: a user who has a member in a campaign may change things there ([ontology](../ontology.md), Member). The owner answered the questions of research issue [#328](https://github.com/pvliesdonk/whatshisname/issues/328) on 27 December 2026 (the [model page](../../superpowers/specs/2026-12-27-who-may-do-what.md), not approved yet); nothing of that model is built, so the departures below stand.
+Read in the repository on 27 December 2026. As built, the notebook has one permission and no roles: a user who has a member in a campaign may change things there ([ontology](../ontology.md), Member). The owner answered the questions of research issue [#328](https://github.com/pvliesdonk/whatshisname/issues/328) on 27 December 2026 and approved the model that follows (the [model page](../../superpowers/specs/2026-12-27-who-may-do-what.md); decision [0020](../../decisions/0020-campaigns-apart-admin-above.md)); nothing of that model is built, so the departures below stand.
 
 - Reading is not kept apart between campaigns: `require_member` in `src/whatshisname/api/campaigns.py` returns at once for a method in `SAFE_METHODS`, and every user who is logged in reads every campaign ([API](../api.md), Resources). This bears on Tenants in one application. The pinned test covers only the routes that may change something.
 - A campaign's existence is not hidden: the same function answers 404 for a campaign there is not and 403 for one in which the user has no member ([API](../api.md), Who may change something in a campaign).
