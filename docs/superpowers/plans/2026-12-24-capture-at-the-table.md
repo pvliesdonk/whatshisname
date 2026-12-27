@@ -835,26 +835,26 @@ A row above the field in the bar's grid, and the popup in "Yours, not saved" bes
 
 ### 36. feat(client): create an entity from a mention
 
-Issue #517, in seven pull requests, 36a to 36f with 36c in two. What they have to do together stands above, in the notes for section 36. What sections 35e to 35h leave them:
+Issue #517, in eight pull requests, 36a to 36f with 36c and 36f in two. What they have to do together stands above, in the notes for section 36. What sections 35e to 35h leave them:
 
 - **To use again:** `MentionSearch` finds the `@` and asks, `MentionOffer` has the selection and the keys, `MentionPopup.svelte` draws the rows, the context of `setMentionSource` has the lists, and `whileOffered` keeps the line in sight. One popup serves all five fields, so "Create" in it is in all of them.
 - **The offer goes by the entities that match.** `MentionOffer` counts, selects and handles keys only while `entities` has some, `MentionPopup.svelte` shows itself only then, and so do `whileOffered`, the class `offers` in `EntryBar.svelte` and `offered` in `SheetEntry.svelte`. With nothing but "Create" to choose, each of them has to count that too. Since 36d they all ask `size` of `MentionOffer`.
 - **When nothing matches the search stops asking** for the rest of the sentence (`#isKnownToMatchNothing` in `mention-search.svelte.ts`). "Create" would stand there for every word typed on after a loose `@`: settle when it goes. No answer from the server also gives no entities, and is not the same as no match.
 - **"Create" is a second group of options** in the same `listbox`: each needs an id for `aria-activedescendant`, and a place in `aria-posinset` and `aria-setsize`. "To mention: 6" counts the entities only.
-- **A choice puts in a mention of an entity that has no id yet.** `withMention` writes `@[e:<id>]`, and `typedText` and `partsAmong` read only that form (`MENTION` in `entry.ts`). `@[new:<key>]` needs its title beside the text, in the field, in what the browser keeps, and in both versions of `BothTexts.svelte`; without it a reload shows the token. Since 36c and 36c2 both read the token of a new entity too; `withMention` is left to 36f.
+- **A choice puts in a mention of an entity that has no id yet.** `withMention` writes `@[e:<id>]`, and `typedText` and `partsAmong` read only that form (`MENTION` in `entry.ts`). `@[new:<key>]` needs its title beside the text, in the field, in what the browser keeps, and in both versions of `BothTexts.svelte`; without it a reload shows the token. Since 36c and 36c2 both read the token of a new entity too; `withMention` is left to 36f1.
 - **A mention ends as soon as its letters change,** and an undo brings back the letters alone. So `new_entities` has to be worked out from the text as it is sent, not from what was chosen.
 - **What was sent is compared to tell whether an earlier try arrived.** The entry that comes back has identifiers where the text sent has keys, so `arrivedAmong` in `journal.svelte.ts`, which looks for the text as sent, does not find it.
 - **A row that scrolls out of sight** leaves axe undecided, not passed (The quality floor). `client/e2e/mention-popup.spec.ts` has to reach the new rows by the arrows too.
 - **What stands above the list moves when it closes or changes height.** A press must keep the field's focus (`onmousedown` on the list), and the list goes only behind the click.
 
-**The split.** The parts that save come first, so that nobody can make a mention that a later part has to save, show or bring back. Only 36f offers to make one.
+**The split.** The parts that save come first, so that nobody can make a mention that a later part has to save, show or bring back. Only 36f2 offers to make one.
 
 **The token.** Until it is saved, a mention of a new entity is a token in the browser's text with the entity's list and title in it. So what is kept, sent again and compared stays one text. How it works: [The look](../../design/look.md), An entity that is still to be made.
 
-**Choices** for 36c to 36f, the agent's call where the owner said nothing:
+**Choices** for 36c to 36f2, the agent's call where the owner said nothing:
 
-- **"Create" stays** until a choice, a new line or closing punctuation, which is the owner's rule, and shows from the first letter or digit. Whether it should also go after six words is a question to the owner: 36e has one place where such a limit fits.
-- **It waits for the server,** which has to have answered for what is typed, or have found nothing for a beginning of it. When the server cannot be asked nothing is offered. While an answer is under way what was offered stays.
+- **"Create" stays** until a choice, a new line or closing punctuation, which is the owner's rule, and shows from the first letter or digit. Whether it should also go after six words is a question to the owner: `titleFrom` in `mention-search.svelte.ts` is the one place where such a limit fits.
+- **It waits for the server,** which has to have answered for this `@`. From then on it stays in place and its title is always what is typed now, also while an answer is under way, so a tap makes what stands in the field. When the server cannot be asked nothing is offered, unless nothing matched a beginning of the text.
 - **It offers every list in use,** in the campaign's order, as buttons of 44 px or more under "Create “old” in", last in the same scrolling list. The arrows go on into them from the entities, and nothing is selected at first. An option is named "Create “old” in Places". "To mention: 6" counts entities only, and says "No matches" for none.
 - **The title** is what was typed, without blanks at its ends and with one space for a run of them. It is offered too when an entity has just that title.
 - **The mention has the tint of any other, with a dashed underline** until its entity is made. A reload brings it back. Changing its letters ends it, and nothing is made. Undo brings back what was typed, and doing it again gives plain letters.
@@ -869,7 +869,8 @@ Branch `feat/517-new-mentions-added`, on 35h. Refs #517. Done: [#609](https://gi
 
 - **For section 36b:** `asSent` gives a correction's text and `new_entities` too. `findMade` in `journal.svelte.ts` and `madeBy`, `madeIn` and `withMade` in `new-mentions.ts` do for a correction what they do for a text that is added.
 - **For section 36c:** `cut` in `new-mentions.ts` finds the token.
-- **For section 36f:** `newMention(list, title)` gives the token to put in. The stand-in for the server in `client/tests/support/campaign.ts` makes the entities of `new_entities` for a corrected entry since 36b, and not yet for a text that is added.
+- **For section 36f1:** `newMention(list, title)` gives the token to put in.
+- **For section 36f2:** the stand-in for the server in `client/tests/support/campaign.ts` makes the entities of `new_entities` for a corrected entry since 36b, and not yet for a text that is added.
 
 #### 36b. feat(client): save the entities a corrected entry mentions with it
 
@@ -878,7 +879,7 @@ Branch `feat/517-new-mentions-corrected`, on 36a. Refs #517. Done: [#610](https:
 `correctEntry` sends what the token stands for. `UnsavedEntryCorrection` has the `request_id` for it, kept with the correction as `adding` in `unsaved-fields.svelte.ts`, and learns which entities an earlier try made. That such a try arrived becomes what the page already does for a refused correction: it goes over the user's own words by itself, or shows both versions.
 
 - **For section 36c:** both versions of an entry (`versionsOfEntry` in `entry-versions.ts`) can have the token in the user's own, which is in a field.
-- **For section 36f:** no request has the token in it any more, whichever field it is in.
+- **For section 36f2:** no request has the token in it any more, whichever field it is in.
 
 #### 36c. feat(client): show a mention of an entity that is still to be made
 
@@ -895,23 +896,37 @@ Branch `feat/517-new-mention-typed`, on 36c. Refs #517. Done: [#614](https://git
 
 The same in every field: `typed-mentions.ts` takes the `newMention` part for a mention, "@The Dam", and `MentionLayer.svelte` draws the tint and the dashed line with it. In forced colours the layer now lies over the field, since Chromium hid the underline of every mention there.
 
-- **For section 36f:** a mention in a field knows whether its entity is there (`isMade` of `TypedMention`). `withMention` puts in one of an entity that is there, and has to learn to put in the other.
+- **For section 36f1:** a mention in a field knows whether its entity is there (`isMade` of `TypedMention`). `withMention` puts in one of an entity that is there, and has to learn to put in the other.
 
 #### 36d. refactor(client): have the offer say how much it offers
 
-Branch `feat/517-offer-size`, on 36c2. Refs #517.
+Branch `feat/517-offer-size`, on 36c2. Refs #517. Done: [#617](https://github.com/pvliesdonk/whatshisname/pull/617).
 
 `MentionOffer` has `size`, how much there is to choose from. The field's attributes and keys, the list, the room it gets in the bar and the line with the `@` go by it, and no longer by how many entities there are. Nothing changes for the user.
 
-- **For section 36f:** count "Create" in `size`, and all of these follow. `selected`, `#go`, `rowId` and `choose` of `MentionOffer` still know entities only, and so does the line "To mention: 6", which is to count no more than those.
+- **For section 36f2:** count "Create" in `size`, and all of these follow. `selected`, `#go`, `rowId` and `choose` of `MentionOffer` still know entities only, and so does the line "To mention: 6", which is to count no more than those.
 
 #### 36e. feat(client): know when a typed name can become an entity
 
 Branch `feat/517-name-to-create`, on 36d. Refs #517.
 
-#### 36f. feat(client): create an entity from a mention
+`MentionSearch` has `newTitle`, the title that what is typed after an `@` gives a new entity, or nothing. It asks the server no more than before. How it works: [The look](../../design/look.md), What is typed after an @.
 
-Branch `feat/517-create-from-mention`, on 36e. Closes #517.
+- **For section 36f2:** `newTitle` says nothing of the lists: without a list in use there is nothing to offer.
+
+#### 36f1. feat(client): put a mention of an entity to be made in a text
+
+Branch `feat/517-new-mention-put`, on 36e. Refs #517.
+
+`withMention` in `typed-mentions.ts`, and the `choose` of a field in `MentionLayer.svelte`, take an entity that is still to be made too. `new-mentions.ts` tells when the same name and list are chosen again in one text, whatever the capitals. No user can reach it.
+
+#### 36f2. feat(client): create an entity from a mention
+
+Branch `feat/517-create-from-mention`, on 36f1. Closes #517.
+
+`mention-offer.svelte.ts` has options of two kinds, for what is selected, the arrows, the ids and a choice. `MentionPopup.svelte` draws "Create “old” in" with its lists. Then the texts, the stand-in for the server, the browser tests, the quality floor and `look.md`.
+
+- **To test, beside the behaviour:** `size` while the offer is closed and while it is open, with options of either kind and of both; that "To mention: 6" leaves "Create" out; that "Create" appears with an answer that brings no entities (the tests of `newTitle` do not run as Svelte does in a browser, so they do not show that it is reactive); and that the sheet scrolls to the line with the `@`. Nothing fails today when `offered` in `SheetEntry.svelte` is 0.
 
 ### 37. refactor(client): remove the sample page
 

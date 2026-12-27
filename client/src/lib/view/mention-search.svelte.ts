@@ -1,12 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// What is typed after an @ in a field, and the entities it can mean
-// (docs/design/look.md, What is typed after an @). Which titles match is the
-// server's to say.
+// What is typed after an @ in a field, the entities it can mean, and the title it
+// gives a new one (docs/design/look.md, What is typed after an @). Which titles
+// match is the server's to say.
 
 import type { Entity, List } from '#lib/api/client.ts';
-import type { TitleMatches } from '#lib/title-matches.svelte.ts';
+import { LONGEST_TYPED, type TitleMatches } from '#lib/title-matches.svelte.ts';
 import type { TypedText } from './typed-mentions.ts';
 
 /** How many entities a bare @ offers: as many as the server gives at most for a text. */
@@ -69,6 +69,19 @@ export function queryAt(
 }
 
 /**
+ * Gives the title of the entity that a typed text can become. A rule for which texts can,
+ * such as a limit to their words, belongs here.
+ *
+ * @param typed - What is typed after an @.
+ * @returns The text, without blanks at its ends and with one space for a run of them; nothing
+ *     for one without a letter or a digit, or longer than the server can be asked about.
+ */
+function titleFrom(typed: string): string | undefined {
+	const title = typed.trim().replaceAll(/\s+/g, ' ');
+	return WORD.test(title) && Array.from(title).length <= LONGEST_TYPED ? title : undefined;
+}
+
+/**
  * Follows what is typed after an @ in one field, and holds the entities it can mean.
  *
  * Typing starts it, and a caret that is moved ends it: an @ in a text that was there already
@@ -94,6 +107,19 @@ export class MentionSearch {
 	/** The entities it can mean, the best first. */
 	get entities(): readonly Entity[] {
 		return this.#matches.entities.filter((entity) => this.#isShown(entity));
+	}
+
+	/**
+	 * The title that what is typed now gives a new entity. There is none until the server has
+	 * answered for this @, nor after a request that failed until it answers again, unless
+	 * nothing matched a beginning of the text. While an answer is under way the entities can
+	 * be those of the text before; the title never is.
+	 */
+	get newTitle(): string | undefined {
+		if (!this.#known() || !this.query) return undefined;
+		const { typed } = this.query;
+		const may = this.#matches.answered || this.#isKnownToMatchNothing(typed);
+		return may ? titleFrom(typed) : undefined;
 	}
 
 	/** Take what the field holds after an input, also one in the middle of a composition. */
