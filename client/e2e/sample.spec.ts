@@ -440,7 +440,7 @@ test(
 		const field = panel.getByRole('textbox', { name: m.bar_label() });
 		// The sample asks whether it is still session 3, so the bar is at its tallest.
 		await expect(panel.getByRole('button', { name: m.session_add({ number: 3 }) })).toBeVisible();
-		const bar = field.locator('..');
+		const bar = panel.locator('.bar');
 
 		const atFoot = await bar.boundingBox();
 		if (!atFoot) throw new Error('the bar has no box');
@@ -482,10 +482,7 @@ test(
 
 		// A journal shorter than the window: the bar still sits at its foot.
 		await page.goto('/#/sample/ferry-landing');
-		const short = await page
-			.getByRole('textbox', { name: m.bar_label() })
-			.locator('..')
-			.boundingBox();
+		const short = await page.getByRole('article').locator('.bar').boundingBox();
 		if (!short) throw new Error('the bar has no box');
 		expect(short.y + short.height).toBeCloseTo(500, 0);
 	}
@@ -509,7 +506,9 @@ test(
 
 		await expect
 			.poll(async () => {
-				const { bottom, visibleBottom } = await againstVisualViewport(field.locator('..'));
+				const { bottom, visibleBottom } = await againstVisualViewport(
+					page.getByRole('article').locator('.bar')
+				);
 				return Math.abs(bottom - visibleBottom) <= 0.5;
 			})
 			.toBe(true);

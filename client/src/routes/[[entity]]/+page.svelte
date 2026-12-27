@@ -20,6 +20,7 @@ SPDX-License-Identifier: MIT
 	import TopBar from '#lib/view/TopBar.svelte';
 	import { dateOn } from '#lib/view/dates.ts';
 	import { entryView } from '#lib/view/entry.ts';
+	import { typedText } from '#lib/view/typed-mentions.ts';
 	import {
 		createApi,
 		logOut,
@@ -527,7 +528,7 @@ SPDX-License-Identifier: MIT
 			.map(({ entity, title, text }) => ({
 				id: `text-${entity}`,
 				about: m.text_left_over({ title }),
-				words: text.text,
+				words: withTitles(text.text),
 				empty: () => {
 					text.text = '';
 				}
@@ -547,12 +548,17 @@ SPDX-License-Identifier: MIT
 			.map(({ entry, title, session, text }) => ({
 				id: `entry-${entry}`,
 				about: m.entry_correction_left_over({ title, number: session }),
-				words: text.text,
+				words: withTitles(text.text),
 				empty: () => {
 					text.discard();
 				}
 			}))
 	]);
+
+	/** A text with the titles of the entities it mentions, in place of how a mention is stored. */
+	function withTitles(stored: string): string {
+		return typedText(stored, content?.entities.data ?? []).shown;
+	}
 
 	/** Throws away what was typed about an entity that is gone. */
 	async function throwAway(empty: () => void): Promise<void> {
@@ -1553,6 +1559,7 @@ SPDX-License-Identifier: MIT
 			{aboutJournal}
 			href={addressOf}
 			{listName}
+			entities={content?.entities.data}
 			{...bar}
 			{...canCorrect && { onedit: openCorrection }}
 			{...content?.member && { onmove: openMove }}

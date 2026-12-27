@@ -1,9 +1,9 @@
 ---
 type: Reference
 title: "Colouring words in a text area with a layer under it"
-description: What makes an element with the same text break its lines where a text area does, in Chromium and WebKit and by WebKit's source on an iPhone, and what forced colours do to it.
+description: What makes an element with the same text break its lines where a text area does, in Chromium and WebKit and by WebKit's source on an iPhone, what keeps the two together when the text area scrolls, and what forced colours do to it.
 subject_version: "HTML standard read 2026-12-26; CSS Color Adjustment Level 1, 16 December 2025; WebKit's source at 1fac082, main; m3-svelte 7.3.0; Chromium headless 161.0.8219.4 and WebKit 27.2 with Playwright 1.66.1"
-valid_for: "A text area that grows with its text; read again when m3-svelte or a browser changes the padding or the line breaking of a text area, or when the field is to scroll by itself"
+valid_for: "A text area that grows with its text or scrolls by itself; read again when m3-svelte or a browser changes the padding or the line breaking of a text area"
 generated:
   by: process:researching-references
   at: 2026-12-26T19:45:00+01:00
@@ -51,9 +51,9 @@ sources:
 
 ## Scope
 
-- Covers: an element under a transparent `<textarea>`, with the same text in unseen letters, whose words can have a background: where its lines break, how high it is, and forced colours.
-- Does not cover: a text area that scrolls by itself, where the layer would have to follow its `scrollTop`; Firefox; the CSS Custom Highlight API, which was not looked at.
-- Depended on by: `client/src/lib/view/MentionField.svelte`, [The look](../look.md), A field with mentions.
+- Covers: an element under a transparent `<textarea>`, with the same text in unseen letters, whose words can have a background: where its lines break, how high it is, a text area that scrolls by itself, and forced colours.
+- Does not cover: Firefox; the CSS Custom Highlight API, which was not looked at.
+- Depended on by: `client/src/lib/view/MentionLayer.svelte`, `MentionField.svelte` and `EntryBar.svelte` beside it, [The look](../look.md), A field with mentions.
 
 "Observed" below means `client/e2e/mention-field.spec.ts`, or a change to the field that made it fail: it draws the letters of the field and those of the layer apart, each in black on the same page, and compares the two pictures point by point, on 26 December 2026.
 
@@ -77,7 +77,19 @@ sources:
 
 ### Height
 
-- m3-svelte's field sets its height from the text area's `scrollHeight` when its value changes, and not when its width does. [source: m3-svelte] The layer, an ordinary block, always has the height of its text, so a field no less high than the layer never has a part of its text out of sight. [observed: both engines, `scrollHeight` equal to `clientHeight` after each change of width]
+- m3-svelte's field sets its height from the text area's `scrollHeight` when its value changes, and not when its width does. [source: m3-svelte] The layer, an ordinary block, always has the height of its text, so a field as high as the layer never has a part of its text out of sight. [observed: both engines, `scrollHeight` equal to `clientHeight` at each width]
+- With the height that its script gives it and `min-height: 100%` of the grid row it shares with the layer, m3-svelte's field stays as high as a long text once a short one takes its place, in WebKit and not in Chromium. With `height: auto`, over the script's, it is stretched to the layer and gets low again. [observed: both engines]
+
+### A text area that scrolls by itself
+
+- A layer with the same height, padding and text has the same `scrollHeight`, so the field's `scrollTop` puts it in the same place. [observed: both engines, at the top, half way and the end, at three widths]
+- The caret and a change of the window's size scroll the field too, each with a `scroll` event, on which the layer can follow. The event comes up to some frames after the field has moved. [observed: both engines, after the window went from 800 to 412 px wide]
+- Where a scrollbar takes room, the field's lines are that much shorter from the moment it scrolls. A layer with `overflow-y: auto` gets one at the same moment, 15 px as the field's; with `overflow-y: hidden` the letters part. [observed: Chromium with its scrollbars shown, which Playwright hides, so no test holds it]
+- How far the layer is behind while a finger scrolls the field on a phone. [unverified]
+
+### The letters of the layer
+
+- Letters drawn by `content: attr(…)` break their lines as written ones do. [observed: both engines] They are not found by a search for the page's text, as Testing Library's `getByText` does it. [observed: with written ones, tests that waited for a text in the journal found the layer's]
 
 ### Forced colours
 

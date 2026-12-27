@@ -6,6 +6,7 @@
 // for in the stored text. An edit is read from the text before and after it, not from what the
 // event says it did, which differs between browsers (docs/design/reference/text-input-events.md).
 
+import type { Attachment } from 'svelte/attachments';
 import type { Entity } from '#lib/api/client.ts';
 import { partsAmong } from './entry.ts';
 
@@ -21,6 +22,14 @@ export interface TypedMention {
 export interface TypedText {
 	readonly shown: string;
 	readonly mentions: readonly TypedMention[];
+}
+
+/** What the text area gets that shows such a text (MentionLayer.svelte). */
+export interface FieldInLayer {
+	/** The letters to show, and to change: `bind:value={shown.value}`. */
+	value: string;
+	/** For the text area, as `{@attach shown.attach}`. */
+	readonly attach: Attachment<HTMLTextAreaElement>;
 }
 
 /**

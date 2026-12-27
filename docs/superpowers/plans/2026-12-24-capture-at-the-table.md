@@ -759,7 +759,7 @@ A module without a component, `client/src/lib/view/typed-mentions.ts`: from the 
 
 ### 35c. feat(client): show a mention by its title in the sheets' fields
 
-Branch `feat/517-mention-in-sheets`, on 35b. Refs #517.
+Branch `feat/517-mention-in-sheets`, on 35b. Refs #517. Done: [#600](https://github.com/pvliesdonk/whatshisname/pull/600).
 
 A field of its own, `MentionField.svelte`, for the first entry and the correction of an entry.
 
@@ -774,6 +774,14 @@ A field of its own, `MentionField.svelte`, for the first entry and the correctio
 Branch `feat/517-mention-in-fields`, on 35c. Refs #517.
 
 The panel's bar, "Yours, not saved" of an entry and of a text that arrived before, and the read-only field on the lists for a text whose entity is gone. That last one shows "@Old Mill" without a tint.
+
+- **One layer for two fields:** `MentionLayer.svelte` has what `MentionField.svelte` did, and takes the text area as a snippet, since the bar's pill is not m3-svelte's field.
+- **The bar's layer follows its field's scrolling** on the `scroll` event, and has a scrollbar when the field has one.
+- **A sheet's field takes its layer's height,** not the one m3-svelte's script gives it: since 35c it stayed as high as a long text in WebKit, once a short one took its place.
+- **The layer's letters are drawn by the style sheet,** no longer written: tests that looked for a text on the page found it there too.
+- **No field shows a token now,** but for one that was typed by hand, until it is saved or read back, and one that names no entity the way the server does. In a title and a summary it is text. The sample's fields show what was typed.
+- **For section 35f:** the bar's field stands in `MentionLayer.svelte`, not in the bar itself, so a row above it goes in the bar's grid.
+- **For sections 35e and 35f:** a field now has the `@` of each mention among its letters, "@The Old Mill", and that one asks nothing, also with the caret in or behind the mention. Which letters are a mention only `MentionLayer.svelte` knows (`typed`); it has to give that out.
 
 ### 35e. feat(client): know what is typed after an @
 

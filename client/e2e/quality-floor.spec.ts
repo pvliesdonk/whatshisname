@@ -181,6 +181,17 @@ async function failToWrite(page: Page): Promise<void> {
 /** What the bar of an entity's panel shows, on a phone and on a tablet. */
 const WRITINGS: State[] = [
 	{
+		name: "an entity's panel with a text longer than its bar shows, which mentions an entity",
+		reach: async (page) => {
+			await openEntity(page);
+			const field = page.getByRole('textbox', { name: m.bar_label() });
+			await field.fill(`${'He left.\n'.repeat(12)}Ask @[e:hooded-stranger].`);
+			await page.reload();
+			await expect(field).toHaveValue(/\nAsk @The hooded stranger\.$/);
+			await atRest(page);
+		}
+	},
+	{
 		name: "an entity's panel whose bar asks a while after the latest session, with text in it",
 		reach: async (page) => {
 			await openEntity(page);
@@ -526,7 +537,7 @@ const LONG_TEXT = Array.from({ length: 12 }, () => 'He pays in old coins that no
 /** What someone sees who changed what they typed after a save that had arrived, on a phone and on a tablet. */
 const CHOICES: State[] = [
 	{
-		name: 'both texts to choose from, once an earlier try turns out to have arrived',
+		name: 'both texts to choose from, one with a mention, once an earlier try turns out to have arrived',
 		reach: async (page) => {
 			const [list] = (await servedCampaign(page.request)).lists;
 			await openEntity(page);
@@ -535,7 +546,7 @@ const CHOICES: State[] = [
 			await field.fill(LONG_TEXT);
 			await page.getByRole('button', { name: m.bar_send() }).click();
 			await expect(page.getByRole('article').getByRole('alert')).toBeVisible();
-			await field.fill(`${LONG_TEXT}\nOr so they say.`);
+			await field.fill(`${LONG_TEXT}\nOr so @[e:hooded-stranger] says.`);
 			await page.getByRole('button', { name: m.bar_send() }).click();
 			await expect(page.getByRole('dialog', { name: m.both_heading() })).toBeVisible();
 			await atRest(page);
