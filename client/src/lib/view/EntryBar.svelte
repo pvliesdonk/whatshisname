@@ -254,6 +254,14 @@ SPDX-License-Identifier: MIT
 		> .state {
 			grid-row: 6;
 		}
+
+		/* Closer together: in a wide font they take a line more, which the list cannot give
+		   way for where little is on screen (#625). */
+		> .not-saved,
+		> .not-kept p {
+			margin-block-end: 0.25rem;
+			padding-block: 0.5rem;
+		}
 	}
 
 	/* As the sheet that adds an entity says it. */
