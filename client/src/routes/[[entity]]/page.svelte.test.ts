@@ -1678,6 +1678,60 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			cleanup();
 			takeAway();
 		});
+
+		/** ＋ tapped beside the open panel, and the sheet it opens. */
+		async function openAddSheet() {
+			await press(m.add_entity());
+			return within(screen.getByRole('dialog', { name: m.sheet_heading() }));
+		}
+
+		it.each([
+			[m.session_add({ number: 2 }), 2, true],
+			[m.session_start({ number: 3 }), 3, false]
+		])(
+			'has the bar and the session sheet follow the answer “%s” given in the sheet that adds an entity',
+			async (answer, number, intoLatest) => {
+				open(withJournal());
+				await asksFor(2);
+				const sheet = await openAddSheet();
+
+				await fireEvent.click(sheet.getByRole('button', { name: answer }));
+
+				expect(screen.queryByRole('button', { name: answer })).toBeNull();
+				expect(sheet.getByText(m.sheet_session({ number }))).toBeTruthy();
+				expect((await field()).placeholder).toBe(m.bar_placeholder({ number }));
+				await press(m.sheet_cancel());
+				await press(m.session_name({ number: 2 }));
+				expect(screen.queryByText(m.session_takes_entries()) !== null).toBe(intoLatest);
+			}
+		);
+
+		it('has the sheet that adds an entity follow the answer given in the bar', async () => {
+			open(withJournal());
+			await fireEvent.click(await asksFor(2));
+
+			const sheet = await openAddSheet();
+
+			expect(sheet.getByText(m.sheet_session({ number: 2 }))).toBeTruthy();
+			expect(sheet.queryByRole('button', { name: m.session_add({ number: 2 }) })).toBeNull();
+		});
+
+		it('asks nowhere once the next session is started from the session sheet', async () => {
+			open(withJournal());
+			await asksFor(2);
+			await press(m.session_name({ number: 2 }));
+			const inDialog = (name: string) =>
+				fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name }));
+			await inDialog(m.session_start({ number: 3 }));
+			await inDialog(m.session_start({ number: 3 }));
+
+			await vi.waitFor(async () => {
+				expect((await field()).placeholder).toBe(m.bar_placeholder({ number: 3 }));
+			});
+			expect(screen.queryByRole('dialog')).toBeNull();
+			const sheet = await openAddSheet();
+			expect(sheet.getByText(m.sheet_session({ number: 3 }))).toBeTruthy();
+		});
 	});
 
 	it('asks in a panel that stays open past the moment, and sends nothing before the answer', async () => {

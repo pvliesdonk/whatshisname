@@ -42,6 +42,9 @@ import {
 
 type Session = components['schemas']['Session'];
 
+/** Session 3, once so long ago that the page asks which session a new entry goes into. */
+const LONG_AGO: Session = { ...latestSession(3), asks_from: '2026-12-06T00:00:00.000Z' };
+
 /** Something the client shows, and how a test brings it about from a fresh page. */
 interface State {
 	name: string;
@@ -83,14 +86,14 @@ const TWO_ENTITIES = [
 	{ id: 'old-mill', title: 'The Old Mill', summary: '', latest_session_number: null }
 ] as const;
 
-/** Opens the front page on the campaign, in its session 3, with two entities in its first list. */
-async function openCampaign(page: Page): Promise<void> {
+/** Opens the front page on the campaign, with two entities in its first list, by default while a new entry goes into session 3. */
+async function openCampaign(page: Page, latest = latestSession(3)): Promise<void> {
 	const [first] = (await servedCampaign(page.request)).lists;
 	await giveEntities(
 		page,
 		TWO_ENTITIES.map((each) => ({ ...each, list_id: first.id }))
 	);
-	await giveSessions(page, [latestSession(3)]);
+	await giveSessions(page, [latest]);
 	await page.goto('/');
 	await expect(page.getByRole('list', { name: first.name })).toBeVisible();
 	await settled(page);
@@ -100,6 +103,12 @@ const JOURNAL = [
 	entry(1, 'Met him at the inn.\n\nHe paid for our rooms.\nNobody knew the coins.', ['Joost']),
 	entry(3, 'Gone by morning.', ['Zoë', null])
 ];
+
+/** An entry that mentions the other entity. */
+const MENTIONING = {
+	...entry(1, 'Met him at @[e:old-mill].'),
+	mentioned_entities: [{ id: 'old-mill', title: 'The Old Mill' }]
+};
 
 /**
  * Opens the front page on the campaign, with one of its entities chosen.
@@ -121,6 +130,40 @@ async function openEntity(
 	if (last) await expect(page.getByText(last.text)).toBeVisible();
 	await atRest(page);
 }
+
+/** What someone sees who has only just opened something, on a phone and on a tablet. */
+const JUST_OPENED: State[] = [
+	{
+		name: 'the sheet that adds an entity, with nothing typed yet',
+		reach: async (page) => {
+			await openCampaign(page);
+			await page.getByRole('button', { name: m.add_entity() }).click();
+			await expect(page.getByRole('dialog', { name: m.sheet_heading() })).toBeVisible();
+			// Measured once it has risen: mid-way, its transform leaves the buttons a hair under 44 px.
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the session sheet a while after the latest session, which says nothing of new entries',
+		reach: async (page) => {
+			await openCampaign(page, LONG_AGO);
+			await page.getByRole('button', { name: m.session_name({ number: 3 }) }).click();
+			const sheet = page.getByRole('dialog', { name: m.session_name({ number: 3 }) });
+			await expect(sheet).toBeVisible();
+			await expect(sheet.getByText(m.session_takes_entries())).toHaveCount(0);
+			await atRest(page);
+		}
+	},
+	{
+		name: "an entity's panel whose journal mentions another",
+		reach: async (page) => {
+			await openEntity(page, [MENTIONING, ...JOURNAL.slice(1)]);
+			await expect(
+				page.getByRole('article').getByRole('link', { name: 'The Old Mill' })
+			).toBeVisible();
+		}
+	}
+];
 
 /** What an entity's journal shows beside its entries, on a phone and on a tablet. */
 const JOURNALS: State[] = [
@@ -181,7 +224,7 @@ async function failToWrite(page: Page): Promise<void> {
 
 /** Has the bar of the open panel ask which session it is, as a while after the latest one. */
 async function haveBarAsk(page: Page): Promise<void> {
-	await giveSessions(page, [{ ...latestSession(3), asks_from: '2026-12-06T00:00:00.000Z' }]);
+	await giveSessions(page, [LONG_AGO]);
 	await returnToPage(page);
 	await expect(page.getByRole('button', { name: m.session_add({ number: 3 }) })).toBeVisible();
 }
@@ -492,7 +535,7 @@ const FIRST_ENTRIES: State[] = [
 		reach: async (page) => {
 			await openMatches(page);
 			await page.getByRole('textbox', { name: m.sheet_first_entry() }).fill(FIRST_ENTRY);
-			await giveSessions(page, [{ ...latestSession(3), asks_from: '2026-12-06T00:00:00.000Z' }]);
+			await giveSessions(page, [LONG_AGO]);
 			await returnToPage(page);
 			await expect(page.getByRole('button', { name: m.session_add({ number: 3 }) })).toBeVisible();
 			await expect(page.getByRole('button', { name: m.sheet_add(), exact: true })).toBeDisabled();
@@ -599,7 +642,7 @@ const WRITINGS_ON_MATCH: State[] = [
 		name: 'the sheet writing on an entity, asking which session the text goes into',
 		reach: async (page) => {
 			await writeOnMatch(page, FIRST_ENTRY);
-			await giveSessions(page, [{ ...latestSession(3), asks_from: '2026-12-06T00:00:00.000Z' }]);
+			await giveSessions(page, [LONG_AGO]);
 			await returnToPage(page);
 			await expect(page.getByRole('button', { name: m.session_add({ number: 3 }) })).toBeVisible();
 			await atRest(page);
@@ -725,11 +768,7 @@ const ENTRY_CORRECTIONS: State[] = [
 	{
 		name: 'the sheet with the text of an entry to correct, which mentions an entity',
 		reach: async (page) => {
-			const mentions = {
-				...entry(1, 'Met him at @[e:old-mill].'),
-				mentioned_entities: [{ id: 'old-mill', title: 'The Old Mill' }]
-			};
-			await openEntity(page, [mentions, ...JOURNAL.slice(1)]);
+			await openEntity(page, [MENTIONING, ...JOURNAL.slice(1)]);
 			const name = m.entry_correct_session({ number: 1 });
 			await page.getByRole('button', { name }).click();
 			const text = page.getByRole('dialog', { name }).getByRole('textbox');
@@ -1308,137 +1347,60 @@ const STATES: State[] = [
 		}
 	},
 	{
-		name: "the sample campaign's first list",
+		name: "the campaign's second list, once its tab is chosen",
 		reach: async (page) => {
-			await page.goto('/#/sample');
-			await expect(page.getByRole('list', { name: 'Quests' })).toBeVisible();
+			const [, second] = (await servedCampaign(page.request)).lists;
+			if (!second) throw new Error('the campaign has one list');
+			await giveEntities(
+				page,
+				TWO_ENTITIES.map((each) => ({ ...each, list_id: second.id }))
+			);
+			await giveSessions(page, [latestSession(3)]);
+			await page.goto('/');
+			await chooseList(page, second.name);
+			await expect(page.getByRole('list', { name: second.name })).toBeVisible();
 		}
 	},
 	{
-		name: "the sample campaign's second list",
+		name: 'a list with no entity in it',
 		reach: async (page) => {
-			await page.goto('/#/sample');
-			await chooseList(page, 'Places');
-			await expect(page.getByRole('list', { name: 'Places' })).toBeVisible();
+			const last = (await servedCampaign(page.request)).lists.at(-1);
+			if (!last) throw new Error('the campaign has no list');
+			await openCampaign(page);
+			await chooseList(page, last.name);
+			await expect(page.getByText(m.list_empty({ list: last.name }))).toBeVisible();
 		}
 	},
+	...JUST_OPENED,
 	{
-		name: "the sample campaign's empty list",
+		name: 'the sheet with a title and no first entry, asking a while after the latest session',
 		reach: async (page) => {
-			await page.goto('/#/sample');
-			await chooseList(page, 'Loot');
-			await expect(page.getByText(m.list_empty({ list: 'Loot' }))).toBeVisible();
-		}
-	},
-	{
-		name: 'the sheet that adds an entity',
-		reach: async (page) => {
-			await page.goto('/#/sample');
-			await page.getByRole('button', { name: m.add_entity() }).click();
-			await expect(page.getByRole('dialog', { name: m.sheet_heading() })).toBeVisible();
-			// Measured once it has risen: mid-way, its transform leaves the buttons a hair under 44 px.
-			await settled(page);
-		}
-	},
-	{
-		name: 'the session sheet',
-		reach: async (page) => {
-			await page.goto('/#/sample');
-			await page.getByRole('button', { name: m.session_name({ number: 3 }) }).click();
-			await expect(page.getByRole('dialog', { name: m.session_name({ number: 3 }) })).toBeVisible();
-			await settled(page);
-		}
-	},
-	{
-		name: 'the session sheet once this phone adds to its session',
-		reach: async (page) => {
-			await page.goto('/#/sample/find-the-ferryman');
-			await page.getByRole('button', { name: m.session_add({ number: 3 }) }).click();
-			await page.getByRole('button', { name: m.panel_back({ list: 'Quests' }) }).click();
-			await page.getByRole('button', { name: m.session_name({ number: 3 }) }).click();
-			const sheet = page.getByRole('dialog', { name: m.session_name({ number: 3 }) });
-			await expect(sheet.getByText(m.session_takes_entries())).toBeVisible();
-			await settled(page);
-		}
-	},
-	{
-		name: 'the session sheet asking before it starts a session',
-		reach: async (page) => {
-			await page.goto('/#/sample');
-			await page.getByRole('button', { name: m.session_name({ number: 3 }) }).click();
-			await page.getByRole('button', { name: m.session_start({ number: 4 }) }).click();
-			await expect(
-				page.getByRole('dialog', { name: m.session_start_question({ number: 4 }) })
-			).toBeVisible();
-			await settled(page);
-		}
-	},
-	{
-		name: 'the sheet asking a while after the latest session',
-		reach: async (page) => {
-			await page.goto('/#/sample');
+			await openCampaign(page, LONG_AGO);
 			await page.getByRole('button', { name: m.add_entity() }).click();
 			const sheet = page.getByRole('dialog', { name: m.sheet_heading() });
-			await sheet.getByRole('textbox', { name: m.sheet_title() }).fill('The hooded stranger');
+			await sheet.getByRole('textbox', { name: m.sheet_title() }).fill('The Ferry');
 			await expect(sheet.getByRole('button', { name: m.session_add({ number: 3 }) })).toBeVisible();
-			await settled(page);
-		}
-	},
-	{
-		name: 'the sheet filled in',
-		reach: async (page) => {
-			await page.goto('/#/sample');
-			await page.getByRole('button', { name: m.add_entity() }).click();
-			const sheet = page.getByRole('dialog', { name: m.sheet_heading() });
-			await sheet.getByRole('button', { name: m.session_add({ number: 3 }) }).click();
-			await sheet.getByRole('textbox', { name: m.sheet_title() }).fill('The hooded stranger');
-			await sheet
-				.getByRole('textbox', { name: m.sheet_first_entry() })
-				.fill('Waiting at the ferry landing, asking everyone about the courier.');
-			await expect(sheet.getByRole('button', { name: m.sheet_add() })).toBeEnabled();
-			await settled(page);
-		}
-	},
-	{
-		name: "an entity's panel, with mentions",
-		reach: async (page) => {
-			await page.goto('/#/sample/find-the-ferryman');
-			await expect(page.getByRole('article', { name: 'Find the missing ferryman' })).toBeVisible();
-		}
-	},
-	{
-		name: "an entity's panel asking a while after the latest session, with text in its bar",
-		reach: async (page) => {
-			await page.goto('/#/sample/find-the-ferryman');
-			await page
-				.getByRole('textbox', { name: m.bar_label() })
-				.fill('Found his coat by the floodgate.');
-			await expect(page.getByRole('button', { name: m.session_add({ number: 3 }) })).toBeVisible();
-		}
-	},
-	{
-		name: "an entity's panel with text in its bar",
-		reach: async (page) => {
-			await page.goto('/#/sample/find-the-ferryman');
-			await page.getByRole('button', { name: m.session_add({ number: 3 }) }).click();
-			await page
-				.getByRole('textbox', { name: m.bar_label() })
-				.fill('Found his coat by the floodgate.');
-			await expect(page.getByRole('button', { name: m.bar_send() })).toBeEnabled();
+			await atRest(page);
 		}
 	},
 	{
 		name: "an entity's panel with a long title",
 		reach: async (page) => {
-			await page.goto('/#/sample/salt-tithe');
-			await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+			const [list] = (await servedCampaign(page.request)).lists;
+			const title = 'Carry the salt tithe to Château Vellemont before the first frost sets in';
+			await giveEntities(page, [{ ...TWO_ENTITIES[0], list_id: list.id, title }]);
+			await giveSessions(page, [latestSession(3)]);
+			await page.goto('/#/hooded-stranger');
+			await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+			await atRest(page);
 		}
 	},
 	{
 		name: "an entity's panel with no entry",
 		reach: async (page) => {
-			await page.goto('/#/sample/ferry-landing');
+			await openEntity(page, []);
 			await expect(page.getByText(m.panel_no_entries())).toBeVisible();
+			await atRest(page);
 		}
 	},
 	{
@@ -1499,6 +1461,7 @@ const TABLET_STATES: State[] = [
 		reach: (page) => openEntity(page)
 	},
 	...[
+		...JUST_OPENED,
 		...FIRST_ENTRIES,
 		...JOURNALS,
 		...WRITINGS,
@@ -1521,54 +1484,6 @@ const TABLET_STATES: State[] = [
 	{
 		name: 'a tablet with an entity chosen, to a user without a member who copied their identifier',
 		reach: copyWithoutMember
-	},
-	{
-		name: 'a tablet before an entity is chosen',
-		reach: async (page) => {
-			await page.goto('/#/sample');
-			await expect(page.getByText(m.pane_choose())).toBeVisible();
-			await settled(page);
-		}
-	},
-	{
-		name: 'a tablet with an entity chosen, its row marked',
-		reach: async (page) => {
-			await page.goto('/#/sample/hooded-stranger');
-			await expect(page.locator('a[data-entity="hooded-stranger"]')).toHaveAttribute(
-				'aria-current',
-				'page'
-			);
-			await settled(page);
-		}
-	},
-	{
-		name: 'a tablet with the sheet that adds an entity',
-		reach: async (page) => {
-			await page.goto('/#/sample');
-			await page.getByRole('button', { name: m.add_entity() }).click();
-			await expect(page.getByRole('dialog', { name: m.sheet_heading() })).toBeVisible();
-			await settled(page);
-		}
-	},
-	{
-		name: 'a tablet with the session sheet',
-		reach: async (page) => {
-			await page.goto('/#/sample');
-			await page.getByRole('button', { name: m.session_name({ number: 3 }) }).click();
-			await expect(page.getByRole('dialog', { name: m.session_name({ number: 3 }) })).toBeVisible();
-			await settled(page);
-		}
-	},
-	{
-		name: 'a tablet with an entity chosen, its bar answered',
-		reach: async (page) => {
-			await page.goto('/#/sample/find-the-ferryman');
-			await page.getByRole('button', { name: m.session_add({ number: 3 }) }).click();
-			await page
-				.getByRole('textbox', { name: m.bar_label() })
-				.fill('Found his coat by the floodgate.');
-			await settled(page);
-		}
 	}
 ];
 
