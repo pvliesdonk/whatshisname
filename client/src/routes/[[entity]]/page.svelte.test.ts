@@ -5507,6 +5507,36 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 		return page;
 	}
 
+	it('offers for an @ what the campaign has by then, and nothing once the login has ended', async () => {
+		const offered = () =>
+			screen.queryAllByRole('option').map((row) => row.firstElementChild?.textContent);
+		const notebook = withJournal();
+		openJournal(notebook);
+		await chooseCorrect();
+		await typeEntry('Ask @');
+		expect(offered()).toEqual(['@The Bitter Cup', '@Find the ferryman']);
+
+		// Another user's entity, which the field did not know of as it came in.
+		notebook.entities.unshift({
+			id: 'mill',
+			list_id: 'places',
+			title: 'Mill',
+			summary: '',
+			latest_session_number: null
+		});
+		returnToThePage();
+		await screen.findByRole('link', { name: /^Mill/, hidden: true });
+		await typeEntry('Ask ');
+		await typeEntry('Ask @');
+		expect(offered()).toEqual(['@Mill', '@The Bitter Cup', '@Find the ferryman']);
+
+		login.ended = true;
+		flushSync();
+		expect(offered()).toEqual([]);
+		await typeEntry('Ask @ and @');
+		expect(offered()).toEqual([]);
+	});
+
 	it('opens on the whole text and who wrote it, and shows the entry as corrected, also when nothing can be read after it', async () => {
 		let saved = false;
 		const notebook = withJournal();

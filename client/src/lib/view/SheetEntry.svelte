@@ -7,6 +7,8 @@ SPDX-License-Identifier: MIT
 	import type { Entity } from '#lib/api/client.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import MentionField from './MentionField.svelte';
+	import MentionPopup from './MentionPopup.svelte';
+	import type { MentionOffer } from './mention-offer.svelte.ts';
 	import SessionQuestion from './SessionQuestion.svelte';
 	import type { SessionView } from './types.ts';
 
@@ -81,14 +83,40 @@ SPDX-License-Identifier: MIT
 
 	let actions: HTMLElement | undefined;
 
+	/** What the field offers for an @ typed in it, which stands with the buttons at the foot. */
+	let offer: MentionOffer | undefined = $state.raw();
+	const offered = $derived(offer?.entities.length ?? 0);
+	$effect(() => {
+		if (saving) offer?.stop();
+	});
+	// As the list comes and changes, as more is typed, which can go on another line, and as a
+	// phone's keyboard comes or the phone is turned, which gives the list another height.
+	$effect(() => {
+		const sheet = actions?.closest('dialog');
+		if (!sheet || offered === 0 || !offer?.query) return undefined;
+		const keepInSight = () => {
+			sheet.style.scrollPaddingBottom = `${String(actions?.offsetHeight)}px`;
+			keepFieldInSight();
+		};
+		keepInSight();
+		window.visualViewport?.addEventListener('resize', keepInSight);
+		return () => {
+			window.visualViewport?.removeEventListener('resize', keepInSight);
+			sheet.style.scrollPaddingBottom = '';
+		};
+	});
+
 	/**
 	 * Scrolls the field in the sheet that someone types in back into sight. Above a
 	 * phone's keyboard the sheet scrolls, and what comes into it can push that field out.
+	 * While there is something to mention, that is the line with the @, clear of the list.
 	 */
 	export function keepFieldInSight(): void {
 		const focused = document.activeElement;
-		if (focused?.matches('input, textarea') && actions?.closest('dialog')?.contains(focused))
-			focused.scrollIntoView({ block: 'nearest' });
+		const sheet = actions?.closest('dialog');
+		if (!focused?.matches('input, textarea') || !sheet?.contains(focused)) return;
+		const line = offered > 0 ? sheet.querySelector('[data-asked]') : null;
+		(line ?? focused).scrollIntoView({ block: 'nearest' });
 	}
 
 	function focus(element: HTMLElement): void {
@@ -102,6 +130,9 @@ SPDX-License-Identifier: MIT
 			{label}
 			bind:value={text}
 			{entities}
+			onoffer={(made: MentionOffer) => {
+				offer = made;
+			}}
 			readonly={saving}
 			{...field}
 			{@attach answered ? focus : undefined}
@@ -138,6 +169,7 @@ SPDX-License-Identifier: MIT
 	</p>
 {/if}
 <div class="actions" bind:this={actions}>
+	{#if offer}<MentionPopup {offer} />{/if}
 	<!-- Kept while it is empty, so that what it says is announced. -->
 	<p class="saving type-body-medium" role="status">
 		{#if saving}{m.sheet_saving()}{/if}

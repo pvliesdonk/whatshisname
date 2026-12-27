@@ -267,4 +267,17 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 			expect(screen.getByText(m.sheet_session({ number: 3 }))).toBeTruthy();
 		});
 	});
+
+	it('offers nothing for an @, since it has no server to ask', async () => {
+		onTestFinished(standInForDialogs());
+		inSession();
+		render(Page);
+		await fireEvent.click(screen.getByRole('button', { name: m.add_entity() }));
+		const field = screen.getByRole('textbox', { name: m.sheet_first_entry() });
+
+		await fireEvent.input(field, { target: { value: 'Ask @' } });
+
+		expect(screen.queryByRole('listbox')).toBeNull();
+		expect(field.hasAttribute('aria-haspopup')).toBe(false);
+	});
 });

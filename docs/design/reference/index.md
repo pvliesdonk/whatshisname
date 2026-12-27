@@ -216,9 +216,9 @@ frontmatter of every page and of this bundle.
   and `block-lang`. Read it before changing `client/stylelint.config.js`.
 - [Checking the quality floor in a browser](quality-floor-checks.md):
   emulated colour scheme and reduced motion, when `:focus-visible` matches,
-  what `getAnimations()` returns, axe-core's `target-size` and
-  `color-contrast`, how m3-svelte draws keyboard focus, and the WCAG and
-  Material sizes behind the floor. Read it before changing `client/e2e/floor.ts`
+  what `getAnimations()` returns, axe-core's `target-size`, `color-contrast`
+  and `scrollable-region-focusable` (a list that scrolls), how m3-svelte draws
+  keyboard focus, and the WCAG and Material sizes behind the floor. Read it before changing `client/e2e/floor.ts`
   or the theme's reduced-motion rule.
 - [Looking at home on iPhone, Android and tablets](cross-platform-look.md):
   what Apple's guidelines and Material 3 ask of type, touch targets,
