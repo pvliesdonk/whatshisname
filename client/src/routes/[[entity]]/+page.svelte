@@ -951,6 +951,9 @@ SPDX-License-Identifier: MIT
 		return inPanel ? m.move_done({ list }) : m.move_done_title({ title, list });
 	}
 
+	/** The address of an entity's panel. */
+	const addressOf = (entity: string) => resolve('/[[entity]]', { entity });
+
 	function openSession(): void {
 		now = new Date();
 		if (!sessionSheet) return;
@@ -1511,7 +1514,7 @@ SPDX-License-Identifier: MIT
 					bind:this={mainScreen}
 					lists={content.lists.data}
 					entities={content.entities.data}
-					href={(entity: string) => resolve('/[[entity]]', { entity })}
+					href={addressOf}
 					current={shown?.id}
 					added={added?.entity.id}
 					{...canAdd && { onadd: openSheet }}
@@ -1536,6 +1539,7 @@ SPDX-License-Identifier: MIT
 			{entity}
 			{entries}
 			{aboutJournal}
+			href={addressOf}
 			{listName}
 			{...bar}
 			{...canCorrect && { onedit: openCorrection }}

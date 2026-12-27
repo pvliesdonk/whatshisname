@@ -708,7 +708,7 @@ Section 33 is two behaviours: an addition has a `request_id` already, and a corr
 
 ### 33b. feat(api): create the entities a corrected entry mentions with its save
 
-Branch `feat/516-new-entities-corrected`. Closes #516.
+Branch `feat/516-new-entities-corrected`. Closes #516. Done: [#592](https://github.com/pvliesdonk/whatshisname/pull/592).
 
 A correction with `new_entities` carries a `request_id` beside `based_on` ([API design](../specs/2026-12-23-api-design.md), section 4): the stored text has other tokens than the one sent, so a repeat cannot be told by its text. How it works: [API](../../design/api.md), Correcting an entry.
 
@@ -716,9 +716,24 @@ A correction with `new_entities` carries a `request_id` beside `based_on` ([API 
 - **For sections 35 and 36:** a correction has `request_id` and `new_entities` together, or neither. The generated type has both as optional and does not hold that. The `request_id` is made for the unsaved correction and kept with it, as for a text that is added, also when it is edited or chosen again after `changed-since`; a correction from which the last new mention was removed goes without both.
 - **For section 36:** a correction with new entities can also be refused as `request-id-reused` and `saved-and-removed`, and with a 404 for a list. `correctEntry` in `client/src/lib/api/client.ts` knows none of these yet: the first two are what `addText` tells already. The browser keeps no `request_id` with an entry's correction (`isKeptEntryCorrection`).
 
-### 34. feat(client): open an entity from a mention
+### 34a. feat(client): open an entity from a mention
 
 Branch `feat/517-mention-link`. Refs #517.
+
+Section 34 is two behaviours, a link in the panel and a title in the sheet with both versions of an entry, and together they touch more than five source files. This is the first. How it works: [The look](../../design/look.md), The panel, An entry's text and A mention shows in the accent.
+
+- **For section 34b:** `entryView` in `client/src/lib/view/entry.ts` cuts a text into parts, given the entities it mentions; `EntityPanel.svelte` draws the parts.
+- **For sections 34b and 35:** only `.entry p > a.mention` may be smaller than 44 px (`client/e2e/floor.ts`).
+
+### 34b. feat(client): show titles in the two versions of an entry
+
+Branch `feat/517-mention-versions`, on 34a. Refs #517.
+
+In the sheet with both versions a mention is its title in the tint, without a link, as the canvas draws it ("Two versions of an entry"). The source files: a component that draws a text with mentions, taken out of `EntityPanel.svelte`; `EntityPanel.svelte`; `BothTexts.svelte`; `entry-versions.ts`; `[[entity]]/+page.svelte`.
+
+- **The titles** come from the campaign's entities, of all lists: what is kept of a refusal has none, and after a reload there is nothing else. An entity created since the last read shows its token until the read after the refusal ends, and keeps it when that read fails.
+- **Only an entry's text has mentions.** A summary goes through the same `text` of `BothTexts` and stays as it is.
+- **For section 35:** what is left to it are the texts in a field: the one Correct opens, "Yours, not saved" of an entry or an added text, and the read-only field on the lists with a text whose entity is gone. That last one shows a mention in the form section 35 chooses for a field.
 
 ### 35. feat(client): offer the entities that match after an @
 

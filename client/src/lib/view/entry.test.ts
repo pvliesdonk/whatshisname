@@ -30,6 +30,55 @@ describe("an entry of the API's", { tags: ['small'] }, () => {
 	});
 });
 
+const MILL = { id: '019b2a00-0000-7000-8000-00000000abcd', title: 'The <b>Old</b> Mill' };
+const FERRY = { id: '019b2a00-0000-7000-8000-0000000000ef', title: 'The ferry' };
+const mill = { mention: MILL };
+const ferry = { mention: FERRY };
+const toMill = `@[e:${MILL.id}]`;
+const toFerry = `@[e:${FERRY.id}]`;
+
+describe("the mentions in an entry's text", { tags: ['small'] }, () => {
+	/** The parts of a text that mentions the mill and the ferry, as far as the server says so. */
+	const partsOf = (text: string) =>
+		entryView({ ...entry(3, text), mentioned_entities: [MILL, FERRY] }).parts;
+
+	it.each([
+		[
+			'with the text around them as typed',
+			`  Two  spaces\n\t${toMill} <i>and</i>\n\n ${toFerry}, *there*. `,
+			[
+				{ text: 'Two  spaces\n\t' },
+				mill,
+				{ text: ' <i>and</i>\n\n ' },
+				ferry,
+				{ text: ', *there*.' }
+			]
+		],
+		['with nothing around them', `${toMill}${toFerry}`, [mill, ferry]],
+		[
+			'each time the same entity is mentioned',
+			`${toMill} or ${toMill}`,
+			[mill, { text: ' or ' }, mill]
+		],
+		[
+			'after what looks like the start of one',
+			`@[e:${toMill}]`,
+			[{ text: '@[e:' }, mill, { text: ']' }]
+		]
+	])('are parts of their own, %s', (_, text, parts) => {
+		expect(partsOf(text)).toEqual(parts);
+	});
+
+	it.each([
+		['of an entity that the server does not name', '@[e:019b2a00-0000-7000-8000-000000000000]'],
+		['of an entity that was still to be made', '@[new:the-mill]'],
+		['with its identifier in capitals', toMill.toUpperCase().replace('@[E:', '@[e:')],
+		['that is not closed', `@[e:${MILL.id}`]
+	])('are not what looks like one %s, which stays as text beside them', (_, unknown) => {
+		expect(partsOf(`Ask ${unknown} at ${toMill}`)).toEqual([{ text: `Ask ${unknown} at ` }, mill]);
+	});
+});
+
 describe("an entry's paragraphs", { tags: ['small'] }, () => {
 	it('keeps text and mentions without a blank line in one paragraph', () => {
 		expect(paragraphs([{ text: 'Tied up at ' }, mention, { text: ', oars gone.' }])).toEqual([

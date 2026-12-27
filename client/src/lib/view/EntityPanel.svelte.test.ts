@@ -129,6 +129,25 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 		expect(screen.getByText('He paid in old coins.').tagName).toBe('P');
 	});
 
+	it('links a mention to the panel of its entity, as often as it is mentioned, under its title as text', () => {
+		const title = '<b>The Bitter Cup</b>';
+		const inn = { mention: { id: 'bitter-cup', title } };
+		render(EntityPanel, {
+			entity: stranger,
+			entries: [{ session: 2, writtenBy: [], parts: [inn, { text: ' or ' }, inn] }],
+			href: (entity: string) => `#/${entity}`,
+			listName: 'People & things',
+			beside: false,
+			onback: vi.fn()
+		});
+
+		const links = screen.getAllByRole('link', { name: title });
+		expect(links.map((link) => link.getAttribute('href'))).toEqual([
+			'#/bitter-cup',
+			'#/bitter-cup'
+		]);
+	});
+
 	it('offers Correct on each entry, named by its session', () => {
 		panel();
 

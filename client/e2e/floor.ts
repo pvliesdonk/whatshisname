@@ -28,6 +28,10 @@ const CONTROLS =
 	'a[href], button, input:not([type="hidden"]), select, textarea, summary, [tabindex]:not([tabindex="-1"]), ' +
 	'[role="button"], [role="link"], [role="tab"], [role="checkbox"], [role="radio"], [role="switch"], [role="menuitem"], [role="option"]';
 
+// The one control that may be smaller: a mention in the text of an entry, a link in a line of
+// running text (docs/design/look.md, The quality floor).
+const IN_TEXT = '.entry p > a.mention';
+
 // What someone types into: not an input that is a button, a box to tick, a slider or a picker.
 const FIELDS =
 	'input:not([type="hidden"], [type="radio"], [type="checkbox"], [type="range"], [type="color"], [type="file"], ' +
@@ -36,11 +40,12 @@ const FIELDS =
 
 /**
  * Every visible control smaller than a touch target, with its size. A control drawn transparent
- * behind its label is measured by its label, which is what a finger taps.
+ * behind its label is measured by its label, which is what a finger taps. A mention in the text
+ * of an entry may be smaller.
  */
 export async function smallTargets(page: Page): Promise<string[]> {
 	return page.evaluate(
-		([selector, least]) => {
+		([selector, inText, least]) => {
 			// A radio button or checkbox drawn transparent behind its label, as m3-svelte's tabs
 			// draw theirs, is seen and tapped as its label. Written out in each check that needs it:
 			// Playwright sends each function given to page.evaluate to the page on its own.
@@ -59,7 +64,7 @@ export async function smallTargets(page: Page): Promise<string[]> {
 			// control can measure 43.999996 there.
 			const hundredths = (size: number) => Math.round(size * 100) / 100;
 			return [...document.querySelectorAll(selector)]
-				.filter((element) => element.checkVisibility())
+				.filter((element) => element.checkVisibility() && !element.matches(inText))
 				.map((control) => standsFor(control))
 				.map((element) => {
 					const box = element.getBoundingClientRect();
@@ -68,7 +73,7 @@ export async function smallTargets(page: Page): Promise<string[]> {
 				.filter(({ width, height }) => Math.min(width, height) < least)
 				.map(({ element, width, height }) => `${name(element)} ${String(width)}×${String(height)}`);
 		},
-		[CONTROLS, TOUCH_TARGET] as const
+		[CONTROLS, IN_TEXT, TOUCH_TARGET] as const
 	);
 }
 

@@ -862,6 +862,63 @@ describe("an entity's journal on the page", { tags: ['medium'] }, () => {
 		expect(journal.queryByText(m.journal_reading())).toBeNull();
 	});
 
+	/** The page on the inn's panel, whose journal mentions the ferry, which someone else added after the page was read. */
+	async function mentioningTheFerry() {
+		const ferry = {
+			id: 'ferry',
+			list_id: 'quests',
+			title: 'The ferry',
+			summary: '',
+			latest_session_number: null
+		};
+		const notebook = withJournal();
+		const server = failingAtWill(notebook);
+		const { rerender } = renderAt('inn');
+		await screen.findByText('Open again.');
+		notebook.journals['inn'] = [{ ...entry(1, 'Ask at @[e:ferry].'), mentioned_entities: [ferry] }];
+		returnToThePage();
+		const mention = await screen.findByRole('link', { name: 'The ferry' });
+		// The journal was read after the entities, which have it only from the next read on.
+		notebook.entities = [ferry, ...notebook.entities];
+		return {
+			server,
+			mention,
+			/** Goes where the mention leads. */
+			follow: async () => {
+				leaveFor('ferry');
+				await rerender({ params: { entity: 'ferry' } });
+			}
+		};
+	}
+
+	it('links a mention to the panel of its entity, one that the page has not read yet too', async () => {
+		const { mention, follow } = await mentioningTheFerry();
+		expect(mention.getAttribute('href')).toBe('#/ferry');
+
+		await follow();
+
+		expect(screen.getByText(m.campaign_reading())).toBeTruthy();
+		expect(screen.queryByText(m.entity_not_there())).toBeNull();
+		const panel = await screen.findByRole('article', { name: 'The ferry' });
+		expect(document.activeElement).toBe(panel);
+	});
+
+	it('says that such an entity cannot be read when that fails, and opens its panel once it can', async () => {
+		const { server, follow } = await mentioningTheFerry();
+		server.down = true;
+
+		await follow();
+
+		expect(
+			await screen.findByText(`${m.campaign_behind()} ${m.server_error({ status: 503 })}`)
+		).toBeTruthy();
+		expect(screen.queryByText(m.entity_not_there())).toBeNull();
+		expect(screen.getByRole('link', { name: 'Find the ferryman' })).toBeTruthy();
+		server.down = false;
+		await fireEvent.click(screen.getByRole('button', { name: m.campaign_try_again() }));
+		expect(await screen.findByRole('article', { name: 'The ferry' })).toBeTruthy();
+	});
+
 	it('says that there are no entries once it has looked', async () => {
 		renderAt('inn');
 

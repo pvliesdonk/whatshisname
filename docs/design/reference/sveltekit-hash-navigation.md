@@ -66,6 +66,7 @@ The main screen and an entity's panel are one page at two addresses: `#/` and `#
 
 - `goto`'s `replace: true` replaces the current history entry instead of adding one; `replaceState` is its deprecated name. Its `reset`, true by default except for a shallow navigation, puts the scroll position back to the top and focus on `<body>` once the navigation completes. [source: kit-types] (`GotoOptions`)
 - Back on a panel opened at its own address left `history.length` as it was and showed `#/sample`. [observed: `client/e2e/sample.spec.ts`] Held by `client/e2e/sample.spec.ts`, "Back on a panel opened at its address shows the main screen, in the panel's place in the history".
+- A link to the address the page is already at replaces the current entry rather than add one. [source: kit-client] (the click listener: `replace: options.replace_state ?? !changed`) `afterNavigate` then reports `link`, from the same entity to the same entity, as if a step forward had been made. [observed: Chromium and WebKit, 2026-12-26] So `MainAndPanel.svelte` leaves what it knows of the entry behind the panel as it was. Held by `client/e2e/page.spec.ts`, "a mention of the entity whose panel is open gives the panel focus, and Back still leads to the lists as they were".
 
 ### An entry added without a tap
 

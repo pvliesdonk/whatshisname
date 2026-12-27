@@ -85,6 +85,10 @@ sources:
     title: MDN, prefers-color-scheme
     resource: https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/prefers-color-scheme
     accessed: 2026-12-21
+  - id: css-color-adjust-1
+    title: "CSS Color Adjustment Module Level 1, W3C Candidate Recommendation Snapshot 16 December 2025, §3.1 Properties Affected by Forced Colors Mode"
+    resource: https://www.w3.org/TR/css-color-adjust-1/#forced-colors-properties
+    accessed: 2026-12-26
 ---
 
 # Checking the quality floor in a browser
@@ -94,8 +98,8 @@ What the browser, Playwright, axe-core and m3-svelte do underneath the quality-f
 ## Scope
 
 - Covers: emulating `prefers-color-scheme` and `prefers-reduced-motion` in Playwright; when `:focus-visible` matches; what `getAnimations()` returns; axe-core's `target-size` and `color-contrast` rules; how m3-svelte draws keyboard focus; the WCAG 2.2 and Material sizes behind 44 px, 24 px and a 2 px ring.
-- Does not cover: WebKit and Firefox; `forced-colors`; text-size settings; what a screen reader announces.
-- Depended on by: `client/e2e/floor.ts`, `client/e2e/quality-floor.spec.ts`, `client/e2e/floor-checks.spec.ts`, `client/src/lib/theme/theme.css` (its reduced-motion rule), [The look](../look.md), The quality floor.
+- Does not cover: WebKit and Firefox; `forced-colors`, but for what it does to a shadow, a background and an outline; text-size settings; what a screen reader announces.
+- Depended on by: `client/e2e/floor.ts`, `client/e2e/quality-floor.spec.ts`, `client/e2e/floor-checks.spec.ts`, `client/src/lib/theme/theme.css` (its reduced-motion rule), `client/src/lib/view/EntityPanel.svelte` (a mention in forced colours), [The look](../look.md), The quality floor.
 
 ## Claims
 
@@ -120,6 +124,12 @@ What the browser, Playwright, axe-core and m3-svelte do underneath the quality-f
 - Its checkbox, radio, switch and slider draw focus on a sibling of the focused input (`input:focus-visible + .layer-container`, `input:focus-visible ~ .handle`), and its state layer (`.m3-layer::after`) rises to 12 % opacity on focus. [observed: package, m3-svelte 7.3.0, `etc/layer.css` and `forms/*.svelte`]
 - So the ring exists only as an animation's end state. Under `animation: none` a focused button showed `box-shadow: none` and only the 12 % state layer; with durations of `0s` instead, it showed `rgb(119, 87, 74) 0px 0px 0px 3px`. [observed: a probe spec, the Menu button under `reducedMotion: 'reduce'`, Chromium, 2026-12-21] Held by `client/e2e/quality-floor.spec.ts`, the "keeps still under reduced motion" tests, which failed with the old rule.
 
+### Forced colours
+
+- Under `forced-colors: active`, "box-shadow and text-shadow compute to none", and a background colour is "forced to the color opposite the color property's system color value", keeping its alpha. An outline stays: its colour alone is forced. [source: css-color-adjust-1] So m3-svelte's ring, a shadow, is gone there, and so is what a tint said.
+- With Playwright's `emulateMedia({ forcedColors: 'active' })`, Chromium 161 does so: of a link with a shadow, a red background and an outline, the shadow computed to `none`, the background to white, and the outline kept its width and style in another colour. WebKit 27.2 matches the media query and forces nothing: all three stayed as styled. [observed: a probe spec, 2026-12-26] So a test in WebKit sees what a page's own `@media (forced-colors: active)` rules do, and not what the mode takes away.
+- A mention in an entry's text therefore has an outline for its focus and an underline in forced colours (`client/src/lib/view/EntityPanel.svelte`). Held by `client/e2e/page.spec.ts`, "a mention shows as a link, and its focus, also in forced colours".
+
 ### Animations
 
 - `document.getAnimations()` "Returns the set of relevant animations for a subtree for the document", and "Calling this method triggers a style change event". [source: web-animations]
@@ -135,7 +145,7 @@ What the browser, Playwright, axe-core and m3-svelte do underneath the quality-f
 
 ### The sizes behind the floor
 
-- WCAG 2.5.8 Target Size (Minimum), AA: "at least 24 by 24 CSS pixels", with exceptions for spacing, an equivalent control, inline targets ("in a sentence or its size is otherwise constrained by the line-height of non-target text"), user-agent controls and essential ones. 2.5.5 Target Size (Enhanced), AAA: "at least 44 by 44 CSS pixels", with the same kinds of exception. [source: wcag22] The floor's 44 px is 2.5.5's, without its exceptions.
+- WCAG 2.5.8 Target Size (Minimum), AA: "at least 24 by 24 CSS pixels", with exceptions for spacing, an equivalent control, inline targets ("in a sentence or its size is otherwise constrained by the line-height of non-target text"), user-agent controls and essential ones. 2.5.5 Target Size (Enhanced), AAA: "at least 44 by 44 CSS pixels", with the same kinds of exception. [source: wcag22] The floor's 44 px is 2.5.5's; which of its exceptions the floor takes: Where this project departs, below.
 - Material: "For most platforms, consider making touch targets at least 48 x 48dp", and "Consider making pointer targets minimums 44 x 44dp". [source: m3-structure]
 - WCAG 1.4.3 asks for 4.5:1 (3:1 for large text) and 1.4.11 for 3:1 for user-interface components against adjacent colours; 2.3.3 (AAA) asks that "Motion animation triggered by interaction can be disabled". [source: wcag22]
 - The 16 px floor for fields is the size below which Safari on iOS zooms in on a field when it is focused. [unverified] Known from developer reports, not from Apple's documentation; verify in WebKit with #336.
@@ -160,7 +170,7 @@ Observed with Playwright 1.66.1's WebKit 27.2 (Linux, iPhone 17 emulated), on 21
 
 ## Where this project departs from the subject
 
-- The floor holds every control to 44 px each way, without 2.5.5's inline and spacing exceptions, and not to Material's 48 dp ([The look](../look.md), The quality floor).
+- The floor holds every control to 44 px each way, without 2.5.5's spacing exception, and with its inline exception for a mention in the text of an entry only, and not to Material's 48 dp ([The look](../look.md), The quality floor).
 - The focus check asks for a ring on the focused element itself. A component that draws focus on another element (m3-svelte's checkbox, radio, switch and slider) fails it until the check learns that component.
 - It has learnt one: a radio button or checkbox drawn transparent behind its label, as m3-svelte's `Tabs` and `VariableTabs` draw their tabs (`opacity: 0`, `position: absolute`, `pointer-events: none`), is measured and read for its ring on its label (`checkVisibility({ opacityProperty: true })` is false for it, and `labels[0]` is the label). [observed: package, m3-svelte 7.3.0, `nav/VariableTabs.svelte`] The label draws focus only as a change of colour, so the theme gives it m3-svelte's inward ring. Held by `client/e2e/floor-checks.spec.ts`, the two "drawn transparent" tests.
 - The field check counts only what is typed into: a radio button, a checkbox, a slider, a picker and an input that is a button are left out, since a 13 px radio button behind a tab's label has no text.
@@ -176,4 +186,4 @@ Observed with Playwright 1.66.1's WebKit 27.2 (Linux, iPhone 17 emulated), on 21
 
 - Firefox. WebKit only as Playwright builds it for Linux, never Safari on an iPhone (In WebKit, above).
 - Whether the 2 px ring meets 1.4.11's 3:1 against its surroundings: the check measures the ring's width, not its colour.
-- `forced-colors` (Windows high contrast), where outlines and box shadows behave differently.
+- The floor's checks under `forced-colors` (Windows high contrast): none runs there. What it does to a ring and a tint is above (Forced colours).

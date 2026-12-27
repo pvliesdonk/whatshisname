@@ -72,10 +72,20 @@ SPDX-License-Identifier: MIT
 		// Where this page was, if it came from itself: the main screen, or a panel.
 		const { from } = navigation;
 		const left = from?.route.id === page.route.id ? from.params : null;
-		if (page.params.entity !== undefined)
+		if (page.params.entity !== undefined) {
+			if (leadsHere(navigation, left?.entity)) return;
 			screenBehind = stepForward(navigation) && left !== null && left.entity === undefined;
-		else if (left?.entity !== undefined) onleft(left.entity);
+		} else if (left?.entity !== undefined) onleft(left.entity);
 	});
+
+	// Whether a link led to the panel that was open already, as a mention of its own
+	// entity does. That changes nothing in the history.
+	function leadsHere(
+		navigation: Parameters<Parameters<typeof afterNavigate>[0]>[0],
+		left: string | undefined
+	): boolean {
+		return navigation.type === 'link' && left === page.params.entity;
+	}
 
 	// Whether a navigation went one step forward in the history: a link, or the browser's forward.
 	function stepForward(navigation: Parameters<Parameters<typeof afterNavigate>[0]>[0]): boolean {
