@@ -99,10 +99,11 @@ const NOT_AGAIN: ReadonlySet<TextProblem['reason']> = new Set<TextProblem['reaso
 	'saved-before',
 	'saved-and-removed',
 	'session-moved-on',
-	'no-such-session'
+	'no-such-session',
+	'no-such-mention'
 ]);
 
-/** After these what is sent next is another request: one for another session or user. */
+/** After these what is sent next is another request: one with another text, or for another session or user. */
 const ANOTHER_REQUEST: ReadonlySet<TextProblem['reason']> = new Set<TextProblem['reason']>([
 	...NOT_AGAIN,
 	'which-session',

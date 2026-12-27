@@ -599,6 +599,7 @@ SPDX-License-Identifier: MIT
 			case 'not-a-member':
 			case 'no-such-list':
 			case 'no-such-session':
+			case 'no-such-mention':
 				break;
 			// Nor after 'another-user': a read would put the text off the screen with the reason.
 			default:
@@ -655,7 +656,12 @@ SPDX-License-Identifier: MIT
 		$state();
 
 	/** Why a correction or a move is refused that says that what this page shows is out of date. */
-	const BEHIND: ReadonlySet<string> = new Set(['not-a-member', 'no-such-entity', 'no-such-entry']);
+	const BEHIND: ReadonlySet<string> = new Set([
+		'not-a-member',
+		'no-such-entity',
+		'no-such-entry',
+		'no-such-mention'
+	]);
 
 	/** Opens the sheet on the open entity's title and summary, or on what was typed there and not saved. */
 	function openCorrection(): void {
@@ -835,8 +841,10 @@ SPDX-License-Identifier: MIT
 		return movedOn({ number: entrySession });
 	}
 
-	/** What to say of a text or a correction that is not saved, where it is typed in or from the panel. */
-	function whyNotAdded(problem: TextProblem): string | undefined {
+	/** What to say of anything typed that is not saved, for a reason that is the same wherever it was typed. */
+	function whyRefused(
+		problem: Failure | { readonly reason: 'another-user' | 'not-a-member' | 'no-such-mention' }
+	): string | undefined {
 		switch (problem.reason) {
 			case 'login-ended':
 				return m.login_ended();
@@ -844,6 +852,16 @@ SPDX-License-Identifier: MIT
 				return m.not_saved_another_user();
 			case 'not-a-member':
 				return m.not_saved_not_in_roster();
+			case 'no-such-mention':
+				return m.not_saved_no_mention();
+			default:
+				return whyFailed(problem);
+		}
+	}
+
+	/** What to say of a text or a correction that is not saved, where it is typed in or from the panel. */
+	function whyNotAdded(problem: TextProblem): string | undefined {
+		switch (problem.reason) {
 			case 'no-such-entity':
 				return m.not_saved_no_entity();
 			case 'saved-before':
@@ -855,7 +873,7 @@ SPDX-License-Identifier: MIT
 			case 'which-session':
 				return whichSession(m.not_saved_moved_on);
 			default:
-				return whyFailed(problem);
+				return whyRefused(problem);
 		}
 	}
 
@@ -1228,12 +1246,6 @@ SPDX-License-Identifier: MIT
 	/** What to say in the sheet of a save that failed. */
 	function whyNotSaved(problem: EntityProblem): string | undefined {
 		switch (problem.reason) {
-			case 'login-ended':
-				return m.login_ended();
-			case 'another-user':
-				return m.not_saved_another_user();
-			case 'not-a-member':
-				return m.not_saved_not_in_roster();
 			case 'no-such-list':
 				return m.not_saved_no_list();
 			case 'saved-before':
@@ -1243,7 +1255,7 @@ SPDX-License-Identifier: MIT
 			case 'which-session':
 				return whichSession(m.not_saved_entry_moved_on);
 			default:
-				return whyFailed(problem);
+				return whyRefused(problem);
 		}
 	}
 

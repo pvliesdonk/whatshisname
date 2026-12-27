@@ -691,7 +691,7 @@ Branch `feat/516-mentions`. Refs #516. Done: [#589](https://github.com/pvliesdon
 The token `@[e:<id>]`, checked to name an entity of the campaign, and the present titles beside each text. How it works: [Storage](../../design/storage.md), Mentions in a text, and [API](../../design/api.md), A journal and Adding text to a journal.
 
 - **For section 33:** both ways to add a text go through `add_text_within`, and its check (`_check_mentioned`) finds entities that the same write added before it. `@[new:<key>]` is plain text in this section, so an older text can hold it. `find_entity_written_by` expects one entity to a change, which a save that creates several no longer has. A correction has no `request_id`, and one that creates entities needs what makes it safe to arrive twice.
-- **For sections 33 to 36:** a text that is refused for a mention is a 404 with a `detail` of its own. The client knows the other ones only: `refusalToAdd` in `client/src/lib/api/client.ts` takes an unknown one for a list that is not there. That matters once the client sends mentions itself.
+- **For sections 33 to 36:** a text that is refused for a mention is a 404 with a `detail` of its own. The client tells it apart since section 35a.
 - **For section 34:** `mentioned_entities` stands beside `text` in an entry of a journal and in a refused correction (`changed-since`). Whatever `@[e:<id>]` has no `id` there is plain text. The history has no titles.
 - **For sections 34 and 35:** the server takes an identifier in lower case only, as it gives it.
 
@@ -727,7 +727,7 @@ Section 34 is two behaviours, a link in the panel and a title in the sheet with 
 
 ### 34b. feat(client): show titles in the two versions of an entry
 
-Branch `feat/517-mention-versions`, on 34a. Refs #517.
+Branch `feat/517-mention-versions`, on 34a. Refs #517. Done: [#596](https://github.com/pvliesdonk/whatshisname/pull/596).
 
 In the sheet with both versions a mention is its title in the tint, without a link, as the canvas draws it ("Two versions of an entry"). How it works: [The look](../../design/look.md), The panel, When someone else changed the entry meanwhile.
 
@@ -735,17 +735,72 @@ In the sheet with both versions a mention is its title in the tint, without a li
 - **Only an entry's text has mentions:** a `Version` of `BothTexts.svelte` has a `summary` beside its `text`.
 - **For section 35:** what is left to it are the texts in a field: the one Correct opens, "Yours, not saved" of an entry or an added text, and the read-only field on the lists with a text whose entity is gone. That last one shows a mention in the form section 35 chooses for a field.
 
-### 35. feat(client): offer the entities that match after an @
+### 35a. feat(client): say when a text mentions an entity that is not there
 
-Branch `feat/517-popup`. Refs #517.
+Branch `feat/517-mention-not-there`, on 34b. Refs #517.
 
-The popup, and what a field remembers of the mentions in it.
+Section 35 is six pull requests: the popup needs a field that shows a mention by its title, and such a field needs to know which of its characters are one. This is the first: the client told the 404 for such a text as a list that is gone, or as an error of the server. How it works: [The look](../../design/look.md), The sheet, "When the first entry mentions an entity that the campaign does not have".
+
+- **What holds for the whole section:** the unsaved texts and what the browser keeps of them stay in the stored form, `@[e:<id>]`. Only the field knows the shown text, and which ranges of it stand for which token. So a repeat, a comparison and a value kept by an earlier version stay as they are.
+
+### 35b. feat(client): know which characters of a typed text are a mention
+
+Branch `feat/517-typed-mentions`, on 35a. Refs #517.
+
+A module without a component, `client/src/lib/view/typed-mentions.ts`: from the stored text to the shown one with its ranges, back, and what an input does to the ranges.
+
+- **How an edit is read:** by comparing the text before and after an `input`, with the caret to place it. An edit before or after a range moves it; one that touches its letters ends it, and those letters are plain text then. Not by comparing with the title, which a rename changes.
+- **A field that is open does not follow a rename;** opened again it shows the new title. An unknown `id` shows as "@an entity", as `partsAmong` has it, and keeps its token.
+- **The form of a mention is one function,** `@Old Mill`, so that `@[Old Mill]` is a change in one place.
+- **To settle there:** line breaks (a textarea turns `\r\n` into `\n`) and blanks in a title. What browsers send during composition needs a reference from primary sources (UI Events, Input Events) before it is relied on.
+- **A range holds a token, not an `id`,** so that `@[new:<key>]` of section 36 fits.
+
+### 35c. feat(client): show a mention by its title in the sheets' fields
+
+Branch `feat/517-mention-in-sheets`, on 35b. Refs #517.
+
+A field of its own, `MentionField.svelte`, for the first entry and the correction of an entry.
+
+- **The tint is a layer behind the textarea,** with the same text, whose mentions are tinted; the textarea's own ground is then transparent. A mention gets no padding, which would move the text after it. In 600 random texts in Chromium and in Playwright's WebKit the layer was as high as the textarea, when it adds an invisible character after a final line break and only there.
+- **To test:** the place of each mention against the layer, not the height alone, also in a field that scrolls and with wider text ([#580](https://github.com/pvliesdonk/whatshisname/issues/580)); forced colours, which take the tint.
+- **Safari on an iPhone** has rules of its own for a textarea (`line-break: after-white-space`, `-webkit-nbsp-mode: space`, 2 px of padding), which Playwright's WebKit lacks. Both layers get the same `line-break`. What `-webkit-nbsp-mode` does to the layer is to be settled from WebKit's source, or named as open.
+
+### 35d. feat(client): show a mention by its title in every other field
+
+Branch `feat/517-mention-in-fields`, on 35c. Refs #517.
+
+The panel's bar, "Yours, not saved" of an entry and of a text that arrived before, and the read-only field on the lists for a text whose entity is gone. That last one shows "@Old Mill" without a tint.
+
+### 35e. feat(client): know what is typed after an @
+
+Branch `feat/517-mention-query`, on 35d. Refs #517.
+
+Two modules without a component: what is asked, and what matches (`mention-search.svelte.ts`, `title-matches.svelte.ts`).
+
+- **The query** is the text between the `@` and the caret, read from the input and the selection, not from keys. An `@` counts at the start, after a blank and after opening punctuation, so an e-mail address asks nothing. It ends at a line break, at `. , ; : ! ? ) ] }` and at a closing double quote, not at an apostrophe or a hyphen.
+- **A bare `@`** shows the first 20 entities of the campaign's last read, without those of an archived list. From one letter on the server answers, through `TitleMatches`.
+- **After an answer without matches** nothing more is asked until a letter is removed, so that a sentence typed on does not go to the server letter by letter. `TitleMatches` has to tell no matches from a failure for that.
+
+### 35f. feat(client): offer the entities that match after an @
+
+Branch `feat/517-popup`, on 35e. Refs #517.
+
+The popup, `MentionPopup.svelte`, in every field that takes a mention.
+
+- **Its place is in the flow:** a row above the field in the bar; in the sheets above Cancel and Add, with the line of the `@` scrolled clear of it.
+- **Keys:** nothing is selected at first, so Enter breaks the line. Up and Down select, Enter and Tab choose, Esc closes the popup alone. Back is not caught.
+- **A choice** goes in by `execCommand('insertText')`, which keeps undo in Chromium and in Playwright's WebKit, with one space after it unless one follows. A row keeps the focus in the field by preventing `mousedown`.
+- **For a screen reader** a textarea may have no role but `textbox`, and no `aria-expanded`. So it gets `aria-autocomplete`, `aria-haspopup`, `aria-controls` and `aria-activedescendant`, and a polite line says how many match.
+- **To hold in tests:** an answer that comes after the caret has moved, or after another `@`, neither opens nor fills the popup; a sentence typed on after "no match" is not sent letter by letter.
+- **The threat model's T25** is extended: what follows an `@` now goes to the server as it is typed.
+- **For section 36:** "Create" is a second group of options, and there the search goes on without matches.
+- **For the owner to try** on an iPhone, once 35c and this one run.
 
 ### 36. feat(client): create an entity from a mention
 
 Branch `feat/517-create-from-mention`. Closes #517.
 
-Whether the tint lines up in Safari on an iPhone is for the owner to try; showing `@[Old Mill]` instead is a change in one place.
+What it has to do stands above, in the notes for section 36.
 
 ### 37. refactor(client): remove the sample page
 

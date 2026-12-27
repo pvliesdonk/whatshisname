@@ -48,6 +48,7 @@
 	"not_saved_text_removed": "An earlier try did arrive, but the entry it was in has been removed since. Send adds your text again.",
 	"not_saved_no_entity": "This entity is no longer there.",
 	"not_saved_no_entry": "This entry is no longer there.",
+	"not_saved_no_mention": "The text mentions an entity that is not in the notebook. Take that mention out, and save again.",
 	"not_saved_another_user": "Someone else is logged in now, so it was not sent.",
 	"not_saved_unconfirmed": "Your last try was not confirmed. You can try again: nothing is added twice.",
 	"text_kept": "Your text is kept on this phone.",

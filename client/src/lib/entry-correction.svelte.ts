@@ -29,7 +29,10 @@ export type EntryCorrectionChoice = FieldsChoice<EntryField>;
  * of the entry. An empty one removes the entry, and is what a removed entry has, also where
  * someone else removed it meanwhile (`changed`, `choice`).
  */
-export class UnsavedEntryCorrection extends UnsavedFields<EntryField, 'no-such-entry'> {
+export class UnsavedEntryCorrection extends UnsavedFields<
+	EntryField,
+	'no-such-entry' | 'no-such-mention'
+> {
 	/** The spaces and line breaks that are typed while there is nothing else. */
 	#blank = $state('');
 

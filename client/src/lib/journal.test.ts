@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { entry, saltRoad, serving } from '../../tests/support/campaign.ts';
 import {
+	noSuchMention,
 	noSuchSession,
 	savedAndRemoved,
 	savedBefore,
@@ -370,6 +371,20 @@ describe('a text that is not saved yet', { tags: ['small'] }, () => {
 			text: 'Closed.',
 			session_id: 'third'
 		});
+	});
+
+	it('keeps a text that mentions what is not there, to be changed and not sent as it was', async () => {
+		const { unsaved, sent, save } = typed('Ask @[e:gone].', noSuchMention, () => added());
+
+		await save();
+
+		expect(unsaved.problem).toMatchObject({ reason: 'no-such-mention' });
+		expect(unsaved.text).toBe('Ask @[e:gone].');
+		expect([unsaved.retries, unsaved.mayHaveArrived]).toEqual([false, false]);
+		unsaved.text = 'Ask.';
+		await save();
+		expect(sent[1]).toMatchObject({ request_id: sent[0]?.request_id, text: 'Ask.' });
+		expect(unsaved.text).toBe('');
 	});
 
 	it('is not sent while the user has yet to say which session it goes into', async () => {

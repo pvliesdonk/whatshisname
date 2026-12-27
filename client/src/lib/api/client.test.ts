@@ -7,6 +7,7 @@ import {
 	noSuchEntity,
 	noSuchEntry,
 	noSuchList,
+	noSuchMention,
 	noSuchSession,
 	notAMember,
 	notLoggedIn,
@@ -372,6 +373,11 @@ describe('addEntity', { tags: ['small'] }, () => {
 		['the campaign has no such list', noSuchList, { reason: 'no-such-list' }],
 		['the campaign has no such session', noSuchSession, { reason: 'no-such-session' }],
 		[
+			'the text mentions what the campaign does not have',
+			noSuchMention,
+			{ reason: 'no-such-mention' }
+		],
+		[
 			'the campaign has moved on',
 			() => sessionMovedOn(null),
 			{ reason: 'session-moved-on', latest: null }
@@ -553,6 +559,11 @@ describe('addText', { tags: ['small'] }, () => {
 		['the campaign has no such entity', noSuchEntity, { reason: 'no-such-entity' }],
 		['the campaign has no such session', noSuchSession, { reason: 'no-such-session' }],
 		[
+			'the text mentions what the campaign does not have',
+			noSuchMention,
+			{ reason: 'no-such-mention' }
+		],
+		[
 			'nobody can tell which session its start means',
 			() => sessionMovedOn(session),
 			{ reason: 'session-moved-on', latest: session }
@@ -614,6 +625,11 @@ describe('correctEntry', { tags: ['small'] }, () => {
 	it.each([
 		['the user has no member', notAMember, { reason: 'not-a-member' }],
 		['the campaign has no such entry', noSuchEntry, { reason: 'no-such-entry' }],
+		[
+			'the text mentions what the campaign does not have',
+			noSuchMention,
+			{ reason: 'no-such-mention' }
+		],
 		[
 			'someone removed the entry meanwhile',
 			() => changedSince('q', { text: '', mentioned_entities: [] }),

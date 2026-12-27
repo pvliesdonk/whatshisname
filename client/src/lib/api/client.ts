@@ -87,30 +87,33 @@ export type StartSessionFailure =
 
 /**
  * Why an entity was not added: a failure any call can have, the user has no
- * member in the campaign (any more), the campaign does not have the list or the
- * session of the first entry (any more), an earlier request with this
- * `request_id` and other content was saved after all, about the entity `saved`,
- * or nobody can tell which session the first entry's start means
- * (docs/design/errors.md).
+ * member in the campaign (any more), the campaign does not have the list, the
+ * session of the first entry or an entity that this entry mentions (any more),
+ * an earlier request with this `request_id` and other content was saved after all,
+ * about the entity `saved`, or nobody can tell which session the first entry's
+ * start means (docs/design/errors.md).
  */
 export type AddEntityFailure =
 	| StartSessionFailure
 	| { reason: 'no-such-list' }
 	| { reason: 'no-such-session' }
+	| { reason: 'no-such-mention' }
 	| { reason: 'saved-before'; saved: EntityWithJournal };
 
 /**
  * Why a text was not added to a journal: a failure any call can have, the user
- * has no member in the campaign (any more), the campaign does not have the
- * entity or the session (any more), an earlier request with this `request_id`
- * and other content was saved after all, about the entity `saved`, this one was, into
- * an entry that was removed since, or nobody can tell which session its start means
+ * has no member in the campaign (any more), the campaign does not have the entity,
+ * the session or an entity that the text mentions (any more), an earlier request
+ * with this `request_id` and other content was saved after all, about the entity
+ * `saved`, this one was, into an entry that was removed since, or nobody can tell
+ * which session its start means
  * (docs/design/errors.md).
  */
 export type AddTextFailure =
 	| StartSessionFailure
 	| { reason: 'no-such-entity' }
 	| { reason: 'no-such-session' }
+	| { reason: 'no-such-mention' }
 	| { reason: 'saved-before'; saved: EntityWithJournal }
 	| { reason: 'saved-and-removed' };
 
@@ -129,12 +132,14 @@ export type CorrectEntityFailure =
 
 /**
  * Why an entry was not corrected: as for an entity, but that the campaign does not have
- * the entry. A removed entry is one it has, and `now` has an empty text for it.
+ * the entry, or an entity that the text mentions. A removed entry is one it has, and `now`
+ * has an empty text for it.
  */
 export type CorrectEntryFailure =
 	| Failure
 	| { reason: 'not-a-member' }
 	| { reason: 'no-such-entry' }
+	| { reason: 'no-such-mention' }
 	| { reason: 'changed-since'; position: string; now: EntryFields };
 
 /** The session a start means, and whether it was there before the start arrived. */
@@ -349,10 +354,14 @@ function notThere(error: unknown): string | undefined {
 /** The words of the 404 for a session the campaign does not have: only they tell it from another thing that is not there (docs/design/errors.md, Errors without a type of their own). */
 const NO_SUCH_SESSION = 'There is no such session in this campaign';
 
+/** The words of the 404 for a text that mentions an entity the campaign does not have, as for a session. */
+const NO_SUCH_MENTION = 'The text mentions an entity that this campaign does not have';
+
 /** The refusals that adding an entity has beside those of any call. */
 function refusalToAdd(error: unknown): Exclude<AddEntityFailure, Failure> | undefined {
 	const missing = notThere(error);
 	if (missing === NO_SUCH_SESSION) return { reason: 'no-such-session' };
+	if (missing === NO_SUCH_MENTION) return { reason: 'no-such-mention' };
 	// The campaign in the address was read from the server, and none is ever removed.
 	if (missing !== undefined) return { reason: 'no-such-list' };
 	return refusalToStart(error) ?? refusalOfReuse(error);
@@ -437,6 +446,8 @@ function refusalToAddText(error: unknown): Exclude<AddTextFailure, Failure> | un
 			return { reason: 'no-such-entity' };
 		case NO_SUCH_SESSION:
 			return { reason: 'no-such-session' };
+		case NO_SUCH_MENTION:
+			return { reason: 'no-such-mention' };
 		default:
 			if (isProblem(error, SAVED_AND_REMOVED)) return { reason: 'saved-and-removed' };
 			return refusalToStart(error) ?? refusalOfReuse(error);
@@ -499,12 +510,14 @@ export function correctEntity(
 	);
 }
 
-/** The `detail` of the 404 for such an entry (docs/design/errors.md, Common failures). */
+/** The `detail` of the 404 for such an entry (docs/design/errors.md, Errors without a type of their own). */
 const NO_SUCH_ENTRY = 'There is no such entry in this campaign';
 
 /** The refusals that correcting an entry has beside those of any call. */
 function refusalToCorrectEntry(error: unknown): Exclude<CorrectEntryFailure, Failure> | undefined {
-	if (notThere(error) === NO_SUCH_ENTRY) return { reason: 'no-such-entry' };
+	const missing = notThere(error);
+	if (missing === NO_SUCH_ENTRY) return { reason: 'no-such-entry' };
+	if (missing === NO_SUCH_MENTION) return { reason: 'no-such-mention' };
 	if (isProblem(error, NOT_A_MEMBER)) return { reason: 'not-a-member' };
 	if (isProblem<components['schemas']['ChangedSince_RefusedEntryFields_']>(error, CHANGED_SINCE))
 		return { reason: 'changed-since', position: error.position, now: error.data };

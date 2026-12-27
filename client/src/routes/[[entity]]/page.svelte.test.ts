@@ -34,6 +34,7 @@ import {
 	noSuchEntity,
 	noSuchEntry,
 	noSuchList,
+	noSuchMention,
 	noSuchSession,
 	notAMember,
 	notLoggedIn,
@@ -1747,6 +1748,31 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			expect(state()).toBe(m.bar_added({ number: 3 }));
 		});
 		expect(sent[1]).toMatchObject({ session_id: 'started-3', request_id: sent[0]?.['request_id'] });
+	});
+
+	it('says that the text mentions what is not there, keeps it, and reads the campaign again', async () => {
+		const notebook = withJournal();
+		const server = serving(notebook);
+		let isRefused = false;
+		let readsSince = 0;
+		const refuse = () => {
+			isRefused = true;
+			return noSuchMention();
+		};
+		open(notebook, refuse, (request) => {
+			if (isRefused && request.url.endsWith('/campaigns')) readsSince += 1;
+			return server(request);
+		});
+
+		await write('Ask @[e:gone].');
+
+		await vi.waitFor(() => {
+			expect(alert()).toBe(notSaved(m.not_saved_no_mention()));
+		});
+		expect((await field()).value).toBe('Ask @[e:gone].');
+		await vi.waitFor(() => {
+			expect(readsSince).toBeGreaterThan(0);
+		});
 	});
 
 	describe('once an earlier try turns out to have arrived', () => {
@@ -3515,6 +3541,12 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 		['the login has ended', notLoggedIn, m.login_ended(), m.sheet_retry()],
 		['the user has no member any more', notAMember, m.not_saved_not_in_roster(), m.sheet_retry()],
 		['the list is gone', noSuchList, m.not_saved_no_list(), m.sheet_add()],
+		[
+			'the first entry mentions what is not there',
+			noSuchMention,
+			m.not_saved_no_mention(),
+			m.sheet_add()
+		],
 		[
 			'an earlier try had arrived',
 			() =>
@@ -6275,6 +6307,7 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 		['the login has ended', notLoggedIn, () => m.login_ended()],
 		['the user has no member', notAMember, () => m.not_saved_not_in_roster()],
 		['there is no such entry', noSuchEntry, () => m.not_saved_no_entry()],
+		['the text mentions what is not there', noSuchMention, () => m.not_saved_no_mention()],
 		[
 			'the server has an error',
 			() => new Response(null, { status: 503 }),
@@ -6289,11 +6322,14 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 		expect((await entryText()).value).toBe('Dark by nine.');
 	});
 
-	it('reads the campaign as soon as an entry turns out not to be there', async () => {
+	it.each([
+		['an entry', noSuchEntry],
+		['what the text mentions', noSuchMention]
+	])('reads the campaign as soon as %s turns out not to be there', async (_, refusal) => {
 		let reads = 0;
 		await typeDark(withJournal(), ({ method, url }) => {
 			if (url.endsWith('/campaigns')) reads += 1;
-			return method === 'PATCH' ? noSuchEntry() : undefined;
+			return method === 'PATCH' ? refusal() : undefined;
 		});
 		const before = reads;
 

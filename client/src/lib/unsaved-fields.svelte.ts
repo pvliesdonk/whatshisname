@@ -48,12 +48,14 @@ export interface FieldsChoice<Name extends string> {
 /** Every reason why the server may not save a correction. */
 type Reason = (CorrectEntityFailure | CorrectEntryFailure)['reason'];
 
-/** That there is not (any more) what is to be corrected. */
-type Gone = 'no-such-entity' | 'no-such-entry';
+/** That the campaign does not have (any more) what is to be corrected, or an entity that the text mentions. */
+type Gone = 'no-such-entity' | 'no-such-entry' | 'no-such-mention';
 
 /** Why a correction that was sent is not saved, but for a field that was changed meanwhile. */
 type SentProblem<Missing extends Gone> =
-	Exclude<CorrectEntityFailure, { reason: Gone | 'changed-since' }> | { readonly reason: Missing };
+	| Exclude<CorrectEntityFailure, { reason: Gone | 'changed-since' }>
+	// One for each reason, so that a check of the reason leaves the others.
+	| { [Each in Missing]: { readonly reason: Each } }[Missing];
 
 /** Why a correction is not saved, but for a field that was changed meanwhile, which is in `changed`. */
 type FieldsProblem<Missing extends Gone> =
@@ -116,7 +118,14 @@ const SAVED_NOTHING: ReadonlySet<Reason> = new Set<Reason>([
 	'login-ended',
 	'not-a-member',
 	'no-such-entity',
-	'no-such-entry'
+	'no-such-entry',
+	'no-such-mention'
+]);
+
+/** After these a next save is not the same again: another user's, or one with another text. */
+const ANOTHER_REQUEST: ReadonlySet<Reason | 'another-user'> = new Set<Reason | 'another-user'>([
+	'another-user',
+	'no-such-mention'
 ]);
 
 function hasFields(fields: object): boolean {
@@ -256,7 +265,8 @@ export abstract class UnsavedFields<Name extends string, Missing extends Gone> {
 
 	/** Whether a next save tries the same again, as the same user. */
 	get retries(): boolean {
-		return this.#tried && !this.saving && this.problem?.reason !== 'another-user';
+		if (!this.#tried || this.saving) return false;
+		return this.problem === undefined || !ANOTHER_REQUEST.has(this.problem.reason);
 	}
 
 	/** Correct what the user reads now. What is typed already goes on from what it started from. */
