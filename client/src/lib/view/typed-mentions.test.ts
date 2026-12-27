@@ -3,6 +3,7 @@
 
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import { newMention } from '#lib/new-mentions.ts';
 import {
 	afterInput,
 	mentionLabel,
@@ -43,6 +44,20 @@ describe('a stored text in a field', { tags: ['small'] }, () => {
 		expect(typed.shown).toBe('At @an entity');
 		expect(storedText(typed)).toBe(`At ${toMill}`);
 	});
+
+	// Written by hand with a sign that newMention() would write in another way.
+	it.each([newMention('places', 'The Dam'), '@[new:places](The%20Dam!%2f)'])(
+		'has what stands for an entity that is still to be made, %s, as it is, letter for letter',
+		(token) => {
+			const text = `At ${token} and ${toMill}`;
+
+			const typed = typedText(text, ENTITIES);
+
+			expect(typed.shown).toBe(`At ${token} and @Old Mill`);
+			expect(lettersOf(typed)).toEqual(['@Old Mill']);
+			expect(storedText(typed)).toBe(text);
+		}
+	);
 
 	it('has the line breaks a field has, so that the characters counted are the same', () => {
 		expect(typedText(`One\r\ntwo\rthree\n${toMill}`, ENTITIES)).toEqual({

@@ -5,6 +5,7 @@
 // light and the dark scheme (docs/design/look.md, The quality floor). A screen
 // adds each of its states to STATES, and the checks of e2e/floor.ts run on it.
 
+import { newMention } from '#lib/new-mentions.ts';
 import { m } from '#lib/paraglide/messages.js';
 import type { components } from '#lib/api/generated/schema.ts';
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
@@ -563,7 +564,7 @@ const CHOICES: State[] = [
 		}
 	},
 	{
-		name: 'both entities to choose from, once an earlier try turns out to have added one',
+		name: 'both entities to choose from, one mentioning an entity still to be made, once an earlier try turns out to have added one',
 		reach: async (page) => {
 			const [list] = (await servedCampaign(page.request)).lists;
 			await addEntity(
@@ -575,8 +576,12 @@ const CHOICES: State[] = [
 			await page
 				.getByRole('textbox', { name: m.sheet_title() })
 				.fill('The Ferry at the Bend of the River');
+			await page
+				.getByRole('textbox', { name: m.sheet_first_entry() })
+				.fill(`Near ${newMention(list.id, 'The Dam')}.\n${LONG_TEXT}`);
 			await page.getByRole('button', { name: m.sheet_retry() }).click();
-			await expect(page.getByRole('dialog', { name: m.both_heading() })).toBeVisible();
+			const choice = page.getByRole('dialog', { name: m.both_heading() });
+			await expect(choice.getByText('The Dam', { exact: true })).toBeVisible();
 			await atRest(page);
 		}
 	}

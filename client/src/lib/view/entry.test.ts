@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { m } from '#lib/paraglide/messages.js';
+import { newMention, withMade } from '#lib/new-mentions.ts';
 import { entry } from '../../../tests/support/campaign.ts';
 import { entryView, paragraphs, partsAmong } from './entry.ts';
 
@@ -72,6 +73,7 @@ describe("the mentions in an entry's text", { tags: ['small'] }, () => {
 	it.each([
 		['of an entity that the server does not name', '@[e:019b2a00-0000-7000-8000-000000000000]'],
 		['of an entity that was still to be made', '@[new:the-mill]'],
+		['of one with all there is to know of it', newMention('places', 'The Dam')],
 		['with its identifier in capitals', toMill.toUpperCase().replace('@[E:', '@[e:')],
 		['that is not closed', `@[e:${MILL.id}`]
 	])('are not what looks like one %s, which stays as text beside them', (_, unknown) => {
@@ -103,6 +105,29 @@ describe('the mentions in a text that comes without titles', { tags: ['small'] }
 	])('are not what looks like one with %s, which stays as text', (_, text) => {
 		expect(partsAmong(text, [MILL])).toEqual([{ text }]);
 	});
+
+	it('are also of an entity that is still to be made, with its title and what stands for it', () => {
+		const dam = newMention('places', 'The (new) Dam');
+
+		expect(partsAmong(`From ${dam}${toMill}\nto ${dam}.`, [MILL])).toEqual([
+			{ text: 'From ' },
+			{ newMention: { token: dam, title: 'The (new) Dam', isMade: false } },
+			mill,
+			{ text: '\nto ' },
+			{ newMention: { token: dam, title: 'The (new) Dam', isMade: false } },
+			{ text: '.' }
+		]);
+	});
+
+	it.each([
+		['its present title', [MILL], MILL.title],
+		['the title it was given, until it is read', [FERRY], 'The Dam']
+	])('have for one that was made since %s', (_, entities, title) => {
+		const dam = newMention('places', 'The Dam');
+		const token = withMade(dam, new Map([[dam, MILL.id]]));
+
+		expect(partsAmong(token, entities)).toEqual([{ newMention: { token, title, isMade: true } }]);
+	});
 });
 
 describe("an entry's paragraphs", { tags: ['small'] }, () => {
@@ -119,6 +144,15 @@ describe("an entry's paragraphs", { tags: ['small'] }, () => {
 			[{ text: 'First.' }],
 			[{ text: 'Second, near ' }, mention, { text: '.' }],
 			[{ text: 'Third.' }]
+		]);
+	});
+
+	it('keeps a mention of an entity that is still to be made in the paragraph it was written in', () => {
+		const dam = { newMention: { token: '@[new:places](Dam)', title: 'Dam', isMade: false } };
+
+		expect(paragraphs([{ text: 'First.\n\nAt ' }, dam, { text: '.' }])).toEqual([
+			[{ text: 'First.' }],
+			[{ text: 'At ' }, dam, { text: '.' }]
 		]);
 	});
 

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { randomUUID } from 'node:crypto';
+import { newMention, withMade } from '#lib/new-mentions.ts';
 import { m } from '#lib/paraglide/messages.js';
 import type { components } from '#lib/api/generated/schema.ts';
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -1976,6 +1977,42 @@ test(
 		await choice.getByRole('button', { name: m.both_leave() }).click();
 		await expect(page.getByRole('dialog')).toHaveCount(0);
 		await expect(page.getByRole('button', { name: m.add_entity() })).toBeFocused();
+	}
+);
+
+test(
+	'a mention of an entity that is still to be made has a dashed line under it, also in forced colours',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const list = await giveOldMill(page);
+		const answer = loseFirstAnswer({ id: 'ferry', list_id: list.id });
+		await page.route('**/api/campaigns/*/entities', (route) =>
+			route.request().method() === 'POST' ? answer(route) : route.fallback()
+		);
+		await giveSessions(page, [latestSession(3)]);
+		const sheet = await typeEntity(page, 'The Ferry');
+		await sheet.getByRole('button', { name: m.sheet_add() }).click();
+		const weir = newMention(list.id, 'The Weir');
+		const made = withMade(weir, new Map([[weir, 'weir']]));
+		await sheet
+			.getByRole('textbox', { name: m.sheet_first_entry() })
+			.fill(`Near ${newMention(list.id, 'The Dam')}, ${made} and @[e:old-mill].`);
+		await sheet.getByRole('button', { name: m.sheet_retry() }).click();
+		const yours = page
+			.getByRole('dialog', { name: m.both_heading() })
+			.getByRole('group', { name: m.both_yours() });
+
+		for (const forcedColors of ['none', 'active'] as const) {
+			await page.emulateMedia({ forcedColors });
+			const dam = yours.getByText('The Dam', { exact: true });
+			await expect(dam).toHaveCSS('text-decoration-line', 'underline');
+			await expect(dam).toHaveCSS('text-decoration-style', 'dashed');
+			for (const there of ['The Weir', 'The Old Mill'])
+				await expect(yours.getByText(there, { exact: true })).toHaveCSS(
+					'text-decoration-line',
+					'none'
+				);
+		}
 	}
 );
 

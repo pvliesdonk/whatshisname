@@ -6,6 +6,7 @@
 // line in a text part ends a paragraph (types.ts).
 
 import type { Entity, Entry } from '#lib/api/client.ts';
+import { cut } from '#lib/new-mentions.ts';
 import { m } from '#lib/paraglide/messages.js';
 import type { EntryPart, EntryView } from './types.ts';
 
@@ -50,10 +51,11 @@ export function entryView({
  * Cuts an entry's text at its mentions, for a text that has no titles beside it.
  *
  * An entity that the campaign's last read does not have, as one that someone else added
- * since, is named in general words: its identifier says nothing to a reader.
+ * since, is named in general words: its identifier says nothing to a reader. One that the
+ * save of the text makes has the title it was given, until the campaign's read has it.
  *
  * Args:
- *     text: The text as it is stored, or as it was sent.
+ *     text: The text as it is stored, or as the browser has it.
  *     entities: The campaign's entities, as far as they are read.
  *
  * Returns:
@@ -61,10 +63,14 @@ export function entryView({
  */
 export function partsAmong(text: string, entities: readonly Titled[]): EntryPart[] {
 	const titleOf = titlesOf(entities);
-	return partsOf(
-		text,
-		(id) => titleOf(id) ?? (IDENTIFIER.test(id) ? m.mention_not_read() : undefined)
-	);
+	const titleOrWords: TitleOf = (id) =>
+		titleOf(id) ?? (IDENTIFIER.test(id) ? m.mention_not_read() : undefined);
+	return cut(text).flatMap((part) => {
+		if (typeof part === 'string') return partsOf(part, titleOrWords);
+		const { token, title, entity } = part;
+		if (entity === undefined) return [{ newMention: { token, title, isMade: false } }];
+		return [{ newMention: { token, title: titleOf(entity) ?? title, isMade: true } }];
+	});
 }
 
 type Titled = Pick<Entity, 'id' | 'title'>;
@@ -108,7 +114,7 @@ export function paragraphs(parts: readonly EntryPart[]): EntryPart[][] {
 	const result: EntryPart[][] = [];
 	let current: EntryPart[] = [];
 	for (const part of parts) {
-		if ('mention' in part) {
+		if (!('text' in part)) {
 			current.push(part);
 			continue;
 		}

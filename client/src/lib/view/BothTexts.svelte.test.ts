@@ -3,17 +3,19 @@
 
 // @vitest-environment jsdom
 
-// What the page's tests do not see of this sheet: the entities its field offers for an @.
+// What the page's tests do not see of this sheet: the entities its field offers for an @, and
+// how it shows one that is still to be made.
 
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { standInForDialogs } from '../../../tests/support/dialog.ts';
 import { standInForInsertText } from '../../../tests/support/insert-text.ts';
 import { entities, onPage } from '../../../tests/support/mentions.ts';
+import { newMention, withMade } from '#lib/new-mentions.ts';
 import { m } from '#lib/paraglide/messages.js';
 import BothTexts from './BothTexts.svelte';
 
-describe('the sheet with both versions, one of them to change', { tags: ['medium'] }, () => {
+describe('the sheet with both versions', { tags: ['medium'] }, () => {
 	let takeAway: (() => void)[];
 	beforeEach(() => {
 		takeAway = [standInForDialogs(), standInForInsertText()];
@@ -22,7 +24,7 @@ describe('the sheet with both versions, one of them to change', { tags: ['medium
 		for (const undo of takeAway) undo();
 	});
 
-	it('offers entities for an @ in it above its choices, and saves the one chosen', async () => {
+	it('offers entities for an @ in the one to change above its choices, and saves the one chosen', async () => {
 		let text = $state('');
 		const leave = m.versions_leave();
 		render(onPage(BothTexts), {
@@ -60,5 +62,25 @@ describe('the sheet with both versions, one of them to change', { tags: ['medium
 
 		expect(text).toBe('@[e:inn] ');
 		expect(screen.queryByRole('listbox')).toBeNull();
+	});
+
+	it('names an entity that is still to be made, and one that the saved version made', () => {
+		const dam = newMention('places', 'The Dam');
+		render(BothTexts, {
+			heading: m.both_heading(),
+			about: m.both_about_entity({ title: 'The Mill' }),
+			savedLabel: m.both_in_notebook(),
+			saved: { text: `Near ${withMade(dam, new Map([[dam, 'dam-1']]))}.` },
+			typed: { text: `Near ${dam}, says <b>Bram</b>.` },
+			entities,
+			add: m.both_add_entity(),
+			onadd: vi.fn(),
+			onleave: vi.fn(),
+			onclose: vi.fn()
+		});
+		const version = (name: string) => screen.getByRole('group', { name });
+
+		expect(version(m.both_in_notebook()).textContent).toContain('Near The Dam.');
+		expect(version(m.both_yours()).textContent).toContain('Near The Dam, says <b>Bram</b>.');
 	});
 });

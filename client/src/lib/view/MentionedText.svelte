@@ -8,6 +8,7 @@ SPDX-License-Identifier: MIT
 	/**
 	 * A text with its mentions, inside the paragraph its caller gives it: each mention is
 	 * its entity's title in the accent, and a link where the caller has an address for it.
+	 * One of an entity that is still to be made is no link, and has a dashed line under it.
 	 */
 	let {
 		parts,
@@ -21,8 +22,10 @@ SPDX-License-Identifier: MIT
 </script>
 
 {#each parts as part, at (at)}
-	{#if !('mention' in part)}
+	{#if 'text' in part}
 		{part.text}
+	{:else if 'newMention' in part}
+		<span class={['mention', { unsaved: !part.newMention.isMade }]}>{part.newMention.title}</span>
 	{:else if href}
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- href is the caller's, which passes an address from resolve() -->
 		<a class="mention" href={href(part.mention.id)}>{part.mention.title}</a>
@@ -41,6 +44,12 @@ SPDX-License-Identifier: MIT
 		font-weight: 500;
 		text-decoration: none;
 		box-decoration-break: clone;
+	}
+
+	/* Its entity is not in the notebook before this text is; forced colours leave the line. */
+	.unsaved {
+		text-decoration: underline dashed;
+		text-underline-offset: 0.2em;
 	}
 
 	/* A ring of its own: m3-svelte draws one as a shadow, which forced colours take away. */

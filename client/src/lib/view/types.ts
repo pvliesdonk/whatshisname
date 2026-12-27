@@ -25,12 +25,23 @@ export interface SessionView {
 }
 
 /**
- * A piece of an entry's text: plain text, or a mention of an entity by identity,
- * shown with its current title. A text part may hold line breaks; a blank line
- * (`\n\n`) separates paragraphs.
+ * A piece of an entry's text: plain text, a mention of an entity by identity, shown with
+ * its current title, or a mention in the user's own text of an entity that the save of that
+ * text makes. A text part may hold line breaks; a blank line (`\n\n`) separates paragraphs.
  */
 export type EntryPart =
-	{ readonly text: string } | { readonly mention: { readonly id: string; readonly title: string } };
+	| { readonly text: string }
+	| { readonly mention: { readonly id: string; readonly title: string } }
+	| { readonly newMention: NewMentionPart };
+
+/** A mention that the browser's text has a token for (#lib/new-mentions.ts), as a screen shows it. */
+interface NewMentionPart {
+	/** The token, letter for letter as the text has it. */
+	readonly token: string;
+	readonly title: string;
+	/** Whether an earlier try made the entity already. */
+	readonly isMade: boolean;
+}
 
 /** One entry as the panel shows it: its session, the members who wrote it, and its text. */
 export interface EntryView {
