@@ -297,14 +297,14 @@ describe('the list for an @ in a sheet', { tags: ['medium'] }, () => {
 	it.each(['save', 'endLogin'] as const)(
 		'goes on %s, and no answer brings it back',
 		async (how) => {
-			const page = sheetWith('');
-			await page.type('Ask @');
-			await page.type('Ask @fer');
+			const sheet = sheetWith('');
+			await sheet.type('Ask @');
+			await sheet.type('Ask @fer');
 
-			page[how]();
+			sheet[how]();
 			expect(list()).toBeNull();
 
-			await page.pause();
+			await sheet.pause();
 			expect(list()).toBeNull();
 		}
 	);
