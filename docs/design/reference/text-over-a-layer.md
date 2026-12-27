@@ -1,8 +1,8 @@
 ---
 type: Reference
 title: "Colouring words in a text area with a layer under it"
-description: What makes an element with the same text break its lines where a text area does, in Chromium and WebKit and by WebKit's source on an iPhone, what keeps the two together when the text area scrolls, and what forced colours do to it.
-subject_version: "HTML standard read 2026-12-26; CSS Color Adjustment Level 1, 16 December 2025; WebKit's source at 1fac082, main; m3-svelte 7.3.0; Chromium headless 161.0.8219.4 and WebKit 27.2 with Playwright 1.66.1; forced colours looked at again 2026-12-27"
+description: What makes an element with the same text break its lines where a text area does, in Chromium and WebKit and by WebKit's source on an iPhone, what keeps the two together when the text area scrolls, what rounds a tint on each of its lines, and what forced colours do to it.
+subject_version: "HTML standard read 2026-12-26; CSS Color Adjustment Level 1, 16 December 2025; WebKit's source at 1fac082, main; m3-svelte 7.3.0; Chromium headless 161.0.8219.4 and WebKit 27.2 with Playwright 1.66.1; forced colours looked at again 2026-12-27; a tint that wraps: CSS Fragmentation Level 3 and MDN's compatibility data read 2026-12-27"
 valid_for: "A text area that grows with its text or scrolls by itself; read again when m3-svelte or a browser changes the padding or the line breaking of a text area"
 generated:
   by: process:researching-references
@@ -41,6 +41,14 @@ sources:
     title: "WebKit source, PlatformEnableCocoa.h (what is there for iOS only)"
     resource: https://github.com/WebKit/WebKit/blob/1fac082f767e8d022669039bfafd3c7036673f3a/Source/WTF/wtf/PlatformEnableCocoa.h#L1135-L1137
     accessed: 2026-12-26
+  - id: css-break-3
+    title: "CSS Fragmentation Module Level 3, Fragmented Borders and Backgrounds: the box-decoration-break property"
+    resource: https://www.w3.org/TR/css-break-3/#break-decoration
+    accessed: 2026-12-27
+  - id: mdn-bcd
+    title: "MDN browser-compat-data, box-decoration-break.json"
+    resource: https://github.com/mdn/browser-compat-data/blob/main/css/properties/box-decoration-break.json
+    accessed: 2026-12-27
   - id: m3-svelte
     title: "m3-svelte, TextFieldMultiline.svelte as installed (its padding, its ground and how it sets its height)"
     resource: https://www.npmjs.com/package/m3-svelte
@@ -51,9 +59,9 @@ sources:
 
 ## Scope
 
-- Covers: an element under a transparent `<textarea>`, with the same text in unseen letters, whose words can have a background: where its lines break, how high it is, a text area that scrolls by itself, and forced colours.
+- Covers: an element under a transparent `<textarea>`, with the same text in unseen letters, whose words can have a background: where its lines break, how high it is, a text area that scrolls by itself, a background that runs over more than one line, and forced colours.
 - Does not cover: Firefox; the CSS Custom Highlight API, which was not looked at.
-- Depended on by: `client/src/lib/view/MentionLayer.svelte`, `MentionField.svelte` and `EntryBar.svelte` beside it, [The look](../look.md), A field with mentions.
+- Depended on by: `client/src/lib/view/MentionLayer.svelte`, `MentionField.svelte` and `EntryBar.svelte` beside it, `MentionedText.svelte` there for a background over more than one line only, [The look](../look.md), A field with mentions.
 
 "Observed" below means `client/e2e/mention-field.spec.ts`, or a change to the field that made it fail: it draws the letters of the field and those of the layer apart, each in black on the same page, and compares the two pictures point by point, on 26 December 2026.
 
@@ -66,6 +74,14 @@ sources:
 - With those two properties, the same font, the same width and m3-svelte's padding of 1.5rem, 1rem and 0.5rem, the letters are in the same place: in WebKit no point of the pictures differed, in Chromium fewer than 1 in 100 of the points that are letters. [observed: at 340, 402 or 412, and 800 px wide, with long words, double and no-break spaces, emoji, two mentions beside each other, and a wider font] One px more of padding parted more points than are letters. [observed: both engines]
 - A line break at the end of the text gives a text area one more line, and the layer none. With a zero-width space after it the layer has that line too. [observed: both engines; without it the two were apart once the sheet was scrolled to its end]
 - A background with padding would move the letters after it, so the tint has none.
+
+### A background over more than one line
+
+- With `box-decoration-break: clone` each box fragment "is independently wrapped with the border, padding, and margin", and the `border-radius` is applied to each. With `slice`, the initial value, the whole is cut where the line breaks, without a round corner or padding there. [source: css-break-3]
+- WebKit has the property as `-webkit-box-decoration-break` only, with the values `clone` and `slice`. [source: webkit-properties] (also in `main` at b9c1028, 2026-12-27) Safari has it so since version 7, for inline elements only, on iOS too; Chrome has the name without a prefix since version 130. [source: mdn-bcd] `CSS.supports('box-decoration-break', 'clone')` is false in WebKit 27.2 and true in Chromium 161; with the prefix it is true in both. [observed: Playwright's browsers, 2026-12-27]
+- With the name without a prefix alone, WebKit draws square corners where the line breaks; with both names each line has its own round ones, as in Chromium. [observed: both engines, 2026-12-27] Held by `client/e2e/mention-field.spec.ts`.
+- On a background without padding `clone` moves no letter, so the layer still breaks its lines where the field does. With padding it is repeated on each line, which can break the text elsewhere. [observed: both engines, 2026-12-27, the places of the lines with and without it, on a page made for it]
+- The client's build leaves both names in the style sheet. [observed: Vite 8.4.6 with Lightning CSS 1.33.0 and `cssTarget: 'esnext'`, 2026-12-27]
 
 ### What only an iPhone and an iPad do
 

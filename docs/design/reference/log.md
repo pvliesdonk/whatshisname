@@ -2,6 +2,7 @@
 
 ## 2026-12-27
 
+- For #642: added to [colouring words in a text area with a layer under it](text-over-a-layer.md) that WebKit has `box-decoration-break` by its prefixed name only, from CSS Fragmentation Level 3, WebKit's source and MDN's compatibility data, and what it does to a background that wraps, observed in Chromium 161 and WebKit 27.2. Its other claims were not read again, so its `verified` date stays.
 - For #502: [moving between a screen and an entity's panel](sveltekit-hash-navigation.md), [client component tests](client-component-tests.md) and [testing a static single-page app](sveltekit-static-testing.md) no longer name the page of the sample campaign, which is gone, but for what was observed on it. The page on component tests now also says that `MainAndPanel.svelte.test.ts` and `still.test.ts` stub `matchMedia`, found with `grep` on 27 December; no other claim changed.
 - For #517: added to [colouring words in a text area with a layer under it](text-over-a-layer.md) that forced colours can put a ground behind the letters of a text area, from CSS Color Adjustment Level 1 and observed in Chromium 161. Its other claims were not read again, so its `verified` date stays.
 - For #517: added [in what order a press moves the focus and clicks](press-focus-and-click.md), from the draft of Pointer Events and the community group's Touch Events, and observed in Chromium 161 and WebKit 27.2. What a real phone and a browser's own menu do stays unverified.

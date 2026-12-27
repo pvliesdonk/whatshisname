@@ -43,6 +43,8 @@ SPDX-License-Identifier: MIT
 		color: var(--m3c-on-primary-container);
 		font-weight: 500;
 		text-decoration: none;
+		/* WebKit knows it by the prefixed name only (docs/design/reference/text-over-a-layer.md). */
+		-webkit-box-decoration-break: clone;
 		box-decoration-break: clone;
 	}
 
