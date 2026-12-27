@@ -24,6 +24,12 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 - The same one: the same issuer and subject at the login service, whatever name it gives.
 - Avoid: person (a member who never logs in is a person too, and so is a person in the story), username, account.
 
+**Admin**: a user whom the operator has named to manage the notebook's campaigns and their rosters.
+
+- Belongs to: the notebook, not a campaign.
+- Makes a campaign and adds its first member; may change any campaign's roster, title and whether it is archived. Reads what a group writes only as a member of that campaign.
+- Avoid: administrator, operator (who runs the server and need not be a user), owner.
+
 ## A campaign
 
 **Campaign**: one game the group plays over many sessions.
@@ -115,11 +121,12 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 - Belongs to: one campaign, which has exactly one.
 - Holds: members.
 
-**Member**: one human in a campaign's group. A member need not ever log in. Every user reads every campaign, and writes in the ones they have a member in: being a member is the notebook's one permission. The owner answered on 27 December 2026 how this changes (Open, below); nothing of that is built, and this page changes with the terms it needs.
+**Member**: one human in a campaign's group. A member need not ever log in. A user is part of a campaign when a member there, not archived, is linked to them. Whoever is part of a campaign reads everything in it and may change everything in it, its roster and its setup included; a user who is no admin sees nothing of a campaign they are not part of ([model page](../superpowers/specs/2026-12-27-who-may-do-what.md), the owner's answers of 27 December 2026). Until that is built, every user reads every campaign, and writes in the ones they have a member in.
 
 - Belongs to: one roster.
 - May be linked to one user; a user has at most one member in a campaign.
-- A user has a member in a campaign before their first write there, so that every write has a member's name. Reading needs none. Who gives a user a member is open (Open, below).
+- A user has a member in a campaign before they first write there what the group writes, so that every such write has a member's name. An admin's change to a roster, or to a campaign's title or archiving, may have none.
+- Any member of the campaign, or an admin, adds a member and links a user to one, by the identifier that user passes on, once that user has logged in.
 - The same one: it stays itself through a rename.
 - Avoid: player (a member may run the game), roster member.
 
@@ -200,9 +207,11 @@ Texts written before a term was decided use older words, and are read with this 
 
 ## Open
 
-This is not settled, so no term here answers it. The owner left it for later when answering research issue #310. Two more questions were open here and are answered: what happens when two users change one entry, title or summary at the same moment, which the [flow page](../superpowers/specs/2026-12-20-capture-flow.md) answers (section 2), and how a session started by mistake is taken back, which was found while answering #311 and was answered on 22 December 2026 by [#390](https://github.com/pvliesdonk/whatshisname/issues/390) (Session, above).
+Nothing is open here now. What was, and where it is answered:
 
-- whether a user sees only the campaigns they have a member in. Until that is built, every user reads every campaign, of every group in the notebook, and writes in the ones they have a member in. Who links a user to a member, and who may make a campaign, were open with it. The owner answered all three on research issue [#328](https://github.com/pvliesdonk/whatshisname/issues/328) on 27 December 2026; the [model page](../superpowers/specs/2026-12-27-who-may-do-what.md) records the answers, is not approved yet, and proposes the terms that this page then takes.
+- what happens when two users change one entry, title or summary at the same moment: the [flow page](../superpowers/specs/2026-12-20-capture-flow.md), section 2;
+- how a session started by mistake is taken back: [#390](https://github.com/pvliesdonk/whatshisname/issues/390), 22 December 2026 (Session, above);
+- whether a user sees only the campaigns they have a member in, who links a user to a member, and who may make a campaign: research issue [#328](https://github.com/pvliesdonk/whatshisname/issues/328), 27 December 2026 (Admin and Member, above; the [model page](../superpowers/specs/2026-12-27-who-may-do-what.md)). Until it is built, every user reads every campaign, of every group in the notebook, and writes in the ones they have a member in.
 
 ## Choosing or changing a term
 

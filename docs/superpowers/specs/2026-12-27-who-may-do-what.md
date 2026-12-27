@@ -1,6 +1,6 @@
 # The notebook's model of who may do what (#328)
 
-Status: agent-authored, 27 December 2026, from the owner's answers in the conversation that researched it. The agent put 21 numbered questions to the owner in four rounds, each with a recommended answer (the round comments on [#328](https://github.com/pvliesdonk/whatshisname/issues/328), whose Decisions section has every answer with its date). The owner's answers changed the agent's recommendation five times: on the DM, on what an admin sees, on who changes a roster, on where it is kept who is an admin, and on how a user is linked. The wording and everything below the level of the answers are the agent's. The owner has not approved this page. Section 9 holds eight questions raised while writing it, and section 10 lists what the agent filled in without asking.
+Status: agent-authored, 27 December 2026, from the owner's answers in the conversation that researched it. The agent put 29 numbered questions to the owner in five rounds, each with a recommended answer (the round comments on [#328](https://github.com/pvliesdonk/whatshisname/issues/328), whose Decisions section has every answer with its date). The owner's answers changed the agent's recommendation five times: on the DM, on what an admin sees, on who changes a roster, on where it is kept who is an admin, and on how a user is linked. The wording and everything below the level of the answers are the agent's. The owner has not approved this page. Section 9 holds the eight questions raised while writing it, which the owner answered the same day, and section 10 lists what the agent filled in without asking.
 
 Nothing of it is built. Once a feature builds a part, that part is described in `docs/design/`.
 
@@ -10,7 +10,7 @@ Three marks say where a line comes from:
 - **(follows)**: what two or more answers give together; the reasoning is the agent's.
 - **(agent)**: filled in by the agent, for the owner to confirm or change.
 
-*Admin* and *DM* are the owner's words in these answers. Neither is a term of the ontology yet (section 9, Q22 and Q23).
+*Admin* is a term of the ontology since Q22. *DM* is the owner's word in these answers; in the ontology it stays a mark that a group may define (Q23).
 
 It builds on these and repeats none of them:
 
@@ -47,7 +47,7 @@ Outside the model, as today:
 
 1. **Reading a campaign takes being part of it, as changing it does** (Q2). Today only a change asks. What an admin sees of a campaign they are not part of is rule 10.
 2. **A user who is no admin sees nothing of a campaign they are not part of, not even that it exists** (Q13). The list of campaigns shows only their own. An address inside another campaign answers as an address that does not exist. A user who is part of no campaign sees an empty notebook and is told whom to ask.
-3. **Inside a campaign everyone who is part of it is equal in what the group writes** (Q1b). Each reads everything, the campaign's whole history included, and may add, correct, delete, bring back and undo anything, whoever wrote it. Nothing is private to one member. Whether the same goes for a campaign's setup is section 9, Q28.
+3. **Inside a campaign everyone who is part of it is equal in what the group writes** (Q1b). Each reads everything, the campaign's whole history included, and may add, correct, delete, bring back and undo anything, whoever wrote it. Nothing is private to one member. The same goes for a campaign's setup: its lists, marks, coin kinds and the number of its first session (Q28).
 4. **The server enforces nothing for a DM** (Q8). The model leaves room for something a DM adds early and shows the others later (Q1), as a spoiler warning: when one is built, it is something the screen shows, and the server gives every member what it warns about.
 5. **Any member lets someone in** (Q17): adds a member, renames one, and links a user to one.
 6. **Any member puts someone out** (Q18): archives a member, and unlinks a user from one. Someone put out cannot undo it; an admin can (Q18), and so can another member, by rule 5 and by bringing an archived member back (follows).
@@ -68,7 +68,7 @@ The model covers every concept of the ontology, also what is not built yet (Q3).
 | The list of campaigns | sees their own only (Q13) | sees their own | sees all (Q15) |
 | A campaign: its title and whether it is archived | nothing (Q13) | reads; renames, archives, brings back (Q19) | reads (Q15); makes one; renames, archives, brings back (Q19) |
 | Its roster and members | nothing | reads; adds, renames, links, unlinks, archives (Q17, Q18); brings back (follows) | the same, in any campaign (Q7) |
-| Its setup: lists, marks, coin kinds, the number of its first session | nothing | reads; changes it (agent; section 9, Q28) | nothing (Q15) |
+| Its setup: lists, marks, coin kinds, the number of its first session | nothing | reads; changes it (Q28) | nothing (Q15) |
 | Its sessions, also correcting one and taking one back | nothing | reads and changes (Q1b) | nothing |
 | Its entities, with summary, parent, list, done and deleted | nothing | reads and changes | nothing |
 | Its journals, entries, mentions and pictures | nothing | reads and changes | nothing |
@@ -80,7 +80,7 @@ The model covers every concept of the ontology, also what is not built yet (Q3).
 | Live updates of the campaign | nothing | receives them, until they are put out (agent) | nothing |
 | Themselves (`/api/me`): the notebook's identifier, name, subject | their own (Q20) | their own | their own |
 | A list of users | nothing (Q20) | nothing | may be shown one; none is built (Q20) |
-| The notebook's own history | section 9, Q25 | section 9, Q25 | section 9, Q25 |
+| The notebook's own history | nothing (Q25) | nothing (Q25) | reads; it has no address until something needs one (Q25) |
 | Logging in and out, the version | as today | as today | as today |
 
 Four things that the answers do not reach, and how they are filled:
@@ -100,9 +100,9 @@ This section is the agent's, from the references; the features of the milestone 
 - **The admin's routes have a check of their own**: making a campaign, and reading or changing a campaign's title, archiving and roster from outside it.
 - **A link is refused** when the identifier belongs to no user yet, or to a user who already has a member in that campaign.
 - **A refused request is logged**, which OWASP's standard asks at its second level (`access-control-guidance.md`, Logging what is refused).
-- **It is asked at each request.** Who is part of a campaign is read from the database for every request, as built, so letting in and putting out act at the next request. Who is an admin is read when the server starts.
+- **It is asked at each request.** Who is part of a campaign is read from the database for every request, as built, so letting in and putting out act at the next request. A change that was already let through still arrives; it is in the history and any member can reverse it (Q26). Who is an admin is read when the server starts.
 - **Two things cross campaigns today and stop doing so.** The list of campaigns gives every campaign. And the refusal `request-id-reused` shows the entity an earlier request of the same user made, in whatever campaign; it must not show one of a campaign the user has since been put out of ([API](../../design/api.md), Resources, already says so).
-- **A change names a user, not a member.** So an admin can change a roster in a campaign they are not part of. The history has no member's name for such a change and says that an admin made it. This departs from a rule the owner stated; it is section 9, Q29.
+- **A change names a user, not a member.** So an admin can change a roster in a campaign they are not part of. The history has no member's name for such a change and says that an admin made it (Q29). That goes for a roster and for a campaign's title and archiving only: whatever an admin does to what the group writes, they do as a member.
 - **The temporary roster file goes** with the roster's screen, as planned ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)). Until then the operator fills the roster, which is what an admin does afterwards.
 
 Nothing new is stored by this model. The notebook keeps the issuer and the subject of a user, as today, and no name.
@@ -111,7 +111,7 @@ Nothing new is stored by this model. The notebook keeps the issuer and the subje
 
 For the threat model, when a feature builds this:
 
-- **A group can expect** that users who are not part of its campaign read nothing of it and do not learn that it exists. One thing tells them that other groups are writing: section 9, Q27.
+- **A group can expect** that users who are not part of its campaign read nothing of it and do not learn that it exists. One thing tells them that other groups are writing, and how much: a position counts the changes of the whole notebook (Q27).
 - **It cannot expect that of an admin**, who can add themselves, nor of the operator, who has the data folder. Adding themselves is a change in the campaign's history that its members can see.
 - **It cannot expect anything of its own members.** Every member reads everything, changes everything, lets people in and puts people out. One member can put out all the others; an admin repairs that.
 - **A spoiler warning is a courtesy and no protection.** A member who wants to read what it covers can, in the history, in an export and through the API. The owner: "If a group cannot be trusted, then the gm should not rely on it."
@@ -126,16 +126,16 @@ For the threat model, when a feature builds this:
 
 ## 8. Where this departs from earlier pages
 
-Pages under `docs/design/` describe what is built, and change when a feature builds a part. The dated pages keep their text.
+Pages under `docs/design/` describe what is built, and change when a feature builds a part. The ontology governs words from the day a term is decided, so it has the new text since 27 December 2026 (Q22); its rows give what it said until then. The dated pages keep their text.
 
 | Page | What it says today | What changes |
 |---|---|---|
 | Product spec, non-goals | "Roles or permissions. Every authenticated user can do everything." | There is an admin, and reading and changing take being part of a campaign |
 | Product spec | "Content hidden from some users (DM secrets, per-player private notes). Everyone sees everything." | Stays, inside a campaign: nothing is hidden by the server. Between campaigns everything is |
 | Product spec | "The DM has no special role: he can read and correct like anyone else." | The second half stays. The notebook may come to know who the DM is, for a warning |
-| [Ontology](../../design/ontology.md), Member | "Every user reads every campaign, and writes in the ones they have a member in: being a member is the notebook's one permission"; "Reading needs none" | Rule 1, and the admin of rules 8 to 13 |
-| Ontology, Member | "A user has a member in a campaign before their first write there, so that every write has a member's name." | Rule 9: an admin changes a roster where they have no member (section 9, Q29) |
-| Ontology, Open | whether a user sees only their campaigns, who links a user to a member, who may make a campaign | Answered: rules 2, 5, 7 and 8 |
+| [Ontology](../../design/ontology.md), Member, until 27 December 2026 | "Every user reads every campaign, and writes in the ones they have a member in: being a member is the notebook's one permission"; "Reading needs none" | Rule 1, and the admin of rules 8 to 13 |
+| Ontology, Member, until 27 December 2026 | "A user has a member in a campaign before their first write there, so that every write has a member's name." | Rule 9: an admin changes a roster where they have no member (Q29) |
+| Ontology, Open, until 27 December 2026 | whether a user sees only their campaigns, who links a user to a member, who may make a campaign | Answered: rules 2, 5, 7 and 8 |
 | [Threat model](../../design/threat-model.md), What users can and cannot expect | "protection from the notebook's other users" is not to be expected; every user reads every campaign and its history | Section 6 |
 | [API](../../design/api.md), Resources and Who may change something in a campaign | "Every user who is logged in reads every campaign"; the check asks by the method; an archived member does not count | Section 5 |
 | [Errors](../../design/errors.md), not-a-member | 403 for a change by a user without a member | Section 5: an address that is not there |
@@ -145,9 +145,9 @@ Pages under `docs/design/` describe what is built, and change when a feature bui
 | Decision [0019](../../decisions/0019-programs-and-permission.md) | "Being a member is checked in one place"; "The model of who may do what stays postponed" | The first stays, and asks for reads too. The second is answered |
 | [Storage](../../design/storage.md), the roster file | a member whose user has never logged in is left out | A member can be added with no user (rule 5) and linked later (rule 7) |
 
-## 9. Questions raised while writing
+## 9. Questions raised while writing, and their answers
 
-Each has a recommended answer; "yes" accepts it. None is answered, and none depends on another.
+The owner answered all eight on 27 December 2026: "All agreed" ([Round 4](https://github.com/pvliesdonk/whatshisname/issues/328#issuecomment-8121401157)). Each is given as it was put, with its recommendation, which is what was agreed.
 
 - **Q22 - The term *admin*.** Proposed for the ontology, under The notebook and its users: "**Admin**: a user whom the operator has named to manage the notebook's campaigns and their rosters. Belongs to: the notebook, not a campaign. Avoid: administrator, operator (who runs the server and need not be a user), owner." No general word such as *role* is added: the ontology says an admin and a member, and keeps *role* as a word to avoid for a mark. Recommended: yes.
 - **Q23 - The DM stays what the ontology has, until something uses it.** Today the ontology says a campaign that wants a DM defines a mark for it, and a mark is held by a member in one campaign, which is Q6. The feature that first shows a spoiler warning decides whether the notebook has to know that mark, as it knows Present, and whether it is called DM or GM. Recommended: yes.

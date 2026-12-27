@@ -176,7 +176,7 @@ def read_lists(campaign_id: CampaignId, database: DatabaseDep) -> Answer[list[Li
 
 ## Who may change something in a campaign
 
-A user who has a member there; being a member is the notebook's one permission ([ontology](ontology.md), Member). `require_member` in `whatshisname.api.campaigns` checks it, in one place: it is a dependency of `campaign_router`, so a route that hangs there has it without naming it.
+A user who has a member there; as built, that is the one permission the notebook has ([ontology](ontology.md), Member). `require_member` in `whatshisname.api.campaigns` checks it, in one place: it is a dependency of `campaign_router`, so a route that hangs there has it without naming it.
 
 - **It asks by the method.** A request with one of `SAFE_METHODS` (`whatshisname.api.forgery`) reads and passes. Any other needs the user's member in the campaign of the address, and is refused without one ([Errors](errors.md), not-a-member).
 - **An archived member does not count**: archived means no longer in use. Nothing archives a member yet, and the owner has not been asked; the part that does ([Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9)) settles it.

@@ -194,8 +194,8 @@ Nextcloud's manual only a part was read.
 ## Where this project departs from the subject
 
 A member "need not ever log in" and "May be linked to one user", so a member
-without a user is part of the domain; being a member is "the notebook's one
-permission", and "**DM** (or GM) is not a concept"
+without a user is part of the domain; as built, having a member in a campaign
+is the one permission the notebook has, and "**DM** (or GM) is not a concept"
 ([ontology](../ontology.md), The group). Until members can be added in the
 app, the operator writes them in a file, each with a name and a `subject`,
 "her identifier at the login service, never a username or an email address"
@@ -203,10 +203,10 @@ app, the operator writes them in a file, each with a name and a `subject`,
 out a member whose user has never logged in, until the first start after that
 login, so as built no member exists before a first login (the same section).
 Who links a
-user to a member and who may make a campaign are open
-([ontology](../ontology.md), Open); research issue
-[#328](https://github.com/pvliesdonk/whatshisname/issues/328) is where the
-model is decided.
+user to a member and who may make a campaign, the owner answered on
+27 December 2026 ([ontology](../ontology.md), Admin and Member; research issue
+[#328](https://github.com/pvliesdonk/whatshisname/issues/328)): any member or
+an admin links a user, and an admin makes a campaign. Nothing of that is built.
 
 ## Not covered
 
