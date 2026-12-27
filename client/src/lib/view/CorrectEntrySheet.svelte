@@ -4,6 +4,7 @@ SPDX-License-Identifier: MIT
 -->
 <script lang="ts">
 	import { Button } from 'm3-svelte';
+	import type { Entity } from '#lib/api/client.ts';
 	import type { UnsavedEntryCorrection } from '#lib/entry-correction.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
@@ -25,6 +26,7 @@ SPDX-License-Identifier: MIT
 		unsaved,
 		session,
 		writtenBy,
+		entities,
 		notSaved,
 		onsave,
 		oncancel,
@@ -36,6 +38,8 @@ SPDX-License-Identifier: MIT
 		session: number;
 		/** The names of those who wrote the entry; none while they are not known. */
 		writtenBy: readonly string[];
+		/** The campaign's entities, whose titles the text shows for a mention. */
+		entities: readonly Entity[];
 		/** Why the last save failed, in the user's words, if it did. */
 		notSaved?: string | undefined;
 		/** Called to save what is typed, or to remove the entry once the user said so, after which the caller closes the sheet. */
@@ -158,6 +162,7 @@ SPDX-License-Identifier: MIT
 			bind:this={fields}
 			label={m.correct_entry_text()}
 			bind:text={unsaved.text}
+			{entities}
 			field={{ autofocus: true, 'aria-describedby': aboutId }}
 			saving={unsaved.saving}
 			{notSaved}

@@ -4,7 +4,9 @@ SPDX-License-Identifier: MIT
 -->
 <script lang="ts">
 	import { Button, TextFieldMultiline } from 'm3-svelte';
+	import type { Entity } from '#lib/api/client.ts';
 	import { m } from '#lib/paraglide/messages.js';
+	import MentionField from './MentionField.svelte';
 	import SessionQuestion from './SessionQuestion.svelte';
 	import type { SessionView } from './types.ts';
 
@@ -19,6 +21,7 @@ SPDX-License-Identifier: MIT
 	let {
 		label,
 		text = $bindable(),
+		entities,
 		saving,
 		notSaved,
 		session,
@@ -34,6 +37,8 @@ SPDX-License-Identifier: MIT
 		label: string;
 		/** What is typed in the field. */
 		text: string;
+		/** The campaign's entities, for a text that can mention them; without them it is a text without mentions. */
+		entities?: readonly Entity[] | undefined;
 		/** Whether a save is under way. */
 		saving: boolean;
 		/** Why the last save failed, in the user's words, if it did. */
@@ -92,13 +97,24 @@ SPDX-License-Identifier: MIT
 </script>
 
 {#if onanswer}
-	<TextFieldMultiline
-		{label}
-		bind:value={text}
-		readonly={saving}
-		{...field}
-		{@attach answered ? focus : undefined}
-	/>
+	{#if entities}
+		<MentionField
+			{label}
+			bind:value={text}
+			{entities}
+			readonly={saving}
+			{...field}
+			{@attach answered ? focus : undefined}
+		/>
+	{:else}
+		<TextFieldMultiline
+			{label}
+			bind:value={text}
+			readonly={saving}
+			{...field}
+			{@attach answered ? focus : undefined}
+		/>
+	{/if}
 	{#if asks}
 		<div bind:this={question}>
 			<SessionQuestion

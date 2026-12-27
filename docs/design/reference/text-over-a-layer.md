@@ -1,0 +1,99 @@
+---
+type: Reference
+title: "Colouring words in a text area with a layer under it"
+description: What makes an element with the same text break its lines where a text area does, in Chromium and WebKit and by WebKit's source on an iPhone, and what forced colours do to it.
+subject_version: "HTML standard read 2026-12-26; CSS Color Adjustment Level 1, 16 December 2025; WebKit's source at 1fac082, main; m3-svelte 7.3.0; Chromium headless 161.0.8219.4 and WebKit 27.2 with Playwright 1.66.1"
+valid_for: "A text area that grows with its text; read again when m3-svelte or a browser changes the padding or the line breaking of a text area, or when the field is to scroll by itself"
+generated:
+  by: process:researching-references
+  at: 2026-12-26T19:45:00+01:00
+stale_after: 2027-06-26T00:00:00+00:00
+verified:
+  - by: process:researching-references
+    at: 2026-12-26T19:55:00+01:00
+status: stable
+sources:
+  - id: html-rendering
+    title: "HTML standard, 15.5.1 Introduction to form controls: the style sheet expected of a text area"
+    resource: https://html.spec.whatwg.org/multipage/rendering.html#form-controls
+    accessed: 2026-12-26
+  - id: css-color-adjust-1
+    title: "CSS Color Adjustment Module Level 1, 3.1 Properties Affected by Forced Colors Mode, 3.2 the forced-color-adjust property"
+    resource: https://www.w3.org/TR/css-color-adjust-1/#forced-colors-properties
+    accessed: 2026-12-26
+  - id: webkit-html-css
+    title: "WebKit source, html.css, the style sheet it gives a text area"
+    resource: https://github.com/WebKit/WebKit/blob/1fac082f767e8d022669039bfafd3c7036673f3a/Source/WebCore/css/html.css#L716-L738
+    accessed: 2026-12-26
+  - id: webkit-properties
+    title: "WebKit source, CSSProperties.json (-webkit-nbsp-mode, line-break, -webkit-touch-callout)"
+    resource: https://github.com/WebKit/WebKit/blob/1fac082f767e8d022669039bfafd3c7036673f3a/Source/WebCore/css/CSSProperties.json
+    accessed: 2026-12-26
+  - id: webkit-text-util
+    title: "WebKit source, TextUtil.cpp (findNextBreakablePosition)"
+    resource: https://github.com/WebKit/WebKit/blob/1fac082f767e8d022669039bfafd3c7036673f3a/Source/WebCore/layout/formattingContexts/inline/text/TextUtil.cpp#L462-L489
+    accessed: 2026-12-26
+  - id: webkit-line-builder
+    title: "WebKit source, InlineLineBuilder.cpp (trailing white space)"
+    resource: https://github.com/WebKit/WebKit/blob/1fac082f767e8d022669039bfafd3c7036673f3a/Source/WebCore/layout/formattingContexts/inline/InlineLineBuilder.cpp#L684-L694
+    accessed: 2026-12-26
+  - id: webkit-platform
+    title: "WebKit source, PlatformEnableCocoa.h (what is there for iOS only)"
+    resource: https://github.com/WebKit/WebKit/blob/1fac082f767e8d022669039bfafd3c7036673f3a/Source/WTF/wtf/PlatformEnableCocoa.h#L1135-L1137
+    accessed: 2026-12-26
+  - id: m3-svelte
+    title: "m3-svelte, TextFieldMultiline.svelte as installed (its padding, its ground and how it sets its height)"
+    resource: https://www.npmjs.com/package/m3-svelte
+    accessed: 2026-12-26
+---
+
+# Colouring words in a text area with a layer under it
+
+## Scope
+
+- Covers: an element under a transparent `<textarea>`, with the same text in unseen letters, whose words can have a background: where its lines break, how high it is, and forced colours.
+- Does not cover: a text area that scrolls by itself, where the layer would have to follow its `scrollTop`; Firefox; the CSS Custom Highlight API, which was not looked at.
+- Depended on by: `client/src/lib/view/MentionField.svelte`, [The look](../look.md), A field with mentions.
+
+"Observed" below means `client/e2e/mention-field.spec.ts`, or a change to the field that made it fail: it draws the letters of the field and those of the layer apart, each in black on the same page, and compares the two pictures point by point, on 26 December 2026.
+
+## Claims
+
+### Where the lines break
+
+- A text area has `white-space: pre-wrap`. [source: html-rendering] WebKit adds `word-wrap: break-word`, the old name of `overflow-wrap`. [source: webkit-html-css]
+- A text area does not inherit the page's `letter-spacing`, `word-spacing`, `line-height`, `text-indent`, `text-transform` or `text-align`: the browser's style sheet sets each back. [source: html-rendering] The layer does inherit them, so one of these set on the page, and not by the type style that both have, would part the two.
+- With those two properties, the same font, the same width and m3-svelte's padding of 1.5rem, 1rem and 0.5rem, the letters are in the same place: in WebKit no point of the pictures differed, in Chromium fewer than 1 in 100 of the points that are letters. [observed: at 340, 402 or 412, and 800 px wide, with long words, double and no-break spaces, emoji, two mentions beside each other, and a wider font] One px more of padding parted more points than are letters. [observed: both engines]
+- A line break at the end of the text gives a text area one more line, and the layer none. With a zero-width space after it the layer has that line too. [observed: both engines; without it the two were apart once the sheet was scrolled to its end]
+- A background with padding would move the letters after it, so the tint has none.
+
+### What only an iPhone and an iPad do
+
+- There, and in no other build of WebKit, a text area also has `-webkit-nbsp-mode: space`, `line-break: after-white-space` and 2 px of padding above and below. [source: webkit-html-css] The padding gives way to a page's own, as any style of the browser's does. The style sheets of the branches safari-7615 to safari-7623 have the same rule. [source: webkit-html-css] (read in five of those branches)
+- `-webkit-nbsp-mode: space` lets a line break at a no-break space, where it otherwise cannot. [source: webkit-text-util] `line-break: after-white-space` keeps the spaces at the end of a line. [source: webkit-line-builder]
+- Both are ordinary inherited properties, that any element can be given. [source: webkit-properties] In Playwright's WebKit, given to the field and to the layer alike, the letters stay in the same place; given to the field alone, they part. [observed: WebKit 27.2]
+- `-webkit-touch-callout` exists in WebKit for iOS and iPadOS only [source: webkit-platform], so `@supports (-webkit-touch-callout: none)` holds for the layer what the browser holds for the field there, and nowhere else.
+- That the two agree on a real iPhone. [unverified] The source says so for all that was found in it; the owner's phone would show it. If they do not, the field shows a mention as "@[Old Mill]" instead ([#517](https://github.com/pvliesdonk/whatshisname/issues/517)).
+
+### Height
+
+- m3-svelte's field sets its height from the text area's `scrollHeight` when its value changes, and not when its width does. [source: m3-svelte] The layer, an ordinary block, always has the height of its text, so a field no less high than the layer never has a part of its text out of sight. [observed: both engines, `scrollHeight` equal to `clientHeight` after each change of width]
+
+### Forced colours
+
+- `color` is among the properties that `forced-colors: active` replaces, a transparent one too, so the letters of the layer would show under those of the field; `forced-color-adjust: none` on the layer leaves it its own colours. [source: css-color-adjust-1] [observed: Chromium, where the letters of the layer are not transparent without it]
+- Playwright's WebKit forces no colours ([checking the quality floor in a browser](quality-floor-checks.md), Forced colours).
+
+### In the tests
+
+- WebKit scrolls to the caret by itself some time after the window changed its size, and after the page gets the focus back. [observed: WebKit 27.2, the sheet at another place in the second of two pictures] So a comparison of two pictures first makes sure that nothing moved between them.
+
+## Where this project departs from the subject
+
+Nowhere.
+
+## Not covered
+
+- Firefox: neither tried nor read.
+- Text that runs from right to left.
+- The enlarged text of an iPhone's own setting, beyond that both have their sizes in `rem`.
