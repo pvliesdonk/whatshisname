@@ -128,6 +128,35 @@ export async function settled(page: Page): Promise<void> {
 	);
 }
 
+/** How many times endAnimations ends what the page started when the animations before it ended. */
+const FOLLOW_UPS = 10;
+
+/**
+ * Brings the page to its end state without waiting for it, by ending every animation that is
+ * playing towards an end. The page then gets a frame, in which it hears that they ended, and what it
+ * started on that is ended too, as far as FOLLOW_UPS go: an animation that starts itself again at
+ * every end has no end state. As in `settled`, one that repeats for ever and one that is paused are
+ * left alone (docs/design/reference/quality-floor-checks.md, Animations).
+ */
+async function endAnimations(page: Page): Promise<void> {
+	await page.evaluate(async (followUps) => {
+		const playing = () =>
+			document
+				.getAnimations()
+				.filter(
+					(animation) =>
+						animation.playState === 'running' &&
+						animation.effect?.getComputedTiming().endTime !== Infinity
+				);
+		let left = playing();
+		for (let round = 0; round <= followUps && left.length > 0; round++) {
+			for (const animation of left) animation.finish();
+			await new Promise((resolve) => requestAnimationFrame(resolve));
+			left = playing();
+		}
+	}, FOLLOW_UPS);
+}
+
 /**
  * Every visible control that keyboard Tab should reach and does not, or that, once reached, does
  * not match :focus-visible or draws no ring of its own: an outline, or a box shadow's spread, of
@@ -200,7 +229,8 @@ export async function focusWithoutRing(page: Page): Promise<string[]> {
 	// Twice round, and two more: past the end, focus leaves the page before it comes back.
 	for (let press = 0; press < 2 * controls.length + 2 && shown.size < controls.length; press++) {
 		await page.keyboard.press('Tab');
-		await settled(page);
+		// Not waited for: m3-svelte's ring takes 0.6 s to grow, at each of a page's controls.
+		await endAnimations(page);
 		const reached = await page.evaluate((thinnest) => {
 			// A radio button or checkbox drawn transparent behind its label, as m3-svelte's tabs
 			// draw theirs, is seen and tapped as its label.

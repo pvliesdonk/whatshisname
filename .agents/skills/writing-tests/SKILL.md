@@ -67,8 +67,9 @@ In the client:
   only where its result can change with that factor: most failures come
   from one factor or from two interacting (`playwright-browser-tests.md`,
   Combinations: published practice). That page's table, Which check depends
-  on which factor, records the evidence for the quality floor's checks. Which
-  combinations `quality-floor.spec.ts` keeps is not yet decided (#423).
+  on which factor, records the evidence for the quality floor's checks.
+  `quality-floor.spec.ts` keeps every combination; whether a dark run may keep
+  fewer checks is not decided (#423).
 
 ## 2. Make the test small
 

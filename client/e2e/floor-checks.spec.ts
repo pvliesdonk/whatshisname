@@ -247,6 +247,69 @@ test(
 	}
 );
 
+// A ring that grows as m3-svelte's does, for longer than a test may take: read before it has grown
+// it is 0 px, and waited for it fails the test.
+const GROWING =
+	'<style>@keyframes grow { from { box-shadow: 0 0 0 0 black } to { box-shadow: 0 0 0 3px black } } ' +
+	'.grows { appearance: none } .grows:focus-visible { outline: none; animation: grow 600s forwards }</style>';
+
+test(
+	'the focus check reads a ring that grows at its full width, without waiting for it',
+	{ tag: '@large' },
+	async ({ page }) => {
+		test.setTimeout(20_000);
+		await page.setContent(PAGE(GROWING + '<button class="grows">Grows</button>'));
+
+		expect(await focusWithoutRing(page)).toEqual([]);
+	}
+);
+
+test(
+	'the focus check names a control whose ring is gone once it has been shown',
+	{ tag: '@large' },
+	async ({ page }) => {
+		// Nothing keeps the first ring after its animation. The page itself takes the second away, by
+		// a transition that it starts when the ring has grown. Both last longer than a test may, so
+		// what the check reads does not depend on how fast the machine is.
+		test.setTimeout(20_000);
+		await page.setContent(
+			PAGE(
+				GROWING +
+					'<style>.flashes:focus-visible { animation-fill-mode: none } ' +
+					'.leaves:focus-visible { animation: none; box-shadow: 0 0 0 3px black; transition: box-shadow 600s } ' +
+					'.leaves.left:focus-visible { box-shadow: 0 0 0 0 black }</style>' +
+					'<button class="grows flashes">Flashes</button>' +
+					'<button class="grows leaves" ontransitionend="this.classList.add(\'left\')">Leaves</button>'
+			)
+		);
+
+		expect(await focusWithoutRing(page)).toEqual([
+			'button "Flashes" shows a ring of 0px',
+			'button "Leaves" shows a ring of 0px'
+		]);
+	}
+);
+
+test(
+	'the focus check gives up on an animation that starts again at every end',
+	{ tag: '@large' },
+	async ({ page }) => {
+		// Well inside the test's own bound, so a check that keeps ending it fails here rather than hangs.
+		test.setTimeout(20_000);
+		await page.setContent(PAGE('<button>Ring</button><p id="again">Again</p>'));
+		await page.evaluate(() => {
+			const pulse = document
+				.querySelector('#again')
+				?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 1000 });
+			pulse?.addEventListener('finish', () => {
+				pulse.play();
+			});
+		});
+
+		expect(await focusWithoutRing(page)).toEqual([]);
+	}
+);
+
 test('the motion check names smooth scrolling', { tag: '@large' }, async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await page.setContent(PAGE('<div class="glides" style="scroll-behavior: smooth">Glides</div>'));
@@ -269,6 +332,20 @@ test(
 		});
 
 		expect(await movingUnderReducedMotion(page)).toEqual(['p.fades', 'a running Animation']);
+	}
+);
+
+test(
+	'the motion check names a ring that grows, after the focus check has ended its animation',
+	{ tag: '@large' },
+	async ({ page }) => {
+		// In the order of the quality floor's tests under reduced motion.
+		test.setTimeout(20_000);
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await page.setContent(PAGE(GROWING + '<button class="grows">Grows</button>'));
+		expect(await focusWithoutRing(page)).toEqual([]);
+
+		expect(await movingUnderReducedMotion(page)).toEqual(['button.grows']);
 	}
 );
 
