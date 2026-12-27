@@ -3,13 +3,14 @@
 
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { newMention, withMade } from '#lib/new-mentions.ts';
+import { asSent, newMention, withMade } from '#lib/new-mentions.ts';
 import {
 	afterInput,
 	mentionLabel,
 	storedText,
 	typedText,
 	withMention,
+	type Mentionable,
 	type TypedText
 } from './typed-mentions.ts';
 
@@ -163,19 +164,19 @@ describe('an edit', { tags: ['small'] }, () => {
 	});
 });
 
-describe('an entity chosen for an @', { tags: ['small'] }, () => {
-	/** Chooses the ferry for the `@` and the letters after it, up to the `|`. */
-	const chosenIn = (marked: string) => {
-		const before = typedText(marked.replaceAll('|', ''), ENTITIES);
-		const [upTo = ''] = typedText(marked, ENTITIES).shown.split('|');
-		const at = upTo.lastIndexOf('@');
-		const { after, replacement } = withMention(before, FERRY, { at, typed: upTo.slice(at + 1) });
-		const { start, end, text } = replacement;
-		// What the field is told to do gives the letters that the text is said to have.
-		expect(before.shown.slice(0, start) + text + before.shown.slice(end)).toBe(after.shown);
-		return { stored: storedText(after), after, caret: start + text.length };
-	};
+/** Chooses an entity for the last `@` before the `|`, and the letters between them. */
+function chosenFor(marked: string, entity: Mentionable, entities = ENTITIES) {
+	const before = typedText(marked.replaceAll('|', ''), entities);
+	const [upTo = ''] = typedText(marked, entities).shown.split('|');
+	const at = upTo.lastIndexOf('@');
+	const { after, replacement } = withMention(before, entity, { at, typed: upTo.slice(at + 1) });
+	const { start, end, text } = replacement;
+	// What the field is told to do gives the letters that the text is said to have.
+	expect(before.shown.slice(0, start) + text + before.shown.slice(end)).toBe(after.shown);
+	return { stored: storedText(after), after, caret: start + text.length };
+}
 
+describe('an entity chosen for an @', { tags: ['small'] }, () => {
 	it.each([
 		['at the end, with a space after it', 'Ask @the fe|', `Ask ${toFerry} `, 15],
 		['in the middle, with the space that is there', 'Ask @fe| now', `Ask ${toFerry} now`, 15],
@@ -186,14 +187,74 @@ describe('an entity chosen for an @', { tags: ['small'] }, () => {
 		['right before a mention', `@fe|${toMill}!`, `${toFerry} ${toMill}!`, 11],
 		['between two', `${toMill} @fe| ${toMill}`, `${toMill} ${toFerry} ${toMill}`, 21]
 	])('is stored as its token %s', (_, marked, stored, caret) => {
-		expect(chosenIn(marked)).toMatchObject({ stored, caret });
+		expect(chosenFor(marked, FERRY)).toMatchObject({ stored, caret });
 	});
 
 	it('is a mention of its title alone, and leaves the letters of the others', () => {
-		const { after } = chosenIn(`${toMill} @fe| ${toMill}`);
+		const { after } = chosenFor(`${toMill} @fe| ${toMill}`, FERRY);
 
 		expect(lettersOf(after)).toEqual(['@Old Mill', '@The ferry', '@Old Mill']);
 		expect(after.mentions[1]).toMatchObject({ token: toFerry, isMade: true });
+	});
+});
+
+describe('an entity still to be made, put in for an @', { tags: ['small'] }, () => {
+	const DAM = { list: 'places', title: 'The Dam' };
+	const toDam = newMention(DAM.list, DAM.title);
+
+	it('takes the place of what was typed, with one space behind it, and leaves the others', () => {
+		const { after, caret, stored } = chosenFor(`${toMill} @da|, ${toFerry}`, DAM);
+
+		expect(after).toEqual({
+			shown: '@Old Mill @The Dam , @The ferry',
+			mentions: [
+				{ token: toMill, start: 0, end: 9, isMade: true },
+				{ token: toDam, start: 10, end: 18, isMade: false },
+				{ token: toFerry, start: 21, end: 31, isMade: true }
+			]
+		});
+		expect(caret).toBe(19);
+		expect(stored).toBe(`${toMill} ${toDam} , ${toFerry}`);
+	});
+
+	it('stays as the user types on behind it, and ends once its letters change or undo takes it', () => {
+		const { after } = chosenFor('At @da|', DAM);
+		expect(storedText(replaced(after, 12, 12, 'by night'))).toBe(`At ${toDam} by night`);
+		expect(storedText(replaced(after, 10, 11, ''))).toBe('At @The Da ');
+
+		const undone = replaced(after, 3, 12, '@da');
+		expect(undone).toEqual({ shown: 'At @da', mentions: [] });
+	});
+
+	it('is the one that the text mentions already, in its spelling, whatever the capitals', () => {
+		const { after } = chosenFor(`At ${toDam}. @the|`, { list: 'places', title: 'the dam' });
+
+		expect(after.shown).toBe('At @The Dam. @The Dam ');
+		expect(asSent(storedText(after))).toEqual({
+			text: 'At @[new:1]. @[new:1] ',
+			new_entities: [{ key: '1', list_id: 'places', title: 'The Dam' }]
+		});
+	});
+
+	it('is another one in another list, in the spelling given', () => {
+		const { after } = chosenFor(`At ${toDam}. @the|`, { list: 'quests', title: 'the dam' });
+
+		expect(after.shown).toBe('At @The Dam. @the dam ');
+		expect(asSent(storedText(after)).new_entities).toEqual([
+			{ key: '1', list_id: 'places', title: 'The Dam' },
+			{ key: '2', list_id: 'quests', title: 'the dam' }
+		]);
+	});
+
+	it('is the entity that an earlier try made of the name, by the title that shows for it', () => {
+		const made = withMade(toDam, new Map([[toDam, 'dam-1']]));
+		const renamed = [...ENTITIES, { id: 'dam-1', title: 'The Great Dam' }];
+
+		const { after } = chosenFor(`At ${made}. @the|`, { list: 'places', title: 'the dam' }, renamed);
+
+		expect(after.shown).toBe('At @The Great Dam. @The Great Dam ');
+		expect(after.mentions.map(({ isMade }) => isMade)).toEqual([true, true]);
+		expect(asSent(storedText(after))).toEqual({ text: 'At @[e:dam-1]. @[e:dam-1] ' });
 	});
 });
 
@@ -266,8 +327,12 @@ describe('any text and any edits', { tags: ['small'] }, () => {
 				stored,
 				typing,
 				stored,
-				fc.constantFrom(...ENTITIES),
-				(one, query, other, entity) => {
+				fc.constantFrom(
+					...ENTITIES.map((entity) => ({ entity, token: tokenOf(entity) })),
+					// In a list of its own, so that no other text has it already.
+					{ entity: { list: 'odd', title: ODD.title }, token: newMention('odd', ODD.title) }
+				),
+				(one, query, other, { entity, token }) => {
 					const [before, behind] = [typedText(one, ENTITIES), typedText(other, ENTITIES)];
 					const at = before.shown.length;
 					const shift = at + 1 + query.length;
@@ -286,9 +351,7 @@ describe('any text and any edits', { tags: ['small'] }, () => {
 					const { after } = withMention(text, entity, { at, typed: query });
 
 					const space = behind.shown.startsWith(' ') ? '' : ' ';
-					expect(storedText(after)).toBe(
-						storedText(before) + tokenOf(entity) + space + storedText(behind)
-					);
+					expect(storedText(after)).toBe(storedText(before) + token + space + storedText(behind));
 				}
 			)
 		);

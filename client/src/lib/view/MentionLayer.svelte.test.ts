@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { newMention, withMade } from '#lib/new-mentions.ts';
 import { standInForInsertText } from '../../../tests/support/insert-text.ts';
 import MentionLayer from './MentionLayer.svelte';
-import type { FieldInLayer } from './typed-mentions.ts';
+import type { FieldInLayer, Mentionable } from './typed-mentions.ts';
 
 const MILL = { id: '019b2a00-0000-7000-8000-00000000abcd', title: 'Old Mill' };
 const FERRY = { id: '019b2a00-0000-7000-8000-0000000000ef', title: 'The ferry' };
@@ -50,8 +50,8 @@ function areaOn(text: string) {
 		area,
 		stored: () => stored,
 		typed: () => shown?.typed,
-		choose: (at: number, typed: string) => {
-			shown?.choose(FERRY, { at, typed });
+		choose: (at: number, typed: string, entity: Mentionable = FERRY) => {
+			shown?.choose(entity, { at, typed });
 		},
 		give: (changed: string) => {
 			stored = changed;
@@ -118,6 +118,17 @@ describe('a text area in a layer', { tags: ['medium'] }, () => {
 			expect(stored()).toBe(`Ask ${toFerry} now`);
 		}
 	);
+
+	it('has an entity that is still to be made as the token of its list and title', () => {
+		takeAway = standInForInsertText();
+		const { area, choose, stored, typed } = areaOn('At @The Dam now');
+
+		choose(3, 'The Dam', { list: 'places', title: 'The Dam' });
+
+		expect(area.value).toBe('At @The Dam now');
+		expect(stored()).toBe(`At ${newMention('places', 'The Dam')} now`);
+		expect(typed()?.mentions).toMatchObject([{ start: 3, end: 11, isMade: false }]);
+	});
 
 	it('is told which of its mentions have their entity since a save, also after what was typed', () => {
 		const dam = newMention('places', 'The Dam');

@@ -537,6 +537,19 @@ describe('a text that makes the entity it mentions', { tags: ['small'] }, () => 
 		expect(sent[2]).not.toHaveProperty('new_entities');
 	});
 
+	it('has nothing to choose when only the capitals of the name were changed after an earlier try', async () => {
+		const { unsaved, save } = typedNear(`At ${dam}.`, [
+			lost,
+			() => savedBefore({ ...inn, journal: [saying('At @[e:dam].')] })
+		]);
+		await save();
+		unsaved.text = `At ${newMention('places', 'the dam')}.`;
+		await save();
+
+		expect(unsaved.choice).toEqual({ saved: unsaved.text, isSame: true });
+		expect(asSent(unsaved.text)).toEqual({ text: 'At @[e:dam].' });
+	});
+
 	it('still makes the entity when the try that arrived did not mention it', async () => {
 		const { unsaved, sent, save } = typedNear('Dark.', [
 			lost,

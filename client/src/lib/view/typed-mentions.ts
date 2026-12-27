@@ -8,6 +8,7 @@
 
 import type { Attachment } from 'svelte/attachments';
 import type { Entity } from '#lib/api/client.ts';
+import { isNewMentionOf, newMention } from '#lib/new-mentions.ts';
 import { partsAmong } from './entry.ts';
 import type { MentionOffer } from './mention-offer.svelte.ts';
 import type { MentionQuery } from './mention-search.svelte.ts';
@@ -29,6 +30,15 @@ export interface TypedText {
 	readonly mentions: readonly TypedMention[];
 }
 
+/** An entity that the save of the text is to make, by the id of its list and its title. */
+interface EntityToMake {
+	readonly list: string;
+	readonly title: string;
+}
+
+/** What can be put in a text as a mention: an entity, or one that is still to be made. */
+export type Mentionable = Pick<Entity, 'id' | 'title'> | EntityToMake;
+
 /** What the text area gets that shows such a text (MentionLayer.svelte). */
 export interface FieldInLayer {
 	/** The letters to show, and to change: `bind:value={shown.value}`. */
@@ -36,10 +46,10 @@ export interface FieldInLayer {
 	/** The same letters, with those that are a mention. */
 	readonly typed: TypedText;
 	/**
-	 * Puts an entity in the text as a mention, in place of the @ and what was typed after it.
+	 * Puts an entity, there or still to be made, in the text as a mention, in place of the @ and what was typed after it.
 	 * Without those letters there, as when the text was changed from outside, it does nothing.
 	 */
-	readonly choose: (entity: Pick<Entity, 'id' | 'title'>, query: MentionQuery) => void;
+	readonly choose: (entity: Mentionable, query: MentionQuery) => void;
 	/** What the field offers for an @, if its caller shows that. Its attributes are for the text area. */
 	readonly offer: MentionOffer | undefined;
 	/** For the text area, as `{@attach shown.attach}`. */
@@ -155,7 +165,8 @@ export function afterInput(before: TypedText, shown: string, caret: number): Typ
  *
  * Args:
  *     before: The text, with its mentions.
- *     entity: The entity to mention.
+ *     entity: The entity to mention. One that is still to be made is the one that the text
+ *         mentions already, if it has one of the same title in the same list.
  *     query: The @ and what was typed after it, whose place it takes. No letter there is a mention.
  *
  * Returns:
@@ -164,12 +175,12 @@ export function afterInput(before: TypedText, shown: string, caret: number): Typ
  */
 export function withMention(
 	before: TypedText,
-	{ id, title }: Pick<Entity, 'id' | 'title'>,
+	entity: Mentionable,
 	{ at: start, typed }: MentionQuery
 ): { readonly after: TypedText; readonly replacement: Replacement } {
 	const behind = start + 1 + typed.length;
 	const end = before.shown[behind] === ' ' ? behind + 1 : behind;
-	const label = mentionLabel(title);
+	const { token, label, isMade } = 'id' in entity ? madeMention(entity) : toMake(before, entity);
 	const text = `${label} `;
 	const longer = text.length - (end - start);
 	const following = before.mentions
@@ -180,12 +191,27 @@ export function withMention(
 			shown: before.shown.slice(0, start) + text + before.shown.slice(end),
 			mentions: [
 				...before.mentions.filter((mention) => mention.end <= start),
-				{ token: tokenFor(id), start, end: start + label.length, isMade: true },
+				{ token, start, end: start + label.length, isMade },
 				...following
 			]
 		},
 		replacement: { start, end, text }
 	};
+}
+
+/** A mention that is not in a text yet, with the letters it will show. */
+type MentionToPut = Pick<TypedMention, 'token' | 'isMade'> & { readonly label: string };
+
+function madeMention({ id, title }: Pick<Entity, 'id' | 'title'>): MentionToPut {
+	return { token: tokenFor(id), label: mentionLabel(title), isMade: true };
+}
+
+/** Gives the first mention that the text has of an entity to be made, as it shows there, or a new one. */
+function toMake({ shown, mentions }: TypedText, { list, title }: EntityToMake): MentionToPut {
+	const same = mentions.find(({ token }) => isNewMentionOf(token, list, title));
+	if (!same) return { token: newMention(list, title), label: mentionLabel(title), isMade: false };
+	const { token, start, end, isMade } = same;
+	return { token, label: shown.slice(start, end), isMade };
 }
 
 /** Finds the characters of `before` that an edit replaced to give `after`. */
