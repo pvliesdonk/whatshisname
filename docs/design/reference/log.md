@@ -2,6 +2,7 @@
 
 ## 2026-12-26
 
+- For #517: added to [what a text area reports while its text is changed](text-input-events.md) what `execCommand('insertText')` does to its text, its undo and an unfinished composition, observed in Chromium 161 and, but for the composition, WebKit 27.2. What an iPhone does in the middle of a composition was read from WebKit's source only and stays unverified. The page's other claims were not read again, so its `verified` date stays.
 - For #517: added to [colouring words in a text area with a layer under it](text-over-a-layer.md) what keeps the layer with a text area that scrolls by itself, and that letters drawn by `content` lie in the same place, observed in Chromium 161 and WebKit 27.2. Its sources were not read again.
 - For #517: added [colouring words in a text area with a layer under it](text-over-a-layer.md), from the HTML standard, CSS Color Adjustment Level 1 and WebKit's source, and runs in Chromium 161 and WebKit 27.2. What `-webkit-nbsp-mode` does was settled from the source; how the two lie on a real iPhone stays unverified.
 - For #517: added [what a text area reports while its text is changed](text-input-events.md), from the drafts of UI Events and Input Events, the HTML standard and the source of Chromium and WebKit, and runs in Chromium 161 and WebKit 27.2. A composition in WebKit was read from its source only; what a phone's keyboard does stays unverified.

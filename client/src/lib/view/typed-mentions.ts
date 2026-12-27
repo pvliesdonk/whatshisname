@@ -9,6 +9,8 @@
 import type { Attachment } from 'svelte/attachments';
 import type { Entity } from '#lib/api/client.ts';
 import { partsAmong } from './entry.ts';
+import type { MentionQuery } from './mention-search.svelte.ts';
+import type { Replacement } from './replace-letters.ts';
 
 /** A mention among the characters of a field, from `start` up to `end`, as the field counts them. */
 export interface TypedMention {
@@ -30,6 +32,11 @@ export interface FieldInLayer {
 	value: string;
 	/** The same letters, with those that are a mention. */
 	readonly typed: TypedText;
+	/**
+	 * Puts an entity in the text as a mention, in place of the @ and what was typed after it.
+	 * Without those letters there, as when the text was changed from outside, it does nothing.
+	 */
+	readonly choose: (entity: Pick<Entity, 'id' | 'title'>, query: MentionQuery) => void;
 	/** For the text area, as `{@attach shown.attach}`. */
 	readonly attach: Attachment<HTMLTextAreaElement>;
 }
@@ -46,6 +53,11 @@ export interface FieldInLayer {
  */
 export function mentionLabel(title: string): string {
 	return `@${title.trim().replace(/\s+/g, ' ')}`;
+}
+
+/** Gives what stands for a mention of an entity in the stored text. */
+function tokenFor(id: string): string {
+	return `@[e:${id}]`;
 }
 
 /**
@@ -71,7 +83,7 @@ export function typedText(
 			const { id, title } = part.mention;
 			const start = shown.length;
 			shown += mentionLabel(title);
-			mentions.push({ token: `@[e:${id}]`, start, end: shown.length });
+			mentions.push({ token: tokenFor(id), start, end: shown.length });
 		} else {
 			shown += part.text.replace(/\r\n?/g, '\n');
 		}
@@ -127,6 +139,44 @@ export function afterInput(before: TypedText, shown: string, caret: number): Typ
 		return [{ ...mention, start: mention.start + longer, end: mention.end + longer }];
 	});
 	return { shown, mentions };
+}
+
+/**
+ * Puts a mention in a text, with one space after it, in place of what was typed for it.
+ *
+ * Args:
+ *     before: The text, with its mentions.
+ *     entity: The entity to mention.
+ *     query: The @ and what was typed after it, whose place it takes. No letter there is a mention.
+ *
+ * Returns:
+ *     The text with the mention, and what to replace in the field to have it show that. A space
+ *     that follows already is replaced by the new one, so that the caret comes behind it.
+ */
+export function withMention(
+	before: TypedText,
+	{ id, title }: Pick<Entity, 'id' | 'title'>,
+	{ at: start, typed }: MentionQuery
+): { readonly after: TypedText; readonly replacement: Replacement } {
+	const behind = start + 1 + typed.length;
+	const end = before.shown[behind] === ' ' ? behind + 1 : behind;
+	const label = mentionLabel(title);
+	const text = `${label} `;
+	const longer = text.length - (end - start);
+	const following = before.mentions
+		.filter((mention) => mention.start >= end)
+		.map((each) => ({ ...each, start: each.start + longer, end: each.end + longer }));
+	return {
+		after: {
+			shown: before.shown.slice(0, start) + text + before.shown.slice(end),
+			mentions: [
+				...before.mentions.filter((mention) => mention.end <= start),
+				{ token: tokenFor(id), start, end: start + label.length },
+				...following
+			]
+		},
+		replacement: { start, end, text }
+	};
 }
 
 /** Finds the characters of `before` that an edit replaced to give `after`. */

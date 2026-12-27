@@ -5,10 +5,13 @@ SPDX-License-Identifier: MIT
 <script lang="ts">
 	import { onDestroy, untrack, type Snippet } from 'svelte';
 	import type { Entity } from '#lib/api/client.ts';
+	import { queryAt, type MentionQuery } from './mention-search.svelte.ts';
+	import { replaceLetters } from './replace-letters.ts';
 	import {
 		afterInput,
 		storedText,
 		typedText,
+		withMention,
 		type FieldInLayer,
 		type TypedText
 	} from './typed-mentions.ts';
@@ -58,11 +61,37 @@ SPDX-License-Identifier: MIT
 				)
 	);
 
+	/** The text that a choice is putting in the field: its letters alone do not say what is a mention. */
+	let choosing: TypedText | undefined;
+
 	function change(shown: string): void {
-		const after = afterInput(typed, shown, area?.selectionEnd ?? shown.length);
-		if (after === typed) return;
+		const after =
+			choosing?.shown === shown
+				? choosing
+				: afterInput(typed, shown, area?.selectionEnd ?? shown.length);
+		if (after !== typed) take(after);
+	}
+
+	function take(after: TypedText): void {
 		made = { stored: storedText(after), typed: after };
 		value = made.stored;
+	}
+
+	function choose(entity: Pick<Entity, 'id' | 'title'>, query: MentionQuery): void {
+		if (!area || area.readOnly || !isThere(query)) return;
+		const { after, replacement } = withMention(typed, entity, query);
+		choosing = after;
+		replaceLetters(area, replacement);
+		choosing = undefined;
+		// Without an input, as when the letters were the title already and the browser changed none.
+		if (made?.typed !== after) take(after);
+	}
+
+	/** Whether the letters of a query stand in the text still, and are no mention. */
+	function isThere(query: MentionQuery): boolean {
+		const behind = query.at + 1 + query.typed.length;
+		const now = queryAt(typed, { selectionStart: behind, selectionEnd: behind });
+		return now?.at === query.at && now.typed === query.typed;
 	}
 
 	let gone = false;
@@ -93,6 +122,7 @@ SPDX-License-Identifier: MIT
 			// Read once more after an input, also one that took the field off the page.
 			return gone && made ? made.typed : typed;
 		},
+		choose,
 		attach: follow
 	};
 

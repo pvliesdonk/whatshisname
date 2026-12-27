@@ -4,44 +4,142 @@
 // @vitest-environment jsdom
 
 import { render, screen } from '@testing-library/svelte';
-import { createRawSnippet } from 'svelte';
-import { describe, expect, it } from 'vitest';
+import { createRawSnippet, flushSync } from 'svelte';
+import { afterEach, describe, expect, it } from 'vitest';
+import { standInForInsertText } from '../../../tests/support/insert-text.ts';
 import MentionLayer from './MentionLayer.svelte';
 import type { FieldInLayer } from './typed-mentions.ts';
 
 const MILL = { id: '019b2a00-0000-7000-8000-00000000abcd', title: 'Old Mill' };
-const token = `@[e:${MILL.id}]`;
+const FERRY = { id: '019b2a00-0000-7000-8000-0000000000ef', title: 'The ferry' };
+/** Its title starts with the letters that are typed here. */
+const FERN = { id: '019b2a00-0000-7000-8000-000000000fe0', title: 'fe rn' };
+const toMill = `@[e:${MILL.id}]`;
+const toFerry = `@[e:${FERRY.id}]`;
+
+/** A text area in a layer, on a stored text that its caller keeps. */
+function areaOn(text: string) {
+	let stored = $state.raw(text);
+	let shown: FieldInLayer | undefined;
+	render(MentionLayer, {
+		get value() {
+			return stored;
+		},
+		set value(changed) {
+			stored = changed;
+		},
+		entities: [MILL, FERN],
+		field: createRawSnippet((given: () => FieldInLayer) => ({
+			render: () => '<textarea></textarea>',
+			setup: (element) => {
+				const area = element as HTMLTextAreaElement;
+				const field = given();
+				shown = field;
+				area.value = field.value;
+				// What a text area's `bind:value` does at an input.
+				area.addEventListener('input', () => {
+					field.value = area.value;
+				});
+				return field.attach(area) ?? undefined;
+			}
+		}))
+	});
+	const area = screen.getByRole<HTMLTextAreaElement>('textbox');
+	return {
+		area,
+		stored: () => stored,
+		typed: () => shown?.typed,
+		choose: (at: number, typed: string) => {
+			shown?.choose(FERRY, { at, typed });
+		},
+		give: (changed: string) => {
+			stored = changed;
+			flushSync();
+		},
+		type: (letters: string, caret: number) => {
+			area.value = letters;
+			area.setSelectionRange(caret, caret);
+			area.dispatchEvent(new InputEvent('input'));
+		}
+	};
+}
 
 describe('a text area in a layer', { tags: ['medium'] }, () => {
+	let takeAway: (() => void) | undefined;
+	afterEach(() => {
+		takeAway?.();
+		takeAway = undefined;
+	});
+
 	it('is told at each input which of its letters are a mention', () => {
-		let shown: FieldInLayer | undefined;
-		render(MentionLayer, {
-			value: `At ${token}`,
-			entities: [MILL],
-			field: createRawSnippet((given: () => FieldInLayer) => ({
-				render: () => '<textarea></textarea>',
-				setup: (area) => {
-					shown = given();
-					return shown.attach(area as HTMLTextAreaElement) ?? undefined;
-				}
-			}))
-		});
-		const area = screen.getByRole<HTMLTextAreaElement>('textbox');
-		/** What a text area's `bind:value` does at an input. */
-		const type = (text: string, caret: number) => {
-			area.value = text;
-			area.setSelectionRange(caret, caret);
-			if (shown) shown.value = text;
-		};
-		expect(shown?.typed.mentions).toEqual([{ token, start: 3, end: 12 }]);
+		const { type, typed } = areaOn(`At ${toMill}`);
+		expect(typed()?.mentions).toEqual([{ token: toMill, start: 3, end: 12 }]);
 
 		type('Look at @Old Mill', 5);
-		expect(shown?.typed).toEqual({
+		expect(typed()).toEqual({
 			shown: 'Look at @Old Mill',
-			mentions: [{ token, start: 8, end: 17 }]
+			mentions: [{ token: toMill, start: 8, end: 17 }]
 		});
 
 		type('Look at @Old Mil', 16);
-		expect(shown?.typed).toEqual({ shown: 'Look at @Old Mil', mentions: [] });
+		expect(typed()).toEqual({ shown: 'Look at @Old Mil', mentions: [] });
+	});
+
+	it.each([
+		['puts the letters in', undefined],
+		['refuses to', 0],
+		['puts in a part of them', 4]
+	])('has an entity that is chosen as its token, where the browser %s', (_, letters) => {
+		takeAway = standInForInsertText(letters);
+		const { area, choose, stored } = areaOn(`${toMill} and @fe now`);
+
+		choose(14, 'fe');
+
+		expect(area.value).toBe('@Old Mill and @The ferry now');
+		expect(stored()).toBe(`${toMill} and ${toFerry} now`);
+		// Behind the space, where typing goes on.
+		expect([area.selectionStart, area.selectionEnd]).toEqual([25, 25]);
+		expect(document.activeElement).toBe(area);
+	});
+
+	it.each([
+		['puts the letters in', undefined],
+		['refuses to', 0]
+	])(
+		'has an entity whose title was typed in full as its token, where the browser %s',
+		(_, letters) => {
+			takeAway = standInForInsertText(letters);
+			const { area, choose, stored } = areaOn('Ask @The ferry now');
+
+			choose(4, 'The ferry');
+
+			expect(area.value).toBe('Ask @The ferry now');
+			expect(stored()).toBe(`Ask ${toFerry} now`);
+		}
+	);
+
+	it('stays a mention as the user types on behind it', () => {
+		takeAway = standInForInsertText();
+		const { choose, stored, type } = areaOn('Ask @fe');
+
+		choose(4, 'fe');
+		type('Ask @The ferry too', 18);
+
+		expect(stored()).toBe(`Ask ${toFerry} too`);
+	});
+
+	it.each([
+		['the text was changed meanwhile', 'Ask nobody', false],
+		['a mention with the same letters came in their place', `Ask @[e:${FERN.id}]`, false],
+		['the field can only be read', 'Ask @fe', true]
+	])('takes no entity where %s', (_, now, readOnly) => {
+		takeAway = standInForInsertText();
+		const { area, choose, give, stored } = areaOn('Ask @fe');
+		give(now);
+		area.readOnly = readOnly;
+
+		choose(4, 'fe');
+
+		expect(stored()).toBe(now);
 	});
 });
