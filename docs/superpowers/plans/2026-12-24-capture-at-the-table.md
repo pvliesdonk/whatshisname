@@ -924,14 +924,30 @@ Branch `feat/517-new-mention-put`, on 36e. Refs #517. Done: [#619](https://githu
 
 #### 36f2. feat(client): create an entity from a mention
 
-Branch `feat/517-create-from-mention`, on 36f1. Closes #517.
+Branch `feat/517-create-from-mention`, on 36f1. Closes #517. Done: [#620](https://github.com/pvliesdonk/whatshisname/pull/620).
 
 `mention-offer.svelte.ts` has options of two kinds, for what is selected, the arrows, the ids and a choice. `MentionPopup.svelte` draws "Create “old” in" with its lists. Then the texts, the stand-in for the server, the browser tests, the quality floor and `look.md`.
 
 - **To test, beside the behaviour:** `size` while the offer is closed and while it is open, with options of either kind and of both; that "To mention: 6" leaves "Create" out; that "Create" appears with an answer that brings no entities (the tests of `newTitle` do not run as Svelte does in a browser, so they do not show that it is reactive); and that the sheet scrolls to the line with the `@`. Before 36f2 nothing failed when `offered` in `SheetEntry.svelte` was 0.
 
-### 37. refactor(client): remove the sample page
+### 37. The sample page goes
 
-Branch `refactor/502-remove-sample`. Refs #502.
+Every screen runs on the campaign, so the sample, its data and its page go. Most browser tests of Back, the history and the tablet layout ran on the sample, though the notebook's own page shares that code, so the tests move first, in a pull request of their own.
 
-Every screen runs on the campaign, so the sample, its data and its page go. Most browser tests of Back, the history and the tablet layout run on the sample (`client/e2e/sample.spec.ts`), though the notebook's own page shares that code: move them to `client/e2e/page.spec.ts` first.
+#### 37a. test(client): run the sample's browser tests on the notebook's own page
+
+Branch `test/502-tests-on-page`, on 36f2. Refs #502.
+
+The tests of `client/e2e/sample.spec.ts` move to `client/e2e/screens.spec.ts`, which gives the notebook's page a campaign of its own; `page.spec.ts` was too long to take them. The sample's tests in `safe-areas.spec.ts` and its states in `quality-floor.spec.ts` move to the notebook's page in place. A test or state that another one held already goes, once a change that breaks the behaviour was seen to fail that other one. What the sample's component test held of the one answer that settles the bar and both sheets is in the component test of the notebook's page too. No file of the client but tests changes.
+
+- **For section 37b:** `sample.spec.ts` holds one test, that the sample's address shows its page. The sample's component test and that of its data are as they were, and hold nothing else that stays.
+
+#### 37b. refactor(client): remove the sample page
+
+Branch `refactor/502-remove-sample`, on 37a. Refs #502.
+
+- **What goes whole:** `client/src/routes/sample/`, `client/src/lib/sample/` with its entry in `REUSE.toml`, `client/e2e/sample.spec.ts`, and `sample_notice` in `client/messages/en.json`.
+- **What only it used:** `CampaignView` in `client/src/lib/view/types.ts`, with `entrySession`, `askSession` and `nextSession`. `SessionView`, `EntryPart` and `EntryView` stay: the screens take them.
+- **What only it left out:** a bar without a menu (`TopBar`), and the paths in `EntryBar`, `EntityPanel`, `NewEntitySheet` and `SessionSheet` for a caller that saves nothing, which clear a field or close a sheet by themselves. Making those inputs required touches every one of these components and the tests that render them without a caller that saves, so weigh it against the limit of five source files; it can be a pull request of its own. An input that is left out for a user without a member stays optional.
+- **What only names it:** the addresses `#/sample/…` in the tests of `EntityList` and `MainScreen`.
+- **The documents:** `README.md`, `architecture.md`, `look.md`, `roadmap.md`, and the reference pages on hash navigation, component tests and static testing. What a reference page observed on the sample stays, as what was observed then.

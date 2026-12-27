@@ -7,7 +7,7 @@
 
 import { m } from '#lib/paraglide/messages.js';
 import { expect, test, type Page } from '@playwright/test';
-import { giveSessions, latestSession } from './campaign.ts';
+import { giveEntities, giveSessions, latestSession, servedCampaign } from './campaign.ts';
 
 // Why a test runs in Chromium only: it sets the safe areas through Chromium's
 // DevTools protocol, which WebKit has not got in Playwright.
@@ -33,6 +33,22 @@ async function withSafeAreas(page: Page, insets: typeof PORTRAIT) {
 		}
 	});
 	return devtools;
+}
+
+/** Gives the campaign an entity in its first list, at `#/ferryman`, and answers with that list. */
+async function giveFerryman(page: Page) {
+	const [list] = (await servedCampaign(page.request)).lists;
+	await giveEntities(page, [
+		{
+			id: 'ferryman',
+			list_id: list.id,
+			title: 'Find the missing ferryman',
+			summary: 'Nobody has crossed the river since he vanished.',
+			latest_session_number: null
+		}
+	]);
+	await giveSessions(page, [latestSession(3)]);
+	return list;
 }
 
 /** The bottom padding of the panel's bar, the one around its field. */
@@ -93,9 +109,10 @@ test(
 	async ({ page, browserName }) => {
 		// Skipped in WebKit, which has no DevTools protocol in Playwright: see CHROMIUM_ONLY.
 		test.skip(browserName !== 'chromium', CHROMIUM_ONLY);
-		await page.goto('/#/sample/find-the-ferryman');
+		const list = await giveFerryman(page);
+		await page.goto('/#/ferryman');
 		await withSafeAreas(page, PORTRAIT);
-		const back = page.getByRole('button', { name: m.panel_back({ list: 'Quests' }) });
+		const back = page.getByRole('button', { name: m.panel_back({ list: list.name }) });
 
 		// The panel itself starts below the status bar, so what scrolls in it never passes under it.
 		await expect
@@ -112,7 +129,7 @@ test(
 		expect((more?.x ?? 0) + (more?.width ?? 0)).toBeLessThanOrEqual(812 - 50);
 
 		// ＋ keeps 1rem from the notch's edge, the inset counted once.
-		await page.goto('/#/sample');
+		await page.goto('/');
 		const add = page.getByRole('button', { name: m.add_entity() });
 		await expect
 			.poll(async () => {
@@ -130,7 +147,8 @@ test(
 		// Skipped in WebKit, which has no DevTools protocol in Playwright: see CHROMIUM_ONLY.
 		test.skip(browserName !== 'chromium', CHROMIUM_ONLY);
 		await page.setViewportSize({ width: 1024, height: 1366 });
-		await page.goto('/#/sample/find-the-ferryman');
+		await giveFerryman(page);
+		await page.goto('/#/ferryman');
 		const panel = page.getByRole('article');
 		const edit = page.getByRole('button', { name: m.panel_edit() });
 		const editFromTop = async () =>
@@ -150,7 +168,8 @@ test(
 	async ({ page, browserName }) => {
 		// Skipped in WebKit, which has no DevTools protocol in Playwright: see CHROMIUM_ONLY.
 		test.skip(browserName !== 'chromium', CHROMIUM_ONLY);
-		await page.goto('/#/sample/find-the-ferryman');
+		await giveFerryman(page);
+		await page.goto('/#/ferryman');
 		const devtools = await withSafeAreas(page, PORTRAIT);
 
 		// 0.125rem of its own under the line of its state, and the home indicator's 34 px.
@@ -164,7 +183,7 @@ test(
 		await expect.poll(() => barPaddingBottom(page)).toBe('2px');
 
 		await devtools.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
-		await page.goto('/#/sample');
+		await page.goto('/');
 		await page.getByRole('button', { name: m.add_entity() }).click();
 		const sheet = page.getByRole('dialog', { name: m.sheet_heading() });
 		const sheetPaddingBottom = () =>
@@ -187,7 +206,8 @@ test(
 		// Skipped in WebKit, which has no DevTools protocol in Playwright: see CHROMIUM_ONLY.
 		test.skip(browserName !== 'chromium', CHROMIUM_ONLY);
 		await page.setViewportSize({ width: 411, height: 334 });
-		await page.goto('/#/sample');
+		await giveFerryman(page);
+		await page.goto('/');
 		await withSafeAreas(page, PORTRAIT);
 		await page.getByRole('button', { name: m.add_entity() }).click();
 		const sheet = page.getByRole('dialog', { name: m.sheet_heading() });

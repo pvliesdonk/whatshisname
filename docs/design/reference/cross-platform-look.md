@@ -410,7 +410,7 @@ npm, unpacked and read without installing or running it.
   `package/nav/VariableTabs.svelte`] Run under reduced motion in
   Chromium, the animation was still running right after a tab was chosen;
   finishing it from the application held the floor's motion check.
-  [observed: `client/e2e/sample.spec.ts`, the reduced-motion test, which
+  [observed: `client/e2e/screens.spec.ts`, the reduced-motion test, which
   failed without `src/lib/view/still.ts`, Chromium, 2026-12-21]
 - Its `oninput` on each radio is a Svelte event attribute, which Svelte 5
   delegates to the document's root, so a listener for `input` on an

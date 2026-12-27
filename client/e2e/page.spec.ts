@@ -910,7 +910,7 @@ test(
 	}
 );
 
-// How Back and the browser's history go together is sample.spec.ts's, on the same component.
+// How Back and the browser's history go together is screens.spec.ts's.
 test(
 	"a row opens its entity's panel at an address of its own, which a reload keeps, and Back leads to the lists",
 	{ tag: '@large' },
