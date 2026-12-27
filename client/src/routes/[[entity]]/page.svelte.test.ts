@@ -1780,6 +1780,12 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			expect((await field()).value).toBe('Dark by ten.');
 		});
 
+		it('shows a mention in the text that arrived by its title', async () => {
+			await changeAfterLoss('Ask @[e:ferryman].');
+
+			expect(await savedVersion(m.both_in_journal())).toContain('Ask Find the ferryman.');
+		});
+
 		it('adds what is typed too when the user chooses that, as they changed it there', async () => {
 			const { notebook, sent } = await changeAfterLoss();
 			await fireEvent.input(await yours(), { target: { value: 'By ten, rather.' } });
@@ -3686,10 +3692,10 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 		const lostSaves = (request: Request) =>
 			request.method === 'POST' ? Promise.reject(new TypeError()) : undefined;
 		/** The sheet open on the Old Mill, in Places, with a first entry. */
-		async function typeAll(): Promise<void> {
+		async function typeAll(first = 'Empty.'): Promise<void> {
 			await typeOldMill();
 			await fireEvent.change(list(), { target: { value: 'places' } });
-			await type(m.sheet_first_entry(), 'Empty.');
+			await type(m.sheet_first_entry(), first);
 		}
 		/** The sheet turned into writing on the inn. */
 		async function typeOnInn(): Promise<void> {
@@ -3895,12 +3901,12 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 
 		describe('once an earlier try turns out to have added an entity', () => {
 			/** The Old Mill, added by a try whose answer was lost, and changed since to the Older Mill; gives what is sent. */
-			async function changeAfterLoss(notebook = afterTwoSessions()) {
+			async function changeAfterLoss(notebook = afterTwoSessions(), first?: string) {
 				const server = losingFirstAnswer(notebook);
 				const sent = ask(notebook, (request) =>
 					request.method === 'POST' ? server(request) : undefined
 				);
-				await typeAll();
+				await typeAll(first);
 				await press(m.sheet_add());
 				await alert();
 				await fireEvent.input(title(), { target: { value: 'The Older Mill' } });
@@ -3927,6 +3933,13 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 				renderWith(answered);
 
 				await check();
+			});
+
+			it('shows a mention in either first entry by its title', async () => {
+				await changeAfterLoss(undefined, 'Ask @[e:ferryman].');
+
+				for (const version of [await savedVersion(m.both_in_notebook()), await typedVersion()])
+					expect(version).toContain('Ask Find the ferryman.');
 			});
 
 			it('adds another entity when the user chooses that', async () => {
@@ -4441,6 +4454,14 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 				heading: { name: m.versions_summary_heading() },
 				shown: [m.versions_no_summary(), 'Burned down.'],
 				said: () => m.correct_summary_emptied()
+			},
+			{
+				what: 'a summary with what would be a mention in an entry',
+				typed: [cup.title, 'Ask @[e:ferryman].'],
+				theirs: { summary: 'Sold to @[e:ferryman].' },
+				heading: { name: m.versions_summary_heading() },
+				shown: ['Sold to @[e:ferryman].', 'Ask @[e:ferryman].'],
+				said: () => m.correct_summary_changed({ summary: 'Sold to @[e:ferryman].' })
 			},
 			{
 				what: 'both',
@@ -5959,6 +5980,56 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 			await pressThere(m.correct_save());
 			await entryVersions();
 			expect(textOf(notebook)).toBe('Sold.\nTo Joost.');
+		});
+
+		it('shows a mention in theirs by its title and not as a link, also in a page loaded afresh', async () => {
+			const notebook = withJournal();
+			await typeDark(notebook);
+			correctText(notebook, 'entry-2', 'Sold by @[e:ferryman]\nat <b>The well</b>, @[e:well].');
+			await pressThere(m.correct_save());
+			const check = async () => {
+				const versions = await entryVersions();
+				expect(bothOf(versions)[0]).toBe(
+					'Sold by Find the ferryman\nat <b>The well</b>, The well sings.'
+				);
+				const mention = within(versions).getByText('Find the ferryman');
+				expect(mention.classList.contains('mention')).toBe(true);
+				expect(within(versions).queryByRole('link')).toBeNull();
+			};
+			await check();
+
+			loadAt();
+
+			await check();
+		});
+
+		it('names an entity in general words that they mention and the page has not read, until it has', async () => {
+			const notebook = withJournal();
+			let down = false;
+			await typeDark(notebook, ({ method }) => {
+				if (method === 'PATCH') down = true;
+				return down && method === 'GET' ? new Response(null, { status: 503 }) : undefined;
+			});
+			const id = '019b2a00-0000-7000-8000-0000000000ef';
+			notebook.entities.push({
+				id,
+				list_id: 'quests',
+				title: 'The ferry',
+				summary: '',
+				latest_session_number: null
+			});
+			correctText(notebook, 'entry-2', `Sold at @[e:${id}].`);
+
+			await pressThere(m.correct_save());
+
+			await screen.findByText(`${m.campaign_behind()} ${m.server_error({ status: 503 })}`);
+			const versions = await entryVersions();
+			expect(bothOf(versions)[0]).toBe(`Sold at ${m.mention_not_read()}.`);
+			down = false;
+			returnToThePage();
+			await vi.waitFor(() => {
+				expect(bothOf(versions)[0]).toBe('Sold at The ferry.');
+			});
 		});
 
 		it("saves the user's own over it when they choose that, as they changed it there, and closes both sheets", async () => {

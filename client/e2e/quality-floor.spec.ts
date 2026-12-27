@@ -683,11 +683,12 @@ async function emptyEntry(page: Page): Promise<void> {
 async function refuseEntryCorrection(page: Page): Promise<void> {
 	await correctEntry(page, (route) =>
 		refuseAsChanged(route, {
-			text: 'Met him at the inn.\n\nHe paid for the horses.',
-			mentioned_entities: []
+			text: 'Met him at @[e:old-mill].\n\nHe paid for the horses.',
+			mentioned_entities: [{ id: 'old-mill', title: 'The Old Mill' }]
 		})
 	);
-	await expect(page.getByRole('dialog', { name: m.versions_entry_heading() })).toBeVisible();
+	const versions = page.getByRole('dialog', { name: m.versions_entry_heading() });
+	await expect(versions.getByText('The Old Mill')).toBeVisible();
 	await atRest(page);
 }
 

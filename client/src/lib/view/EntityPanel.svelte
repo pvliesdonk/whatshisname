@@ -13,6 +13,7 @@ SPDX-License-Identifier: MIT
 	import { m } from '#lib/paraglide/messages.js';
 	import EntryBar from './EntryBar.svelte';
 	import { paragraphs } from './entry.ts';
+	import MentionedText from './MentionedText.svelte';
 	import type { EntryView, SessionView } from './types.ts';
 
 	/**
@@ -223,14 +224,7 @@ SPDX-License-Identifier: MIT
 					</h3>
 					{#each paragraphs(entry.parts) as paragraph, index (index)}
 						<p class="type-body-large">
-							{#each paragraph as part, at (at)}
-								{#if 'mention' in part}
-									<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- href is the caller's, which passes an address from resolve() -->
-									<a class="mention" href={href?.(part.mention.id)}>{part.mention.title}</a>
-								{:else}
-									{part.text}
-								{/if}
-							{/each}
+							<MentionedText parts={paragraph} {href} />
 						</p>
 					{/each}
 					{#if oncorrect}
@@ -400,31 +394,6 @@ SPDX-License-Identifier: MIT
 	.entry p {
 		margin: 0;
 		white-space: pre-line;
-	}
-
-	/* A mention shows in the accent: the tint behind, its text on it (design page, section 6). */
-	.mention {
-		padding-inline: 0.25rem;
-		border-radius: var(--m3-shape-extra-small);
-		background-color: var(--m3c-primary-container);
-		color: var(--m3c-on-primary-container);
-		font-weight: 500;
-		text-decoration: none;
-		box-decoration-break: clone;
-	}
-
-	/* A ring of its own: m3-svelte draws one as a shadow, which forced colours take away. */
-	.mention:focus-visible {
-		outline: 3px solid var(--m3c-secondary);
-		outline-offset: 1px;
-		animation: none;
-	}
-
-	/* They take the tint away too, and an underline then tells a link from the text around it. */
-	@media (forced-colors: active) {
-		.mention {
-			text-decoration: underline;
-		}
 	}
 
 	.correct {

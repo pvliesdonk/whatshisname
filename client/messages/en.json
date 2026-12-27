@@ -141,6 +141,7 @@
 	"journal_not_read": "The journal could not be read.",
 	"entry_session": "Session {number}",
 	"entry_writer_without_member": "someone not in the roster",
+	"mention_not_read": "an entity",
 	"entry_correct": "Correct",
 	"entry_correct_session": "Correct the entry of Session {number}",
 	"bar_label": "Add to tonight’s entry",

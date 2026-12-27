@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { m } from '#lib/paraglide/messages.js';
 import { entry } from '../../../tests/support/campaign.ts';
-import { entryView, paragraphs } from './entry.ts';
+import { entryView, paragraphs, partsAmong } from './entry.ts';
 
 const mention = { mention: { id: 'brackwater', title: 'Brackwater' } };
 
@@ -76,6 +76,32 @@ describe("the mentions in an entry's text", { tags: ['small'] }, () => {
 		['that is not closed', `@[e:${MILL.id}`]
 	])('are not what looks like one %s, which stays as text beside them', (_, unknown) => {
 		expect(partsOf(`Ask ${unknown} at ${toMill}`)).toEqual([{ text: `Ask ${unknown} at ` }, mill]);
+	});
+});
+
+describe('the mentions in a text that comes without titles', { tags: ['small'] }, () => {
+	it('have the titles of the entities that were read, with the text around them as it stands', () => {
+		expect(partsAmong(` <i>Ask</i>\n\nat ${toMill} \n`, [FERRY, MILL])).toEqual([
+			{ text: ' <i>Ask</i>\n\nat ' },
+			mill,
+			{ text: ' \n' }
+		]);
+	});
+
+	it('name an entity that was not read in general words', () => {
+		expect(partsAmong(`${toFerry} near ${toMill}`, [MILL])).toEqual([
+			{ mention: { id: FERRY.id, title: m.mention_not_read() } },
+			{ text: ' near ' },
+			mill
+		]);
+	});
+
+	it.each([
+		['the identifier of nothing', '@[e:the-mill]'],
+		['an identifier in capitals', toMill.toUpperCase().replace('@[E:', '@[e:')],
+		['an entity that was still to be made', '@[new:the-mill]']
+	])('are not what looks like one with %s, which stays as text', (_, text) => {
+		expect(partsAmong(text, [MILL])).toEqual([{ text }]);
 	});
 });
 

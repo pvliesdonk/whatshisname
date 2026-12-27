@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// An entry as the panel shows it, from the API's own shape, and its text as the
-// panel lays it out. The text comes as parts, plain text and mentions; a blank
+// An entry as the panel shows it, from the API's own shape, its text as the panel
+// lays it out, and an entry's text elsewhere. The text comes as parts, plain text and mentions; a blank
 // line in a text part ends a paragraph (types.ts).
 
 import type { Entity, Entry } from '#lib/api/client.ts';
@@ -14,6 +14,9 @@ import type { EntryPart, EntryView } from './types.ts';
  * like the start of one takes nothing of a mention after it.
  */
 const MENTION = /@\[e:([^[\]]+)\]/g;
+
+/** An identifier as the API writes one, which is what makes `@[e:…]` a mention to the server. */
+const IDENTIFIER = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 /**
  * Gives an entry of the API's as the panel shows it.
@@ -37,20 +40,47 @@ export function entryView({
 	return {
 		session: session_number,
 		writtenBy: written_by.map(({ name }) => name ?? m.entry_writer_without_member()),
-		parts: partsOf(text.trim(), mentioned_entities)
+		// The server names every entity it knows of, so what mentions anything else is text
+		// (docs/design/api.md, A journal).
+		parts: partsOf(text.trim(), titlesOf(mentioned_entities))
 	};
 }
 
 /**
- * Cuts a text at its mentions of these entities, which are all that the server knows of.
- * What looks like a mention of anything else is text (docs/design/storage.md, Mentions in a text).
+ * Cuts an entry's text at its mentions, for a text that has no titles beside it.
+ *
+ * An entity that the campaign's last read does not have, as one that someone else added
+ * since, is named in general words: its identifier says nothing to a reader.
+ *
+ * Args:
+ *     text: The text as it is stored, or as it was sent.
+ *     entities: The campaign's entities, as far as they are read.
+ *
+ * Returns:
+ *     Its parts, with everything but the mentions as it stands in the text.
  */
-function partsOf(text: string, mentioned: readonly Pick<Entity, 'id' | 'title'>[]): EntryPart[] {
-	const titles = new Map(mentioned.map(({ id, title }) => [id, title]));
+export function partsAmong(text: string, entities: readonly Titled[]): EntryPart[] {
+	const titleOf = titlesOf(entities);
+	return partsOf(
+		text,
+		(id) => titleOf(id) ?? (IDENTIFIER.test(id) ? m.mention_not_read() : undefined)
+	);
+}
+
+type Titled = Pick<Entity, 'id' | 'title'>;
+type TitleOf = (id: string) => string | undefined;
+
+function titlesOf(entities: readonly Titled[]): TitleOf {
+	const titles = new Map(entities.map(({ id, title }) => [id, title]));
+	return (id) => titles.get(id);
+}
+
+/** Cuts a text at each mention that has a title. */
+function partsOf(text: string, titleOf: TitleOf): EntryPart[] {
 	const parts: EntryPart[] = [];
 	let from = 0;
 	for (const { 0: token, 1: id = '', index } of text.matchAll(MENTION)) {
-		const title = titles.get(id);
+		const title = titleOf(id);
 		if (title === undefined) continue;
 		if (index > from) parts.push({ text: text.slice(from, index) });
 		parts.push({ mention: { id, title } });
