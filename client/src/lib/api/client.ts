@@ -51,8 +51,14 @@ export type EntityToCorrect = Readonly<components['schemas']['EntityToCorrect']>
  * entry that is removed, and the entities which that text mentions.
  */
 export type EntryFields = Readonly<components['schemas']['RefusedEntryFields']>;
-/** The whole text an entry is to have, and the position of the read that the user started from. */
-export type EntryToCorrect = Readonly<components['schemas']['EntryToCorrect']>;
+/**
+ * The whole text an entry is to have, and the position of the read that the user started from.
+ * Entities to add with it are mentioned in it as in a `TextToAdd`; the `request_id` goes along
+ * only then, and has to be there then.
+ */
+export type EntryToCorrect = Readonly<
+	Omit<components['schemas']['EntryToCorrect'], 'new_entities'>
+>;
 
 /**
  * What a read of the campaign's data gives. `position` says up to which change
@@ -140,14 +146,19 @@ export type CorrectEntityFailure =
 
 /**
  * Why an entry was not corrected: as for an entity, but that the campaign does not have
- * the entry, or an entity that the text mentions. A removed entry is one it has, and `now`
- * has an empty text for it.
+ * the entry, an entity that the text mentions or the list of one to add with it. A removed
+ * entry is one it has, and `now` has an empty text for it. Of a correction with entities to
+ * add also that an earlier one with this `request_id` and other content was saved, in the
+ * journal of `saved` as it was at `position`, or that this one was, and its entry removed since.
  */
 export type CorrectEntryFailure =
 	| Failure
 	| { reason: 'not-a-member' }
 	| { reason: 'no-such-entry' }
+	| { reason: 'no-such-list' }
 	| { reason: 'no-such-mention' }
+	| { reason: 'saved-before'; position: string; saved: EntityWithJournal }
+	| { reason: 'saved-and-removed' }
 	| { reason: 'changed-since'; position: string; now: EntryFields };
 
 /** The session a start means, and whether it was there before the start arrived. */
@@ -351,12 +362,12 @@ const REQUEST_ID_REUSED: components['schemas']['RequestIdReused_EntityWithJourna
 /** The refusal of a `request_id` that came before with other content, with what that request was about. */
 function refusalOfReuse(
 	error: unknown
-): { reason: 'saved-before'; saved: EntityWithJournal } | undefined {
+): { reason: 'saved-before'; position: string; saved: EntityWithJournal } | undefined {
 	return isProblem<components['schemas']['RequestIdReused_EntityWithJournal_']>(
 		error,
 		REQUEST_ID_REUSED
 	)
-		? { reason: 'saved-before', saved: error.data }
+		? { reason: 'saved-before', position: error.position, saved: error.data }
 		: undefined;
 }
 
@@ -542,29 +553,37 @@ const NO_SUCH_ENTRY = 'There is no such entry in this campaign';
 function refusalToCorrectEntry(error: unknown): Exclude<CorrectEntryFailure, Failure> | undefined {
 	const missing = notThere(error);
 	if (missing === NO_SUCH_ENTRY) return { reason: 'no-such-entry' };
+	if (missing === NO_SUCH_LIST) return { reason: 'no-such-list' };
 	if (missing === NO_SUCH_MENTION) return { reason: 'no-such-mention' };
 	if (isProblem(error, NOT_A_MEMBER)) return { reason: 'not-a-member' };
+	if (isProblem(error, SAVED_AND_REMOVED)) return { reason: 'saved-and-removed' };
 	if (isProblem<components['schemas']['ChangedSince_RefusedEntryFields_']>(error, CHANGED_SINCE))
 		return { reason: 'changed-since', position: error.position, now: error.data };
-	return undefined;
+	return refusalOfReuse(error);
 }
 
 /**
  * Ask the server to replace the text of an entry, or to remove the entry with an empty
  * text (docs/design/api.md, Correcting an entry). The answer is the entity whose journal
  * the entry is in. The same correction can be sent again after any failure, as one of an
- * entity can.
+ * entity can; with entities to add only with the same `based_on` and `request_id`.
  */
 export function correctEntry(
 	api: Api,
 	campaign: string,
 	entry: string,
-	correction: EntryToCorrect
+	{ request_id, ...correction }: EntryToCorrect
 ): Promise<Answer<Read<EntityWithJournal>, CorrectEntryFailure>> {
+	const sent = asSent(correction.text);
 	return answerOf(
 		api.PATCH('/api/campaigns/{campaign_id}/entries/{entry_id}', {
 			params: { path: { campaign_id: campaign, entry_id: entry } },
-			body: correction,
+			// The server takes neither without the other.
+			body: {
+				...correction,
+				...sent,
+				...(sent.new_entities && request_id !== undefined && { request_id })
+			},
 			signal: AbortSignal.timeout(SAVE_TIMEOUT)
 		}),
 		refusalToCorrectEntry

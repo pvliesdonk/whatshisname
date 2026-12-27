@@ -24,13 +24,16 @@ export const NOT_LOGGED_IN = {
 	body: JSON.stringify(notLoggedInProblem)
 };
 
-/** What the server answers to an entity or a text whose `request_id` came before with other content, which was about `saved`. */
-export function savedBefore(saved: components['schemas']['EntityWithJournal']): Response {
+/** What the server answers to an entity, a text or a correction whose `request_id` came before with other content, which was about `saved`. */
+export function savedBefore(
+	saved: components['schemas']['EntityWithJournal'],
+	position = 'a-position'
+): Response {
 	const problem: components['schemas']['RequestIdReused_EntityWithJournal_'] = {
 		type: 'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#request-id-reused',
 		title: 'Another request with this request_id was saved before',
 		status: 409,
-		position: 'a-position',
+		position,
 		data: saved
 	};
 	return Response.json(problem, { status: problem.status });

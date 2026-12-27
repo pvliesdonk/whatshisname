@@ -6471,6 +6471,7 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 		['the user has no member', notAMember, () => m.not_saved_not_in_roster()],
 		['there is no such entry', noSuchEntry, () => m.not_saved_no_entry()],
 		['the text mentions what is not there', noSuchMention, () => m.not_saved_no_mention()],
+		['a new entity is for a list that is gone', noSuchList, () => m.not_saved_no_mention_list()],
 		[
 			'the server has an error',
 			() => new Response(null, { status: 503 }),
@@ -6487,7 +6488,8 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 
 	it.each([
 		['an entry', noSuchEntry],
-		['what the text mentions', noSuchMention]
+		['what the text mentions', noSuchMention],
+		['the list of a new entity', noSuchList]
 	])('reads the campaign as soon as %s turns out not to be there', async (_, refusal) => {
 		let reads = 0;
 		await typeDark(withJournal(), ({ method, url }) => {
@@ -6521,6 +6523,30 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 
 		await noEntrySheet();
 		expect(textOf(notebook)).toBe('Dark by eight.');
+	});
+
+	it('shows both when an earlier try that made an entity was removed since, and says which mention is plain letters', async () => {
+		const answers = [losing, savedAndRemoved];
+		openJournal(withJournal(), (request) => patches(() => (answers.shift() ?? losing)())(request));
+		await chooseCorrect();
+		await typeEntry(`At ${newMention('places', 'The Dam')}.`);
+		await pressThere(m.correct_save());
+		await refused();
+
+		// The campaign has no such entity, as when it has another title by now.
+		await pressThere(m.sheet_retry());
+
+		const versions = await entryVersions(m.versions_entry_removed_heading());
+		expect(bothOf(versions)).toEqual([m.versions_entry_removed(), 'At @The Dam.']);
+		versions.close();
+		const unlinked = m.mention_unlinked({ title: 'The Dam' });
+		expect(await refused()).toBe(
+			notSaved(`${m.correct_entry_removed()} ${m.correct_choose()} ${unlinked}`)
+		);
+		await typeEntry('At the dam.');
+		await vi.waitFor(async () => {
+			expect((await entrySheet()).textContent).not.toContain(unlinked);
+		});
 	});
 
 	it('is open again in a page loaded afresh, before its journal is read, and can be tried again', async () => {

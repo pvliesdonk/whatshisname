@@ -863,17 +863,22 @@ Issue #517, in six pull requests, 36a to 36f. What they have to do together stan
 
 #### 36a. feat(client): save the entities an added text mentions with it
 
-Branch `feat/517-new-mentions-added`, on 35h. Refs #517.
+Branch `feat/517-new-mentions-added`, on 35h. Refs #517. Done: [#609](https://github.com/pvliesdonk/whatshisname/pull/609).
 
 `client/src/lib/new-mentions.ts` has the token. `addText` and `addEntity` send what it stands for, and `UnsavedText` and `UnsavedEntity` learn which entities an earlier try made.
 
 - **For section 36b:** `asSent` gives a correction's text and `new_entities` too. `findMade` in `journal.svelte.ts` and `madeBy`, `madeIn` and `withMade` in `new-mentions.ts` do for a correction what they do for a text that is added.
 - **For section 36c:** nothing shows the token yet but as its letters. `cut` in `new-mentions.ts` finds it, and is not exported.
-- **For section 36f:** `newMention(list, title)` gives the token to put in. The stand-in for the server in `client/tests/support/campaign.ts` does not make the entities of `new_entities` yet.
+- **For section 36f:** `newMention(list, title)` gives the token to put in. The stand-in for the server in `client/tests/support/campaign.ts` makes the entities of `new_entities` for a corrected entry since 36b, and not yet for a text that is added.
 
 #### 36b. feat(client): save the entities a corrected entry mentions with it
 
 Branch `feat/517-new-mentions-corrected`, on 36a. Refs #517.
+
+`correctEntry` sends what the token stands for. `UnsavedEntryCorrection` has the `request_id` for it, kept with the correction as `adding` in `unsaved-fields.svelte.ts`, and learns which entities an earlier try made. That such a try arrived becomes what the page already does for a refused correction: it goes over the user's own words by itself, or shows both versions.
+
+- **For section 36c:** both versions of an entry (`versionsOfEntry` in `entry-versions.ts`) can have the token in the user's own. It shows as its letters there too.
+- **For section 36f:** no request has the token in it any more, whichever field it is in.
 
 #### 36c. feat(client): show a mention of an entity that is still to be made
 

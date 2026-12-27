@@ -671,6 +671,7 @@ SPDX-License-Identifier: MIT
 		'not-a-member',
 		'no-such-entity',
 		'no-such-entry',
+		'no-such-list',
 		'no-such-mention'
 	]);
 
@@ -840,7 +841,9 @@ SPDX-License-Identifier: MIT
 
 	/** The same as the sheet says it, and that the text is kept, for as long as the browser does. */
 	function notCorrected(typed: Correcting['typed']): string | undefined {
-		const why = typed.saving || versions ? undefined : whyNotCorrected(typed);
+		if (typed.saving || versions) return undefined;
+		const refused = whyNotCorrected(typed);
+		const why = 'unlinked' in typed ? withUnlinked(refused, typed) : refused;
 		// Of an entry that is to be removed there is no text.
 		const hasText = !('removes' in typed && typed.removes);
 		return why && typed.kept && hasText ? `${why} ${m.text_kept()}` : why;
@@ -873,7 +876,7 @@ SPDX-License-Identifier: MIT
 	/** The same, and which mentions in what is typed are plain letters since. */
 	function withUnlinked(
 		why: string | undefined,
-		{ unlinked }: UnsavedText | UnsavedEntity
+		{ unlinked }: Pick<UnsavedText, 'unlinked'>
 	): string | undefined {
 		const said = unlinked.map((title) => m.mention_unlinked({ title }));
 		return [why, ...said].filter(Boolean).join(' ') || undefined;

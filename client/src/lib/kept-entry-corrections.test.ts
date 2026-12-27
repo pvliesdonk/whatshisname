@@ -6,7 +6,14 @@
 // one of an entry has of its own: its key, its session, and its text.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { entry, saltRoad, serving, type Notebook } from '../../tests/support/campaign.ts';
+import {
+	correctText,
+	entry,
+	saltRoad,
+	serving,
+	type Notebook
+} from '../../tests/support/campaign.ts';
+import { asSent, newMention } from '#lib/new-mentions.ts';
 import { FakeWindow } from '../../tests/support/storage.ts';
 import { createApi } from './api/client.ts';
 import type { UnsavedEntryCorrection } from './entry-correction.svelte.ts';
@@ -45,8 +52,8 @@ function withJournal(): Notebook {
 
 const textIn = ({ journals }: Notebook) => journals['inn']?.[0]?.text;
 
-/** What a page needs to save the correction in this notebook, whose answers can be lost. */
-function server(notebook: Notebook, isLost = false) {
+/** What a page needs to save the correction in this notebook, whose answers can be lost, `after` that many. */
+function server(notebook: Notebook, isLost = false, after = 0, seen?: () => void) {
 	const serve = serving(notebook);
 	const sent: unknown[] = [];
 	const api = createApi({
@@ -54,8 +61,9 @@ function server(notebook: Notebook, isLost = false) {
 		fetch: async (request) => {
 			if (request.method === 'GET') return serve(request);
 			sent.push(await request.clone().json());
+			seen?.();
 			const answer = await serve(request);
-			if (isLost) throw new TypeError('connection lost');
+			if (isLost && sent.length > after) throw new TypeError('connection lost');
 			return answer;
 		}
 	});
@@ -139,6 +147,81 @@ describe('KeptEntryCorrections', { tags: ['small'] }, () => {
 		await server(notebook).save(later);
 
 		expect(textIn(notebook)).toBe('Burnt to the ground.');
+	});
+
+	describe('that makes the entity it mentions', () => {
+		const mine = `Burned down, says ${newMention('quests', 'Bram')}.`;
+		const madeIn = ({ entities }: Notebook) => entities.filter(({ title }) => title === 'Bram');
+
+		it('is sent again as the very same after a reload, and makes the entity once', async () => {
+			const notebook = withJournal();
+			const lost = server(notebook, true);
+			const correction = open(loaded());
+			correction.text = mine;
+			await lost.save(correction);
+
+			const later = loaded().of(place);
+			const again = server(notebook);
+			await again.save(later);
+
+			expect(again.sent).toEqual(lost.sent);
+			expect(later.isBlank).toBe(true);
+			expect(madeIn(notebook)).toHaveLength(1);
+			expect(sessionStorage).toHaveLength(0);
+		});
+
+		it('is so too after the one that went by itself with a newer position', async () => {
+			const notebook = withJournal();
+			const correction = open(loaded());
+			correction.text = mine;
+			correctText(notebook, 'entry-3', 'Sold.');
+			await server(notebook).save(correction);
+			correction.choose('mine');
+			const lost = server(notebook, true, 1);
+			await lost.save(correction);
+			expect(lost.sent).toHaveLength(2);
+
+			const again = server(notebook);
+			await again.save(loaded().of(place));
+
+			expect(again.sent).toEqual([lost.sent[1]]);
+			expect(madeIn(notebook)).toHaveLength(1);
+		});
+
+		it('is kept with the entity that was made while it goes over the own words by itself', async () => {
+			const notebook = withJournal();
+			const correction = open(loaded());
+			correction.text = mine;
+			await server(notebook, true).save(correction);
+			correction.text = `${mine} Nobody was hurt.`;
+			let kept: string | undefined;
+			const { sent, save } = server(notebook, false, 0, () => {
+				// What a page finds that is loaded before the answer.
+				kept = loaded().of(place).text;
+			});
+
+			await save(correction);
+
+			expect(sent).toHaveLength(2);
+			expect(asSent(kept ?? '')).toEqual({ text: textIn(notebook) });
+		});
+
+		it('is not made twice by another tab that typed on in it', async () => {
+			const notebook = withJournal();
+			const here = open(loaded());
+			here.text = mine;
+			await server(notebook, true).save(here);
+			const there = open(loaded());
+			there.text = `${mine} Nobody was hurt.`;
+
+			await server(notebook).save(there);
+
+			expect(there.isBlank).toBe(true);
+			expect(madeIn(notebook)).toHaveLength(1);
+			expect(textIn(notebook)).toBe(
+				`Burned down, says @[e:${madeIn(notebook)[0]?.id ?? 'none'}]. Nobody was hurt.`
+			);
+		});
 	});
 
 	it('sends nothing as someone else', async () => {
@@ -241,6 +324,11 @@ describe('KeptEntryCorrections', { tags: ['small'] }, () => {
 			sent: [{ text: '' }],
 			tried: true,
 			changed: { position: 'q', now: { text: '' } },
+			adding: {
+				requestId: '0193e0a0-0000-7000-8000-000000000009',
+				position: 'p',
+				texts: ['Burned down.']
+			},
 			typedAt: 1
 		};
 
@@ -253,6 +341,12 @@ describe('KeptEntryCorrections', { tags: ['small'] }, () => {
 			const [waiting] = page.waitingOf('user-zoe');
 			expect(waiting).toMatchObject(place);
 			expect(waiting?.text.choice?.theirs).toEqual({ text: '' });
+		});
+
+		it('takes one that an earlier version of the page kept, without what makes entities', () => {
+			sessionStorage.setItem(KEY, JSON.stringify({ ...good, adding: undefined }));
+
+			expect(loaded().of(place).text).toBe(good.words.text);
 		});
 
 		it('takes one of an entry for a session 0, since a group can number its first session so', () => {
@@ -284,6 +378,17 @@ describe('KeptEntryCorrections', { tags: ['small'] }, () => {
 			['a start without a text', { ...good, start: { position: 'p' } }],
 			['something sent that is none', { ...good, sent: [{ title: 'x' }] }],
 			['a change that is none', { ...good, changed: { position: 'q', now: { text: null } } }],
+			['a request that is none', { ...good, adding: 'x' }],
+			[
+				'a request with an id that is none',
+				{ ...good, adding: { ...good.adding, requestId: 'x' } }
+			],
+			[
+				'a request without a position',
+				{ ...good, adding: { ...good.adding, position: undefined } }
+			],
+			['a request without its texts', { ...good, adding: { ...good.adding, texts: undefined } }],
+			['a request with a text that is none', { ...good, adding: { ...good.adding, texts: [7] } }],
 			['nothing that differs', { ...good, words: { text: start.text }, sent: undefined }]
 		])('takes and leaves nothing of %s', (_, value) => {
 			sessionStorage.setItem(KEY, JSON.stringify(value));

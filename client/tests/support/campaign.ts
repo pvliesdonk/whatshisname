@@ -3,8 +3,9 @@
 
 // A server that has a campaign, for tests that read one: a stand-in for the
 // routes under /api/campaigns and for /api/me (docs/design/api.md). It adds every
-// entity, with its first entry, and every text it is asked to, and knows no request
-// again; it starts a session, and corrects an entity or an entry or refuses to, as the server does.
+// entity, with its first entry, and every text it is asked to; it starts a session, and
+// corrects an entity or an entry or refuses to, as the server does. Of the entities that a
+// text can make it makes those of a correction only, the one request it also knows again.
 // Its answers have the generated types, so one that no longer matches the API's
 // description fails the type check.
 
@@ -13,7 +14,9 @@ import {
 	changedSince,
 	noSuchEntity,
 	noSuchEntry,
+	noSuchList,
 	noSuchSession,
+	savedAndRemoved,
 	savedBefore,
 	sessionMovedOn
 } from './problems.ts';
@@ -37,6 +40,8 @@ export interface Notebook {
 	corrections: ({ entity: string; fields: Fields } | { entry: string })[];
 	/** By its id, each entry that was removed, with its entity's id. */
 	removed: Record<string, { entity: string; entry: Schemas['Entry'] }>;
+	/** By its `request_id`, each correction that made entities, as it was sent. */
+	requests: Record<string, string>;
 }
 
 /** The positions of the reads: another one each, as when a change came in between. */
@@ -102,7 +107,8 @@ export function saltRoad(): Notebook {
 		],
 		user: { id: 'user-zoe', name: 'Zoë', subject: 'subject-z' },
 		corrections: [],
-		removed: {}
+		removed: {},
+		requests: {}
 	};
 }
 
@@ -364,12 +370,70 @@ export function correctText(notebook: Notebook, id: string, text: string): void 
 		Object.entries(notebook.removed).filter(([each]) => each !== id)
 	);
 	const others = (notebook.journals[entity] ?? []).filter((each) => each.id !== id);
-	const journal = [...others, { ...before, text }].toSorted(
+	const mentioned_entities = mentionedIn(text, notebook);
+	const journal = [...others, { ...before, text, mentioned_entities }].toSorted(
 		(one, other) => one.session_number - other.session_number
 	);
 	notebook.corrections.push({ entry: id });
 	notebook.removed = text === '' ? { ...removed, [id]: { entity, entry: before } } : removed;
 	notebook.journals[entity] = text === '' ? others : journal;
+}
+
+/** The entities that a stored text mentions, as an entry has them. */
+function mentionedIn(text: string, { entities }: Notebook): Schemas['MentionedEntity'][] {
+	return entities
+		.filter(({ id }) => text.includes(`@[e:${id}]`))
+		.map(({ id, title }) => ({ id, title }));
+}
+
+/** Makes the entities that a correction mentions, and gives its text with an id for each. */
+function withNewEntities(
+	{ text, new_entities = [] }: Schemas['EntryToCorrect'],
+	notebook: Notebook
+): string {
+	return new_entities.reduce((sofar, { key, list_id, title }) => {
+		const id = `made-${String(notebook.entities.length)}`;
+		const made = { id, list_id, title, summary: '', latest_session_number: null };
+		notebook.entities = [made, ...notebook.entities];
+		return sofar.replaceAll(`@[new:${key}]`, `@[e:${id}]`);
+	}, text);
+}
+
+/** What a request that was saved before is answered with, or `undefined` for a new one (docs/design/api.md, Adding: `request_id`). */
+function answerToRepeat(
+	sent: Schemas['EntryToCorrect'],
+	{ data, text }: { data: Schemas['EntityWithJournal']; text: string },
+	notebook: Notebook
+): Response | undefined {
+	const before = sent.request_id && notebook.requests[sent.request_id];
+	if (!before) return undefined;
+	if (before !== JSON.stringify(sent))
+		return savedBefore(data, afterCorrections('position-12', notebook));
+	if (text === '') return savedAndRemoved();
+	const body: Schemas['Answer_EntityWithJournal_'] = {
+		position: afterCorrections('position-11', notebook),
+		data
+	};
+	return Response.json(body);
+}
+
+/** Whether an entry was changed after a read with this position. */
+function isChangedSince(basedOn: string, id: string, { corrections }: Notebook): boolean {
+	return corrections
+		.slice(correctionsBefore(basedOn))
+		.some((each) => 'entry' in each && each.entry === id);
+}
+
+/** Why a correction that would change an entry is refused, if it is (docs/design/api.md, Correcting an entry). */
+function refusalToCorrect(
+	sent: Schemas['EntryToCorrect'],
+	{ id, text, mentioned_entities }: Schemas['Entry'],
+	notebook: Notebook
+): Response | undefined {
+	const isList = (list: string) => notebook.lists.some((each) => each.id === list);
+	if (sent.new_entities?.some(({ list_id }) => !isList(list_id))) return noSuchList();
+	if (!isChangedSince(sent.based_on, id, notebook)) return undefined;
+	return changedSince(afterCorrections('position-12', notebook), { text, mentioned_entities });
 }
 
 /**
@@ -381,20 +445,20 @@ async function correctEntryOf(id: string, request: Request, notebook: Notebook):
 	const found = entryOf(id, notebook);
 	const entity = notebook.entities.find((each) => each.id === found?.entity);
 	if (!found || !entity) return noSuchEntry();
-	const text = sent.text.trim() === '' ? '' : sent.text;
-	const since = notebook.corrections.slice(correctionsBefore(sent.based_on));
-	if (text !== found.entry.text) {
-		if (since.some((each) => 'entry' in each && each.entry === id))
-			return changedSince(afterCorrections('position-12', notebook), {
-				text: found.entry.text,
-				mentioned_entities: found.entry.mentioned_entities
-			});
-		correctText(notebook, id, text);
-	}
-	const body: Schemas['Answer_EntityWithJournal_'] = {
+	const answer = () => ({
 		position: afterCorrections('position-11', notebook),
 		data: { ...entity, journal: notebook.journals[entity.id] ?? [] }
-	};
+	});
+	const repeat = answerToRepeat(sent, { data: answer().data, text: found.entry.text }, notebook);
+	if (repeat) return repeat;
+	const text = sent.text.trim() === '' ? '' : sent.text;
+	if (text !== found.entry.text) {
+		const refusal = refusalToCorrect(sent, found.entry, notebook);
+		if (refusal) return refusal;
+		correctText(notebook, id, withNewEntities({ ...sent, text }, notebook));
+		if (sent.request_id) notebook.requests[sent.request_id] = JSON.stringify(sent);
+	}
+	const body: Schemas['Answer_EntityWithJournal_'] = answer();
 	return Response.json(body);
 }
 

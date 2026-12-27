@@ -48,8 +48,8 @@ export interface FieldsChoice<Name extends string> {
 /** Every reason why the server may not save a correction. */
 type Reason = (CorrectEntityFailure | CorrectEntryFailure)['reason'];
 
-/** That the campaign does not have (any more) what is to be corrected, or an entity that the text mentions. */
-type Gone = 'no-such-entity' | 'no-such-entry' | 'no-such-mention';
+/** That the campaign does not have (any more) what is to be corrected, an entity that the text mentions, or the list of one to add with it. */
+type Gone = 'no-such-entity' | 'no-such-entry' | 'no-such-list' | 'no-such-mention';
 
 /** Why a correction that was sent is not saved, but for a field that was changed meanwhile. */
 type SentProblem<Missing extends Gone> =
@@ -64,10 +64,12 @@ type FieldsProblem<Missing extends Gone> =
 /** That a field was changed meanwhile, as the server refuses it. */
 type ChangedSince<Name extends string> = {
 	readonly reason: 'changed-since';
+	/** Whether the user knows what is there now, where its words do not tell: an earlier try is known to have arrived. */
+	readonly isKnown?: boolean | undefined;
 } & ChangedMeanwhile<Name>;
 
 /** What the server answers to a correction. */
-type SentAnswer<Name extends string, Missing extends Gone> = Answer<
+export type SentAnswer<Name extends string, Missing extends Gone> = Answer<
 	Read<EntityWithJournal>,
 	SentProblem<Missing> | ChangedSince<Name>
 >;
@@ -84,6 +86,21 @@ interface FieldsRequest<Name extends string, Missing extends Gone> {
 	readonly correct: (position: string, fields: Fields<Name>) => Promise<SentAnswer<Name, Missing>>;
 	/** Every field as an answer has it. */
 	readonly wordsIn: (entity: EntityWithJournal) => Words<Name>;
+	/**
+	 * What to keep of the request that sends these fields, before it goes, by the position in
+	 * the refusal that it goes on from, if any. Without it nothing is added with a correction.
+	 */
+	readonly toAdd?: (fields: Fields<Name>, refusedAt?: string) => AddingRequest | undefined;
+}
+
+/** The request that adds entities with a correction, as it was last sent. */
+export interface AddingRequest {
+	/** What the server recognises a repeat by. */
+	readonly requestId: string;
+	/** The position that the last try was based on: only the very same request is a repeat. */
+	readonly position: string;
+	/** Every text sent with this `requestId`, the last one last: any one of them may have arrived. */
+	readonly texts: readonly string[];
 }
 
 /** What a correction needs to go on after the page is gone. */
@@ -98,6 +115,8 @@ export interface FieldsAsTyped<Name extends string> {
 	readonly tried?: boolean | undefined;
 	/** What the last save was refused for. */
 	readonly changed?: ChangedMeanwhile<Name> | undefined;
+	/** What was sent to add entities with it. A value kept before this was has none. */
+	readonly adding?: AddingRequest | undefined;
 	/** The moment of the last input, in milliseconds since 1970: what the user typed last. */
 	readonly typedAt: number;
 }
@@ -119,14 +138,23 @@ const SAVED_NOTHING: ReadonlySet<Reason> = new Set<Reason>([
 	'not-a-member',
 	'no-such-entity',
 	'no-such-entry',
+	'no-such-list',
 	'no-such-mention'
 ]);
 
 /** After these a next save is not the same again: another user's, or one with another text. */
 const ANOTHER_REQUEST: ReadonlySet<Reason | 'another-user'> = new Set<Reason | 'another-user'>([
 	'another-user',
+	'no-such-list',
 	'no-such-mention'
 ]);
+
+/** Two of these as one, once another tab kept the one that is `newer`. */
+function withTextsOf(newer: AddingRequest, own: AddingRequest | undefined): AddingRequest {
+	if (newer.requestId !== own?.requestId) return newer;
+	const others = own.texts.filter((text) => !newer.texts.includes(text));
+	return { ...newer, texts: [...others, ...newer.texts] };
+}
 
 function hasFields(fields: object): boolean {
 	return Object.keys(fields).length > 0;
@@ -154,6 +182,8 @@ export abstract class UnsavedFields<Name extends string, Missing extends Gone> {
 	#tried = $state(false);
 	#changed: ChangedMeanwhile<Name> | undefined = $state.raw();
 	#typedAt = 0;
+	/** What was sent to add entities with it, until one is known to have arrived. */
+	protected adding: AddingRequest | undefined;
 	readonly #keeper: FieldsKeeper<Name> | undefined;
 
 	/**
@@ -172,6 +202,11 @@ export abstract class UnsavedFields<Name extends string, Missing extends Gone> {
 	/** Every field as it is typed. */
 	protected get words(): Words<Name> {
 		return this.#words;
+	}
+
+	/** The position of the read that the user began from. */
+	protected get position(): string {
+		return this.#start.position;
 	}
 
 	/** Takes what is typed in one field. */
@@ -275,7 +310,8 @@ export abstract class UnsavedFields<Name extends string, Missing extends Gone> {
 	}
 
 	/** Go on from what was kept, by an earlier page or another tab. */
-	take({ words, start, sent = [], tried, changed, typedAt }: FieldsAsTyped<Name>): void {
+	take(typed: FieldsAsTyped<Name>): void {
+		const { words, start, sent = [], tried, changed, adding, typedAt } = typed;
 		// Of the same correction the other tab may not have heard yet what this one sent. Before
 		// anything was, what is typed there was never tried, whatever was tried here.
 		const goesOn = start.position === this.#start.position;
@@ -285,6 +321,8 @@ export abstract class UnsavedFields<Name extends string, Missing extends Gone> {
 		this.#sent = goesOn ? this.#withFields(this.#sent, sent) : sent;
 		this.#tried = tried ?? (goesOn && this.#tried && this.mayHaveArrived);
 		this.#changed = changed;
+		const own = goesOn ? this.adding : undefined;
+		this.adding = adding ? withTextsOf(adding, own) : own;
 		this.#typedAt = typedAt;
 		this.kept = true;
 	}
@@ -304,6 +342,7 @@ export abstract class UnsavedFields<Name extends string, Missing extends Gone> {
 		this.#start = start;
 		this.#words = this.#wordsFrom((name) => start[name]);
 		this.#sent = [];
+		this.adding = undefined;
 		this.kept = undefined;
 		this.#settle();
 	}
@@ -323,6 +362,7 @@ export abstract class UnsavedFields<Name extends string, Missing extends Gone> {
 			sent: this.#sent.length > 0 ? this.#sent : undefined,
 			tried: this.#tried || undefined,
 			changed: this.#changed,
+			adding: this.adding,
 			typedAt: this.#typedAt
 		});
 	}
@@ -337,7 +377,7 @@ export abstract class UnsavedFields<Name extends string, Missing extends Gone> {
 	 */
 	protected async saveAs(
 		api: Api,
-		{ correct, wordsIn }: FieldsRequest<Name, Missing>
+		request: FieldsRequest<Name, Missing>
 	): Promise<Read<EntityWithJournal> | undefined> {
 		if (this.saving || !this.#canGo()) return undefined;
 		this.saving = true;
@@ -347,11 +387,13 @@ export abstract class UnsavedFields<Name extends string, Missing extends Gone> {
 		this.#tried = true;
 		this.#keep();
 		const [{ position }, words] = [this.#start, this.#words];
-		const answer = await this.#send(api, correct, words);
+		const answer = await this.#send(api, request, words);
 		this.#catchUp();
+		this.settleWords();
 		this.saving = false;
 		// Unless another tab has saved this one and begun another.
-		if (answer && this.#start.position === position) this.#settleWith(answer, words, wordsIn);
+		if (answer && this.#start.position === position)
+			this.#settleWith(answer, words, request.wordsIn);
 		return answer?.ok ? answer.value : undefined;
 	}
 
@@ -363,7 +405,7 @@ export abstract class UnsavedFields<Name extends string, Missing extends Gone> {
 	/** Sends it, unless it cannot go as the user's who typed it, or is not what is typed any more. */
 	async #send(
 		api: Api,
-		correct: FieldsRequest<Name, Missing>['correct'],
+		request: FieldsRequest<Name, Missing>,
 		words: Words<Name>
 	): Promise<FieldsAnswer<Name, Missing> | undefined> {
 		const refused = this.#keeper && (await notTheirs(api, this.#keeper.user));
@@ -373,8 +415,7 @@ export abstract class UnsavedFields<Name extends string, Missing extends Gone> {
 		const [fields, before] = [this.#fields, this.#sent];
 		// Kept before it goes, so that a page loaded before the answer knows it for the user's own.
 		this.#sent = this.#withFields(before, [fields]);
-		this.#keep();
-		const answer = await this.#replacingKnown((position) => correct(position, fields));
+		const answer = await this.#replacingKnown(request, fields);
 		const wasSent = before.some((each) => this.#isSame(each, fields));
 		if (!answer.ok && SAVED_NOTHING.has(answer.reason) && !wasSent)
 			this.#sent = this.#sent.filter((each) => !this.#isSame(each, fields));
@@ -385,14 +426,56 @@ export abstract class UnsavedFields<Name extends string, Missing extends Gone> {
 	 * Sends a correction, and once more when the user knows what it was refused for: it is
 	 * what they started from or chose to replace, or their own, of an earlier try that did
 	 * arrive, its answer lost, after which they typed on. The second is based on what the
-	 * refusal gave, so that it overwrites nobody who changed the field after that.
+	 * refusal gave, so that it overwrites nobody who changed the field after that. It does not
+	 * go once another tab has saved this correction and begun another.
 	 */
 	async #replacingKnown(
-		correct: (position: string) => Promise<SentAnswer<Name, Missing>>
+		request: FieldsRequest<Name, Missing>,
+		fields: Fields<Name>
 	): Promise<SentAnswer<Name, Missing>> {
-		const answer = await correct(this.#start.position);
-		const isKnown = !answer.ok && 'now' in answer && !hasFields(this.#news(answer.now));
-		return isKnown ? correct(answer.position) : answer;
+		const { position } = this.#start;
+		const answer = await this.#go(request, fields);
+		if (answer.ok || !('now' in answer)) return answer;
+		if (!(answer.isKnown ?? !hasFields(this.#news(answer.now)))) return answer;
+		this.#catchUp();
+		if (this.#start.position !== position) return answer;
+		this.settleWords();
+		return this.#go(request, this.#settled(fields), answer.position);
+	}
+
+	/**
+	 * Sends these fields once, and keeps before that what a repeat of it needs.
+	 *
+	 * @param refusedAt - The position in the refusal that this goes on from.
+	 */
+	#go(
+		request: FieldsRequest<Name, Missing>,
+		fields: Fields<Name>,
+		refusedAt?: string
+	): Promise<SentAnswer<Name, Missing>> {
+		if (request.toAdd) this.adding = request.toAdd(fields, refusedAt);
+		this.#keep();
+		return request.correct(refusedAt ?? this.#start.position, fields);
+	}
+
+	/** A text in which what earlier tries added is not to be added again. */
+	protected settled(text: string): string {
+		return text;
+	}
+
+	/** Has what is typed add nothing again. */
+	protected settleWords(): void {
+		const words = this.#wordsFrom((name) => this.settled(this.#words[name]));
+		// The same words again would count as a change for whatever follows them, as the
+		// question whether to remove an entry does.
+		if (!this.#isSame(words, this.#words)) this.#words = words;
+	}
+
+	#settled(fields: Fields<Name>): Fields<Name> {
+		const entries = this.#names.map((name) => [name, fields[name]] as const);
+		return Object.fromEntries(
+			entries.flatMap(([name, text]) => (text === undefined ? [] : [[name, this.settled(text)]]))
+		) as Fields<Name>;
 	}
 
 	/** Those that are neither what the user read there last nor sent from here. */
@@ -438,7 +521,7 @@ export abstract class UnsavedFields<Name extends string, Missing extends Gone> {
 		const typed = this.#words;
 		this.#restart(saved);
 		this.#words = this.#wordsFrom((name) =>
-			typed[name] === words[name] ? saved[name] : typed[name]
+			typed[name] === this.settled(words[name]) ? saved[name] : typed[name]
 		);
 		this.#keep();
 	}

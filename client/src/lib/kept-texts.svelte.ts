@@ -497,8 +497,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /** Whether a value has a request's own value and a moment, as whatever is kept has. */
 function isRequested({ requestId, typedAt }: Record<string, unknown>): boolean {
-	// The server refuses any other request_id, and would for good.
-	return typeof requestId === 'string' && UUID.test(requestId) && Number.isSafeInteger(typedAt);
+	return isRequestId(requestId) && Number.isSafeInteger(typedAt);
+}
+
+/** Whether a value is a `request_id`: the server refuses any other, and would for good. */
+function isRequestId(value: unknown): boolean {
+	return isText(value) && UUID.test(value);
 }
 
 function isKeptText(value: unknown): value is Kept<TextAsTyped> {
@@ -587,15 +591,23 @@ function areKeptFields<Name extends string>(
 
 /** Whether what a value has of earlier tries to save a correction is of the right kind. */
 function areItsTries<Name extends string>(
-	{ sent, tried, changed }: Record<string, unknown>,
+	{ sent, tried, changed, adding }: Record<string, unknown>,
 	rules: FieldRules<Name>
 ): boolean {
 	const areThese = (value: unknown) => areFields(value, rules);
 	return (
 		isAbsentOr(sent, (all) => Array.isArray(all) && all.every(areThese)) &&
 		isAbsentOr(tried, isFlag) &&
-		isAbsentOr(changed, (now) => isRecord(now) && isPosition(now) && areThese(now['now']))
+		isAbsentOr(changed, (now) => isRecord(now) && isPosition(now) && areThese(now['now'])) &&
+		isAbsentOr(adding, isAdding)
 	);
+}
+
+/** Whether a value is a request that added entities with a correction. */
+function isAdding(value: unknown): boolean {
+	if (!isRecord(value) || !isPosition(value)) return false;
+	const { requestId, texts } = value;
+	return isRequestId(requestId) && Array.isArray(texts) && texts.every(isText);
 }
 
 function isPosition({ position }: Record<string, unknown>): boolean {

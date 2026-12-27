@@ -27,7 +27,8 @@ import {
 	makesEntities,
 	unlinkedIn,
 	withMade,
-	type Made
+	type Made,
+	type StoredText
 } from '#lib/new-mentions.ts';
 
 /**
@@ -186,7 +187,7 @@ export interface ArrivedText {
  */
 export function arrivedAmong(
 	texts: readonly string[],
-	journal: readonly Entry[]
+	journal: readonly StoredText[]
 ): ArrivedText | undefined {
 	return texts
 		.flatMap((text) => {
