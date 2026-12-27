@@ -23,6 +23,9 @@ SPDX-License-Identifier: MIT
 	import { partsAmong } from './entry.ts';
 	import MentionedText from './MentionedText.svelte';
 	import MentionField from './MentionField.svelte';
+	import MentionPopup from './MentionPopup.svelte';
+	import type { MentionOffer } from './mention-offer.svelte.ts';
+	import { keepClearOfFoot } from './mention-sight.svelte.ts';
 	import Sheet from './Sheet.svelte';
 
 	/**
@@ -88,6 +91,14 @@ SPDX-License-Identifier: MIT
 	const id = $props.id();
 	let sheet: { close: () => void } | undefined;
 	let said: HTMLElement | undefined;
+	let actions: HTMLElement | undefined;
+
+	/** What the field offers for an @ typed in it, which stands with the choices at the foot. */
+	let offer: MentionOffer | undefined = $state.raw();
+	keepClearOfFoot(
+		() => offer,
+		() => actions
+	);
 
 	// Once the dialog is open, which itself would give focus to a choice.
 	onMount(() => said?.focus());
@@ -120,7 +131,14 @@ SPDX-License-Identifier: MIT
 		{#if saved}{@render version(saved)}{:else}<p>{notKnown}</p>{/if}
 	</div>
 	{#if text !== undefined}
-		<MentionField label={m.both_yours()} bind:value={text} {entities} />
+		<MentionField
+			label={m.both_yours()}
+			bind:value={text}
+			{entities}
+			onoffer={(made: MentionOffer) => {
+				offer = made;
+			}}
+		/>
 	{:else if typed}
 		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 		<div class="version" role="group" aria-labelledby="{id}-typed" tabindex="0">
@@ -128,7 +146,8 @@ SPDX-License-Identifier: MIT
 			{@render version(typed)}
 		</div>
 	{/if}
-	<div class="actions">
+	<div class="actions" bind:this={actions}>
+		{#if offer}<MentionPopup {offer} />{/if}
 		{#if isSame}
 			<Button
 				variant="filled"

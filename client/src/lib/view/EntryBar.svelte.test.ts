@@ -5,10 +5,13 @@
 
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UnsavedText } from '#lib/journal.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
+import { standInForInsertText } from '../../../tests/support/insert-text.ts';
+import { entities as known, onPage } from '../../../tests/support/mentions.ts';
 import { FakeVisualViewport } from '../../../tests/support/viewport.ts';
+import { TYPING_PAUSE } from '#lib/title-matches.svelte.ts';
 import EntryBar from './EntryBar.svelte';
 
 function field(): HTMLTextAreaElement {
@@ -192,5 +195,110 @@ describe("the bar that adds to tonight's entry", { tags: ['medium'] }, () => {
 		render(EntryBar, { text, session: undefined, asks: undefined, onanswer: vi.fn() });
 
 		expect(send().disabled).toBe(true);
+	});
+});
+
+describe('the entities that the bar offers for an @', { tags: ['medium'] }, () => {
+	let undo: () => void;
+	beforeEach(() => {
+		vi.useFakeTimers();
+		undo = standInForInsertText();
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+		undo();
+	});
+
+	const list = () => screen.queryByRole('listbox', { name: m.mention_offer() });
+	const later = async () => {
+		await vi.advanceTimersByTimeAsync(TYPING_PAUSE);
+		flushSync();
+	};
+
+	/** The bar on a page that knows a campaign, with this typed in it. */
+	async function typing(
+		shown: string,
+		asks?: { latest: { number: number; date: string }; next: number }
+	) {
+		const text = new UnsavedText();
+		const onanswer = vi.fn();
+		const onsave = vi.fn();
+		const session = asks ? undefined : 3;
+		render(onPage(EntryBar), {
+			context: new Map(),
+			props: { text, entities: known, session, asks, onanswer, onsave }
+		});
+		field().focus();
+		const type = async (now: string) => {
+			field().value = now;
+			field().setSelectionRange(now.length, now.length);
+			await fireEvent.input(field());
+		};
+		await type(shown);
+		return { text, onanswer, onsave, type };
+	}
+
+	it('stand in a list above the field, which names it, and one goes in the text', async () => {
+		const { text } = await typing('Ask @');
+		expect(screen.getAllByRole('option')).toHaveLength(2);
+		expect(field().getAttribute('aria-controls')).toBe(list()?.id);
+		expect(list()?.compareDocumentPosition(field())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+		await fireEvent.keyDown(field(), { key: 'ArrowDown' });
+		await fireEvent.keyDown(field(), { key: 'Enter' });
+
+		expect(text.text).toBe('Ask @[e:inn] ');
+		expect(list()).toBeNull();
+	});
+
+	it('go on Esc, which leaves the text and the focus', async () => {
+		await typing('Ask @');
+
+		await fireEvent.keyDown(field(), { key: 'Escape' });
+
+		expect(list()).toBeNull();
+		expect(field().value).toBe('Ask @');
+		expect(document.activeElement).toBe(field());
+	});
+
+	it('go on send, and an answer that comes later brings none back', async () => {
+		const { onsave, type } = await typing('Ask @');
+		await type('Ask @fer');
+		expect(list()).not.toBeNull();
+
+		// By itself, as without a pointer: the field keeps the focus.
+		await fireEvent.click(send());
+		expect(onsave).toHaveBeenCalledOnce();
+		expect(list()).toBeNull();
+
+		await later();
+		expect(list()).toBeNull();
+	});
+
+	it('leave the question of which session its answer, and the field its focus', async () => {
+		const latest = { number: 3, date: '2026-12-05' };
+		const { onanswer } = await typing('Ask @', { latest, next: 4 });
+		const answer = screen.getByRole('button', { name: m.session_add({ number: 3 }) });
+
+		// As a mouse does, which takes the focus before its click.
+		await fireEvent.pointerDown(document.body);
+		answer.focus();
+		await later();
+		expect(list()).not.toBeNull();
+		await fireEvent.pointerUp(document.body);
+		await fireEvent.click(answer);
+		await later();
+
+		expect(onanswer).toHaveBeenCalledExactlyOnceWith(3);
+		expect(list()).toBeNull();
+		expect(document.activeElement).toBe(field());
+	});
+
+	it('are none on a page that sets no source', async () => {
+		render(EntryBar, { session: 3, asks: undefined, onanswer: vi.fn() });
+		await fireEvent.input(field(), { target: { value: '@' } });
+
+		expect(list()).toBeNull();
+		expect(field().hasAttribute('aria-autocomplete')).toBe(false);
 	});
 });

@@ -247,6 +247,18 @@ describe('the list for an @ in a sheet', { tags: ['medium'] }, () => {
 		expect(shown.scrollTop).toBe(0);
 	});
 
+	it('has the sheet scroll as more is typed, and not when the same entities are read again', async () => {
+		const { type, readAgain } = sheetWith('');
+		await type('Ask @');
+		const scrolls = vi.spyOn(Element.prototype, 'scrollIntoView');
+
+		readAgain();
+		expect(scrolls).not.toHaveBeenCalled();
+
+		await type('Ask @f');
+		expect(scrolls).toHaveBeenCalled();
+	});
+
 	it('gives the sheet more room to scroll clear of it, and takes that back', async () => {
 		const { dialog, type } = sheetWith('');
 
@@ -262,14 +274,58 @@ describe('the list for an @ in a sheet', { tags: ['medium'] }, () => {
 		['the field', () => screen.getByRole('textbox')],
 		['a row', () => row(CUP)]
 	])('goes when the focus goes from %s to something else', async (_, from) => {
-		const { type } = sheetWith('');
+		const { type, pause } = sheetWith('');
 		await type('@');
 		from().focus();
 
 		screen.getByRole('button', { name: 'Save' }).focus();
-		flushSync();
+		await pause();
 
 		expect(list()).toBeNull();
+	});
+
+	it.each(['pointerUp', 'pointerCancel'] as const)(
+		'stays where it is while a mouse or a finger is down on something else, until %s',
+		async (letGo) => {
+			const { type, pause } = sheetWith('');
+			await type('@');
+			const cancel = screen.getByRole('button', { name: m.sheet_cancel() });
+
+			await fireEvent.pointerDown(document.body);
+			cancel.focus();
+			await pause();
+			expect(list()).not.toBeNull();
+
+			await fireEvent[letGo](document.body);
+			// Still there for the click, which comes at once.
+			expect(list()).not.toBeNull();
+			await pause();
+			expect(list()).toBeNull();
+		}
+	);
+
+	it('goes with the focus also after a press that the browser never said the end of', async () => {
+		const { field, type, press, pause } = sheetWith('');
+		// As a right click can be, whose menu takes what follows.
+		await fireEvent.pointerDown(field);
+		await type('@');
+
+		await press('Tab');
+		screen.getByRole('button', { name: m.sheet_cancel() }).focus();
+		await pause();
+
+		expect(list()).toBeNull();
+	});
+
+	it('stays when a press leaves the field its focus', async () => {
+		const { type, pause } = sheetWith('');
+		await type('@');
+
+		await fireEvent.pointerDown(row(CUP));
+		await fireEvent.pointerUp(row(CUP));
+		await pause();
+
+		expect(list()).not.toBeNull();
 	});
 
 	it('goes when the caret is moved away', async () => {

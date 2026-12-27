@@ -9,6 +9,9 @@ SPDX-License-Identifier: MIT
 	import type { Entity } from '#lib/api/client.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import MentionLayer from './MentionLayer.svelte';
+	import MentionPopup from './MentionPopup.svelte';
+	import type { MentionOffer } from './mention-offer.svelte.ts';
+	import { whileOffered } from './mention-sight.svelte.ts';
 	import SessionQuestion from './SessionQuestion.svelte';
 	import type { FieldInLayer } from './typed-mentions.ts';
 	import type { SessionView } from './types.ts';
@@ -27,7 +30,8 @@ SPDX-License-Identifier: MIT
 	 * text to its caller. While it is being saved the user can type on. The line
 	 * under the field says that it saves, and which session it went into; what
 	 * went wrong stands above the field, which then still has the text, and there too
-	 * that the browser refuses to keep the text, for as long as it does.
+	 * that the browser refuses to keep the text, for as long as it does. The entities that
+	 * an @ can mean stand right above the field.
 	 */
 	let {
 		text = new UnsavedText(),
@@ -60,7 +64,26 @@ SPDX-License-Identifier: MIT
 	// and focuses it then.
 	let answered = $state(false);
 
+	/** What the field offers for an @ typed in it. */
+	let offer: MentionOffer | undefined = $state.raw();
+	whileOffered(() => offer, showLine);
+
+	/** Brings the line with the @ in sight in the field, and the field in the bar, without moving the journal behind. */
+	function showLine(): void {
+		const line = area?.closest('.mentions')?.querySelector('[data-asked]');
+		const layer = line?.parentElement;
+		const end = line && [...line.getClientRects()].at(-1);
+		if (!area || !layer || !end) return;
+		// Counted in the layer, which follows the field's scrolling a moment later.
+		const bottom = end.bottom - layer.getBoundingClientRect().top + layer.scrollTop;
+		const top = bottom - end.height;
+		area.scrollTop = Math.min(top, Math.max(area.scrollTop, bottom - area.clientHeight));
+		const bar = area.closest('.bar');
+		if (bar) bar.scrollTop = bar.scrollHeight;
+	}
+
 	function send(): void {
+		offer?.stop();
 		area?.focus();
 		if (onsave) onsave();
 		else text.text = '';
@@ -76,7 +99,7 @@ SPDX-License-Identifier: MIT
 	}
 </script>
 
-<div class="bar" {@attach aboveKeyboard}>
+<div class={{ bar: true, offers: offer && offer.entities.length > 0 }} {@attach aboveKeyboard}>
 	<!-- Kept while it is empty, so that a question that comes while the panel is open is announced. -->
 	<div class="question" aria-live="polite">
 		{#if asks}
@@ -102,7 +125,15 @@ SPDX-License-Identifier: MIT
 	<div class="not-kept" aria-live="polite">
 		{#if text.kept === false}<p class="type-body-medium">{m.text_not_kept()}</p>{/if}
 	</div>
-	<MentionLayer bind:value={text.text} {entities} scrolls>
+	{#if offer}<MentionPopup {offer} />{/if}
+	<MentionLayer
+		bind:value={text.text}
+		{entities}
+		scrolls
+		onoffer={(made: MentionOffer) => {
+			offer = made;
+		}}
+	>
 		{#snippet field(shown: FieldInLayer)}
 			<textarea
 				bind:this={area}
@@ -112,6 +143,7 @@ SPDX-License-Identifier: MIT
 					? m.bar_placeholder_asking()
 					: m.bar_placeholder({ number: session })}
 				bind:value={shown.value}
+				{...shown.offer?.attributes}
 				oninput={() => {
 					text.added = undefined;
 				}}
@@ -188,6 +220,40 @@ SPDX-License-Identifier: MIT
 	.not-saved,
 	.not-kept p {
 		margin-block-end: 0.75rem;
+	}
+
+	/* With the list of entities for an @, which gives way where the rest leaves it less, down to
+	   one row under the line that counts them. Each part then has its own row, one that is not there an empty one. */
+	.offers {
+		--popup-room: var(--visible-height, 100dvh);
+
+		grid-template-rows: repeat(3, max-content) minmax(4.875rem, 1fr);
+
+		> .question {
+			grid-row: 1;
+		}
+
+		> .not-saved {
+			grid-row: 2;
+		}
+
+		> .not-kept {
+			grid-row: 3;
+		}
+
+		> :global(.popup) {
+			grid-area: 4 / 1 / auto / -1;
+			align-self: stretch;
+			margin-block-end: 0.5rem;
+		}
+
+		> :global(:is(.mentions, button)) {
+			grid-row: 5;
+		}
+
+		> .state {
+			grid-row: 6;
+		}
 	}
 
 	/* As the sheet that adds an entity says it. */

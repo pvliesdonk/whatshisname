@@ -9,6 +9,7 @@ SPDX-License-Identifier: MIT
 	import MentionField from './MentionField.svelte';
 	import MentionPopup from './MentionPopup.svelte';
 	import type { MentionOffer } from './mention-offer.svelte.ts';
+	import { keepClearOfFoot } from './mention-sight.svelte.ts';
 	import SessionQuestion from './SessionQuestion.svelte';
 	import type { SessionView } from './types.ts';
 
@@ -89,22 +90,10 @@ SPDX-License-Identifier: MIT
 	$effect(() => {
 		if (saving) offer?.stop();
 	});
-	// As the list comes and changes, as more is typed, which can go on another line, and as a
-	// phone's keyboard comes or the phone is turned, which gives the list another height.
-	$effect(() => {
-		const sheet = actions?.closest('dialog');
-		if (!sheet || offered === 0 || !offer?.query) return undefined;
-		const keepInSight = () => {
-			sheet.style.scrollPaddingBottom = `${String(actions?.offsetHeight)}px`;
-			keepFieldInSight();
-		};
-		keepInSight();
-		window.visualViewport?.addEventListener('resize', keepInSight);
-		return () => {
-			window.visualViewport?.removeEventListener('resize', keepInSight);
-			sheet.style.scrollPaddingBottom = '';
-		};
-	});
+	keepClearOfFoot(
+		() => offer,
+		() => actions
+	);
 
 	/**
 	 * Scrolls the field in the sheet that someone types in back into sight. Above a
