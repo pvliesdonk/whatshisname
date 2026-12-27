@@ -105,7 +105,7 @@ This section is the agent's, from the references, except the two lines that carr
 - **A change names a user, not a member.** So an admin can change a roster in a campaign they are not part of. The history has no member's name for such a change and says that an admin made it (Q29). That goes for a roster and for a campaign's title and archiving only: whatever an admin does to what the group writes, they do as a member.
 - **The temporary roster file goes** with the roster's screen, as planned ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)). Until then the operator fills the roster, which is what an admin does afterwards.
 
-Nothing new is stored by this model. The notebook keeps the issuer and the subject of a user, as today, and no name.
+Nothing new is stored by this model. Of a user the notebook keeps the issuer and the subject, as today; the name that the login service gives stays with each login session, as today ([Storage](../../design/storage.md), Login sessions).
 
 ## 6. What a group can and cannot expect
 
@@ -136,6 +136,7 @@ Pages under `docs/design/` describe what is built, and change when a feature bui
 | [Ontology](../../design/ontology.md), Member, until 27 December 2026 | "Every user reads every campaign, and writes in the ones they have a member in: being a member is the notebook's one permission"; "Reading needs none" | Rule 1, and the admin of rules 8 to 13 |
 | Ontology, Member, until 27 December 2026 | "A user has a member in a campaign before their first write there, so that every write has a member's name." | Rule 9: an admin changes a roster where they have no member (Q29) |
 | Ontology, Open, until 27 December 2026 | whether a user sees only their campaigns, who links a user to a member, who may make a campaign | Answered: rules 2, 5, 7 and 8 |
+| [Threat model](../../design/threat-model.md), What users can and cannot expect, Intended | "a wrong edit or a delete can be seen and undone by anyone" | Reads as anyone who is part of the campaign (Q24) |
 | [Threat model](../../design/threat-model.md), What users can and cannot expect | "protection from the notebook's other users" is not to be expected; every user reads every campaign and its history | Section 6 |
 | [API](../../design/api.md), Resources and Who may change something in a campaign | "Every user who is logged in reads every campaign"; the check asks by the method; an archived member does not count | Section 5 |
 | [Errors](../../design/errors.md), not-a-member | 403 for a change by a user without a member | Section 5: an address that is not there |
