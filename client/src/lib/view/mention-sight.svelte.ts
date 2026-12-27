@@ -21,7 +21,7 @@ export function whileOffered(
 	done?: () => void
 ): void {
 	// By how many there are, so that another read of the same ones scrolls nothing.
-	const count = $derived(offer()?.entities.length ?? 0);
+	const count = $derived(offer()?.size ?? 0);
 	$effect(() => {
 		if (count === 0 || !offer()?.query) return undefined;
 		show();

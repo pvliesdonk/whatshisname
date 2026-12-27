@@ -92,6 +92,15 @@ export class MentionOffer {
 		return this.#search.entities;
 	}
 
+	/**
+	 * How much there is to choose from; 0 while the offer is closed. Whatever shows the offer,
+	 * makes room for it or gives it keys asks this, and not how many entities there are. Only
+	 * the line above the list says that.
+	 */
+	get size(): number {
+		return this.entities.length;
+	}
+
 	/** The one that is selected, if any. */
 	get selected(): Entity | undefined {
 		return this.entities.find(({ id }) => id === this.#wanted);
@@ -115,7 +124,7 @@ export class MentionOffer {
 		return {
 			'aria-autocomplete': 'list',
 			'aria-haspopup': 'listbox',
-			'aria-controls': this.entities.length > 0 ? this.id : undefined,
+			'aria-controls': this.size > 0 ? this.id : undefined,
 			'aria-activedescendant': this.selected && this.rowId(this.selected)
 		} as const;
 	}
@@ -136,7 +145,7 @@ export class MentionOffer {
 	 * choose the selected one, and Esc closes the offer. A key it uses does nothing else.
 	 */
 	pressed(event: Key): void {
-		if (this.entities.length === 0 || !isAlone(event)) return;
+		if (this.size === 0 || !isAlone(event)) return;
 		const act = this.#actOf(event.key);
 		if (!act) return;
 		event.preventDefault();

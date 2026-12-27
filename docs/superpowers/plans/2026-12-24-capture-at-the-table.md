@@ -838,7 +838,7 @@ A row above the field in the bar's grid, and the popup in "Yours, not saved" bes
 Issue #517, in seven pull requests, 36a to 36f with 36c in two. What they have to do together stands above, in the notes for section 36. What sections 35e to 35h leave them:
 
 - **To use again:** `MentionSearch` finds the `@` and asks, `MentionOffer` has the selection and the keys, `MentionPopup.svelte` draws the rows, the context of `setMentionSource` has the lists, and `whileOffered` keeps the line in sight. One popup serves all five fields, so "Create" in it is in all of them.
-- **The offer goes by the entities that match.** `MentionOffer` counts, selects and handles keys only while `entities` has some, `MentionPopup.svelte` shows itself only then, and so do `whileOffered`, the class `offers` in `EntryBar.svelte` and `offered` in `SheetEntry.svelte`. With nothing but "Create" to choose, each of them has to count that too.
+- **The offer goes by the entities that match.** `MentionOffer` counts, selects and handles keys only while `entities` has some, `MentionPopup.svelte` shows itself only then, and so do `whileOffered`, the class `offers` in `EntryBar.svelte` and `offered` in `SheetEntry.svelte`. With nothing but "Create" to choose, each of them has to count that too. Since 36d they all ask `size` of `MentionOffer`.
 - **When nothing matches the search stops asking** for the rest of the sentence (`#isKnownToMatchNothing` in `mention-search.svelte.ts`). "Create" would stand there for every word typed on after a loose `@`: settle when it goes. No answer from the server also gives no entities, and is not the same as no match.
 - **"Create" is a second group of options** in the same `listbox`: each needs an id for `aria-activedescendant`, and a place in `aria-posinset` and `aria-setsize`. "To mention: 6" counts the entities only.
 - **A choice puts in a mention of an entity that has no id yet.** `withMention` writes `@[e:<id>]`, and `typedText` and `partsAmong` read only that form (`MENTION` in `entry.ts`). `@[new:<key>]` needs its title beside the text, in the field, in what the browser keeps, and in both versions of `BothTexts.svelte`; without it a reload shows the token. Since 36c and 36c2 both read the token of a new entity too; `withMention` is left to 36f.
@@ -891,7 +891,7 @@ Where a text is read and not typed: the sheet with both versions, outside its fi
 
 #### 36c2. feat(client): show an entity still to be made by its name while typing
 
-Branch `feat/517-new-mention-typed`, on 36c. Refs #517.
+Branch `feat/517-new-mention-typed`, on 36c. Refs #517. Done: [#614](https://github.com/pvliesdonk/whatshisname/pull/614).
 
 The same in every field: `typed-mentions.ts` takes the `newMention` part for a mention, "@The Dam", and `MentionLayer.svelte` draws the tint and the dashed line with it. In forced colours the layer now lies over the field, since Chromium hid the underline of every mention there.
 
@@ -900,6 +900,10 @@ The same in every field: `typed-mentions.ts` takes the `newMention` part for a m
 #### 36d. refactor(client): have the offer say how much it offers
 
 Branch `feat/517-offer-size`, on 36c2. Refs #517.
+
+`MentionOffer` has `size`, how much there is to choose from. The field's attributes and keys, the list, the room it gets in the bar and the line with the `@` go by it, and no longer by how many entities there are. Nothing changes for the user.
+
+- **For section 36f:** count "Create" in `size`, and all of these follow. `selected`, `#go`, `rowId` and `choose` of `MentionOffer` still know entities only, and so does the line "To mention: 6", which is to count no more than those.
 
 #### 36e. feat(client): know when a typed name can become an entity
 
