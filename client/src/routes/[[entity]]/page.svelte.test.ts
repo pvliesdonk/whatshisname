@@ -1437,7 +1437,6 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 	const state = () => within(screen.getByRole('article')).getByRole('status').textContent.trim();
 	const alert = () =>
 		within(screen.getByRole('article')).getByRole('alert').textContent.replace(/\s+/g, ' ').trim();
-	/** What the alert says of a text that is not saved, and that the browser keeps. */
 	const asksFor = (number: number) =>
 		screen.findByRole('button', { name: m.session_add({ number }) });
 

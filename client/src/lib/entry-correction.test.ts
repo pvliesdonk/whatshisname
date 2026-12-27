@@ -31,14 +31,17 @@ function withJournal(): Notebook {
 const textIn = ({ journals }: Notebook) =>
 	journals['inn']?.find(({ id }) => id === 'entry-3')?.text;
 
-/** What becomes of a request: it is answered, it arrives and its answer is lost, or it never arrives. */
+/**
+ * What becomes of a request: it is answered, it arrives and its answer is lost, it never
+ * arrives, or it gets this response and changes nothing.
+ */
 type Way = 'answered' | 'answer lost' | 'lost' | (() => Response);
 
 /** A server with this notebook, to which requests go in these ways in turn, and then answered. */
 function serverWith(notebook: Notebook, ...ways: Way[]) {
 	const server = serving(notebook);
 	const sent: object[] = [];
-	/** Whether the campaign's entities can be read. */
+	/** With `fail`, no read gets an answer. */
 	const reads = { fail: false };
 	const api = createApi({
 		baseUrl: 'http://api.test',
@@ -307,8 +310,9 @@ describe('a correction that makes the entity it mentions', { tags: ['small'] }, 
 			await save(correction);
 		}
 
-		const ids = sent.map(idOf);
-		expect(ids).toEqual([ids[0], ids[0], undefined, ids[0]]);
+		const id = idOf(sent[0]);
+		expect(id).toBeDefined();
+		expect(sent.map(idOf)).toEqual([id, id, undefined, id]);
 		expect(sent[2]).not.toHaveProperty('new_entities');
 	});
 
@@ -326,6 +330,7 @@ describe('a correction that makes the entity it mentions', { tags: ['small'] }, 
 
 		expect(damsIn(notebook)).toHaveLength(count);
 		expect(textIn(notebook)).toBe(count ? withDam(notebook) : 'Theirs.');
+		expect(idOf(sent[0])).toBeDefined();
 		// The refusal saved nothing, so its request goes on.
 		if (count) expect(idOf(sent[2])).toBe(idOf(sent[0]));
 	});
@@ -357,7 +362,7 @@ describe('a correction that makes the entity it mentions', { tags: ['small'] }, 
 			['mentioned it once more', `${dam}! ${mine}`, 1],
 			['took the mention out', 'Water.', ways.at(-1) === 'answer lost' && ways.length > 1 ? 1 : 0],
 			['emptied it', '', ways.at(-1) === 'answer lost' && ways.length > 1 ? 1 : 0]
-		])('goes over their own words once they %s', async (_, next, count) => {
+		])('is saved without another question once they %s', async (_, next, count) => {
 			const { notebook, save, correction } = await afterChoosingMine(...ways);
 			await save(correction);
 			correction.text = next;
@@ -401,6 +406,7 @@ describe('a correction that makes the entity it mentions', { tags: ['small'] }, 
 
 		// What makes Bram is another request than the one that made the dam.
 		expect(sent[5]).toEqual(sent[4]);
+		expect(idOf(sent[4])).toBeDefined();
 		expect(idOf(sent[4])).not.toBe(idOf(sent[2]));
 		expect(notebook.entities.filter(({ title }) => title === 'Bram')).toHaveLength(1);
 		expect(damsIn(notebook)).toHaveLength(1);
@@ -421,7 +427,7 @@ describe('a correction that makes the entity it mentions', { tags: ['small'] }, 
 		expect(correction.choice?.theirs).toEqual({ text: BEFORE });
 	});
 
-	describe('once it did arrive, sent again as it was', () => {
+	describe('once it did arrive and its answer was lost', () => {
 		/** Someone gives the entry this text after a try that arrived and whose answer was lost. */
 		async function since(theirs: string) {
 			const notebook = withJournal();
@@ -432,7 +438,7 @@ describe('a correction that makes the entity it mentions', { tags: ['small'] }, 
 			return { notebook, ...server, correction };
 		}
 
-		it('is confirmed, and shows what someone else made of it since', async () => {
+		it('is confirmed when sent again as it was, and shows what someone else made of it since', async () => {
 			const { notebook, save, correction } = await since('Still theirs.');
 
 			expect(await save(correction)).toBeDefined();
@@ -522,6 +528,7 @@ describe('a correction that makes the entity it mentions', { tags: ['small'] }, 
 
 		await save(correction);
 
+		expect(idOf(sent[2])).toBeDefined();
 		expect(idOf(sent[2])).not.toBe(idOf(sent[0]));
 		expect([correction.isBlank, damsIn(notebook).length]).toEqual([true, 1]);
 	});
@@ -620,7 +627,8 @@ describe('a correction that makes the entity it mentions', { tags: ['small'] }, 
 					expect(damsIn(notebook).length).toBeLessThanOrEqual(1);
 				}
 			}),
-			{ numRuns: 200 }
+			// Each run is up to 14 steps, many of them a save: the default 100 take longer than a small test may.
+			{ numRuns: 50 }
 		);
 	});
 });

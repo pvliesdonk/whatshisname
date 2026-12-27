@@ -39,7 +39,7 @@ export function savedBefore(
 	return Response.json(problem, { status: problem.status });
 }
 
-/** What the server answers to a text it had already, whose entry was removed since. */
+/** What the server answers to a text, or a correction that adds entities, which it had already and whose entry was removed since. */
 export function savedAndRemoved(): Response {
 	const problem: components['schemas']['SavedAndRemoved'] = {
 		type: 'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#saved-and-removed',
@@ -98,7 +98,7 @@ function notThere(detail: string): Response {
 	return Response.json(problem, { status: problem.status });
 }
 
-/** What the server answers to an entity for a list the campaign does not have. */
+/** What the server answers to an entity, also one that a text mentions, for a list the campaign does not have. */
 export function noSuchList(): Response {
 	return notThere('There is no such list in this campaign');
 }

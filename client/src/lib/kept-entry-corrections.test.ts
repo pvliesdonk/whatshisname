@@ -3,7 +3,8 @@
 
 // What is kept of a correction of an entry. What holds for every kept text is in
 // kept-texts.test.ts, and for every correction in kept-corrections.test.ts; here is what
-// one of an entry has of its own: its key, its session, and its text.
+// one of an entry has of its own: its key, its session, its text, and the request that
+// makes the entities it mentions.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -52,7 +53,10 @@ function withJournal(): Notebook {
 
 const textIn = ({ journals }: Notebook) => journals['inn']?.[0]?.text;
 
-/** What a page needs to save the correction in this notebook, whose answers can be lost, `after` that many. */
+/**
+ * What a page needs to save the correction in this notebook, whose answers can be lost,
+ * `after` that many. `seen` is called as each correction is sent, before its answer.
+ */
 function server(notebook: Notebook, isLost = false, after = 0, seen?: () => void) {
 	const serve = serving(notebook);
 	const sent: unknown[] = [];

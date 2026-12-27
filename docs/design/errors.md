@@ -18,7 +18,7 @@ This page is also where the address in a problem's `type` leads. **Neither this 
 | `detail` | Left out unless there is more to say about this one occurrence, in English |
 
 - `title` and `detail` are for whoever builds a client. Each client writes the text its user reads.
-- **No error repeats what was sent**: `request-id-reused` shows only the entity that an earlier request of the same user added or wrote about, as every read gives it, and `changed-since` and `session-moved-on` what the notebook has now. And a failure of the server says nothing about itself: its traceback goes to the server's log only.
+- **No error repeats what was sent**: `request-id-reused` shows only the entity that an earlier request of the same user added, wrote about, or corrected an entry of, as every read gives it, and `changed-since` and `session-moved-on` what the notebook has now. And a failure of the server says nothing about itself: its traceback goes to the server's log only.
 - A client ignores a member it does not know, and treats a `type` it does not know by its status.
 - Every problem carries `Cache-Control: no-store`, and keeps the header fields its error came with, such as the `Allow` of a 405. The answer to a `HEAD` request has the same status and header fields.
 
