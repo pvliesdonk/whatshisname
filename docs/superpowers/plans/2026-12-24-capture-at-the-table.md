@@ -450,7 +450,7 @@ Branch `feat/508-keep-text`. Refs #508. Done: [#562](https://github.com/pvliesdo
 What is typed in the bar of an entity's panel is still there after a reload, a closed tab and logging in again, for the same user only, with a warning when the browser refuses. The sheet is section 23b: together they pass five files and one behaviour. The bar comes first, because it lost text in the most ways, and because the sheet's text for a match is an `UnsavedText` too and takes up what this section makes. How it works: [The look](../../design/look.md), The panel, Text that is not saved; what is kept: [threat model](../../design/threat-model.md), Assets, On the phone.
 
 - **`KeptTexts`** (`client/src/lib/kept-texts.svelte.ts`) gives the text of a user and an entity (`of`), and all that a user left (`waitingOf`). One value under one key each, `whatshisname.text.<user>.<entity>`: the title, the text, the `request_id`, what was sent, whether an earlier try did arrive, and the moment of the last input. A value of another shape is removed when it is read, so a section that changes the shape loses the texts kept before it.
-- **`UnsavedText`** takes a `TextKeeper` and writes at each input and before each save. Without one, as on the sample, it goes with the page and asks nobody who is logged in.
+- **`UnsavedText`** takes a `TextKeeper` and writes at each input and before each save. Without one it goes with the page and asks nobody who is logged in.
 - **Emptying the field throws the text away,** its `request_id` with it once the page is gone. Whoever empties a text that may have arrived and types it again after a reload adds it twice.
 - **Before a text goes, the page asks `/api/me`,** so another tab's login cannot make it someone else's. After that refusal the campaign is not read again at once, or the reason would go with the text. When that question gets no answer nothing counts as sent (`repeats`), and the button still says Retry (`retries`). A test that silences every GET silences that too, and nothing is sent. The server's own check of the user would close the moment that is left; the API has no place for it.
 - **To confirm by the owner:** the main screen names every text that waits, also one never sent; a text about an entity that is gone stands there with "Throw it away"; a second tab's field follows the first while it has no focus; and the words of the messages.
@@ -814,7 +814,7 @@ Branch `feat/517-popup`, on 35f. Refs #517. Done: [#606](https://github.com/pvli
 
 The popup, `MentionPopup.svelte`, in the fields of `SheetEntry.svelte`. How it works: [The look](../../design/look.md), The popup after an @.
 
-- **What the search needs** comes through a typed Svelte context that `+page.svelte` sets (`setMentionSource`), read at each use: the campaign, its lists and whether the login has ended. A field without it offers nothing, as on the sample.
+- **What the search needs** comes through a typed Svelte context that `+page.svelte` sets (`setMentionSource`), read at each use: the campaign, its lists and whether the login has ended. A field without it offers nothing.
 - **Its place is in the flow,** above Cancel and Add, with the line of the `@` scrolled clear of it.
 - **A row keeps the focus in the field** by preventing `mousedown`. Back is not caught.
 - **For a screen reader** a textarea may have no role but `textbox`, and no `aria-expanded`. So it gets `aria-autocomplete`, `aria-haspopup`, `aria-controls` and `aria-activedescendant`, and a polite line says how many match. axe exempts a list that scrolls from its rule on keyboard access only under a `combobox`. The list and its options have `tabindex="-1"`, so axe leaves that rule undecided, not passed, and `client/e2e/mention-popup.spec.ts` answers it.
@@ -954,7 +954,7 @@ Branch `refactor/502-remove-sample`, on 37a. Refs #502. Done: [#624](https://git
 
 #### 37c. refactor(client): require what only the sample page left out
 
-Branch `refactor/502-required-inputs`, on 37b. Refs #502.
+Branch `refactor/502-required-inputs`, on 37b. Refs #502. Done: [#627](https://github.com/pvliesdonk/whatshisname/pull/627).
 
 - **What goes:** a bar without a menu (`TopBar`); the paths in `EntryBar`, `EntityPanel` and `NewEntitySheet` for a caller that saves nothing, which clear a field or close the sheet by themselves; the paths there for a caller that gives no entities, no matches, no address for a mention or nothing to say of the journal; and in `SessionSheet` what stands in for a caller that gives no `follows`, `start` or `oncancel`; with the tests that hold them. These inputs become required. `NewEntitySheet` has no `list` any more: what is typed holds the list chosen. `EntityPanel` takes what its bar needs all together or not at all, and always shows its journal's section.
 - **What stays optional:** an input that is left out for a user without a member, while the campaign has no session, or while there is nothing to give yet, such as the entries of a journal that is still being read. `hasMentionSource` stays too: without a page around it a field offers nothing for an @.
