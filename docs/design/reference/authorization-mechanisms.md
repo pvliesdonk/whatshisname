@@ -247,9 +247,11 @@ with `requires`; no claim of the login service and no OAuth scope takes part.
 `tests/api/test_conventions.py` proves that every route with an unsafe method
 has the dependency or is named in its `WITHOUT_A_MEMBER` (today only `POST
 /api/logout`); reads are not checked, and `GET /api/campaigns` lists every
-campaign (files read at commit `c0c46db`). Research issue
-[#328](https://github.com/pvliesdonk/whatshisname/issues/328) decides the
-model.
+campaign (files read at commit `c0c46db`). The owner answered the questions of
+research issue [#328](https://github.com/pvliesdonk/whatshisname/issues/328)
+on 27 December 2026 (the
+[model page](../../superpowers/specs/2026-12-27-who-may-do-what.md), not
+approved yet); nothing of that model is built.
 
 ## Not covered
 

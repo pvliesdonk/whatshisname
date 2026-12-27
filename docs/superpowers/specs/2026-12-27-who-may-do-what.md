@@ -1,6 +1,6 @@
 # The notebook's model of who may do what (#328)
 
-Status: agent-authored, 27 December 2026, from the owner's answers in the conversation that researched it. The agent put 29 numbered questions to the owner in five rounds, each with a recommended answer (the round comments on [#328](https://github.com/pvliesdonk/whatshisname/issues/328), whose Decisions section has every answer with its date). The owner's answers changed the agent's recommendation five times: on the DM, on what an admin sees, on who changes a roster, on where it is kept who is an admin, and on how a user is linked. The wording and everything below the level of the answers are the agent's. The owner has not approved this page. Section 9 holds the eight questions raised while writing it, which the owner answered the same day, and section 10 lists what the agent filled in without asking.
+Status: agent-authored, 27 December 2026, from the owner's answers in the conversation that researched it. The agent put 30 questions to the owner (Q1 to Q29, and Q1b) in five rounds, each with a recommended answer (the round comments on [#328](https://github.com/pvliesdonk/whatshisname/issues/328), whose Decisions section has every answer with its date). The owner's answers changed the agent's recommendation five times: on the DM, on what an admin sees, on who changes a roster, on where it is kept who is an admin, and on how a user is linked. The wording and everything below the level of the answers are the agent's. The owner has not approved this page. Section 9 holds the eight questions raised while writing it, which the owner answered the same day, and section 10 lists what the agent filled in without asking.
 
 Nothing of it is built. Once a feature builds a part, that part is described in `docs/design/`.
 
@@ -92,7 +92,7 @@ Four things that the answers do not reach, and how they are filled:
 
 ## 5. How it is held
 
-This section is the agent's, from the references; the features of the milestone decide the details.
+This section is the agent's, from the references, except the two lines that carry a question's mark (Q26, Q29); the features of the milestone decide the details.
 
 - **One check, for every method.** `require_member` on the router of everything in a campaign asks today only when a request changes something. It asks for every request. Decision 0019's "checked in one place" stays as it is.
 - **Refused unless allowed.** A route outside a campaign is named with its reason in the test that walks the routes, as `POST /api/logout` is today, and that test covers reads as well. OWASP asks that access is denied by default and that the rules are test input: one table of who may do what, tried by two users in two campaigns against every route (`access-control-guidance.md`, Where the check is enforced; Tests).
@@ -126,7 +126,7 @@ For the threat model, when a feature builds this:
 
 ## 8. Where this departs from earlier pages
 
-Pages under `docs/design/` describe what is built, and change when a feature builds a part. The ontology governs words from the day a term is decided, so it has the new text since 27 December 2026 (Q22); its rows give what it said until then. The dated pages keep their text.
+Pages under `docs/design/` describe what is built, and change when a feature builds a part. The ontology governs words from the day a term is decided, so it has the new text since 27 December 2026 (Admin by Q22; Member by Q2, Q13, Q17, Q28 and Q29); its rows give what it said until then. The dated pages keep their text.
 
 | Page | What it says today | What changes |
 |---|---|---|
@@ -147,7 +147,7 @@ Pages under `docs/design/` describe what is built, and change when a feature bui
 
 ## 9. Questions raised while writing, and their answers
 
-The owner answered all eight on 27 December 2026: "All agreed" ([Round 4](https://github.com/pvliesdonk/whatshisname/issues/328#issuecomment-8121401157)). Each is given as it was put, with its recommendation, which is what was agreed.
+The owner answered all eight on 27 December 2026: "All agreed" (the questions as [Round 4](https://github.com/pvliesdonk/whatshisname/issues/328#issuecomment-8121401157) on #328, and the [answers as recorded](https://github.com/pvliesdonk/whatshisname/issues/328#issuecomment-8122900563) there). Each is given as it was put, with its recommendation, which is what was agreed.
 
 - **Q22 - The term *admin*.** Proposed for the ontology, under The notebook and its users: "**Admin**: a user whom the operator has named to manage the notebook's campaigns and their rosters. Belongs to: the notebook, not a campaign. Avoid: administrator, operator (who runs the server and need not be a user), owner." No general word such as *role* is added: the ontology says an admin and a member, and keeps *role* as a word to avoid for a mark. Recommended: yes.
 - **Q23 - The DM stays what the ontology has, until something uses it.** Today the ontology says a campaign that wants a DM defines a mark for it, and a mark is held by a member in one campaign, which is Q6. The feature that first shows a spoiler warning decides whether the notebook has to know that mark, as it knows Present, and whether it is called DM or GM. Recommended: yes.
@@ -165,7 +165,7 @@ The owner answered all eight on 27 December 2026: "All agreed" ([Round 4](https:
 - That an admin sees whether a campaign is archived, and that a search and a timeline stay inside one campaign.
 - That an admin who is not part of a campaign gets, for what the group writes, the same answer as any other user.
 - That a link is refused when the identifier belongs to no user yet, or to a user who already has a member in that campaign, and that refused requests are logged (section 5); the feature decides both.
-- All of section 5 below the level of the rules, and the name of the setting, which the feature chooses.
+- All of section 5 below the level of the rules, except its two lines marked Q26 and Q29, and the name of the setting, which the feature chooses.
 
 ## 11. What it means for the roadmap
 
