@@ -198,6 +198,11 @@ frontmatter of every page and of this bundle.
   phone; what deletes the text, how a refusal shows, and who else can read
   it. Read it before keeping anything in `localStorage`, `sessionStorage`
   or IndexedDB.
+- [What a text area reports while its text is changed](text-input-events.md):
+  what its value and caret are at each `input`, for typing, pasting, undoing,
+  dragging and composing, line breaks and emoji, and where Chromium and WebKit
+  differ. Read it before reading an edit from a field, or writing to one while
+  the user types.
 - [Refusing colours and typefaces in Svelte components](stylelint-separation.md):
   stylelint 18's colour and property rules, postcss-html on `.svelte` files
   (style blocks and attributes, not directives; a scss block read only when
@@ -360,9 +365,10 @@ frontmatter of every page and of this bundle.
   where Svelte puts a behaviour (module, runes, component), what a jsdom
   test shows and what only a browser shows, Testing Library's query
   priority and `fireEvent` against `user-event`, doubles for `fetch`, the
-  generated client, timers and the date, and what size a jsdom test is by
-  Google's definition, by this repository's guard and by the foundation
-  design. Read it before writing or changing a client unit or component test.
+  generated client, timers and the date, property tests with fast-check, and
+  what size a jsdom test is by Google's definition, by this repository's
+  guard and by the foundation design. Read it before writing or changing a
+  client unit or component test.
 - [Playwright browser tests, and how many combinations to run](playwright-browser-tests.md):
   what a browser test is for beside lower levels, Playwright's practice on
   locators, waiting, isolation, retries and sharding, what axe finds and misses,

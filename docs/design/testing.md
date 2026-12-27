@@ -191,7 +191,12 @@ carries `{ tag: '@large' }`; nothing checks that it does ([#108](https://github.
   `tests/domain/test_matching.py`: a title is found at every moment while it is
   typed. They use Hypothesis with its own settings, and are medium, since
   Hypothesis reads and writes files of its own in `.hypothesis/`, which the
-  size guard does not see.
+  size guard does not see. The client's use fast-check, which writes no files,
+  so they are small; the first is in
+  `client/src/lib/view/typed-mentions.test.ts`: whatever is typed, the mentions it
+  does not touch stay, and no letters become one. How it runs in Vitest is in
+  [client component tests](reference/client-component-tests.md), Property tests
+  with fast-check.
 
 ## Tests generated from the API's description
 

@@ -191,6 +191,11 @@ only when no seam exists, and then name the missing seam in the PR body.
   `max_examples` at Hypothesis's default unless the test breaks the speed
   budget. Add each failing input Hypothesis finds, in CI, as an
   `@example(...)` on the test.
+- In the client, use fast-check for the same. `client/src/lib/view/typed-mentions.test.ts`
+  has the first. Tag it `small`, and `await` every `fc.assert`: without that a
+  failed property leaves its test marked as passed. Add each failing input it
+  finds, in CI, as a case of its own or in the `examples` of `fc.assert`
+  (`client-component-tests.md`, Property tests with fast-check).
 - `tests/api/test_generated_requests.py` asks every operation of the API by
   itself. When it fails for too few successes, give the operation something
   that exists, in `tests/support/known_notebook.py` and the test's `_CONFIG`.

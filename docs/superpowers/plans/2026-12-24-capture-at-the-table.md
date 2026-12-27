@@ -737,7 +737,7 @@ In the sheet with both versions a mention is its title in the tint, without a li
 
 ### 35a. feat(client): say when a text mentions an entity that is not there
 
-Branch `feat/517-mention-not-there`, on 34b. Refs #517.
+Branch `feat/517-mention-not-there`, on 34b. Refs #517. Done: [#597](https://github.com/pvliesdonk/whatshisname/pull/597).
 
 Section 35 is six pull requests: the popup needs a field that shows a mention by its title, and such a field needs to know which of its characters are one. This is the first: the client told the 404 for such a text as a list that is gone, or as an error of the server. How it works: [The look](../../design/look.md), The sheet, "When the first entry mentions an entity that the campaign does not have".
 
@@ -747,13 +747,15 @@ Section 35 is six pull requests: the popup needs a field that shows a mention by
 
 Branch `feat/517-typed-mentions`, on 35a. Refs #517.
 
-A module without a component, `client/src/lib/view/typed-mentions.ts`: from the stored text to the shown one with its ranges, back, and what an input does to the ranges.
+A module without a component, `client/src/lib/view/typed-mentions.ts`: from the stored text to the shown one with its ranges (`typedText`), back (`storedText`), and what an input does to the ranges (`afterInput`).
 
-- **How an edit is read:** by comparing the text before and after an `input`, with the caret to place it. An edit before or after a range moves it; one that touches its letters ends it, and those letters are plain text then. Not by comparing with the title, which a rename changes.
+- **How an edit is read:** by comparing the text before and after an `input`, with the end of the selection to place it. An edit before or after a range moves it; one that touches its letters ends it, and those letters are plain text then. Not by comparing with the title, which a rename changes. What browsers report, during a composition too: [What a text area reports while its text is changed](../../design/reference/text-input-events.md).
 - **A field that is open does not follow a rename;** opened again it shows the new title. An unknown `id` shows as "@an entity", as `partsAmong` has it, and keeps its token.
-- **The form of a mention is one function,** `@Old Mill`, so that `@[Old Mill]` is a change in one place.
-- **To settle there:** line breaks (a textarea turns `\r\n` into `\n`) and blanks in a title. What browsers send during composition needs a reference from primary sources (UI Events, Input Events) before it is relied on.
-- **A range holds a token, not an `id`,** so that `@[new:<key>]` of section 36 fits.
+- **The form of a mention is one function,** `mentionLabel`, so that `@[Old Mill]` is a change in one place. Any run of blanks in a title is one space there, since a title can hold line breaks.
+- **A range holds a token, not an `id`,** so that `@[new:<key>]` of section 36 fits. `typedText` does not know that token yet: it stays plain text.
+- **A token typed by hand** is plain text in the field. The stored form cannot say so: once saved it is a mention, as the server reads it, and shows as one when the field is opened again.
+- **For section 35c:** call `afterInput` at every `input`, also during a composition, with the field's `value` and `selectionEnd`. Set the field's `value` only when it differs, since a changed one ends a composition. Write a text to the notebook's unsaved one only after an `input`: `storedText` of a text that nobody touched has `\n` where the stored one had `\r\n`.
+- **What ends a mention although nobody changed its letters:** taking a letter away and undoing it, a drag across it within the field in WebKit, and an input method of WebKit's that takes its word away and puts it back. The tint goes, so it shows; the popup can mention the entity again.
 
 ### 35c. feat(client): show a mention by its title in the sheets' fields
 

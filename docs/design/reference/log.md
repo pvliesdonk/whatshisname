@@ -2,6 +2,8 @@
 
 ## 2026-12-26
 
+- For #517: added [what a text area reports while its text is changed](text-input-events.md), from the drafts of UI Events and Input Events, the HTML standard and the source of Chromium and WebKit, and runs in Chromium 161 and WebKit 27.2. A composition in WebKit was read from its source only; what a phone's keyboard does stays unverified.
+- For #517: added to [client component tests](client-component-tests.md) how fast-check runs a property in Vitest, from its changelog, documentation and source at 5.0.1 and observed. Its other claims were not re-read, so its `verified` dates stay.
 - For #517: [checking the quality floor in a browser](quality-floor-checks.md) names `MentionedText.svelte` as what rests on forced colours, since that now draws a mention. No claim changed.
 - For #517: added to [checking the quality floor in a browser](quality-floor-checks.md) what forced colours do to a shadow, a background and an outline, from CSS Color Adjustment Level 1 and observed in Chromium 161 and WebKit 27.2, and which exception the floor now takes from its 44 px. Its other claims were not re-read, so its `verified` date stays.
 - For #517: added to [moving between a screen and an entity's panel](sveltekit-hash-navigation.md) that a link to the present address replaces its history entry and that `afterNavigate` reports it as a `link`, from the client source of SvelteKit and observed in Chromium and WebKit. Its other claims were not re-read, so its `verified` date stays.
