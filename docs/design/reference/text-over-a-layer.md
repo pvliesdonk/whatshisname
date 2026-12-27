@@ -2,7 +2,7 @@
 type: Reference
 title: "Colouring words in a text area with a layer under it"
 description: What makes an element with the same text break its lines where a text area does, in Chromium and WebKit and by WebKit's source on an iPhone, what keeps the two together when the text area scrolls, and what forced colours do to it.
-subject_version: "HTML standard read 2026-12-26; CSS Color Adjustment Level 1, 16 December 2025; WebKit's source at 1fac082, main; m3-svelte 7.3.0; Chromium headless 161.0.8219.4 and WebKit 27.2 with Playwright 1.66.1"
+subject_version: "HTML standard read 2026-12-26; CSS Color Adjustment Level 1, 16 December 2025; WebKit's source at 1fac082, main; m3-svelte 7.3.0; Chromium headless 161.0.8219.4 and WebKit 27.2 with Playwright 1.66.1; forced colours looked at again 2026-12-27"
 valid_for: "A text area that grows with its text or scrolls by itself; read again when m3-svelte or a browser changes the padding or the line breaking of a text area"
 generated:
   by: process:researching-references
@@ -18,9 +18,9 @@ sources:
     resource: https://html.spec.whatwg.org/multipage/rendering.html#form-controls
     accessed: 2026-12-26
   - id: css-color-adjust-1
-    title: "CSS Color Adjustment Module Level 1, 3.1 Properties Affected by Forced Colors Mode, 3.2 the forced-color-adjust property"
+    title: "CSS Color Adjustment Module Level 1, 3 Forced Color Palettes, 3.1 Properties Affected by Forced Colors Mode, 3.2 the forced-color-adjust property"
     resource: https://www.w3.org/TR/css-color-adjust-1/#forced-colors-properties
-    accessed: 2026-12-26
+    accessed: 2026-12-27
   - id: webkit-html-css
     title: "WebKit source, html.css, the style sheet it gives a text area"
     resource: https://github.com/WebKit/WebKit/blob/1fac082f767e8d022669039bfafd3c7036673f3a/Source/WebCore/css/html.css#L716-L738
@@ -94,6 +94,7 @@ sources:
 ### Forced colours
 
 - `color` is among the properties that `forced-colors: active` replaces, a transparent one too, so the letters of the layer would show under those of the field; `forced-color-adjust: none` on the layer leaves it its own colours. [source: css-color-adjust-1] [observed: Chromium, where the letters of the layer are not transparent without it]
+- The browser "may also enforce a "backplate" underneath text". [source: css-color-adjust-1] Chromium draws one under the letters of a text area, over a layer that lies beneath it: an underline in that layer was drawn and not seen. With the letters moved out of the way the underline showed, so a test that moves them does not find this. With the layer over the field the line is seen. [observed: Chromium, 2026-12-27, pictures with and without the underline] The specification does not say whether `forced-color-adjust: none` takes the backplate away.
 - Playwright's WebKit forces no colours ([checking the quality floor in a browser](quality-floor-checks.md), Forced colours).
 
 ### In the tests

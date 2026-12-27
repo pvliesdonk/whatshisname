@@ -19,9 +19,9 @@ SPDX-License-Identifier: MIT
 
 	/**
 	 * What makes a text area show each mention as its entity's title in a tint
-	 * (docs/design/look.md, A field with mentions). Its caller gives and gets the text as it is
-	 * stored, and gets it at each input only: a text that nobody touched stays as it was given,
-	 * to the letter.
+	 * (docs/design/look.md, A field with mentions), with a dashed line where the entity is still
+	 * to be made. Its caller gives and gets the text as it is stored, and gets it at each input
+	 * only: a text that nobody touched stays as it was given, to the letter.
 	 *
 	 * The tint is a layer under the field, with the same letters in the same place, unseen. So
 	 * the two have the same padding, `--mentions-padding`, and the same corners,
@@ -216,7 +216,7 @@ SPDX-License-Identifier: MIT
 	const asked = $derived.by(() => {
 		const query = offer?.query;
 		return query && isThere(query)
-			? [{ start: query.at, end: query.at + 1 + query.typed.length, mention: false }]
+			? [{ start: query.at, end: query.at + 1 + query.typed.length, kind: 'asked' as const }]
 			: [];
 	});
 
@@ -224,26 +224,33 @@ SPDX-License-Identifier: MIT
 	const pieces = $derived.by(() => {
 		const { shown, mentions } = typed;
 		let from = 0;
-		const parts = [...mentions.map((each) => ({ ...each, mention: true })), ...asked];
+		const parts = [
+			...mentions.map(({ start, end, isMade }) => ({
+				start,
+				end,
+				kind: isMade ? ('made' as const) : ('unsaved' as const)
+			})),
+			...asked
+		];
 		parts.sort((one, other) => one.start - other.start);
-		const cut = parts.flatMap(({ start, end, mention }) => {
-			const before = { text: shown.slice(from, start), mention: false, asked: false };
+		const cut = parts.flatMap(({ start, end, kind }) => {
+			const before = { text: shown.slice(from, start), kind: undefined };
 			from = end;
-			return [before, { text: shown.slice(start, end), mention, asked: !mention }];
+			return [before, { text: shown.slice(start, end), kind }];
 		});
 		// A field has a line after a line break at its end, and other elements only once a
 		// character stands on it.
 		const rest = shown.slice(from) + (shown.endsWith('\n') ? '\u200b' : '');
-		return [...cut, { text: rest, mention: false, asked: false }];
+		return [...cut, { text: rest, kind: undefined }];
 	});
 </script>
 
 <div class="mentions">
 	<div class={['under type-body-large', { scrolls }]} aria-hidden="true" inert bind:this={layer}>
-		{#each pieces as { text, mention, asked }, at (at)}<span
-				class={{ mention }}
+		{#each pieces as { text, kind }, at (at)}<span
+				class={{ mention: kind === 'made' || kind === 'unsaved', unsaved: kind === 'unsaved' }}
 				data-text={text}
-				data-asked={asked || undefined}
+				data-asked={kind === 'asked' ? true : undefined}
 			></span>{/each}
 	</div>
 	{@render field(shown)}
@@ -269,7 +276,7 @@ SPDX-License-Identifier: MIT
 		grid-area: 1 / 1;
 	}
 
-	/* Over the layer, also over one that is placed. */
+	/* Over the layer, also over one that is placed, but in forced colours (below). */
 	.mentions > :global(textarea) {
 		position: relative;
 	}
@@ -321,19 +328,35 @@ SPDX-License-Identifier: MIT
 		box-decoration-break: clone;
 	}
 
+	/* As where such a text is only read (MentionedText.svelte): its entity is not in the notebook
+	   before this text is. */
+	.unsaved {
+		text-decoration: underline dashed var(--m3c-on-primary-container);
+		text-underline-offset: 0.2em;
+	}
+
 	/* They take the tint, and would show the layer's letters: an underline says it then. */
 	@media (forced-colors: active) {
 		.mentions {
+			isolation: isolate;
 			background-color: field;
 		}
 
+		/* Over the field: the browser can draw a ground behind the field's letters, which would
+		   hide the line (docs/design/reference/text-over-a-layer.md). Isolated above, so that it
+		   is over nothing else. */
 		.under {
+			z-index: 1;
 			forced-color-adjust: none;
 		}
 
 		.mention {
 			background-color: transparent;
 			text-decoration: underline fieldtext;
+		}
+
+		.unsaved {
+			text-decoration-style: dashed;
 		}
 	}
 </style>
