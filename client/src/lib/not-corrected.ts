@@ -27,7 +27,9 @@ function whatChanged({ title, summary, text }: EntityFields & { text?: string })
 
 /** What to say of a change by someone else that a correction met. */
 function whatCameBefore({ changed, choice }: TypedCorrection): string | undefined {
-	return changed && `${whatChanged(changed.now)}${choice ? ` ${m.correct_choose()}` : ''}`;
+	if (!changed) return undefined;
+	const said = whatChanged(changed.now);
+	return choice ? `${said} ${m.correct_choose()}` : said;
 }
 
 /** What to say of a refusal, or of a server that did not answer. */
