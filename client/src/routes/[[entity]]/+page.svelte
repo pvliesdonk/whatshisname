@@ -19,6 +19,7 @@ SPDX-License-Identifier: MIT
 	import NotInRoster from '#lib/view/NotInRoster.svelte';
 	import SessionSheet from '#lib/view/SessionSheet.svelte';
 	import TopBar from '#lib/view/TopBar.svelte';
+	import WhatWaits from '#lib/view/WhatWaits.svelte';
 	import WhatWasDone from '#lib/view/WhatWasDone.svelte';
 	import { dateOn } from '#lib/view/dates.ts';
 	import { entryView } from '#lib/view/entry.ts';
@@ -56,7 +57,7 @@ SPDX-License-Identifier: MIT
 	import type { SessionStart } from '#lib/session-start.svelte.ts';
 	import { hasPanel, ShownCampaign, titleNow } from '#lib/shown-campaign.svelte.ts';
 	import { TitleMatches } from '#lib/title-matches.svelte.ts';
-	import { Waiting } from '#lib/waiting.svelte.ts';
+	import { Waiting, type LeftOver } from '#lib/waiting.svelte.ts';
 	import { hasBar, whyNotSent, Writing } from '#lib/writing.ts';
 	import type { PageProps } from './$types';
 
@@ -387,7 +388,7 @@ SPDX-License-Identifier: MIT
 	);
 
 	/** Throws away what was typed about an entity that is gone. */
-	async function throwAway(empty: () => void): Promise<void> {
+	async function throwAway({ empty }: LeftOver): Promise<void> {
 		empty();
 		await tick();
 		mainElement?.focus({ preventScroll: true });
@@ -766,19 +767,11 @@ SPDX-License-Identifier: MIT
 					<p class="notice">{m.session_start_failed({ number: sessionSheet.failedUnseen })}</p>
 				{/if}
 			</div>
-			<div aria-live="polite">
-				{#each waiting.notSaved as { id, words } (id)}
-					<p class="notice">{words}</p>
-				{/each}
-				{#each waiting.leftOver as { id, about, words, empty } (id)}
-					<div class="notice">
-						<p id="left-over-{id}">{about}</p>
-						<!-- A field, which a keyboard can scroll and copy from. -->
-						<textarea readonly rows="3" aria-labelledby="left-over-{id}">{words}</textarea>
-						<Button variant="text" onclick={() => throwAway(empty)}>{m.text_throw_away()}</Button>
-					</div>
-				{/each}
-			</div>
+			<WhatWaits
+				notSaved={waiting.notSaved}
+				leftOver={waiting.leftOver}
+				onthrowaway={(left: LeftOver) => void throwAway(left)}
+			/>
 			{#if content}
 				<!-- ＋ stays when the login ends by itself, since it brings back what was
 				     typed; the sheet then says that nothing can be saved. -->
@@ -971,23 +964,6 @@ SPDX-License-Identifier: MIT
 		overflow-wrap: anywhere;
 		margin: 0;
 		padding: 1rem;
-	}
-
-	.notice p {
-		margin: 0;
-	}
-
-	.notice textarea {
-		box-sizing: border-box;
-		width: 100%;
-		margin-block: 0.5rem;
-		padding: 0.75rem 1rem;
-		border: none;
-		border-radius: var(--m3-shape-medium);
-		resize: none;
-		background-color: var(--m3c-surface-container-highest);
-		color: var(--m3c-on-surface);
-		font: inherit;
 	}
 
 	/* The window's first line while it shows, so it keeps clear of the status bar itself. */
