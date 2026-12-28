@@ -3,10 +3,9 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addSession, afterTwoSessions, serving } from '../../tests/support/campaign.ts';
+import { readCampaign } from '../../tests/support/read-campaign.ts';
 import { AfterAdding, type AnsweredPage } from './after-adding.ts';
-import { createApi, type EntityWithJournal } from './api/client.ts';
-import { CampaignReader } from './campaign.svelte.ts';
-import { CampaignSessions } from './campaign-sessions.svelte.ts';
+import type { EntityWithJournal } from './api/client.ts';
 
 const inn: EntityWithJournal = {
 	id: 'inn',
@@ -24,14 +23,7 @@ const third = () => addSession(afterTwoSessions(), '2026-12-23');
  * what that was asked, in order, each with the latest session's number as it was then known.
  */
 async function answersOver() {
-	const api = createApi({ baseUrl: 'http://api.test', fetch: serving(afterTwoSessions()) });
-	const reader = new CampaignReader(api);
-	await reader.read();
-	const sessions = new CampaignSessions(
-		reader,
-		() => ({ shows: true, loginEnded: false }),
-		() => sessionStorage
-	);
+	const { sessions } = await readCampaign(serving(afterTwoSessions()));
 	const told: [string, number | undefined][] = [];
 	const page = {
 		showJournal: vi.fn<AnsweredPage['showJournal']>(async () => {

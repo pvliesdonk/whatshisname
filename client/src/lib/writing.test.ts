@@ -4,10 +4,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { afterTwoSessions, serving } from '../../tests/support/campaign.ts';
 import { notAMember } from '../../tests/support/problems.ts';
+import { readCampaign } from '../../tests/support/read-campaign.ts';
 import { AfterAdding, type AnsweredPage } from './after-adding.ts';
-import { createApi } from './api/client.ts';
-import { CampaignReader } from './campaign.svelte.ts';
-import { CampaignSessions } from './campaign-sessions.svelte.ts';
 import { UnsavedText, type TextAsTyped } from './journal.svelte.ts';
 import { m } from './paraglide/messages.js';
 import { hasBar, whyNotSent, Writing, type WritingPage } from './writing.ts';
@@ -95,26 +93,18 @@ describe('what the bar says of a text that is not saved', { tags: ['small'] }, (
 
 /**
  * Writing in a campaign that was read with two sessions, and what it asked of its page.
- * `refuse` answers a text instead of the server.
+ * `refuse` answers a text instead of the server, or has it wait.
  */
-async function writingIn(refuse: () => Response | Promise<never> | undefined = () => undefined) {
+async function writingIn(
+	refuse: () => Response | Promise<undefined> | undefined = () => undefined
+) {
 	const server = serving(afterTwoSessions());
 	const sent: unknown[] = [];
-	const api = createApi({
-		baseUrl: 'http://api.test',
-		fetch: async (request) => {
-			if (request.method !== 'POST') return server(request);
-			sent.push(await request.clone().json());
-			return (await refuse()) ?? server(request);
-		}
+	const { api, sessions } = await readCampaign(async (request) => {
+		if (request.method !== 'POST') return server(request);
+		sent.push(await request.clone().json());
+		return (await refuse()) ?? server(request);
 	});
-	const reader = new CampaignReader(api);
-	await reader.read();
-	const sessions = new CampaignSessions(
-		reader,
-		() => ({ shows: true, loginEnded: false }),
-		() => sessionStorage
-	);
 	const read = vi.fn<WritingPage['read']>();
 	const showJournal = vi.fn<AnsweredPage['showJournal']>().mockResolvedValue();
 	const choose = vi.fn<WritingPage['choose']>();
@@ -184,7 +174,8 @@ describe('saving what is typed in the bar', { tags: ['small'] }, () => {
 	});
 
 	it('has the campaign read when nothing was saved and nothing went wrong, as by a second tap', async () => {
-		const { send, sent, read, showJournal } = await writingIn();
+		const answer = Promise.withResolvers<undefined>();
+		const { send, sent, read, showJournal } = await writingIn(() => answer.promise);
 		const text = left(words);
 		const first = send(text);
 
@@ -192,7 +183,9 @@ describe('saving what is typed in the bar', { tags: ['small'] }, () => {
 
 		expect(read).toHaveBeenCalledOnce();
 		expect(showJournal).not.toHaveBeenCalled();
+		answer.resolve(undefined);
 		await first;
+		expect(showJournal).toHaveBeenCalledOnce();
 		expect(sent).toHaveLength(1);
 	});
 });

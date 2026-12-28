@@ -4,12 +4,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { correct, saltRoad, serving } from '../../tests/support/campaign.ts';
 import { noSuchEntity } from '../../tests/support/problems.ts';
-import { createApi, type Entity } from './api/client.ts';
-import { CampaignReader } from './campaign.svelte.ts';
+import { readCampaign } from '../../tests/support/read-campaign.ts';
+import type { Entity } from './api/client.ts';
 import { LastDone } from './last-done.svelte.ts';
 import { MoveSheetState } from './move-sheet.svelte.ts';
 import { m } from './paraglide/messages.js';
-import { ShownCampaign } from './shown-campaign.svelte.ts';
 
 const down = () => new Response(null, { status: 503 });
 const [zoe, joost] = ['user-zoe', 'user-joost'];
@@ -21,17 +20,13 @@ const [zoe, joost] = ['user-zoe', 'user-joost'];
 async function sheetOver(refuse: () => Response | undefined = () => undefined) {
 	const notebook = saltRoad();
 	const sent = vi.fn();
-	const api = createApi({
-		baseUrl: 'http://api.test',
-		fetch: serving(notebook, (_, { method }) => {
+	const { api, reader, shown } = await readCampaign(
+		serving(notebook, (_, { method }) => {
 			if (method !== 'PATCH') return undefined;
 			sent();
 			return refuse();
 		})
-	});
-	const reader = new CampaignReader(api);
-	await reader.read();
-	const shown = new ShownCampaign(() => reader.content);
+	);
 	const done = new LastDone(() => shown.content);
 	const page = { read: vi.fn(), close: vi.fn() };
 	const sheet = new MoveSheetState(shown, done, api, page);
