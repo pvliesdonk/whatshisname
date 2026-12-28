@@ -5,26 +5,10 @@
 // session that is asked about or tried there. How the sheet looks is view/SessionSheet.svelte's;
 // one start, which goes on when the sheet has gone, is session-start.svelte.ts's.
 
-import type { Api, Session, StartSessionFailure } from '#lib/api/client.ts';
+import type { Api, Session } from '#lib/api/client.ts';
 import type { CampaignSessions } from '#lib/campaign-sessions.svelte.ts';
-import { whyFailed } from '#lib/not-saved.ts';
-import { m } from '#lib/paraglide/messages.js';
+import { whyRefused } from '#lib/not-saved.ts';
 import { SessionStart } from '#lib/session-start.svelte.ts';
-
-/** What to say in the sheet of a start that failed. */
-function whyNotStarted(problem: StartSessionFailure): string | undefined {
-	switch (problem.reason) {
-		case 'login-ended':
-			return m.login_ended();
-		case 'not-a-member':
-			return m.not_saved_not_in_roster();
-		case 'session-moved-on':
-			// The sheet shows that session instead.
-			return undefined;
-		default:
-			return whyFailed(problem);
-	}
-}
 
 /** What the page does when the sheet asks for it. */
 export interface SheetPage {
@@ -91,7 +75,10 @@ export class SessionSheetState {
 
 	/** What to say in the sheet of a start that failed. */
 	get notStarted(): string | undefined {
-		return this.start?.problem && whyNotStarted(this.start.problem);
+		const problem = this.start?.problem;
+		// Of a campaign that has moved on, the sheet shows the latest session instead.
+		if (!problem || problem.reason === 'session-moved-on') return undefined;
+		return whyRefused(problem);
 	}
 
 	/** The number of the session whose start failed after the sheet had gone, which the page then says. */

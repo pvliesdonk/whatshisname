@@ -14,6 +14,7 @@ import { shownDate } from '#lib/view/dates.ts';
 import {
 	addSession,
 	afterTwoSessions,
+	entry,
 	saltRoad,
 	serving,
 	type Notebook
@@ -21,10 +22,12 @@ import {
 import { standInForDialogs } from '../../../tests/support/dialog.ts';
 import {
 	answered,
+	renderAt,
 	renderWith,
 	returnToThePage,
 	setUp,
-	tearDown
+	tearDown,
+	withJournal
 } from '../../../tests/support/page.ts';
 import { notAMember, notLoggedIn } from '../../../tests/support/problems.ts';
 
@@ -110,6 +113,21 @@ describe('the page', { tags: ['medium'] }, () => {
 			expect(screen.queryByText(today)).toBeNull();
 			expect(screen.getByText(shownDate('2026-12-23'))).toBeTruthy();
 			expect(screen.queryByText(m.session_takes_entries())).toBeNull();
+		});
+
+		it('looks at the clock as the sheet opens, on a page that was read days before', async () => {
+			// Local time, as the phone's date is.
+			vi.stubGlobal('fetch', serving(afterTwoSessions()));
+			vi.setSystemTime(new Date(2026, 11, 23, 20, 0));
+			renderWith(answered);
+			const button = await screen.findByRole('button', { name: m.session_name({ number: 2 }) });
+			vi.setSystemTime(new Date(2026, 11, 26, 20, 0));
+
+			await fireEvent.click(button);
+
+			const sheet = within(screen.getByRole('dialog'));
+			expect(sheet.getByText(shownDate('2026-12-23'))).toBeTruthy();
+			expect(sheet.queryByText(m.session_takes_entries())).toBeNull();
 		});
 
 		it('shows a session another user started at its next read, in the open sheet too', async () => {
@@ -349,6 +367,45 @@ describe('starting a session on the page', { tags: ['medium'] }, () => {
 		await press(m.sheet_retry());
 		await inBar(m.session_name({ number: 3 }));
 		expect(sent[1]).toEqual(sent[0]);
+	});
+
+	it('reads the campaign again when the answer is that the user has no member, and tells them so', async () => {
+		const notebook = afterTwoSessions();
+		await ask(notebook, () => {
+			notebook.members = [];
+			return notAMember();
+		});
+
+		await press(m.session_start({ number: 3 }));
+
+		await screen.findByText(m.not_in_roster());
+	});
+
+	it('goes back to the session once a read finds that the user has no member', async () => {
+		const notebook = afterTwoSessions();
+		await ask(notebook);
+		notebook.members = [];
+
+		returnToThePage();
+
+		await vi.waitFor(() => {
+			expect(heading()).toBe(m.session_name({ number: 2 }));
+		});
+		expect(sheet().queryByRole('button', { name: /^Start/ })).toBeNull();
+	});
+
+	it('reads the open journal again too once a session was started', async () => {
+		const notebook = withJournal();
+		vi.stubGlobal('fetch', serving(notebook));
+		renderAt('inn');
+		await screen.findByText('Open again.');
+		await fireEvent.click(screen.getByRole('button', { name: m.session_name({ number: 2 }) }));
+		await press(m.session_start({ number: 3 }));
+		notebook.journals = { inn: [entry(3, 'The cellar is dry.')] };
+
+		await press(m.session_start({ number: 3 }));
+
+		expect(await screen.findByText('The cellar is dry.')).toBeTruthy();
 	});
 
 	it('takes the question away with the button when the user turns out to have no member', async () => {
