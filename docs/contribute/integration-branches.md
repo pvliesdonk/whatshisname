@@ -1,5 +1,5 @@
 ---
-description: "How to run a stack or a milestone on an integration branch and bring it to main in one pull request."
+description: "How to run a stack, a milestone or a second stream of work on an integration branch and bring it to main in one pull request."
 kind: how-to
 ---
 
@@ -15,6 +15,13 @@ straight onto `main`. Without one, a long stack conflicts with the protection
 rules: `main` requires an up-to-date branch, so every merge to `main` (a
 Renovate update, say) puts the whole stack behind, and bringing it up to date
 rewrites every branch, with a CI run and a new self-review record for each.
+
+Reach for one as well for a second stream of an agent's own work. An agent
+keeps one pull request, or one stack, that it built itself open to `main` at a
+time; `AGENTS.md`, "PR Discipline", has the rule, its reasons and which pull
+requests count. Each further stream of its own work gets an integration branch
+of its own, whether it is a stack or a single pull request, and what this page
+says of a stack holds for it.
 
 ## What this repository provides
 

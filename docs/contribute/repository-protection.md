@@ -38,7 +38,8 @@ The reasoning:
   up-to-date branches, `docs/design/reference/renovate.md`). Because every
   merge sends each open pull request back for an update and a fresh CI run,
   an agent keeps one pull request, or one stack, that it built itself open to
-  `main` at a time (`AGENTS.md`, PR Discipline).
+  `main` at a time, beside an integration branch's final one (`AGENTS.md`, PR
+  Discipline).
 - **`main` allows a merge commit** beside a squash (#665), for an integration
   branch's final pull request. A ruleset cannot allow a merge commit only
   from `integration/*`: its conditions select the target branch, and

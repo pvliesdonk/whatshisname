@@ -71,6 +71,9 @@ incomplete and left without `ready`. They may not be invented.
   feature or record the shortfall; do not edit the criterion to fit.
 - Close the refinement issue only once that coverage check holds and every
   major question that can be answered now has been.
+- Decide whether the milestone runs on an integration branch
+  (`docs/contribute/integration-branches.md`); record the choice on the
+  refinement issue, since it sets every PR's base branch.
 - Refinement may contradict the direction: you discover a feature here that
   blocks a feature in an already-refined milestone. This is not a failure, it
   is evidence overturning direction, and it is the event the roadmap exists to

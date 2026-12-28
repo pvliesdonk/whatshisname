@@ -95,7 +95,8 @@ integration branch's final one, which takes a merge commit
 (`docs/contribute/integration-branches.md`). A pull request to `main`
 merges only when its branch is up to date with `main`, so work on one of your
 own at a time, or on a stack of dependent pull requests; `AGENTS.md`, PR
-Discipline, says which pull requests count.
+Discipline, says which pull requests count and when work goes on an
+integration branch.
 
 ### What a contribution needs to be accepted
 

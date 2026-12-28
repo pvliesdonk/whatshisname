@@ -30,7 +30,8 @@ Where this skill and `CONTRIBUTING.md` disagree, the file wins.
 ### 2. Check that the issue can start
 
 A feature, a bug or decay starts only from an issue labelled `ready` whose
-blockers are closed, or settled lower in the same stack. Without the label,
+blockers are closed, or settled lower in the same stack, or merged into the
+integration branch the work belongs to. Without the label,
 invoke the `refining` skill first. A research or refinement issue needs no
 label. The states: `docs/contribute/lifecycle.md`.
 
@@ -60,7 +61,8 @@ answered in this order, with different remedies:
   caller) counts as one file. A sixth file for one behaviour means the
   behaviour is bigger than one PR.
 - **Past either limit**, plan several PRs for the same issue, each
-  passing both tests: `Refs #N` on each, `Closes #N` on the last. Never
+  passing both tests: `Refs #N` on each, `Closes #N` on the last
+  (on an integration branch, on the final PR). Never
   ship the work of several issues in one PR.
 - **One PR at a time.** Take the current PR to settled (step 6) before you
   start the next; `AGENTS.md`, "PR Discipline", has the reasons and what
@@ -81,6 +83,15 @@ The numbers and their sources: `docs/design/reference/pull-request-size.md`.
 Open the PR in the same repo as its issue, always as a draft, then follow
 `CONTRIBUTING.md`'s "Pull requests" section: pass the gates and run the
 `self-reviewing` skill first, and fill every section of the PR template.
+
+Pick the base branch before creating the PR: when the stack, the milestone or
+the second stream of your own the work belongs to runs on an integration
+branch (the plan or the milestone's refinement issue names
+`integration/<name>`), pass `--base integration/<name>` (in a stack, for the
+bottom PR) and write `Refs #N` in the body instead of `Closes #N`. The final
+`integration/<name>` → `main` PR carries every `Closes` line and is merged
+with a merge commit; `docs/contribute/integration-branches.md` has the whole
+workflow.
 
 ### 5. Mark it ready for review
 
