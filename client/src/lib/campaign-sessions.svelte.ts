@@ -9,15 +9,28 @@
 // right after a wait and where nothing follows it.
 
 import type { Session, SessionOfText } from '#lib/api/client.ts';
-import type { CampaignReader } from '#lib/campaign.svelte.ts';
+import type { CampaignContent, CampaignReader } from '#lib/campaign.svelte.ts';
 import { SessionChoice } from '#lib/session-choice.svelte.ts';
-import { sessionsNow, type LatestFromStart, type SessionsNow } from '#lib/session-start.svelte.ts';
 import { dateOn } from '#lib/view/dates.ts';
 
 /** How long a text or a first entry waits for the read of the campaign before it starts a session, in milliseconds. A start sent without it still finds the session another user started. */
 const READ_BEFORE_START = 5000;
 
+/** The present moment, in a `Date` that nothing changes, so that none of these need be a `SvelteDate`. */
 const rightNow = () => new Date();
+
+/** The latest session a start's answer gave, or that there is none, newer than what `content` has. */
+interface LatestFromStart {
+	/** The campaign as it was read before the answer. */
+	readonly content: CampaignContent;
+	readonly latest: Session | undefined;
+}
+
+/** A campaign's latest session, if it has one, and the number of a session started now, while that is known. */
+interface SessionsNow {
+	readonly latest: Session | undefined;
+	readonly next: number | undefined;
+}
 
 /** What the page knows beside the campaign that was read. */
 export interface PageNow {
@@ -150,4 +163,24 @@ export class CampaignSessions {
 	get #sessions(): SessionsNow | undefined {
 		return this.#shown && sessionsNow(this.#shown, this.#latestFromStart);
 	}
+}
+
+/**
+ * Where a campaign is with its sessions, by the last read or, until the next one,
+ * by the answer to a start.
+ *
+ * The number of a session started now is the server's, read a moment before the
+ * sessions. One that the latest session has already, or that was read before a
+ * start's answer, is not known any more: nobody is offered session 4 beside
+ * session 4 (docs/design/api.md, Resources: `next_session_number`).
+ */
+function sessionsNow(content: CampaignContent, started?: LatestFromStart): SessionsNow {
+	const { campaign, latestSession } = content;
+	if (started?.content === content) {
+		const { latest } = started;
+		return { latest, next: latest ? undefined : campaign.first_session_number };
+	}
+	const next = campaign.next_session_number;
+	const known = latestSession === undefined || next > latestSession.number;
+	return { latest: latestSession, next: known ? next : undefined };
 }
