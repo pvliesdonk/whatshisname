@@ -22,6 +22,7 @@ import {
 	closeChoice,
 	loadAt,
 	notSaved,
+	renameInn,
 	returnToThePage,
 	withJournal
 } from '../../../tests/support/page.ts';
@@ -81,7 +82,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 		 */
 		async function write(
 			notebook: Notebook,
-			answer: () => Response | undefined = () => undefined,
+			answer: () => Response | undefined | Promise<Response> = () => undefined,
 			entity?: string,
 			server = serving(notebook)
 		) {
@@ -90,7 +91,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 				if (request.method !== 'POST') return server(request);
 				const body = (await request.clone().json()) as Record<string, unknown>;
 				sent.push({ to: request.url.split('/salt-road/')[1], body });
-				return answer() ?? server(request);
+				return (await answer()) ?? server(request);
 			});
 			await typeCup(entity);
 			await pressMatch();
@@ -256,6 +257,40 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			expect(await alert()).toBe(notSaved(m.login_ended()));
 		});
 
+		it('goes on saying it while a text in the panel is saved', async () => {
+			const answers = [unavailable, () => new Promise<Response>(() => undefined)];
+			await write(withJournal(), () => answers.shift()?.(), 'inn');
+			await pressIn(m.sheet_add());
+			const failed = await alert();
+			await closeSheet();
+			const panel = within(screen.getByRole('article', { name: 'The Bitter Cup' }));
+			await fireEvent.input(panel.getByRole('textbox', { name: m.bar_label() }), {
+				target: { value: 'Its roof leaks.' }
+			});
+			await fireEvent.click(panel.getByRole('button', { name: m.bar_send() }));
+			await panel.findByText(m.sheet_saving());
+
+			await tapPlus();
+
+			expect(await alert()).toBe(failed);
+		});
+
+		it('names the entity by the title that a read finds after the refusal', async () => {
+			const notebook = withJournal();
+			await write(notebook, () => {
+				renameInn(notebook, 'The Sweet Cup');
+				return savedAndRemoved();
+			});
+
+			await pressIn(m.sheet_add());
+
+			const renamed = notSaved(m.not_saved_match_removed({ title: 'The Sweet Cup' }));
+			await vi.waitFor(() => {
+				const said = screen.getByRole('alert').textContent.replace(/\s+/g, ' ').trim();
+				expect(said).toBe(renamed);
+			});
+		});
+
 		it('says that the entity is gone, and lets the text go into a new one', async () => {
 			const sent = await write(withJournal(), onlyFirst(noSuchEntity));
 			await pressIn(m.sheet_add());
@@ -302,6 +337,8 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			);
 			await pressIn(m.sheet_add());
 			expect((await bothTexts()).getByText(m.both_about_text({ title: inn.title }))).toBeTruthy();
+			// Said once: not in the sheet behind it too.
+			expect(screen.queryByRole('alert', { hidden: true })).toBeNull();
 
 			await press(choice);
 
