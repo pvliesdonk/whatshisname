@@ -24,12 +24,7 @@ import {
 	tearDown,
 	withJournal
 } from '../../../tests/support/page.ts';
-import {
-	noSuchEntity,
-	notAMember,
-	notLoggedIn,
-	savedBefore
-} from '../../../tests/support/problems.ts';
+import { noSuchEntity, notLoggedIn, savedBefore } from '../../../tests/support/problems.ts';
 
 vi.mock(
 	'$app/navigation',
@@ -429,21 +424,12 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 		});
 	});
 
-	it.each([
-		['the login has ended', notLoggedIn, () => m.login_ended()],
-		['the user has no member', notAMember, () => m.not_saved_not_in_roster()],
-		['the entity is gone', noSuchEntity, () => m.not_saved_no_entity()],
-		[
-			'the server has an error',
-			() => new Response(null, { status: 503 }),
-			() => m.server_error({ status: 503 })
-		]
-	])('says why it is not saved when %s', async (_, refusal, why) => {
-		await typeMug(withJournal(), corrections(refusal));
+	it('says why it is not saved when the login has ended', async () => {
+		await typeMug(withJournal(), corrections(notLoggedIn));
 
 		await press(m.correct_save());
 
-		expect(await alert()).toBe(notSaved(why()));
+		expect(await alert()).toBe(notSaved(m.login_ended()));
 		expect(fieldNamed(m.correct_title()).value).toBe(mug.title);
 	});
 

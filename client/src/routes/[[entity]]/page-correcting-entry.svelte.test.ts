@@ -282,15 +282,7 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 
 	it.each([
 		['the login has ended', notLoggedIn, () => m.login_ended()],
-		['the user has no member', notAMember, () => m.not_saved_not_in_roster()],
-		['there is no such entry', noSuchEntry, () => m.not_saved_no_entry()],
-		['the text mentions what is not there', noSuchMention, () => m.not_saved_no_mention()],
-		['a new entity is for a list that is gone', noSuchList, () => m.not_saved_no_mention_list()],
-		[
-			'the server has an error',
-			() => new Response(null, { status: 503 }),
-			() => m.server_error({ status: 503 })
-		]
+		['there is no such entry', noSuchEntry, () => m.not_saved_no_entry()]
 	])('says why it is not saved when %s', async (_, refusal, why) => {
 		await typeDark(withJournal(), patches(refusal));
 

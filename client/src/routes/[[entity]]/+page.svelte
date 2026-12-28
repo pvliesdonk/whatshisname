@@ -29,7 +29,6 @@ SPDX-License-Identifier: MIT
 		type Entity,
 		type EntityFields,
 		type EntityWithJournal,
-		type Failure,
 		type Read,
 		type Session,
 		type SessionOfText,
@@ -71,6 +70,13 @@ SPDX-License-Identifier: MIT
 		type TypedIn
 	} from '#lib/kept-texts.svelte.ts';
 	import { EntityMove, type EntityPlace } from '#lib/move.svelte.ts';
+	import {
+		whichSession,
+		whyFailed,
+		whyNotAdded,
+		whyRefused,
+		withUnlinked
+	} from '#lib/not-saved.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { SessionChoice } from '#lib/session-choice.svelte.ts';
 	import { SessionStart, sessionsNow, type LatestFromStart } from '#lib/session-start.svelte.ts';
@@ -341,7 +347,7 @@ SPDX-License-Identifier: MIT
 	function whyNotSent(text: UnsavedText): string | undefined {
 		// Also when an earlier page tried to save it.
 		if (text.choice) return m.not_saved_text_before();
-		if (text.problem) return whyNotAdded(text.problem);
+		if (text.problem) return whyNotAdded(text.problem, entrySession);
 		if (text.removed) return m.not_saved_text_removed();
 		// Why it failed is not said: that may be over, as an ended login is once this page is read.
 		return text.tried ? m.not_saved_unconfirmed() : undefined;
@@ -834,7 +840,7 @@ SPDX-License-Identifier: MIT
 		const { problem, tried } = typed;
 		if (typed.changed) return whatCameBefore(typed);
 		if (problem?.reason === 'no-such-entry') return m.not_saved_no_entry();
-		if (problem) return whyNotAdded(problem);
+		if (problem) return whyNotAdded(problem, entrySession);
 		return tried ? m.correct_unconfirmed() : undefined;
 	}
 
@@ -846,59 +852,6 @@ SPDX-License-Identifier: MIT
 		// Of an entry that is to be removed there is no text.
 		const hasText = !('removes' in typed && typed.removes);
 		return why && typed.kept && hasText ? `${why} ${m.text_kept()}` : why;
-	}
-
-	/** What to say once the session of a text is not the one it can go into: which one is now, or that the user has to say it. */
-	function whichSession(movedOn: (into: { number: number }) => string): string {
-		if (entrySession === undefined) return m.not_saved_which_session();
-		return movedOn({ number: entrySession });
-	}
-
-	/** What to say of anything typed that is not saved, for a reason that is the same wherever it was typed. */
-	function whyRefused(
-		problem: Failure | { readonly reason: 'another-user' | 'not-a-member' | 'no-such-mention' }
-	): string | undefined {
-		switch (problem.reason) {
-			case 'login-ended':
-				return m.login_ended();
-			case 'another-user':
-				return m.not_saved_another_user();
-			case 'not-a-member':
-				return m.not_saved_not_in_roster();
-			case 'no-such-mention':
-				return m.not_saved_no_mention();
-			default:
-				return whyFailed(problem);
-		}
-	}
-
-	/** The same, and which mentions in what is typed are plain letters since. */
-	function withUnlinked(
-		why: string | undefined,
-		{ unlinked }: Pick<UnsavedText, 'unlinked'>
-	): string | undefined {
-		const said = unlinked.map((title) => m.mention_unlinked({ title }));
-		return [why, ...said].filter(Boolean).join(' ') || undefined;
-	}
-
-	/** What to say of a text or a correction that is not saved, where it is typed in or from the panel. */
-	function whyNotAdded(problem: TextProblem): string | undefined {
-		switch (problem.reason) {
-			case 'no-such-entity':
-				return m.not_saved_no_entity();
-			case 'saved-before':
-				return m.not_saved_text_before();
-			case 'saved-and-removed':
-				return m.not_saved_text_removed();
-			case 'no-such-list':
-				return m.not_saved_no_mention_list();
-			case 'session-moved-on':
-			case 'no-such-session':
-			case 'which-session':
-				return whichSession(m.not_saved_moved_on);
-			default:
-				return whyRefused(problem);
-		}
 	}
 
 	/** The last move of an entity to another list, also once its sheet has closed. */
@@ -972,7 +925,7 @@ SPDX-License-Identifier: MIT
 
 	/** Why the last try did not move the entity, if it did not. */
 	function whyNotMoved({ met, place, problem }: EntityMove): string | undefined {
-		if (!met) return problem && whyNotAdded(problem);
+		if (!met) return problem && whyNotAdded(problem, entrySession);
 		const list = nameOfList(place.list);
 		return list === undefined ? m.move_met_elsewhere() : m.move_met({ list });
 	}
@@ -1102,20 +1055,6 @@ SPDX-License-Identifier: MIT
 	function focusWhatShows(): void {
 		if (openPanel) openPanel.takeFocus();
 		else mainElement?.focus({ preventScroll: true });
-	}
-
-	/** What to say of a call that failed; nothing of an ended login, which the layout says. */
-	function whyFailed(failure: Failure): string | undefined {
-		switch (failure.reason) {
-			case 'login-ended':
-				return undefined;
-			case 'status':
-				return m.server_error({ status: failure.status });
-			case 'unreadable':
-				return m.server_unreadable();
-			case 'unreachable':
-				return m.server_unreachable();
-		}
 	}
 
 	let sheet: { close: () => void } | undefined = $state();
@@ -1291,7 +1230,7 @@ SPDX-License-Identifier: MIT
 			case 'session-moved-on':
 			case 'no-such-session':
 			case 'which-session':
-				return whichSession(m.not_saved_entry_moved_on);
+				return whichSession(entrySession, m.not_saved_entry_moved_on);
 			default:
 				return whyRefused(problem);
 		}
@@ -1309,9 +1248,9 @@ SPDX-License-Identifier: MIT
 			case 'session-moved-on':
 			case 'no-such-session':
 			case 'which-session':
-				return whichSession(m.not_saved_match_moved_on);
+				return whichSession(entrySession, m.not_saved_match_moved_on);
 			default:
-				return whyNotAdded(problem);
+				return whyNotAdded(problem, entrySession);
 		}
 	}
 

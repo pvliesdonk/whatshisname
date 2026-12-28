@@ -29,7 +29,6 @@ import {
 } from '../../../tests/support/page-adding.ts';
 import {
 	noSuchList,
-	noSuchMention,
 	notAMember,
 	notLoggedIn,
 	savedBefore
@@ -315,12 +314,6 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 		['the login has ended', notLoggedIn, m.login_ended(), m.sheet_retry()],
 		['the user has no member any more', notAMember, m.not_saved_not_in_roster(), m.sheet_retry()],
 		['the list is gone', noSuchList, m.not_saved_no_list(), m.sheet_add()],
-		[
-			'the first entry mentions what is not there',
-			noSuchMention,
-			m.not_saved_no_mention(),
-			m.sheet_add()
-		],
 		[
 			'an earlier try had arrived',
 			() =>

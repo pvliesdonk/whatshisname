@@ -201,13 +201,7 @@ describe('moving an entity to another list on the page', { tags: ['medium'] }, (
 
 	it.each([
 		['no member', notAMember, () => m.not_saved_not_in_roster()],
-		['an ended login', notLoggedIn, () => m.login_ended()],
-		[
-			'a server that cannot',
-			() => new Response(null, { status: 503 }),
-			() => m.server_error({ status: 503 })
-		],
-		['no answer', () => Promise.reject(new TypeError()), () => m.server_unreachable()]
+		['an ended login', notLoggedIn, () => m.login_ended()]
 	])('says why it is not moved for %s, and a tap tries again', async (_, refuse, why) => {
 		const { sent } = openInn(withJournal(), moves(refuse));
 		await chooseMove();

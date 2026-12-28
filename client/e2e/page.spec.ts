@@ -2147,7 +2147,8 @@ async function chooseEdit(page: Page) {
 	};
 }
 
-// On the real server. What each refusal says: src/routes/[[entity]]/page-correcting-entity.svelte.test.ts.
+// On the real server. What each refusal says: src/lib/not-saved.test.ts; that the page says it:
+// src/routes/[[entity]]/page-correcting-entity.svelte.test.ts.
 test(
 	'a corrected title and summary show in the panel, its row and the window title at once, with focus back on Edit',
 	{ tag: '@large' },
@@ -2361,7 +2362,8 @@ async function openWithEntry(page: Page, text: string) {
 	};
 }
 
-// On the real server. What each refusal says: src/routes/[[entity]]/page-correcting-entry.svelte.test.ts.
+// On the real server. What each refusal says: src/lib/not-saved.test.ts; that the page says it:
+// src/routes/[[entity]]/page-correcting-entry.svelte.test.ts.
 test(
 	'a corrected entry shows in the journal at once, beside a text in the bar for the same entry, with focus back on its Correct',
 	{ tag: '@large' },
@@ -2640,7 +2642,8 @@ async function twoLists(page: Page) {
 	return { from: lists[0], to: last };
 }
 
-// On the real server. What each refusal says: src/routes/[[entity]]/page-moving.svelte.test.ts.
+// On the real server. What each refusal says: src/lib/not-saved.test.ts; that the page says it:
+// src/routes/[[entity]]/page-moving.svelte.test.ts.
 test(
 	'an entity moves to another list from the keyboard, and Back leads to its row in that list',
 	{ tag: '@large' },

@@ -27,7 +27,6 @@ import {
 } from '../../../tests/support/page-writing.ts';
 import {
 	noSuchEntity,
-	noSuchList,
 	noSuchMention,
 	notAMember,
 	notLoggedIn,
@@ -96,12 +95,6 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 	});
 
 	it.each([
-		['the server did not answer', () => Promise.reject(new TypeError()), m.server_unreachable()],
-		[
-			'the server cannot save',
-			() => new Response(null, { status: 503 }),
-			m.server_error({ status: 503 })
-		],
 		['the entity is gone', noSuchEntity, m.not_saved_no_entity()],
 		['the login has ended', notLoggedIn, m.login_ended()]
 	])('keeps the text and says why when %s, and sends the same again', async (_, refusal, why) => {
@@ -149,18 +142,6 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 		await vi.waitFor(() => {
 			expect(readsSince).toBeGreaterThan(0);
 		});
-	});
-
-	it('says that the list of an entity to make is gone, and keeps the text', async () => {
-		open(withJournal(), noSuchList);
-		const text = `At ${newMention('gone', 'The Dam')}.`;
-
-		await write(text);
-
-		await vi.waitFor(() => {
-			expect(alert()).toBe(notSaved(m.not_saved_no_mention_list()));
-		});
-		expect((await field()).value).toBe(text);
 	});
 
 	it('says which mention is plain text once nothing tells what an earlier try made', async () => {
