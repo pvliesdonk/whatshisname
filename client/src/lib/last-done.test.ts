@@ -1,0 +1,168 @@
+// SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+// SPDX-License-Identifier: MIT
+
+import { describe, expect, it } from 'vitest';
+import { saltRoad } from '../../tests/support/campaign.ts';
+import type { Entity } from './api/client.ts';
+import { LastDone } from './last-done.svelte.ts';
+import { m } from './paraglide/messages.js';
+
+const found = saltRoad().entities.find(({ id }) => id === 'inn');
+if (!found) throw new Error('there is no inn');
+const inn = found;
+const { title } = inn;
+
+const saved = (entity: Entity) => ({ entity, session: null, wasThere: false, entryRemoved: false });
+const wroteOn = { title, session: 2, wasThere: false };
+/** A move of the inn, to a list or to none when it failed. */
+const moveTo = (movedTo?: string) => ({ entity: { id: 'inn', title }, movedTo });
+const noReason = () => undefined;
+
+/** What was done last over the campaign as the page shows it, which a test can change. */
+function doneIn({ lists, entities } = saltRoad()) {
+	const page: { shows: boolean; lists: typeof lists; entities: Entity[] } = {
+		shows: true,
+		lists,
+		entities
+	};
+	const done = new LastDone(() =>
+		page.shows
+			? {
+					lists: { position: 'p', data: page.lists },
+					entities: { position: 'p', data: page.entities }
+				}
+			: undefined
+	);
+	return { done, page };
+}
+
+/** All that is said: of what was added, above the lists with no panel open, and in the inn's panel. */
+const said = (done: LastDone) => [
+	done.addedTo,
+	done.wroteOn,
+	done.saysMoveBeside(undefined) ? done.moved : undefined,
+	done.inPanelOf('inn')
+];
+
+describe('what was done last', { tags: ['small'] }, () => {
+	it('names the list of an entity that was added while the page shows that list', () => {
+		const { done, page } = doneIn();
+		expect(done.addedTo).toBeUndefined();
+
+		done.sayAdded(saved(inn));
+
+		expect(done.addedTo).toBe('Places');
+		page.lists = page.lists.filter(({ id }) => id !== inn.list_id);
+		expect(done.addedTo).toBeUndefined();
+		// Its row can still show, in a list that is there again.
+		expect(done.added?.entity).toBe(inn);
+	});
+
+	it('is where a text went that was written on a match, until one is saved of which that is not known', () => {
+		const { done } = doneIn();
+
+		done.sayWroteOn(wroteOn);
+		expect(done.wroteOn).toBe(wroteOn);
+
+		done.sayWroteOn(undefined);
+		expect(done.wroteOn).toBeUndefined();
+	});
+
+	it('says of a move the list in the panel of the entity, and its title as well elsewhere', () => {
+		const { done, page } = doneIn();
+
+		done.sayMoved(moveTo('quests'), noReason);
+
+		expect(done.inPanelOf('inn')).toBe(m.move_done({ list: 'Quests' }));
+		expect(done.inPanelOf('ferryman')).toBeUndefined();
+		expect(done.saysMoveBeside('inn')).toBe(false);
+		expect(done.saysMoveBeside('ferryman')).toBe(true);
+		expect(done.moved).toBe(m.move_done_title({ title, list: 'Quests' }));
+		page.entities = [{ ...inn, title: 'The Bitter Mug' }];
+		expect(done.moved).toBe(m.move_done_title({ title: 'The Bitter Mug', list: 'Quests' }));
+	});
+
+	it('says why a move failed as that is now, by the title the entity had once it is gone', () => {
+		const { done, page } = doneIn();
+		let why: string | undefined = m.move_met({ list: 'Loot' });
+		page.entities = [];
+
+		done.sayMoved(moveTo(), () => why);
+
+		expect(done.moved).toBe(`${m.move_failed({ title })} ${why}`);
+		expect(done.inPanelOf('inn')).toBe(done.moved);
+		why = undefined;
+		expect(done.moved).toBe(m.move_failed({ title }));
+	});
+
+	it('has no words for a move to a list that the page does not show any more', () => {
+		const { done, page } = doneIn();
+		done.sayMoved(moveTo('quests'), noReason);
+
+		page.lists = page.lists.filter(({ id }) => id !== 'quests');
+
+		expect([done.moved, done.inPanelOf('inn')]).toEqual([undefined, undefined]);
+	});
+
+	it('says that an entry was removed in the panel of its entity alone, in place of a move', () => {
+		const { done } = doneIn();
+		done.sayMoved(moveTo('quests'), noReason);
+
+		done.sayRemoved({ entity: 'inn', session: 2 });
+
+		expect(done.inPanelOf('inn')).toBe(m.entry_removed({ number: 2 }));
+		expect(done.inPanelOf('ferryman')).toBeUndefined();
+		expect(done.saysMoveBeside(undefined)).toBe(false);
+	});
+
+	it('says a move that ended after an entry of the same entity was removed, and that entry again once the move is forgotten', () => {
+		const { done } = doneIn();
+		done.sayRemoved({ entity: 'inn', session: 2 });
+
+		done.sayMoved(moveTo('quests'), noReason);
+		expect(done.inPanelOf('inn')).toBe(m.move_done({ list: 'Quests' }));
+
+		done.forgetMove();
+		expect(done.inPanelOf('inn')).toBe(m.entry_removed({ number: 2 }));
+	});
+
+	it('forgets what a panel says alone, or all of it', () => {
+		const { done } = doneIn();
+		const sayAll = () => {
+			done.sayAdded(saved(inn));
+			done.sayWroteOn(wroteOn);
+			done.sayRemoved({ entity: 'inn', session: 2 });
+			done.sayMoved(moveTo('quests'), noReason);
+		};
+		sayAll();
+
+		done.forgetInPanel();
+
+		expect(said(done)).toEqual(['Places', wroteOn, undefined, undefined]);
+		sayAll();
+		done.forget();
+		expect(said(done)).toEqual([undefined, undefined, undefined, undefined]);
+		expect(done.added).toBeUndefined();
+	});
+
+	it('says nothing above the lists while the page shows no campaign, and goes on after', () => {
+		const { done, page } = doneIn();
+		done.sayAdded(saved(inn));
+		done.sayWroteOn(wroteOn);
+		done.sayMoved(moveTo('quests'), noReason);
+
+		page.shows = false;
+		expect([done.addedTo, done.wroteOn, done.saysMoveBeside(undefined)]).toEqual([
+			undefined,
+			undefined,
+			false
+		]);
+
+		page.shows = true;
+		expect([done.addedTo, done.wroteOn, done.saysMoveBeside(undefined)]).toEqual([
+			'Places',
+			wroteOn,
+			true
+		]);
+	});
+});

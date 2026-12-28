@@ -14,6 +14,7 @@ import { correct, serving, type Notebook } from '../../../tests/support/campaign
 import { standInForDialogs } from '../../../tests/support/dialog.ts';
 import { leaveFor } from '../../../tests/support/navigation.ts';
 import {
+	renameInn,
 	renderAt,
 	returnToThePage,
 	setUp,
@@ -296,6 +297,71 @@ describe('moving an entity to another list on the page', { tags: ['medium'] }, (
 			expect(line.closest('[aria-live]')).toBeTruthy();
 		}
 	);
+
+	it('says it on the main screen by the title the entity has now, also when nothing can be read after it', async () => {
+		const notebook = withJournal();
+		const answer = later();
+		let isDown = false;
+		const { rerender, sent } = openInn(notebook, async (request) => {
+			if (isDown && request.method === 'GET') return new Response(null, { status: 503 });
+			await answer.hold(request);
+			return undefined;
+		});
+		await chooseMove();
+		await tapList(/Quests/);
+		await vi.waitFor(() => {
+			expect(sent).toHaveLength(1);
+		});
+		leaveFor(undefined);
+		await rerender({ params: {} });
+		await noListsSheet();
+		renameInn(notebook, 'The Bitter Mug');
+		isDown = true;
+
+		answer.arrive();
+
+		await screen.findByText(m.move_done_title({ title: 'The Bitter Mug', list: 'Quests' }));
+	});
+
+	it('says on the main screen that it failed once a read finds the entity gone', async () => {
+		const notebook = withJournal();
+		const answer = later();
+		const { sent } = openInn(notebook, answer.hold);
+		await chooseMove();
+		await tapList(/Quests/);
+		await vi.waitFor(() => {
+			expect(sent).toHaveLength(1);
+		});
+		// As a phone's Back can, twice in a row.
+		(await listsSheet()).close();
+		await noListsSheet();
+		notebook.entities = notebook.entities.filter(({ id }) => id !== 'inn');
+
+		answer.arrive();
+
+		// The address still names the entity, but there is no panel to say it.
+		await screen.findByText(m.entity_not_there());
+		expect(screen.getByText(`${m.move_failed(cup)} ${m.not_saved_no_entity()}`)).toBeTruthy();
+	});
+
+	it('is said no longer once Move is chosen again, nor on the main screen after Back', async () => {
+		const { rerender } = openInn(withJournal());
+		const move = async (list: RegExp) => {
+			await chooseMove();
+			expect(saidIn(await openPanel())).toBe('');
+			await tapList(list);
+			await noListsSheet();
+		};
+		await move(/Quests/);
+		expect(saidIn(await openPanel())).toBe(m.move_done({ list: 'Quests' }));
+		await move(/Places/);
+		expect(saidIn(await openPanel())).toBe(m.move_done({ list: 'Places' }));
+
+		leaveFor(undefined);
+		await rerender({ params: {} });
+
+		expect(screen.queryByText(m.move_done_title({ ...cup, list: 'Places' }))).toBeNull();
+	});
 
 	it('is read from the server as Back closes the sheet after a try without an answer, which may have arrived', async () => {
 		const notebook = withJournal();
