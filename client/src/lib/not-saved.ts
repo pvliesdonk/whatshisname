@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 // The words for a call that failed and for what is typed and not saved, where more than one
-// place says them: the page, the panel's bar and the sheets. What only one of them says is with it.
+// place says them: the page, the top bar's menu, the panel's bar and the sheets. What only one of
+// them says is with it.
 // Each function goes by what it is given alone, so its caller tells which session a new entry
 // goes into now.
 

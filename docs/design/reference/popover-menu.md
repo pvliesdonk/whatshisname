@@ -107,7 +107,7 @@ What the browser does for a small menu opened from a button, written for the top
 
 - Covers: `popover="auto"` and `popovertarget`; light dismiss, Escape, top layer, focus and `aria-expanded`; browser support; whether hidden content, live regions included, is in the accessibility tree; what a popover can be placed by; `<details>` and `<summary>` on the same points; jsdom.
 - Does not cover: `popover="manual"` and `"hint"` beyond one line; anchor positioning beyond its support; the Invoker Commands API (`command`/`commandfor`).
-- Depended on by: `client/src/lib/view/TopBar.svelte`, `client/src/lib/view/EntityPanel.svelte`, `client/src/routes/[[entity]]/+page.svelte` (its Log out button closes the menu), [The look](../look.md), Top bar.
+- Depended on by: `client/src/lib/view/TopBar.svelte`, `client/src/lib/view/EntityPanel.svelte`, `client/src/lib/view/AccountMenu.svelte` (its Log out button closes the menu), [The look](../look.md), Top bar.
 
 ## Claims
 

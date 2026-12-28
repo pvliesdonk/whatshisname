@@ -7,6 +7,7 @@ SPDX-License-Identifier: MIT
 	import { onMount, tick, untrack } from 'svelte';
 	import { goto, onNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import AccountMenu from '#lib/view/AccountMenu.svelte';
 	import BothTexts from '#lib/view/BothTexts.svelte';
 	import CorrectEntrySheet from '#lib/view/CorrectEntrySheet.svelte';
 	import EditEntitySheet from '#lib/view/EditEntitySheet.svelte';
@@ -1280,21 +1281,6 @@ SPDX-License-Identifier: MIT
 
 	/** What went wrong with logging out, said on the page once the menu has closed. */
 	let logOutProblem: string | undefined = $state();
-
-	// Under a developer's fixed name the server has no
-	// logout, and answers 404; an ended login is said by the layout, as everywhere.
-	async function onLogOut() {
-		// A new try says nothing about the last one's failure.
-		logOutProblem = undefined;
-		const answer = await logOut(api);
-		if (answer.ok) endLoginByLoggingOut();
-		else if (answer.reason === 'status' && answer.status === 404)
-			logOutProblem = m.log_out_not_possible();
-		else if (answer.reason === 'status' && answer.status === 503)
-			logOutProblem = m.log_out_still_logged_in();
-		// Any other failure leaves open whether the login session has ended.
-		else if (answer.reason !== 'login-ended') logOutProblem = m.log_out_failed();
-	}
 </script>
 
 {#snippet tryAgain()}
@@ -1368,49 +1354,15 @@ SPDX-License-Identifier: MIT
 			menuLabel={m.menu()}
 		>
 			{#snippet menu(menuId)}
-				<!-- Announced when it fills in while the menu is open, without a second
-				     status beside the version's; a closed menu is out of the
-				     accessibility tree (docs/design/reference/popover-menu.md). -->
-				<p class="line type-body-medium" aria-live="polite">
-					{#await data.me then answer}
-						<!-- The name is the load's answer: once a later call finds the login
-						     ended, the page no longer claims anyone is logged in. -->
-						{#if login.ended}
-							<!-- The layout says the login has ended. -->
-						{:else if answer.ok}
-							{m.me_logged_in(answer.value)}
-						{:else if answer.reason !== 'login-ended'}
-							{m.me_unknown()}
-						{/if}
-					{/await}
-				</p>
-				<p class="line type-body-medium" role="status">
-					{#await data.version}
-						{m.server_asking()}
-					{:then answer}
-						{#if answer.ok}
-							{m.server_version(answer.value)}
-						{:else}
-							{whyFailed(answer)}
-						{/if}
-					{/await}
-				</p>
-				{#await data.me then answer}
-					{#if answer.ok && !login.ended}
-						<!-- Closes the menu as it logs out, so what follows shows on the page;
-						     the div keeps the button at the start, as a menu's items are. -->
-						<div class="action">
-							<Button
-								variant="text"
-								onclick={onLogOut}
-								popovertarget={menuId}
-								popovertargetaction="hide"
-							>
-								{m.log_out()}
-							</Button>
-						</div>
-					{/if}
-				{/await}
+				<AccountMenu
+					me={data.me}
+					version={data.version}
+					loginEnded={login.ended}
+					{menuId}
+					logOut={() => logOut(api)}
+					onloggedout={endLoginByLoggingOut}
+					onproblem={(problem: string | undefined) => (logOutProblem = problem)}
+				/>
 			{/snippet}
 		</TopBar>
 	{/snippet}
@@ -1734,16 +1686,5 @@ SPDX-License-Identifier: MIT
 	/* Try again about under that line's text, with room for its focus ring at a phone's edge. */
 	.journal-again {
 		padding-inline: calc(var(--panel-inset, 1rem) - 0.75rem);
-	}
-
-	.action {
-		padding-inline: 0.25rem;
-	}
-
-	/* The menu's text lines, set in from its edge as its buttons' labels are. */
-	.line {
-		margin: 0;
-		padding: 0.5rem 1rem;
-		color: var(--m3c-on-surface-variant);
 	}
 </style>

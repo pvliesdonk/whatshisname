@@ -3,7 +3,8 @@
 
 // @vitest-environment jsdom
 
-// Who is logged in, the server's version and logging out, in the bar's menu.
+// What the bar's menu gets from the page and what the page does with it: who is logged in, the
+// server's version and logging out. What the menu says of each: AccountMenu.svelte.test.ts.
 
 import { fireEvent, screen } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
@@ -33,24 +34,12 @@ describe('the page', { tags: ['medium'] }, () => {
 	});
 	afterEach(tearDown);
 
-	it('says it is asking the server until the server answers', () => {
-		renderWith(new Promise(() => undefined));
-
-		expect(screen.getByRole('status', inMenu).textContent.trim()).toBe(m.server_asking());
-	});
-
 	it("shows the server's name and version once it answers", async () => {
 		renderWith(answered);
 
 		expect((await screen.findByText('Server: Whatshisname 1.2.3')).getAttribute('role')).toBe(
 			'status'
 		);
-	});
-
-	it('names the error status the server answered with', async () => {
-		renderWith(Promise.resolve({ ok: false, reason: 'status', status: 503 }));
-
-		expect(await screen.findByText('The server answered with error 503.')).toBeTruthy();
 	});
 
 	it('shows the name the user is logged in as', async () => {
@@ -87,33 +76,12 @@ describe('the page', { tags: ['medium'] }, () => {
 		expect(screen.queryByText('Logged in as Zoë')).toBeNull();
 	});
 
-	it('says it could not learn who is logged in on any other failure', async () => {
-		renderWith(answered, Promise.resolve({ ok: false, reason: 'unreachable' }));
-
-		expect(await screen.findByText(m.me_unknown())).toBeTruthy();
-	});
-
-	it('offers to log out while someone is logged in', async () => {
+	it('has Log out close the menu that it is in', async () => {
 		renderWith(answered);
 
-		expect(await screen.findByRole('button', { name: m.log_out(), ...inMenu })).toBeTruthy();
-	});
+		const button = await screen.findByRole('button', { name: m.log_out(), ...inMenu });
 
-	it('offers no logout once the login has ended', async () => {
-		renderWith(answered);
-		await screen.findByRole('button', { name: m.log_out(), ...inMenu });
-
-		login.ended = true;
-		flushSync();
-
-		expect(screen.queryByRole('button', { name: m.log_out(), ...inMenu })).toBeNull();
-	});
-
-	it('offers no logout when it does not know who is logged in', async () => {
-		renderWith(answered, Promise.resolve({ ok: false, reason: 'unreachable' }));
-		await screen.findByText(m.me_unknown());
-
-		expect(screen.queryByRole('button', { name: m.log_out(), ...inMenu })).toBeNull();
+		expect(button.getAttribute('popovertarget')).toBe(button.closest('[popover]')?.id);
 	});
 
 	it('logs out when asked, and then names nobody', async () => {
@@ -129,16 +97,6 @@ describe('the page', { tags: ['medium'] }, () => {
 		expect(screen.queryByText('Logged in as Zoë')).toBeNull();
 	});
 
-	it('says logging out is not possible when this login has no logout', async () => {
-		answerLogOut(() => new Response(null, { status: 404 }));
-		renderWith(answered);
-
-		await fireEvent.click(await screen.findByRole('button', { name: m.log_out(), ...inMenu }));
-
-		expect((await screen.findByRole('alert')).textContent).toBe(m.log_out_not_possible());
-		expect(login.ended).toBe(false);
-	});
-
 	it('says the user is still logged in when the server could not end the login session', async () => {
 		answerLogOut(() => new Response(null, { status: 503 }));
 		renderWith(answered);
@@ -149,15 +107,6 @@ describe('the page', { tags: ['medium'] }, () => {
 			'Logging out failed. You are still logged in.'
 		);
 		expect(login.ended).toBe(false);
-	});
-
-	it('says logging out failed on any other failure', async () => {
-		answerLogOut(() => new Response(null, { status: 500 }));
-		renderWith(answered);
-
-		await fireEvent.click(await screen.findByRole('button', { name: m.log_out(), ...inMenu }));
-
-		expect((await screen.findByRole('alert')).textContent).toBe(m.log_out_failed());
 	});
 
 	it('clears what a failed logout said when someone tries again', async () => {
