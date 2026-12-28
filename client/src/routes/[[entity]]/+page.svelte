@@ -64,6 +64,7 @@ SPDX-License-Identifier: MIT
 	import { LastDone } from '#lib/last-done.svelte.ts';
 	import { MoveSheetState } from '#lib/move-sheet.svelte.ts';
 	import type { EntityMove } from '#lib/move.svelte.ts';
+	import { whyNotCorrected } from '#lib/not-corrected.ts';
 	import {
 		whichSession,
 		whyFailed,
@@ -750,41 +751,9 @@ SPDX-License-Identifier: MIT
 		if (isBehind) read();
 	}
 
-	/** What to say of fields that were changed since the user began to correct them, each as it is now. */
-	function whatChanged({ title, summary, text }: EntityFields & { text?: string }): string {
-		if (text !== undefined)
-			return text === '' ? m.correct_entry_removed() : m.correct_entry_changed();
-		const said = [
-			title !== undefined && m.correct_title_changed({ title }),
-			summary === '' && m.correct_summary_emptied(),
-			summary && m.correct_summary_changed({ summary })
-		];
-		return said.filter(Boolean).join(' ');
-	}
-
-	/** What to say of a change by someone else that a correction met. */
-	function whatCameBefore(typed: Correcting['typed']): string | undefined {
-		const { changed, choice } = typed;
-		return changed && `${whatChanged(changed.now)}${choice ? ` ${m.correct_choose()}` : ''}`;
-	}
-
-	/** Why the correction in the open sheet is not saved, if a save failed, also in an earlier page. */
-	function whyNotCorrected(typed: Correcting['typed']): string | undefined {
-		const { problem, tried } = typed;
-		if (typed.changed) return whatCameBefore(typed);
-		if (problem?.reason === 'no-such-entry') return m.not_saved_no_entry();
-		if (problem) return whyNotAdded(problem, entrySession);
-		return tried ? m.correct_unconfirmed() : undefined;
-	}
-
-	/** The same as the sheet says it, and that the text is kept, for as long as the browser does. */
+	/** Why the correction in the open sheet is not saved, while the sheet with both versions is not there to say it. */
 	function notCorrected(typed: Correcting['typed']): string | undefined {
-		if (typed.saving || versions) return undefined;
-		const refused = whyNotCorrected(typed);
-		const why = 'unlinked' in typed ? withUnlinked(refused, typed) : refused;
-		// Of an entry that is to be removed there is no text.
-		const hasText = !('removes' in typed && typed.removes);
-		return why && typed.kept && hasText ? `${why} ${m.text_kept()}` : why;
+		return versions ? undefined : whyNotCorrected(typed);
 	}
 
 	/** The sheet that moves an entity to another list. */

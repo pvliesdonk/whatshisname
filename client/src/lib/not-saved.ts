@@ -53,7 +53,7 @@ export function whyRefused(
 }
 
 /**
- * What to say of a text or a correction that is not saved, where it is typed in or from the panel.
+ * What to say of a text that is not added to a journal, unless the place where it is typed has words of its own.
  *
  * @param session - The number of the session a new entry goes into now, as for `whichSession`.
  */
