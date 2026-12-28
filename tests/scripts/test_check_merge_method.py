@@ -7,7 +7,13 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from scripts.check_merge_method import main, merge_commits, problems, source_branch
+from scripts.check_merge_method import (
+    main,
+    merge_commits,
+    problems,
+    pull_request_head,
+    source_branch,
+)
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -134,6 +140,26 @@ def test_a_branch_of_a_fork_is_not_an_integration_branch(
 @pytest.mark.small
 def test_a_commit_without_pull_request_has_no_source_branch() -> None:
     assert source_branch([], "o/r") is None
+
+
+@pytest.mark.small
+def test_a_pull_request_github_lists_late_is_found() -> None:
+    pull = {"head": {"ref": "integration/x", "repo": {"full_name": "o/r"}}}
+    answers = iter([[], [], [pull]])
+    waited: list[float] = []
+
+    head = pull_request_head("o/r", "abc", lambda _repo, _sha: next(answers), waited.append)
+
+    assert head == "integration/x"
+    assert waited == [5, 10]
+
+
+@pytest.mark.small
+def test_the_search_for_a_pull_request_ends() -> None:
+    waited: list[float] = []
+
+    assert pull_request_head("o/r", "abc", lambda _repo, _sha: [], waited.append) is None
+    assert waited == [5, 10, 20]
 
 
 @pytest.mark.medium

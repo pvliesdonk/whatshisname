@@ -228,6 +228,14 @@ def test_every_required_check_is_the_name_of_a_job_in_ci() -> None:
     assert set(required) <= job_names
 
 
+# The repository setting that offers each merge method.
+SETTING_OF_METHOD = {
+    "squash": "allow_squash_merge",
+    "merge": "allow_merge_commit",
+    "rebase": "allow_rebase_merge",
+}
+
+
 @pytest.mark.medium
 def test_every_ruleset_allows_the_two_merge_methods_the_repository_offers() -> None:
     # A pull request is squash-merged; an integration branch's final pull
@@ -245,12 +253,6 @@ def test_every_ruleset_allows_the_two_merge_methods_the_repository_offers() -> N
     assert offered == {"squash", "merge"}
     assert allowed == {"protect-main": offered, "protect-integration-branches": offered}
 
-
-SETTING_OF_METHOD = {
-    "squash": "allow_squash_merge",
-    "merge": "allow_merge_commit",
-    "rebase": "allow_rebase_merge",
-}
 
 # The GitHub Actions app (`gh api /apps/github-actions`), which reports CI's jobs.
 GITHUB_ACTIONS_APP_ID = 15368

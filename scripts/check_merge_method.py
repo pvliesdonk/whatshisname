@@ -24,6 +24,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -32,6 +33,8 @@ if TYPE_CHECKING:
 INTEGRATION_PREFIX = "integration/"
 RULE = "only an integration branch's final pull request is merged with a merge commit"
 _ZERO = re.compile(r"0{40}|0{64}")
+# Seconds to wait before each further look for a commit's pull request.
+_WAITS = (5, 10, 20)
 
 
 def _run(*command: str) -> str:
@@ -96,14 +99,42 @@ def source_branch(pulls: Sequence[dict[str, Any]], repo: str) -> str | None:
     return ref
 
 
-def _pull_request_head(repo: str, sha: str) -> str | None:
-    """Look up the source branch of the pull request that brought in ``sha``."""
-    return source_branch(json.loads(_run("gh", "api", f"repos/{repo}/commits/{sha}/pulls")), repo)
+def _pulls(repo: str, sha: str) -> list[dict[str, Any]]:
+    """The pull requests GitHub's API lists for a commit."""
+    pulls: list[dict[str, Any]] = json.loads(_run("gh", "api", f"repos/{repo}/commits/{sha}/pulls"))
+    return pulls
+
+
+def pull_request_head(
+    repo: str,
+    sha: str,
+    pulls: Callable[[str, str], Sequence[dict[str, Any]]] = _pulls,
+    wait: Callable[[float], None] = time.sleep,
+) -> str | None:
+    """Look up the source branch of the pull request that brought in a commit.
+
+    The job starts on the push of the merge itself, and nothing says that
+    GitHub lists the pull request by then, so an empty answer is asked again.
+
+    Args:
+        repo: The repository, as ``owner/name``.
+        sha: The commit.
+        pulls: Gives the pull requests of a commit, from the repository and
+            the commit.
+        wait: Waits a number of seconds.
+    """
+    found = pulls(repo, sha)
+    for seconds in _WAITS:
+        if found:
+            break
+        wait(seconds)
+        found = pulls(repo, sha)
+    return source_branch(found, repo)
 
 
 def main(
     argv: Sequence[str] | None = None,
-    head_ref: Callable[[str, str], str | None] = _pull_request_head,
+    head_ref: Callable[[str, str], str | None] = pull_request_head,
 ) -> int:
     """Check the commits of one push; returns 1 when there is a problem.
 

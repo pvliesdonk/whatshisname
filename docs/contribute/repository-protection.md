@@ -55,7 +55,8 @@ The reasoning:
   are blocked because a rebase would rewrite the commits every open child is
   based on. A squash merge is for the children, a merge commit for bringing
   `main` in. Deletion stays open, so the branch can be removed once its final
-  pull request merges. The code scanning rule of the main ruleset, and any
+  pull request merges; deleted earlier, it closes the pull requests open on
+  it, whose own branches keep their commits. The code scanning rule of the main ruleset, and any
   extra check it requires (below), are not required here: the
   final pull request to `main` has to pass them anyway. The ruleset is not
   strict: pull requests to an integration branch merge while their base has

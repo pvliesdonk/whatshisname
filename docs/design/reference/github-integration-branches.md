@@ -67,7 +67,8 @@ An integration branch takes the pull requests of a stack or a milestone and reac
 ### The pull request a commit came from
 
 - `GET /repos/{owner}/{repo}/commits/{commit_sha}/pulls` "Lists the merged pull request that introduced the commit to the repository." [source: rest-commits] ("List pull requests associated with a commit") `scripts/check_merge_method.py` reads the head branch from it. [pins: tests/scripts/test_check_merge_method.py::test_a_branch_of_a_fork_is_not_an_integration_branch]
-- Whether the endpoint already lists the pull request when a workflow starts on the push that merged it is [unverified]. If it does not, the check fails for a merge that was right, and running the job again passes it.
+- Whether the endpoint already lists the pull request when a workflow starts on the push that merged it is [unverified]. The script therefore asks again, three times over 35 seconds, before it takes an empty answer for the truth. [pins: tests/scripts/test_check_merge_method.py::test_a_pull_request_github_lists_late_is_found]
+- A pull request merged in a stack is listed with the base it had, not `main`. [observed: `gh api repos/pvliesdonk/whatshisname/commits/<sha>/pulls` for b133902 and 458dd49 on `main` gives #660 and #657, each with a `refactor/` branch as base, 2026-12-28] So the base cannot be used to pick the pull request.
 
 ### Reviewing merges and rebases
 
