@@ -23,7 +23,10 @@ import {
 import {
 	arrivedAmong,
 	findMade,
+	isAboutSession,
+	isSameRequest,
 	isSameText,
+	isSessionRefused,
 	notTheirs,
 	UnsavedText,
 	type TextAsTyped
@@ -349,6 +352,20 @@ export class UnsavedEntity {
 		return true;
 	}
 
+	/** Take it that the user has said which session the first entry goes into, as for an `UnsavedText`. */
+	settleSession(): void {
+		if (!isAboutSession(this.problem)) return;
+		this.#catchUp();
+		this.#forgetRefused();
+		if (isAboutSession(this.problem)) this.problem = undefined;
+		this.#keep();
+	}
+
+	/** Forgets a try whose session the server refused, as an `UnsavedText` does. */
+	#forgetRefused(): void {
+		if (isSessionRefused(this.problem) && !this.#sent) this.#tried = false;
+	}
+
 	/**
 	 * Whether a save was tried and no answer said that it was done, also in an earlier
 	 * page: it failed, or the page went before the answer came.
@@ -655,6 +672,7 @@ export class UnsavedEntity {
 	): Promise<SavedEntity | undefined> {
 		if (this.saving || this.#isElsewhere()) return undefined;
 		this.saving = true;
+		this.#forgetRefused();
 		this.problem = undefined;
 		this.unlinked = [];
 		const id = this.#requestId;
@@ -776,7 +794,8 @@ export class UnsavedEntity {
 			this.unlinked = unlinkedIn(this.#entry, made);
 			this.#entry = withMade(this.#entry, made);
 		}
-		if (NOT_AGAIN.has(problem.reason)) this.#sent = undefined;
+		// As for a text: not what another tab sent meanwhile.
+		if (NOT_AGAIN.has(problem.reason) && isSameRequest(this.#sent, request)) this.#sent = undefined;
 		this.#keep();
 	}
 }

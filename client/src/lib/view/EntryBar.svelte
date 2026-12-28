@@ -59,10 +59,10 @@ SPDX-License-Identifier: MIT
 	} = $props();
 
 	let area: HTMLTextAreaElement | undefined;
-	// Whether the question was answered here, so the field takes focus in place
-	// of the button that went: the field's attachment re-runs when this flips,
-	// and focuses it then.
-	let answered = $state(false);
+	// Once the question was answered here the field takes focus in place of the button
+	// that went. A new function for each answer: the field's attachment re-runs only then,
+	// and the question can come again.
+	let focusAnswered: ((element: HTMLElement) => void) | undefined = $state.raw();
 
 	/** What the field offers for an @ typed in it. */
 	let offer: MentionOffer | undefined = $state.raw();
@@ -88,10 +88,6 @@ SPDX-License-Identifier: MIT
 		onsave();
 	}
 
-	function focus(element: HTMLElement): void {
-		element.focus();
-	}
-
 	// Above the keyboard: the bar's bottom follows the visual viewport's.
 	function aboveKeyboard(bar: HTMLElement): () => void {
 		return followVisualViewport(bar, window);
@@ -106,7 +102,9 @@ SPDX-License-Identifier: MIT
 				latest={asks.latest}
 				next={asks.next}
 				onanswer={(number: number) => {
-					answered = true;
+					focusAnswered = (element) => {
+						element.focus();
+					};
 					onanswer(number);
 				}}
 			/>
@@ -147,7 +145,7 @@ SPDX-License-Identifier: MIT
 					text.added = undefined;
 				}}
 				{@attach shown.attach}
-				{@attach answered ? focus : undefined}></textarea>
+				{@attach focusAnswered}></textarea>
 		{/snippet}
 	</MentionLayer>
 	<!-- Not disabled while it saves; sending again does nothing then. -->

@@ -64,9 +64,10 @@ SPDX-License-Identifier: MIT
 		field?: { autofocus: true; 'aria-describedby': string };
 	} = $props();
 
-	// Whether the question was answered here, so the field takes focus in place of
-	// the button that went.
-	let answered = $state(false);
+	// Once the question was answered here the field takes focus in place of the button
+	// that went. A new function for each answer: the field's attachment re-runs only then,
+	// and the question can come again.
+	let focusAnswered: ((element: HTMLElement) => void) | undefined = $state.raw();
 
 	/** Whether saving waits for the answer to the question. */
 	const waits = $derived(asks !== undefined && text.trim() !== '');
@@ -107,10 +108,6 @@ SPDX-License-Identifier: MIT
 		const line = offered > 0 ? sheet.querySelector('[data-asked]') : null;
 		(line ?? focused).scrollIntoView({ block: 'nearest' });
 	}
-
-	function focus(element: HTMLElement): void {
-		element.focus();
-	}
 </script>
 
 {#if onanswer}
@@ -124,7 +121,7 @@ SPDX-License-Identifier: MIT
 			}}
 			readonly={saving}
 			{...field}
-			{@attach answered ? focus : undefined}
+			{@attach focusAnswered}
 		/>
 	{:else}
 		<TextFieldMultiline
@@ -132,7 +129,7 @@ SPDX-License-Identifier: MIT
 			bind:value={text}
 			readonly={saving}
 			{...field}
-			{@attach answered ? focus : undefined}
+			{@attach focusAnswered}
 		/>
 	{/if}
 	{#if asks}
@@ -141,7 +138,9 @@ SPDX-License-Identifier: MIT
 				latest={asks.latest}
 				next={asks.next}
 				onanswer={(number: number) => {
-					answered = true;
+					focusAnswered = (element) => {
+						element.focus();
+					};
 					onanswer(number);
 				}}
 			/>

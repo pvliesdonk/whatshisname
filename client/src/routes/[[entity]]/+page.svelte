@@ -272,11 +272,10 @@ SPDX-License-Identifier: MIT
 		chooseIfAny();
 	}
 
-	/** Keeps the answer to the question, for whatever is written next. */
+	/** Keeps the answer to the question, for whatever is written next, and ends what waited for it. */
 	function answerSession(number: number): void {
 		sessionChoice.answer(number);
-		for (const waiting of [text, unsaved?.toSave])
-			if (waiting?.problem?.reason === 'which-session') waiting.problem = undefined;
+		for (const waiting of [text, unsaved?.toSave]) waiting?.settleSession();
 	}
 
 	/** How long a text or a first entry waits for the read of the campaign before it starts a session, in milliseconds. A start sent without it still finds the session another user started. */
