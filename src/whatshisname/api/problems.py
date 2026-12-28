@@ -92,7 +92,7 @@ POSITION_UNKNOWN: Final = (
 SESSION_MOVED_ON: Final = (
     "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#session-moved-on"
 )
-"""The type of a start when nobody can tell which session it means. It never changes."""
+"""The type of a start after which the campaign has moved on. It never changes."""
 
 _SCHEMA_REF: Final = "#/components/schemas/"
 _FASTAPI_ERROR_SCHEMAS: Final = ("HTTPValidationError", "ValidationError")

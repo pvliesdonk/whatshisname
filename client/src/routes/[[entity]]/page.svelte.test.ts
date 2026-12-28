@@ -1516,6 +1516,20 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 	describe('a while after the latest session', () => {
 		beforeEach(aWeekLater);
 
+		/** A notebook, and what has another user's session of last week be there as the first text arrives. */
+		function withSessionThatIsOver(): [Notebook, () => undefined] {
+			const notebook = withJournal();
+			let first = true;
+			return [
+				notebook,
+				() => {
+					if (first) addSession(notebook, '2026-12-24', '2026-12-25T16:00:00.000Z');
+					first = false;
+					return undefined;
+				}
+			];
+		}
+
 		it('asks, and adds to that session once told to, in every panel and for 20 hours', async () => {
 			const { sent, rerender } = open(withJournal());
 			await type('Dark by nine.');
@@ -1645,6 +1659,31 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 				expect(state()).toBe(m.bar_added_was_there({ number: 3 }));
 			});
 		});
+
+		it.each([
+			['add to', m.session_add({ number: 3 }), 3, { session_id: 'started-3' }],
+			['start', m.session_start({ number: 4 }), 4, { start: { follows: 'started-3' } }]
+		])(
+			'keeps a text whose start finds a session that is over, and asks which to %s',
+			async (_, answer, number, goesInto) => {
+				const { sent } = open(...withSessionThatIsOver());
+				await type('Dark by nine.');
+				await press(m.session_start({ number: 3 }));
+
+				await press(m.bar_send());
+
+				expect(await asksFor(3)).toBeTruthy();
+				expect(alert()).toBe(notSaved(m.not_saved_which_session()));
+				expect((await field()).value).toBe('Dark by nine.');
+				expect(sent).toMatchObject([{ start: { follows: 'second' } }]);
+				await press(answer);
+				await press(m.bar_send());
+				await vi.waitFor(() => {
+					expect(state()).toBe(m.bar_added({ number }));
+				});
+				expect(sent[1]).toMatchObject({ ...goesInto, request_id: sent[0]?.['request_id'] });
+			}
+		);
 
 		it('does not ask about a text it sends again, which has its session', async () => {
 			duringSession2();
@@ -2940,6 +2979,32 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			await press(m.sheet_add());
 
 			expect(await said()).toBe(addedIn(m.entity_added_entry_was_there({ number: 3 })));
+		});
+
+		it('keeps a first entry whose start finds a session that is over, and asks which it goes into', async () => {
+			aWeekLater();
+			const notebook = afterTwoSessions();
+			let first = true;
+			const sent = await write(notebook, () => {
+				// Started by another user last week, after what this page read.
+				if (first) addSession(notebook, '2026-12-24', '2026-12-25T16:00:00.000Z');
+				first = false;
+				return undefined;
+			});
+			await press(m.session_start({ number: 3 }));
+
+			await press(m.sheet_add());
+
+			const add = await inSheet().findByRole('button', { name: m.session_add({ number: 3 }) });
+			expect(await alert()).toBe(notSaved(m.not_saved_which_session()));
+			expect(entryField().value).toBe('Empty.');
+			await fireEvent.click(add);
+			await press(m.sheet_add());
+			expect(await said()).toBe(addedIn(m.entity_added_entry({ number: 3 })));
+			expect(sent[1]).toMatchObject({
+				request_id: sent[0]?.['request_id'],
+				first_entry: { session_id: 'started-3' }
+			});
 		});
 
 		it('asks in a sheet that stays open past the moment, and sends nothing before the answer', async () => {

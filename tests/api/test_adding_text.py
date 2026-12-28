@@ -18,6 +18,7 @@ from uuid import UUID, uuid7
 import pytest
 
 from scripts.developer_server import DEVELOPER_ISSUER
+from tests.fakes.clock import FakeWallClock
 from tests.support.campaigns import add_entity_in, add_session
 from tests.support.database import another_writing, rows
 from whatshisname.api.entities import NO_SUCH_ENTITY, NO_SUCH_SESSION
@@ -28,6 +29,8 @@ from whatshisname.api.problems import (
     SESSION_MOVED_ON,
 )
 from whatshisname.api.writes import CANNOT_SAVE
+from whatshisname.domain.sessions import ASKS_AFTER
+from whatshisname.storage.changes import wall_clock
 from whatshisname.storage.tables import CHANGE, ENTITY, ENTRY, LIST
 from whatshisname.storage.users import find_or_add_user
 
@@ -232,6 +235,28 @@ async def test_text_whose_start_can_mean_several_is_refused_with_the_latest_sess
 
     assert (refused.status_code, refused.json()["type"]) == (409, SESSION_MOVED_ON)
     assert refused.json()["data"]["id"] == str(latest)
+    assert (rows(notebook, ENTRY), rows(notebook, CHANGE)) == ([], before)
+
+
+async def test_text_for_a_session_started_since_that_is_over_is_refused_with_that_session(
+    notebook: Database,
+    writer: httpx2.AsyncClient,
+    campaign_id: UUID,
+    mill: str,
+    creaking: dict[str, Any],
+) -> None:
+    last_week = FakeWallClock(wall_clock() - ASKS_AFTER)
+    over = add_session(notebook, campaign_id, on=date(2026, 12, 24), clock=last_week)
+    before = rows(notebook, CHANGE)
+
+    refused = await writer.post(
+        f"{mill}/journal/append", json=starting(creaking, creaking["session_id"])
+    )
+
+    assert (refused.status_code, refused.json()["type"]) == (409, SESSION_MOVED_ON)
+    sessions = (await writer.get(f"{mill.partition('/entities/')[0]}/sessions")).json()["data"]
+    assert refused.json()["data"] == sessions[-1]
+    assert refused.json()["data"]["id"] == str(over)
     assert (rows(notebook, ENTRY), rows(notebook, CHANGE)) == ([], before)
 
 

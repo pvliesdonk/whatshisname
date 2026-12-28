@@ -213,15 +213,19 @@ async function add(request: Request, notebook: Notebook): Promise<Response> {
 	return Response.json(body, { status: 201 });
 }
 
-/** Puts a session after the others, as a start by anyone does, and gives it. */
-export function addSession(notebook: Notebook, date: string): Schemas['Session'] {
+/** Puts a session after the others, as a start by anyone does, and gives it; a new entry asks from `asksFrom`. */
+export function addSession(
+	notebook: Notebook,
+	date: string,
+	asksFrom = '2999-12-31T00:00:00.000Z'
+): Schemas['Session'] {
 	const number = notebook.sessions.length + 1;
 	const session = {
 		id: `started-${String(number)}`,
 		number,
 		date,
 		title: null,
-		asks_from: '2999-12-31T00:00:00.000Z'
+		asks_from: asksFrom
 	};
 	notebook.sessions = [...notebook.sessions.map((each) => ({ ...each, asks_from: null })), session];
 	notebook.campaigns = notebook.campaigns.map((each) => ({
@@ -276,15 +280,25 @@ function named(id: string | undefined, { sessions }: Notebook): ReturnType<typeo
 	return session && { session, started: false };
 }
 
+/** The session a text's start means, or `undefined` too when that is one a new entry asks about. */
+function meantByText(
+	starts: Schemas['SessionToStart'],
+	notebook: Notebook
+): ReturnType<typeof meant> {
+	const means = meant(starts, notebook);
+	const asksFrom = means?.session.asks_from;
+	return asksFrom && Date.now() >= Date.parse(asksFrom) ? undefined : means;
+}
+
 /** The session a text is for, by its id or a start of it, or `undefined` for a refusal. */
 function sessionFor(
 	{ start: starts, session_id }: Schemas['TextForSession'],
 	notebook: Notebook
 ): ReturnType<typeof meant> {
-	return starts ? meant(starts, notebook) : named(session_id, notebook);
+	return starts ? meantByText(starts, notebook) : named(session_id, notebook);
 }
 
-/** The refusal of a text whose session there is not, or whose start nobody can tell the session of. */
+/** The refusal of a text whose session there is not, or after whose start the campaign has moved on. */
 function noSessionFor(text: Schemas['TextForSession'], { sessions }: Notebook): Response {
 	return text.start ? sessionMovedOn(sessions.at(-1) ?? null) : noSuchSession();
 }

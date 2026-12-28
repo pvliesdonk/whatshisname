@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Tests of the order of the sessions, their numbers, and where a start leads."""
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from uuid import UUID
 
 import pytest
@@ -15,6 +15,7 @@ from whatshisname.domain.sessions import (
     in_order,
     next_session_number,
     number_sessions,
+    refuse_text_that_should_ask,
     session_already_started,
 )
 
@@ -63,6 +64,14 @@ def test_the_next_session_is_numbered_after_those_there_are(
 
 def test_a_new_entry_asks_from_exactly_20_hours_after_the_start() -> None:
     assert asks_from(FIRST) == datetime(2026, 12, 24, 16, 14, 7, 312000, tzinfo=UTC)
+
+
+def test_text_is_refused_from_the_moment_on_which_a_new_entry_asks() -> None:
+    limit = asks_from(FIRST)
+
+    refuse_text_that_should_ask(FIRST, limit - timedelta(microseconds=1))
+    with pytest.raises(SessionMovedOnError):
+        refuse_text_that_should_ask(FIRST, limit)
 
 
 @pytest.mark.parametrize(

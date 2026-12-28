@@ -133,6 +133,7 @@ A start names the latest session the client knows, or null for none, and the sta
 - If that session is still the latest, the server makes the next one.
 - If exactly one session has been started after it, that is the one meant: the server uses it and makes none. Two phones that start at the same moment get one session (flow page, section 3), and so does a start that arrives twice.
 - In any other case, two sessions further on or with the named session taken back, the start is refused (`session-moved-on`) with the latest session. Text would otherwise land in an evening that is over.
+- A start that carries text is refused in the same way when the one session it means started 20 hours ago or more, so that the phone asks (the owner, 27 December 2026, [#637](https://github.com/pvliesdonk/whatshisname/issues/637)). A start by hand still gets that session.
 
 A start by hand carries no `request_id`. If its answer is lost and another phone starts the session after it before the retry, the retry is refused although the first attempt worked. Nothing is lost by that: such a start holds no text, and the refusal shows the latest session, from which the user can go on. A start inside a write of text has the text's `request_id`, so its retry is recognised first.
 

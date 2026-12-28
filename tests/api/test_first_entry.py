@@ -14,10 +14,13 @@ from uuid import UUID, uuid7
 
 import pytest
 
+from tests.fakes.clock import FakeWallClock
 from tests.support.campaigns import add_session
 from tests.support.database import rows
 from whatshisname.api.entities import NO_SUCH_SESSION
 from whatshisname.api.problems import INVALID_REQUEST, REQUEST_ID_REUSED, SESSION_MOVED_ON
+from whatshisname.domain.sessions import ASKS_AFTER
+from whatshisname.storage.changes import wall_clock
 from whatshisname.storage.tables import CHANGE, ENTITY, ENTRY, LIST
 
 if TYPE_CHECKING:
@@ -140,6 +143,24 @@ async def test_a_first_entry_whose_start_can_mean_several_is_refused_with_the_la
     assert (refused.status_code, refused.json()["type"]) == (409, SESSION_MOVED_ON)
     assert refused.json()["data"]["id"] == str(latest)
     assert (rows(notebook, ENTITY), rows(notebook, ENTRY)) == ([], [])
+
+
+async def test_nothing_is_added_when_the_first_entrys_start_means_a_session_that_is_over(
+    notebook: Database,
+    writer: httpx2.AsyncClient,
+    campaign_id: UUID,
+    entities: str,
+    stranger: dict[str, Any],
+) -> None:
+    last_week = FakeWallClock(wall_clock() - ASKS_AFTER)
+    over = add_session(notebook, campaign_id, on=date(2026, 12, 24), clock=last_week)
+    before = rows(notebook, CHANGE)
+
+    refused = await writer.post(entities, json=stranger)
+
+    assert (refused.status_code, refused.json()["type"]) == (409, SESSION_MOVED_ON)
+    assert refused.json()["data"]["id"] == str(over)
+    assert (rows(notebook, ENTITY), rows(notebook, CHANGE)) == ([], before)
 
 
 async def test_a_session_there_is_not_is_not_found(

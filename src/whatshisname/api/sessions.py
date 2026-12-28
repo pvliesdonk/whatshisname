@@ -122,7 +122,7 @@ def session_of(connection: Connection, campaign: RowMapping, session_id: UUID) -
 
 
 def refusal_of_a_start(database: Database, campaign_id: UUID) -> ProblemError:
-    """Refuse a start of which nobody can tell which session it means, and show the latest.
+    """Refuse a start because the campaign has moved on, and show the latest session.
 
     Args:
         database: The open database.
@@ -138,7 +138,7 @@ def refusal_of_a_start(database: Database, campaign_id: UUID) -> ProblemError:
         return ProblemError(
             SessionMovedOn(
                 type=SESSION_MOVED_ON,
-                title="Nobody can tell which session this start means",
+                title="The campaign has moved on since the session this start follows",
                 status=HTTP_409_CONFLICT,
                 position=position_text(reading.position),
                 data=sessions[-1] if sessions else None,

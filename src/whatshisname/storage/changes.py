@@ -104,15 +104,18 @@ class Write:
         connection: The write's database transaction, to read in.
         number: The number of the change, once it is recorded. It stays None
             when the write changed nothing.
+        clock: Tells the moment, for a write that depends on it.
     """
 
-    def __init__(self, connection: Connection) -> None:
+    def __init__(self, connection: Connection, clock: Callable[[], datetime]) -> None:
         """Start with nothing written.
 
         Args:
             connection: A connection of the writer, in a database transaction.
+            clock: Tells the moment, which is in a time zone.
         """
         self.connection = connection
+        self.clock = clock
         self.number: int | None = None
         # Each thing touched, by its table and key, as it was before the write.
         self._before: dict[tuple[Table, tuple[Any, ...]], Row | None] = {}
@@ -265,7 +268,7 @@ def record_change(
     with database.writer.begin() as connection:
         if request is not None:
             _refuse_a_repeat(connection, user_id, request)
-        write = Write(connection)
+        write = Write(connection, clock)
         yield write
         # The clock is read here, where no other write can come between, so
         # moments follow the numbers unless the clock is set back.

@@ -18,7 +18,7 @@ ASKS_AFTER: Final = dt.timedelta(hours=20)
 
 
 class SessionMovedOnError(Exception):
-    """The campaign's sessions went on further than whoever starts one knows."""
+    """The campaign's sessions went on, and the start does not say which one is meant now."""
 
 
 @dataclass(frozen=True)
@@ -91,6 +91,22 @@ def asks_from(latest: Session) -> dt.datetime:
         session.
     """
     return latest.started + ASKS_AFTER
+
+
+def refuse_text_that_should_ask(session: Session, now: dt.datetime) -> None:
+    """Refuse text that would go unasked into a session about which a new entry asks.
+
+    Args:
+        session: The session that a start with text means, and that someone
+            else started: the campaign's latest.
+        now: The moment by the server's clock.
+
+    Raises:
+        SessionMovedOnError: A new entry asks by now.
+    """
+    if now >= asks_from(session):
+        message = "the session started since is one a new entry asks about"
+        raise SessionMovedOnError(message)
 
 
 def session_already_started(sessions: Sequence[Session], follows: UUID | None) -> Session | None:
