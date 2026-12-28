@@ -187,12 +187,15 @@ SPDX-License-Identifier: MIT
 	}
 
 	// A tab: scroll to its list, smoothly unless the device asks for reduced
-	// motion (the row's scroll-behavior, which the theme sets to auto then).
+	// motion (the row's scroll-behavior, which the theme sets to auto then). Also
+	// to the list the row is nearest: an earlier tab's scroll can be taking it to
+	// another, and this one takes its place. A row at rest there does not move.
 	function chooseTab(id: string): void {
 		chosen = id;
 		const panel = lists.findIndex((list) => list.id === id);
-		if (row && panelScroll.request(panel, shownPanel()))
-			row.scrollTo({ left: panel * row.clientWidth });
+		if (!row) return;
+		panelScroll.request(panel, shownPanel());
+		row.scrollTo({ left: panel * row.clientWidth });
 	}
 
 	// A swipe, or a tab's scroll arriving: choose the list in view. A finger

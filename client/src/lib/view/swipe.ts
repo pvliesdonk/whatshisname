@@ -31,18 +31,16 @@ export class PanelScroll {
 	#heading: number | undefined;
 
 	/**
-	 * Notes that a tab asked for a panel, before the row is scrolled to it.
+	 * Notes that a tab asked for a panel, before the row is scrolled to it. The
+	 * row is scrolled also when it shows that panel: an earlier tab's scroll can
+	 * be taking it away, and only another scroll turns it back.
 	 *
 	 * Args:
 	 *     panel: The panel the tab asked for.
-	 *     shown: The panel the row shows now.
-	 *
-	 * Returns:
-	 *     Whether the row has to scroll; it does not when it shows that panel already.
+	 *     shown: The panel the row is nearest now.
 	 */
-	request(panel: number, shown: number): boolean {
+	request(panel: number, shown: number): void {
 		this.#heading = panel === shown ? undefined : panel;
-		return this.#heading !== undefined;
 	}
 
 	/** Notes that a finger took the row over, so a scroll a tab started no longer holds. */

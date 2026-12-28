@@ -374,6 +374,47 @@ async function againstVisualViewport(locator: Locator) {
 	});
 }
 
+/** Which list the row of lists stands at, from 0: a fraction while it is on its way. */
+async function rowAt(page: Page): Promise<number> {
+	return page.locator('.row').evaluate((row) => row.scrollLeft / row.clientWidth);
+}
+
+test(
+	'the first list is back in view when its tab is chosen again while the row is leaving it',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const { quests, places } = await giveSaltRoad(page);
+		await page.goto('/');
+		await expect(page.getByRole('list', { name: quests.name })).toBeVisible();
+
+		// In the page, at the row's first step: from here the row could have arrived by then.
+		await page.locator('.row').evaluate(
+			(row, [first, second]) =>
+				new Promise<void>((left) => {
+					const choose = (list: string | undefined) =>
+						document
+							.querySelector<HTMLElement>(`input[type=radio][value="${list ?? ''}"]`)
+							?.click();
+					row.addEventListener(
+						'scroll',
+						() => {
+							choose(first);
+							left();
+						},
+						{ once: true }
+					);
+					choose(second);
+				}),
+			[quests.id, places.id]
+		);
+
+		// It has left, so it stands here only once it came back.
+		await expect.poll(() => rowAt(page)).toBe(0);
+		await expect(page.getByRole('radio', { name: quests.name })).toBeChecked();
+		await expect(listInView(page).getByRole('list')).toHaveAccessibleName(quests.name);
+	}
+);
+
 test(
 	'with the visual viewport halved, as the on-screen keyboard does, the sheet stays inside it',
 	{ tag: '@large' },
@@ -775,7 +816,7 @@ test(
 		await page.goto('/#/brackwater');
 		// The row opens on that list at once, with no scroll to watch.
 		await expect(page.getByRole('article', { name: 'Brackwater' })).toBeVisible();
-		expect(await page.locator('.row').evaluate((row) => row.scrollLeft / row.clientWidth)).toBe(1);
+		expect(await rowAt(page)).toBe(1);
 		await page.getByRole('button', { name: m.panel_back({ list: places.name }) }).click();
 
 		await expect(page.getByRole('radio', { name: places.name })).toBeChecked();
@@ -813,6 +854,44 @@ test.describe('from 840 px wide', () => {
 			await expect(
 				panel.getByRole('button', { name: m.panel_back({ list: quests.name }) })
 			).toHaveCount(0);
+		}
+	);
+
+	test(
+		"an entity's list is back in view after Back and at once Forward to its panel",
+		{ tag: '@large' },
+		async ({ page }) => {
+			const { places } = await giveSaltRoad(page);
+			await page.goto('/#/find-the-ferryman');
+			await expect(page.getByRole('article', { name: 'Find the missing ferryman' })).toBeVisible();
+			await page.evaluate(() => {
+				location.hash = '#/brackwater';
+			});
+			await expect(page.getByRole('article', { name: 'Brackwater' })).toBeVisible();
+			await expect.poll(() => rowAt(page)).toBe(1);
+
+			// In the page, at the row's first step: from here the row could have arrived by then.
+			// On a slow machine Forward can still come late, and this passes also without another
+			// scroll; MainScreen.svelte.test.ts checks that one is asked for.
+			await page.locator('.row').evaluate(
+				(row) =>
+					new Promise<void>((left) => {
+						row.addEventListener(
+							'scroll',
+							() => {
+								history.forward();
+								left();
+							},
+							{ once: true }
+						);
+						history.back();
+					})
+			);
+
+			// It has left, so it stands here only once it came back.
+			await expect.poll(() => rowAt(page)).toBe(1);
+			await expect(page.getByRole('radio', { name: places.name })).toBeChecked();
+			await expect(page.getByRole('article', { name: 'Brackwater' })).toBeVisible();
 		}
 	);
 

@@ -137,6 +137,34 @@ describe('the main screen', { tags: ['medium'] }, () => {
 		expect(screen.getByRole('radio', { name: 'Quests' })).toHaveProperty('checked', true);
 	});
 
+	it.each([
+		['tab', (name: string) => fireEvent.click(screen.getByRole('radio', { name }))],
+		[
+			"entity's panel",
+			(name: string, rerender: (props: { current: string }) => Promise<void>) =>
+				rerender({ current: name === 'Places' ? 'inn' : 'ferryman' })
+		]
+	])(
+		'sends the row back when its %s is chosen again while the row leaves it',
+		async (_, choose) => {
+			const { rerender } = render(MainScreen, { href, lists, entities, current: 'ferryman' });
+			const row = panelOf('Quests')?.parentElement;
+			if (!row) throw new Error('the lists have no row');
+			Object.defineProperty(row, 'clientWidth', { value: 400 });
+			const scrollTo = vi.fn();
+			row.scrollTo = scrollTo;
+
+			await choose('Places', rerender);
+			// On its way, and still nearest the first list.
+			row.scrollLeft = 40;
+			await fireEvent.scroll(row);
+			await choose('Quests', rerender);
+
+			// Only another scroll ends the one under way.
+			expect(scrollTo.mock.calls).toEqual([[{ left: 400 }], [{ left: 0 }]]);
+		}
+	);
+
 	it("gives focus to an entity's row, in the list it is in", () => {
 		const { component } = render(MainScreen, {
 			href,
