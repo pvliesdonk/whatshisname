@@ -128,6 +128,39 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 		expect(sent[1]).toMatchObject({ based_on: 'position-11-after-1' });
 	});
 
+	it('leaves the journal scrolled where it is, unlike a text that is added', async () => {
+		await typeDark(withJournal());
+		const scrollTo = vi.spyOn(Element.prototype, 'scrollTo');
+
+		await pressThere(m.correct_save());
+
+		await showsText('Dark by nine.');
+		await noEntrySheet();
+		expect(scrollTo.mock.contexts).not.toContain(screen.getByRole('article'));
+	});
+
+	it('leaves the journal of an entity that was opened meanwhile as it is', async () => {
+		const answer = Promise.withResolvers<undefined>();
+		let isSaved = false;
+		const notebook = withJournal();
+		const page = await typeDark(notebook, ({ method, url }) => {
+			if (method === 'PATCH') return answer.promise;
+			// After the save nothing can be read that would put the journal right again.
+			return isSaved && !url.endsWith('/me') ? new Response(null, { status: 503 }) : undefined;
+		});
+		await pressThere(m.correct_save());
+		leaveFor('ferryman');
+		await page.rerender({ params: { entity: 'ferryman' } });
+		await screen.findByText(m.panel_no_entries());
+
+		isSaved = true;
+		answer.resolve(undefined);
+
+		await screen.findByText(`${m.campaign_behind()} ${m.server_error({ status: 503 })}`);
+		expect(textOf(notebook)).toBe('Dark by nine.');
+		expect(screen.getByText(m.panel_no_entries())).toBeTruthy();
+	});
+
 	it('only closes when nothing is corrected', async () => {
 		const { sent } = openJournal(withJournal());
 		await chooseCorrect();
@@ -274,6 +307,37 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 
 			expect(await refused()).toBe(notSaved(m.server_unreachable()));
 			expect(screen.getByText(m.sheet_saving())).toBeTruthy();
+		});
+
+		it('opens no choice about that text when a save that Back left has failed', async () => {
+			const notebook = withJournal();
+			const inn = notebook.entities.find(({ id }) => id === 'inn');
+			if (!inn) throw new Error('there is no inn');
+			const answer = Promise.withResolvers<Response>();
+			const page = openJournal(notebook, ({ method }) => {
+				if (method === 'PATCH') return answer.promise;
+				return method === 'POST'
+					? savedBefore({ ...inn, journal: notebook.journals['inn'] ?? [] })
+					: undefined;
+			});
+			await screen.findByText('Open again.');
+			await typeInBar('Dark by nine.');
+			await sendIt();
+			await closeChoice();
+			await chooseCorrect();
+			await typeEntry('Dark by eight.');
+			await pressThere(m.correct_save());
+			leaveFor();
+			await page.rerender({ params: {} });
+			leaveFor('inn');
+			await page.rerender({ params: { entity: 'inn' } });
+			await screen.findByText('Open again.');
+
+			answer.reject(new TypeError());
+
+			// Said above the journal or on the lists only once the save has ended.
+			await screen.findByText(m.entry_correction_not_saved(named));
+			expect(noChoice()).toBeNull();
 		});
 
 		it('has the sheet with both of its texts wait until this one is closed', async () => {
