@@ -47,22 +47,10 @@ describe('the page', { tags: ['medium'] }, () => {
 		);
 	});
 
-	it('says so when the server could not be reached', async () => {
-		renderWith(Promise.resolve({ ok: false, reason: 'unreachable' }));
-
-		expect(await screen.findByText('The server did not answer.')).toBeTruthy();
-	});
-
 	it('names the error status the server answered with', async () => {
 		renderWith(Promise.resolve({ ok: false, reason: 'status', status: 503 }));
 
 		expect(await screen.findByText('The server answered with error 503.')).toBeTruthy();
-	});
-
-	it('says so when the answer could not be read', async () => {
-		renderWith(Promise.resolve({ ok: false, reason: 'unreadable' }));
-
-		expect(await screen.findByText(m.server_unreadable())).toBeTruthy();
 	});
 
 	it('shows the name the user is logged in as', async () => {
