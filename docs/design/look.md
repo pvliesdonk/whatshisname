@@ -163,14 +163,14 @@ The sheet that the top bar's session button opens (capture flow, section 3) was 
 - **Start is there if the page can start a session.** It asks once, in the same sheet (capture flow, section 3), since nothing removes a session started by mistake: the heading becomes "Start session 4?", over "New entries go into session 4, on every phone. A session cannot be removed once it is started.", with Cancel and a filled "Start session 4". Cancel, focused as the question shows, goes back to the session, with Start focused again. Once it is started, new entries go into session 4, until a new entry asks again (Asking a while later).
 - **It closes** on Close, a start, Esc or a tap on the scrim, and focus returns to the session button.
 
-**On the front page** (`src/routes/[[entity]]/+page.svelte`) the bar and the sheet show the latest session as the campaign was last read, to a user without a member too:
+**On the front page** (`src/routes/[[entity]]/+page.svelte`, with `src/lib/session-sheet.svelte.ts`) the bar and the sheet show the latest session as the campaign was last read, to a user without a member too:
 
 - **A session another user started shows at the next read** (Main screen: when the notebook opens, when the user returns to it, when they open an entity). A sheet that is open then shows the new session in place, and says nothing of the change.
 - **"New entries go into this session." holds until the moment the server gives** as the session's `asks_from` ([API](api.md), Resources), which the page compares with the phone's clock (`takesEntries`, `src/lib/campaign.svelte.ts`). From that moment on a new entry asks, so the sheet leaves the line out and says nothing in its place: the question belongs to writing an entry (Asking a while later). Once it was answered, in a panel or in the sheet that adds an entity, the line is there again when the answer is this session.
 - **That line and "today" are true to the minute:** the page looks at the phone's clock when the sheet is opened, when the user returns to it, which can be days later, and once a minute in between.
 - **The sheet goes with its button,** and the start in it: when the user logs out, or when a read leaves the bar without one, for a user without a member while the campaign has no session. Nothing opens or is sent by itself later. A read that finds no session any more, which only putting a backup back can bring about, leaves a member's open sheet with "No session yet" and "Start session 1". After such a read focus goes on as after any other (Main screen).
 
-**A member starts the next session there** (`src/lib/session-start.svelte.ts`), and a user without a member sees no Start:
+**A member starts the next session there** (`src/lib/session-sheet.svelte.ts`, and one start in `src/lib/session-start.svelte.ts`), and a user without a member sees no Start:
 
 - **While the campaign has no session** the sheet opens on its question at once, "Start session 1?", and Cancel closes it.
 - **What is confirmed is what is sent.** The question keeps the number and the session it follows from the moment Start was chosen, also when a read brings a later session meanwhile. The session gets the phone's date at the moment of confirming.

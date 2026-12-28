@@ -30,9 +30,7 @@ SPDX-License-Identifier: MIT
 		type Entity,
 		type EntityFields,
 		type EntityWithJournal,
-		type Read,
-		type Session,
-		type StartSessionFailure
+		type Read
 	} from '#lib/api/client.ts';
 	import { CampaignReader, type CampaignContent } from '#lib/campaign.svelte.ts';
 	import { CampaignSessions } from '#lib/campaign-sessions.svelte.ts';
@@ -79,7 +77,8 @@ SPDX-License-Identifier: MIT
 		withUnlinked
 	} from '#lib/not-saved.ts';
 	import { m } from '#lib/paraglide/messages.js';
-	import { SessionStart } from '#lib/session-start.svelte.ts';
+	import { SessionSheetState } from '#lib/session-sheet.svelte.ts';
+	import type { SessionStart } from '#lib/session-start.svelte.ts';
 	import { TitleMatches } from '#lib/title-matches.svelte.ts';
 	import type { PageProps } from './$types';
 
@@ -184,23 +183,10 @@ SPDX-License-Identifier: MIT
 	const nextSession = $derived(sessions.next);
 	const entrySession = $derived(sessions.forEntry);
 	const asks = $derived(sessions.asks);
-	/** What the bar's session button names: the latest session or, to who can start it, the first one. */
-	const inBar = $derived.by(() => {
-		if (latestSession) return { number: latestSession.number };
-		return nextSession === undefined ? undefined : { number: nextSession, toStart: true };
-	});
-	const hasSessionButton = $derived(inBar !== undefined);
-	/**
-	 * Whether the session sheet is open, and the start it asks about or tries. Both
-	 * are there only while the bar has its button. A button that comes back starts
-	 * closed and with no start, so nothing opens or is sent by itself later.
-	 */
-	const sessionSheet = $derived.by(() => {
-		const sheet: { open: boolean; start: SessionStart | undefined } = $state({
-			open: false,
-			start: undefined
-		});
-		return hasSessionButton ? sheet : undefined;
+	/** What the bar's session button leads to. */
+	const sessionSheet = new SessionSheetState(sessions, api, {
+		read,
+		close: () => openSessionSheet?.close()
 	});
 	let openSessionSheet: { close: () => void } | undefined = $state();
 
@@ -911,64 +897,6 @@ SPDX-License-Identifier: MIT
 	/** The address of an entity's panel. */
 	const addressOf = (entity: string) => resolve('/[[entity]]', { entity });
 
-	function openSession(): void {
-		sessions.lookAtClock();
-		if (!sessionSheet) return;
-		// With no session yet there is only the question to show.
-		if (!latestSession && nextSession !== undefined)
-			sessionSheet.start ??= new SessionStart(null, nextSession);
-		sessionSheet.open = true;
-	}
-
-	/** Leaves the start, unless it is on its way. One that seemed to fail may have arrived: a read shows it. */
-	function leaveStart(): void {
-		const left = sessionSheet?.start;
-		if (!sessionSheet || !left || left.saving) return;
-		sessionSheet.start = undefined;
-		if (left.problem) read();
-	}
-
-	function closeSession(): void {
-		if (sessionSheet) sessionSheet.open = false;
-		leaveStart();
-	}
-
-	/** Sends the start. The campaign is read again when the user turns out to have no member. */
-	async function startSession(start: SessionStart, campaign: string): Promise<void> {
-		const told = await start.send(api, campaign);
-		if (told) takeLatest(start, told.latest);
-		else if (start.problem?.reason === 'not-a-member') read();
-	}
-
-	/**
-	 * Shows the latest session as a start's answer has it, and reads the campaign
-	 * again, for the number of the next one. The sheet closes once a session was
-	 * started; of a start that settled otherwise it says what became of it.
-	 */
-	function takeLatest(start: SessionStart, latest: Session | undefined): void {
-		sessions.showLatest(latest);
-		if (!start.settled && sessionSheet?.start === start) {
-			sessionSheet.start = undefined;
-			openSessionSheet?.close();
-		}
-		read();
-	}
-
-	/** What to say in the session sheet of a start that failed. */
-	function whyNotStarted(problem: StartSessionFailure): string | undefined {
-		switch (problem.reason) {
-			case 'login-ended':
-				return m.login_ended();
-			case 'not-a-member':
-				return m.not_saved_not_in_roster();
-			case 'session-moved-on':
-				// The sheet shows that session instead.
-				return undefined;
-			default:
-				return whyFailed(problem);
-		}
-	}
-
 	let mainElement: HTMLElement | undefined = $state();
 	/** The main screen, for giving a row focus again. */
 	let mainScreen: { focusRow: (entity: string) => void } | undefined = $state();
@@ -1306,7 +1234,12 @@ SPDX-License-Identifier: MIT
 	{#snippet top()}
 		<TopBar
 			title={content?.campaign.name ?? m.app_title()}
-			session={inBar && { ...inBar, onopen: openSession }}
+			session={sessionSheet.inBar && {
+				...sessionSheet.inBar,
+				onopen: () => {
+					sessionSheet.open();
+				}
+			}}
 			menuLabel={m.menu()}
 		>
 			{#snippet menu(menuId)}
@@ -1376,8 +1309,8 @@ SPDX-License-Identifier: MIT
 			     can close it. The bar's button opens it again on what went wrong. Nothing of a
 			     start that settled otherwise: the bar has the latest session, and the sheet says why. -->
 			<div aria-live="polite">
-				{#if sessionSheet && !sessionSheet.open && sessionSheet.start?.problem && !sessionSheet.start.settled}
-					<p class="notice">{m.session_start_failed({ number: sessionSheet.start.number })}</p>
+				{#if sessionSheet.failedUnseen !== undefined}
+					<p class="notice">{m.session_start_failed({ number: sessionSheet.failedUnseen })}</p>
 				{/if}
 			</div>
 			<div aria-live="polite">
@@ -1451,7 +1384,7 @@ SPDX-License-Identifier: MIT
 	{/snippet}
 </MainAndPanel>
 
-{#if sessionSheet?.open && content}
+{#if sessionSheet.isOpen && content}
 	{const campaign = $derived(content.campaign.id)}
 	<SessionSheet
 		bind:this={openSessionSheet}
@@ -1461,13 +1394,17 @@ SPDX-License-Identifier: MIT
 		bind:start={sessionSheet.start}
 		today={dateOn(sessions.now)}
 		takesEntries={latestSession !== undefined && entrySession === latestSession.number}
-		notStarted={sessionSheet.start?.problem && whyNotStarted(sessionSheet.start.problem)}
+		notStarted={sessionSheet.notStarted}
 		onstart={content.member &&
 			((start: SessionStart) => {
-				void startSession(start, campaign);
+				void sessionSheet.send(start, campaign);
 			})}
-		oncancel={leaveStart}
-		onclose={closeSession}
+		oncancel={() => {
+			sessionSheet.leaveStart();
+		}}
+		onclose={() => {
+			sessionSheet.closed();
+		}}
 	/>
 {/if}
 
