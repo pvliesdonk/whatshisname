@@ -30,7 +30,8 @@ Where this skill and `CONTRIBUTING.md` disagree, the file wins.
 ### 2. Check that the issue can start
 
 A feature, a bug or decay starts only from an issue labelled `ready` whose
-blockers are closed, or settled lower in the same stack. Without the label,
+blockers are closed, or settled lower in the same stack, or merged into the
+integration branch the work belongs to. Without the label,
 invoke the `refining` skill first. A research or refinement issue needs no
 label. The states: `docs/contribute/lifecycle.md`.
 
@@ -81,6 +82,16 @@ The numbers and their sources: `docs/design/reference/pull-request-size.md`.
 Open the PR in the same repo as its issue, always as a draft, then follow
 `CONTRIBUTING.md`'s "Pull requests" section: pass the gates and run the
 `self-reviewing` skill first, and fill every section of the PR template.
+
+Pick the base branch before creating the PR: when the work belongs to a
+stack, a milestone or a second stream of your own that runs on an integration
+branch (the plan or the milestone's refinement issue names
+`integration/<name>`), pass `--base integration/<name>` (in a stack, for the
+bottom PR). Write `Closes #N` and `Refs #N` as in a PR to `main`; the issue
+stays open until the branch reaches `main`. The final
+`integration/<name>` → `main` PR lists every `Closes` line as well and is
+merged with a merge commit; `docs/contribute/integration-branches.md` has the
+whole workflow.
 
 ### 5. Mark it ready for review
 

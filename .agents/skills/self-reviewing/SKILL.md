@@ -50,7 +50,21 @@ sees — never "since my last push".
      recorded base does not give);
    - otherwise the PR's actual base branch, when a PR exists
      (`gh pr view --json baseRefName`);
-   - otherwise `main`.
+   - otherwise the nearest of `origin/main` and `origin/integration/*` by
+     ancestry. Never assume `main`: a stacked PR reviewed against the default
+     branch sweeps in the base branch's whole divergence.
+   An `integration/<name>` → `main` PR is the one exception to reviewing
+   the whole range as new: every child was reviewed on its way into the
+   integration branch. Review what those reviews could not see — the
+   conflict resolutions in each merge of `main`
+   (`git log --remerge-diff --merges "origin/$BASE_REF..HEAD"`, git 2.36+),
+   semantic conflicts with `main`, whether the children fit together and
+   the docs describe the finished result, and the `Closes` lines.
+   `docs/contribute/integration-branches.md` covers the rebased case.
+   The size limits do not apply to an `integration/<name>` → `main` PR,
+   because each PR it carries passed them, nor to the PR from `sync/<name>`
+   that brings `main` into the integration branch, because what that one
+   carries was reviewed on its way into `main`.
 2. Compute and **check** the endpoints before reviewing:
 
    ```bash
