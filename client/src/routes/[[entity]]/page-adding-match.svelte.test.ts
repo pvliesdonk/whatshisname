@@ -291,6 +291,21 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			});
 		});
 
+		it('names the entity by that title where the user chooses between two texts too', async () => {
+			const notebook = withJournal();
+			const inn = notebook.entities.find(({ id }) => id === 'inn');
+			if (!inn) throw new Error('there is no inn');
+			await write(notebook, () => {
+				renameInn(notebook, 'The Sweet Cup');
+				return savedBefore({ ...inn, journal: [entry(2, 'Dark.')] });
+			});
+
+			await pressIn(m.sheet_add());
+
+			const about = m.both_about_text({ title: 'The Sweet Cup' });
+			expect(await screen.findByText(about)).toBeTruthy();
+		});
+
 		it('says that the entity is gone, and lets the text go into a new one', async () => {
 			const sent = await write(withJournal(), onlyFirst(noSuchEntity));
 			await pressIn(m.sheet_add());
