@@ -88,8 +88,12 @@ carries `{ tag: '@large' }`; nothing checks that it does ([#108](https://github.
 - A browser check runs again in another state, colour scheme, motion setting
   or engine only where its result can change with that factor
   ([Playwright browser tests](reference/playwright-browser-tests.md#combinations-published-practice),
-  and its table of which check depends on which factor). Which combinations
-  the quality floor's tests keep is not yet decided ([#423](https://github.com/pvliesdonk/whatshisname/issues/423)).
+  and its table of which check depends on which factor). The quality
+  floor's tests keep every combination; whether a dark run may keep fewer
+  checks is not decided ([#423](https://github.com/pvliesdonk/whatshisname/issues/423)). Its focus check ends the
+  animations of the focus ring instead of waiting for them
+  ([reference](reference/quality-floor-checks.md#animations)), which took the whole
+  suite from 23.5 to 13.8 minutes on the development machine (28 December 2026).
 - When a higher-level test finds a fault that no lower-level test caught, a
   lower-level test is added for it.
 

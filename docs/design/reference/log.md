@@ -1,5 +1,9 @@
 # Reference research log
 
+## 2026-12-28
+
+- For #423: added to [checking the quality floor in a browser](quality-floor-checks.md) what `finish()` does and when it throws, from the draft of Web Animations, and that the ring after it is the ring after waiting, observed in Chromium 161 and WebKit 27.2; and to [Playwright browser tests](playwright-browser-tests.md) the time of the suite before and after the focus check used it. Their other claims were not read again, so their `verified` dates stay.
+
 ## 2026-12-27
 
 - For #594: added to [swiping between lists](swipe-between-lists.md) what a new scroll does to a smooth scroll under way, from CSSOM View and observed in Chromium 161 and WebKit 27.2. Its other claims were not read again, so its `verified` date stays.
