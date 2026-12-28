@@ -148,6 +148,19 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			expect(sent).toHaveLength(1);
 		});
 
+		it('adds to the session another user started since the campaign was read', async () => {
+			vi.setSystemTime(new Date(2026, 11, 30, 20, 0));
+			const notebook = withJournal();
+			const sent = await write(notebook);
+			await pressIn(m.session_start({ number: 3 }));
+			addSession(notebook, '2026-12-30');
+
+			await pressIn(m.sheet_add());
+
+			expect(await screen.findByText(wroteIn(3))).toBeTruthy();
+			expect(sent).toMatchObject([{ body: { session_id: 'started-3' } }]);
+		});
+
 		it('says so when another user started that session while the text was on its way', async () => {
 			vi.setSystemTime(new Date(2026, 11, 30, 20, 0));
 			const notebook = withJournal();
