@@ -59,11 +59,11 @@ export function notAMember(): Response {
 	return Response.json(problem, { status: problem.status });
 }
 
-/** What the server answers to a start that can mean several sessions or none, with the campaign's latest one. */
+/** What the server answers to a start after which the campaign has moved on, with the campaign's latest one. */
 export function sessionMovedOn(latest: components['schemas']['Session'] | null): Response {
 	const problem: components['schemas']['SessionMovedOn'] = {
 		type: 'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#session-moved-on',
-		title: 'Nobody can tell which session this start means',
+		title: 'The campaign has moved on since the session this start follows',
 		status: 409,
 		position: 'a-position',
 		data: latest

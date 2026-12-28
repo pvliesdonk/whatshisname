@@ -18,6 +18,7 @@ from sqlalchemy import exists, select
 
 from whatshisname.domain.entries import corrected_text, with_text_added, writers
 from whatshisname.domain.mentions import mentioned_in, with_new_mentions
+from whatshisname.domain.sessions import refuse_text_that_should_ask
 from whatshisname.storage.changes import RequestAlreadySavedError, record_change
 from whatshisname.storage.entities import (
     ChangedSinceError,
@@ -28,7 +29,7 @@ from whatshisname.storage.entities import (
     refuse_what_changed_since,
 )
 from whatshisname.storage.history import MEMBER_OF_ITS_USER
-from whatshisname.storage.sessions import SessionStart, start_session_within
+from whatshisname.storage.sessions import SessionStart, find_sessions, start_session_within
 from whatshisname.storage.tables import (
     CHANGE,
     ENTITY,
@@ -249,7 +250,7 @@ def add_text(
             such entity.
         NoSuchSessionError: The campaign has no such session.
         whatshisname.domain.sessions.SessionMovedOnError: Nobody can tell
-            which session the start means.
+            which session the start means, or a new entry asks about that one.
         whatshisname.storage.entities.NoSuchListError: The campaign has no such
             list to add a new entity to that the text mentions. Looked at once
             the entity and the session are there.
@@ -309,7 +310,7 @@ def add_entity_with_first_entry(
             to that the entry mentions, looked at after its session.
         NoSuchSessionError: The campaign has no such session.
         whatshisname.domain.sessions.SessionMovedOnError: Nobody can tell
-            which session the start means.
+            which session the start means, or a new entry asks about that one.
         whatshisname.domain.entries.BlankTextError: There is no text in the
             entry. Only looked at once the session is there.
         NoSuchMentionedEntityError: The entry mentions an entity the campaign
@@ -359,7 +360,7 @@ def add_text_within(write: Write, addition: TextToAdd) -> None:
             such entity.
         NoSuchSessionError: The campaign has no such session.
         whatshisname.domain.sessions.SessionMovedOnError: Nobody can tell
-            which session the start means.
+            which session the start means, or a new entry asks about that one.
         whatshisname.storage.entities.NoSuchListError: The campaign has no such
             list to add a new entity to that the text mentions. Looked at once
             the entity and the session are there.
@@ -415,10 +416,15 @@ def _settle_session(write: Write, addition: TextToAdd) -> UUID:
         NoSuchSessionError: It names one the campaign does not have. The table
             refuses that too, without saying which of its keys was broken.
         whatshisname.domain.sessions.SessionMovedOnError: Nobody can tell
-            which session the start means.
+            which session the start means, or a new entry asks about that one.
     """
     if isinstance(addition.session, SessionStart):
-        return start_session_within(write, addition.session).session_id
+        started = start_session_within(write, addition.session)
+        if started.already_started:
+            # A start only ever finds the campaign's latest session.
+            latest = find_sessions(write.connection, addition.campaign_id)[-1]
+            refuse_text_that_should_ask(latest, write.clock())
+        return started.session_id
     session = select(SESSION.c.id).where(
         SESSION.c.campaign_id == addition.campaign_id, SESSION.c.id == addition.session
     )

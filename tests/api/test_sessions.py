@@ -193,7 +193,7 @@ async def test_a_start_from_too_long_ago_is_refused_with_the_latest_session(
     assert refused.headers["content-type"] == PROBLEM_MEDIA_TYPE
     assert refused.json() == {
         "type": SESSION_MOVED_ON,
-        "title": "Nobody can tell which session this start means",
+        "title": "The campaign has moved on since the session this start follows",
         "status": 409,
         "position": before["position"],
         "data": before["data"][-1],

@@ -13,7 +13,7 @@ import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from threading import Barrier
 from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid7
@@ -22,6 +22,7 @@ import pytest
 from sqlalchemy import event, select
 from sqlalchemy.exc import IntegrityError
 
+from tests.fakes.clock import FakeWallClock
 from tests.support.campaigns import (
     add_another_campaign,
     add_entity_in,
@@ -31,8 +32,13 @@ from tests.support.campaigns import (
 )
 from tests.support.database import a_request, rows, statements
 from whatshisname.domain.entries import BlankTextError
-from whatshisname.domain.sessions import SessionMovedOnError
-from whatshisname.storage.changes import RequestIdReusedError, SentRequest, record_change
+from whatshisname.domain.sessions import ASKS_AFTER, SessionMovedOnError
+from whatshisname.storage.changes import (
+    RequestIdReusedError,
+    SentRequest,
+    record_change,
+    wall_clock,
+)
 from whatshisname.storage.engines import open_database
 from whatshisname.storage.entities import (
     ChangedSinceError,
@@ -54,6 +60,7 @@ from whatshisname.storage.entries import (
     Writer,
     add_entity_with_first_entry,
     add_text,
+    add_text_within,
     correct_entry,
     find_journal,
     find_latest_sessions,
@@ -449,6 +456,61 @@ def test_text_goes_into_the_one_session_started_since(
     assert (added.session_id, added.session_started) == (tonight["id"], False)
     assert rows(database, SESSION) == [tonight]
     assert [each["session_id"] for each in rows(database, ENTRY)] == [tonight["id"]]
+
+
+def test_a_start_with_text_does_not_go_into_a_session_that_started_20_hours_ago(
+    database: Database, creaking: TextToAdd, anna: UUID
+) -> None:
+    evening = datetime(2026, 12, 30, 20, 0, tzinfo=UTC)
+    campaign_id, [known] = creaking.campaign_id, rows(database, SESSION)
+    since = add_session(database, campaign_id, on=date(2026, 12, 30), clock=FakeWallClock(evening))
+    text, request = starting_after(creaking, known["id"]), a_request()
+
+    def arrive(at: datetime) -> None:
+        """Have the text arrive when the server's clock says this."""
+        with record_change(
+            database,
+            user_id=anna,
+            campaign_id=campaign_id,
+            request=request,
+            clock=FakeWallClock(at),
+        ) as write:
+            add_text_within(write, text)
+
+    before = [rows(database, table) for table in (SESSION, ENTRY, CHANGE)]
+    with pytest.raises(SessionMovedOnError):
+        arrive(evening + ASKS_AFTER)
+    assert [rows(database, table) for table in (SESSION, ENTRY, CHANGE)] == before
+
+    # The same request, which was not remembered.
+    arrive(evening + ASKS_AFTER - timedelta(milliseconds=1))
+    assert [each["session_id"] for each in rows(database, ENTRY)] == [since]
+
+
+def test_a_repeat_is_answered_as_saved_also_once_its_session_started_20_hours_ago(
+    database: Database, creaking: TextToAdd, anna: UUID
+) -> None:
+    campaign_id, [known] = creaking.campaign_id, rows(database, SESSION)
+    evening = wall_clock() - ASKS_AFTER
+    since = add_session(database, campaign_id, on=TONIGHT, place=2, clock=FakeWallClock(evening))
+    text, request = starting_after(creaking, known["id"]), a_request()
+    with record_change(
+        database,
+        user_id=anna,
+        campaign_id=campaign_id,
+        request=request,
+        clock=FakeWallClock(evening + timedelta(hours=1)),
+    ) as write:
+        add_text_within(write, text)
+    before = rows(database, CHANGE)
+
+    # As a new request it is refused now.
+    with pytest.raises(SessionMovedOnError):
+        add_text(database, text, user_id=anna, request=a_request())
+    again = add_text(database, text, user_id=anna, request=request)
+
+    assert (again.session_id, again.session_started, again.already_saved) == (since, False, True)
+    assert rows(database, CHANGE) == before
 
 
 def test_two_texts_at_once_that_start_the_same_session_make_one_and_both_stay(

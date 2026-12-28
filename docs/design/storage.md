@@ -198,7 +198,7 @@ A start names the session it follows, so that two phones that start at the same 
 | Sessions after the one it names; with none named, all of the campaign's | The start |
 |---|---|
 | none | makes the next session |
-| exactly one | gives that one, whatever date the start says and however long ago that session started, and records nothing |
+| exactly one | gives that one, whatever date the start says and however long ago that session started, and records nothing; a text that carries the start can be refused then (Adding text to an entry, below) |
 | two or more, or the campaign has no session as named | is refused with `SessionMovedOnError`; nothing is written |
 
 - **The new session comes last.** It gets the date of the start or, when that is before the latest session's, the latest session's date. Its place is one past the latest session's when they share the date, and 1 otherwise.
@@ -216,6 +216,7 @@ That the user may start a session, and that there is such a campaign, is for the
 Writing at the table always adds, so that two phones that write about one entity in one evening never overwrite each other ([flow page](../superpowers/specs/2026-12-20-capture-flow.md), section 2). `add_text(database, addition, user_id=..., request=...)` in `whatshisname.storage.entries` does it. A `TextToAdd` has the campaign, the entity, the text, and the session: its identifier, or a `SessionStart`. It also has the new entities that the text mentions, when there are any (Mentions in a text, below).
 
 - **With a start the text goes in the session that start means** (Starting a session, above), which is started in the same change when there is none yet. Of two such texts at the same moment the second finds the session of the first, so there is one session, with both texts. A text that is refused starts nothing.
+- **A start does not put text in a session that started 20 hours ago or more.** When it finds one that is there already, `refuse_text_that_should_ask` in `whatshisname.domain.sessions` holds that session's `asks_from` against the server's clock, read in the write, and refuses with `SessionMovedOnError` from that moment on: a new entry asks then, and a start says nothing of an answer ([#637](https://github.com/pvliesdonk/whatshisname/issues/637)). A text that names its session is not held to it.
 - **It goes in the one entry the entity's journal has for that session**, which is made when there is none. What the entry holds is read in the database transaction of the write, so of two members who add at the same moment the second adds after the text of the first: both texts stay, in the order of their changes.
 - **An empty line comes between what is there and what is added**, so that each addition is a paragraph of its own. The panel starts a paragraph at an empty line ([The look](look.md), The panel). The rule is `with_text_added` in `whatshisname.domain.entries`.
 - **Both texts stay exactly as they were typed**, with the spaces and line breaks at their ends. The empty line is added whatever they end and begin with, so more than one can come between them; the panel shows that as one new paragraph.
@@ -229,7 +230,7 @@ Writing at the table always adds, so that two phones that write about one entity
 
 **Each addition keeps the entry's whole text once more**, since a version is the whole thing (Writing, above). So an entry that many small texts were added to takes space that grows with the square of their number. For what a group writes in an evening that is little; nothing limits it ([threat model](threat-model.md), T5).
 
-That the user may add text is for the caller to know. `tests/domain/test_entries.py` has the rules for the text, and `tests/storage/test_entries.py` the write, with two members at the same moment, with two texts that start the same session, and with an entity and its first entry.
+That the user may add text is for the caller to know. `tests/domain/test_entries.py` has the rules for the text, and `tests/storage/test_entries.py` the write, with two members at the same moment, with two texts that start the same session, with a start that finds a session just before and at 20 hours, and with an entity and its first entry.
 
 ### Correcting an entry
 

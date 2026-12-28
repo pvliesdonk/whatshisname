@@ -103,7 +103,7 @@ export type StartSessionFailure =
  * session of the first entry or an entity that this entry mentions (any more),
  * an earlier request with this `request_id` and other content was saved after all,
  * about the entity `saved`, or nobody can tell which session the first entry's
- * start means (docs/design/errors.md).
+ * start means, or a new entry asks about that one (docs/design/errors.md).
  */
 export type AddEntityFailure =
 	| StartSessionFailure
@@ -119,7 +119,7 @@ export type AddEntityFailure =
  * (any more), an earlier request
  * with this `request_id` and other content was saved after all, about the entity
  * `saved`, this one was, into an entry that was removed since, or nobody can tell
- * which session its start means
+ * which session its start means, or a new entry asks about that one
  * (docs/design/errors.md).
  */
 export type AddTextFailure =

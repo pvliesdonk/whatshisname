@@ -1025,11 +1025,14 @@ export interface components {
         };
         /**
          * SessionMovedOn
-         * @description A start when nobody can tell which session it means, so none is started.
+         * @description A start after which the campaign has moved on, so nothing is started or saved.
          *
-         *     Several sessions were started since, or the campaign does not have the one
-         *     in ``follows``. ``data`` is the campaign's latest session, null when it has
-         *     none, and ``position`` up to which change that is true.
+         *     Several sessions were started since the one in ``follows``, or in all when
+         *     that is null, or the campaign does not have that one. Or the start came
+         *     with a text, and the one session started since is one about which a new
+         *     entry asks (``asks_from``).
+         *     ``data`` is the campaign's latest session, null when it has none, and
+         *     ``position`` up to which change that is true.
          */
         SessionMovedOn: {
             /**
@@ -1959,7 +1962,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
-            /** @description Another request with this request_id was saved before, and this is the entity it added or wrote about; or nobody can tell which session the start means, and nothing is saved */
+            /** @description Another request with this request_id was saved before, and this is the entity it added or wrote about; or nobody can tell which session the start means, or it means one about which a new entry asks, and nothing is saved */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2207,7 +2210,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
-            /** @description Another request with this request_id was saved before, and this is the entity it added or wrote about; or nobody can tell which session the start means, and nothing is saved */
+            /** @description Another request with this request_id was saved before, and this is the entity it added or wrote about; or nobody can tell which session the start means, or it means one about which a new entry asks, and nothing is saved */
             409: {
                 headers: {
                     [name: string]: unknown;

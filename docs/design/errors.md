@@ -106,7 +106,7 @@ The notebook's own page keeps the text and says so, and sends it again only when
 
 ### session-moved-on
 
-`https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#session-moved-on`, status 409. The request starts a session, and nobody can tell which one it means: two or more were started after the one it `follows`, or in all when that is null, or the campaign does not have that session ([API](api.md), Starting a session: `follows`). No session is started. A text that carries the start is not saved either, nor is the entity whose first entry it is, and the `request_id` is still free ([API](api.md), Adding text to a journal and An entity with its first entry).
+`https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#session-moved-on`, status 409. The request starts a session, and the campaign has moved on since the one it `follows`. Either nobody can tell which session it means: two or more were started after that one, or in all when `follows` is null, or the campaign does not have that session ([API](api.md), Starting a session: `follows`). Or it carries a text, and the one session started since is one about which a new entry asks, from 20 hours after its start ([API](api.md), Adding text to a journal): only the user can say whether the text goes there. No session is started. A text that carries the start is not saved either, nor is the entity whose first entry it is, and the `request_id` is still free ([API](api.md), Adding text to a journal and An entity with its first entry).
 
 Two more members show how far the campaign is: `data`, its latest session as in the campaign's sessions, or null when it has none, and `position`, up to which change that is true.
 

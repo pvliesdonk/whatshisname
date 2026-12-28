@@ -22,8 +22,8 @@ from sqlalchemy.exc import IntegrityError
 from tests.fakes.clock import FakeWallClock
 from tests.support.campaigns import add_another_campaign, add_session
 from tests.support.database import a_request, rows
-from whatshisname.domain.sessions import SessionMovedOnError
-from whatshisname.storage.changes import RequestAlreadySavedError, record_change
+from whatshisname.domain.sessions import ASKS_AFTER, SessionMovedOnError
+from whatshisname.storage.changes import RequestAlreadySavedError, record_change, wall_clock
 from whatshisname.storage.engines import open_database
 from whatshisname.storage.revisions import apply_revisions
 from whatshisname.storage.sessions import (
@@ -217,6 +217,18 @@ def test_a_start_within_a_write_is_one_change_with_it_and_repeats_as_it(
 
     assert repeated.value.number == write.number
     assert len(sessions_of(database, campaign_id)) == 3
+
+
+def test_a_start_by_itself_gives_the_session_started_since_however_long_ago(
+    database: Database, anna: UUID
+) -> None:
+    campaign_id = add_another_campaign(database)
+    long_ago = wall_clock() - 2 * ASKS_AFTER
+    last_week = add_session(database, campaign_id, on=TONIGHT, clock=FakeWallClock(long_ago))
+
+    found = start_session(database, SessionStart(campaign_id, None, TONIGHT), user_id=anna)
+
+    assert found == StartedSession(last_week, already_started=True)
 
 
 def test_a_session_started_when_it_was_made_also_after_a_correction_and_a_clock_set_back(

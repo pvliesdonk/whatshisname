@@ -121,7 +121,7 @@ _REFUSED_ADDITION: Final[dict[str, Any]] = {
     ],
     "description": "Another request with this request_id was saved before, and this is "
     "the entity it added or wrote about; or nobody can tell which session the start "
-    "means, and nothing is saved",
+    "means, or it means one about which a new entry asks, and nothing is saved",
 }
 """The 409 of a route that adds an entity or a text, in the API's description."""
 
@@ -330,8 +330,8 @@ def adding(database: Database, campaign_id: UUID, *, text_at: tuple[str, ...]) -
         HTTPException: The campaign lacks what the request names, or the
             database could not be written.
         ProblemError: The ``request_id`` was used, nobody can tell which
-            session a start means, or the text was saved before and its entry
-            is gone.
+            session a start means or a new entry asks about that one, or the
+            text was saved before and its entry is gone.
         RequestValidationError: The text is blank.
     """
     try:
