@@ -5,9 +5,9 @@
 // lines above the lists are view/WhatWasDone.svelte's, and the panel says its own.
 
 import type { Entity } from '#lib/api/client.ts';
-import type { CampaignContent } from '#lib/campaign.svelte.ts';
 import type { SavedEntity } from '#lib/new-entity.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
+import { nameOfList, titleNow, type ListsAndEntities } from '#lib/shown-campaign.svelte.ts';
 
 /** Where a text went that was written in the sheet on an entity that was there. */
 export interface WroteOn {
@@ -33,7 +33,7 @@ export interface RemovedEntry {
 
 /** Holds what the user did last, and says it until they go on. */
 export class LastDone {
-	readonly #campaign: () => Pick<CampaignContent, 'lists' | 'entities'> | undefined;
+	readonly #campaign: () => ListsAndEntities | undefined;
 
 	#added: SavedEntity | undefined = $state.raw();
 	#wroteOn: WroteOn | undefined = $state.raw();
@@ -43,7 +43,7 @@ export class LastDone {
 	#removed: RemovedEntry | undefined = $state.raw();
 
 	/** @param campaign - Gives the campaign as the page shows it; none while it shows none. */
-	constructor(campaign: () => Pick<CampaignContent, 'lists' | 'entities'> | undefined) {
+	constructor(campaign: () => ListsAndEntities | undefined) {
 		this.#campaign = campaign;
 	}
 
@@ -54,7 +54,7 @@ export class LastDone {
 
 	/** The name of the list it is in, while the page shows that list. */
 	get addedTo(): string | undefined {
-		return this.#added && this.#nameOfList(this.#added.entity.list_id);
+		return this.#added && nameOfList(this.#campaign(), this.#added.entity.list_id);
 	}
 
 	/** Where the text written in the sheet on an entity that was there went, while the page shows the campaign. */
@@ -132,19 +132,10 @@ export class LastDone {
 		{ move, whyNot }: { move: EndedMove; whyNot: () => string | undefined },
 		inPanel: boolean
 	): string | undefined {
-		const title = this.#titleNow(move.entity);
+		const title = titleNow(this.#campaign(), move.entity);
 		if (move.movedTo === undefined) return `${m.move_failed({ title })} ${whyNot() ?? ''}`.trim();
-		const list = this.#nameOfList(move.movedTo);
+		const list = nameOfList(this.#campaign(), move.movedTo);
 		if (list === undefined) return undefined;
 		return inPanel ? m.move_done({ list }) : m.move_done_title({ title, list });
-	}
-
-	#nameOfList(list: string): string | undefined {
-		return this.#campaign()?.lists.data.find(({ id }) => id === list)?.name;
-	}
-
-	/** An entity's title as it is now, or as it was when it was last seen once it is gone. */
-	#titleNow({ id, title }: Pick<Entity, 'id' | 'title'>): string {
-		return this.#campaign()?.entities.data.find((entity) => entity.id === id)?.title ?? title;
 	}
 }
