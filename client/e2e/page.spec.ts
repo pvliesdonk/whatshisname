@@ -134,42 +134,52 @@ test(
 // depends on a session gives the page its own (giveSessions). The other engine's start can come
 // between this one's read and its start, which then finds that session (200). It is never
 // refused: that takes two.
-test(
-	'a session started from the sheet is in the notebook, on the date of the phone',
-	{ tag: '@large' },
-	async ({ page }) => {
-		await haveSession(page.request, (await servedCampaign(page.request)).id);
-		await page.goto('/');
-		await page
-			.getByRole('banner')
-			.getByRole('button', { name: /^Session \d+$/ })
-			.click();
-		const question = page.getByRole('heading', { name: /^Start session \d+\?$/ });
-		const start = page.getByRole('dialog').getByRole('button', { name: /^Start session \d+$/ });
-		await expect(page.getByRole('dialog')).toBeVisible();
-		await start.click();
-		await expect(question).toBeVisible();
-		const answered = page.waitForResponse('**/api/campaigns/*/sessions/start');
+test.describe('on a phone where it is a day later than in UTC', () => {
+	// The same date in both engines, whatever the hour and the zone of the machine each runs on: the
+	// session can be the other engine's, and the server dates none before the latest. For the same
+	// reason the test looks at the date that was sent, which the session need not show.
+	const NOW = '2026-12-05T11:00:00Z';
+	const TODAY = '2026-12-06';
+	test.use({ timezoneId: 'Pacific/Kiritimati' });
 
-		await start.click();
+	test(
+		'a session started from the sheet is in the notebook, on the date of the phone',
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.clock.setFixedTime(NOW);
+			await haveSession(page.request, (await servedCampaign(page.request)).id);
+			await page.goto('/');
+			await page
+				.getByRole('banner')
+				.getByRole('button', { name: /^Session \d+$/ })
+				.click();
+			const question = page.getByRole('heading', { name: /^Start session \d+\?$/ });
+			const start = page.getByRole('dialog').getByRole('button', { name: /^Start session \d+$/ });
+			await expect(page.getByRole('dialog')).toBeVisible();
+			await start.click();
+			await expect(question).toBeVisible();
+			const answered = page.waitForResponse('**/api/campaigns/*/sessions/start');
 
-		const response = await answered;
-		const { data } = (await response.json()) as Schemas['Answer_Session_'];
-		if (response.status() === 201) await expect(page.getByRole('dialog')).toHaveCount(0);
-		else await expect(page.getByText(m.session_was_there({ number: data.number }))).toBeVisible();
-		const today = await page.evaluate(() => new Date().toLocaleDateString('sv'));
-		expect(data.date).toBe(today);
-		await page.reload();
-		await page
-			.getByRole('banner')
-			.getByRole('button', { name: /^Session \d+$/ })
-			.click();
-		// The latest is this one, or the one the other engine started after it.
-		const latest = await page.getByRole('dialog').getByRole('heading').textContent();
-		expect(Number(latest?.replace(/\D/g, ''))).toBeGreaterThanOrEqual(data.number);
-		await expect(page.getByText(m.session_takes_entries())).toBeVisible();
-	}
-);
+			await start.click();
+
+			const response = await answered;
+			const { data } = (await response.json()) as Schemas['Answer_Session_'];
+			if (response.status() === 201) await expect(page.getByRole('dialog')).toHaveCount(0);
+			else await expect(page.getByText(m.session_was_there({ number: data.number }))).toBeVisible();
+			expect(response.request().postDataJSON()).toMatchObject({ date: TODAY });
+			expect(data.date).toBe(TODAY);
+			await page.reload();
+			await page
+				.getByRole('banner')
+				.getByRole('button', { name: /^Session \d+$/ })
+				.click();
+			// The latest is this one, or the one the other engine started after it.
+			const latest = await page.getByRole('dialog').getByRole('heading').textContent();
+			expect(Number(latest?.replace(/\D/g, ''))).toBeGreaterThanOrEqual(data.number);
+			await expect(page.getByText(m.session_takes_entries())).toBeVisible();
+		}
+	);
+});
 
 test(
 	"the page shows the server's version and who is logged in, no wider than the phone",
