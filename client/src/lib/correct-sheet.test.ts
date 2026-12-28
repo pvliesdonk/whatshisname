@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { correct, correctText, entry, saltRoad, serving } from '../../tests/support/campaign.ts';
 import { noSuchEntity, notAMember } from '../../tests/support/problems.ts';
 import { readCampaign } from '../../tests/support/read-campaign.ts';
+import { ChoiceState } from './choice.svelte.ts';
 import { CorrectSheetState, type Correcting, type CorrectPage } from './correct-sheet.svelte.ts';
 import { KeptCorrections, KeptEntryCorrections } from './kept-texts.svelte.ts';
 import { LastDone } from './last-done.svelte.ts';
@@ -45,8 +46,7 @@ async function sheetOver(refuse: () => Response | Promise<never> | undefined = (
 		read: vi.fn<CorrectPage['read']>(),
 		close: vi.fn<CorrectPage['close']>(),
 		confirmRemoval: vi.fn<CorrectPage['confirmRemoval']>(),
-		choose: vi.fn<CorrectPage['choose']>(),
-		orChoose: <Saved>(_: unknown, save: () => Promise<Saved>) => save()
+		choice: new ChoiceState()
 	};
 	const sheet = new CorrectSheetState(shown, kept, done, api, page);
 	const inSheet = (): Correcting => {
@@ -261,13 +261,14 @@ describe('the sheet that corrects an entity or an entry', { tags: ['small'] }, (
 	});
 
 	describe('once someone else changed the entry', () => {
-		/** The sheet with this text typed, saved and refused, as Joost had written another. */
+		/** The sheet with this text typed, saved and refused, as Joost had written another, and the choice about that closed. */
 		async function refused(text: string) {
 			const over = await sheetOver();
 			const open = over.typeEntry(text);
 			correctText(over.notebook, 'entry-2', 'Sold.');
 			await over.save(open);
 			expect(open.typed.choice?.theirs).toEqual({ text: 'Sold.' });
+			over.page.choice.stop();
 			over.page.read.mockClear();
 			over.sent.length = 0;
 			return { ...over, open };
@@ -278,17 +279,16 @@ describe('the sheet that corrects an entity or an entry', { tags: ['small'] }, (
 
 			await save(open);
 
-			expect(page.choose).toHaveBeenCalledExactlyOnceWith(open.typed);
+			expect(page.choice.about).toBe(open.typed);
 			expect(sent).toEqual([]);
 		});
 
 		it('tries another text again, which is refused again', async () => {
-			const { page, sent, open, save } = await refused('Dark by nine.');
+			const { sent, open, save } = await refused('Dark by nine.');
 
 			await save(open);
 
 			expect(sent).toHaveLength(1);
-			expect(page.choose).not.toHaveBeenCalled();
 		});
 
 		it("saves the user's own version, which answers the question whether to remove it", async () => {

@@ -9,14 +9,12 @@
 import type { AfterAdding } from '#lib/after-adding.ts';
 import type { Api } from '#lib/api/client.ts';
 import type { CampaignSessions } from '#lib/campaign-sessions.svelte.ts';
+import type { ChoiceState } from '#lib/choice.svelte.ts';
 import type { UnsavedText } from '#lib/journal.svelte.ts';
 import type { KeptSheets } from '#lib/kept-texts.svelte.ts';
 import type { LastDone } from '#lib/last-done.svelte.ts';
 import type { UnsavedEntity } from '#lib/new-entity.svelte.ts';
 import type { ShownCampaign } from '#lib/shown-campaign.svelte.ts';
-
-/** What a save sends: a new entity, or the text for one that is there. */
-type ToSave = UnsavedEntity['toSave'];
 
 /** What a save goes by, and what it changes on the page once the server answered. */
 export interface Saving {
@@ -35,9 +33,7 @@ export interface AddPage {
 	/** Closes the sheet on the screen, if it is there. */
 	readonly close: () => void;
 	/** Opens the sheet with both versions. */
-	readonly choose: (typed: ToSave) => void;
-	/** Has a save open that sheet when it ends in a choice. */
-	readonly orChoose: <Saved>(typed: ToSave, save: () => Promise<Saved>) => Promise<Saved>;
+	readonly choice: ChoiceState;
 }
 
 /** Holds what the open sheet has and whose it is, and saves it. */
@@ -99,7 +95,7 @@ export class AddSheetState {
 	 */
 	async saveFromSheet(entity: UnsavedEntity, campaign: string, by: string): Promise<void> {
 		const { toSave, writingOn } = entity;
-		if (toSave.choice) this.#page.choose(toSave);
+		if (toSave.choice) this.#page.choice.open(toSave);
 		else if (writingOn) await this.#saveText(entity, writingOn.text, campaign, by);
 		else await this.#save(entity, campaign, by);
 	}
@@ -111,6 +107,13 @@ export class AddSheetState {
 		if (entity.toSave.problem || entity.toSave.mayHaveArrived) this.#page.read();
 	}
 
+	/** Leave it at what an earlier try saved: all that is typed goes, unless another tab made something else of it. */
+	leaveIt(entity: UnsavedEntity, by: string): void {
+		if (!entity.leave()) return;
+		this.#kept.letGoOf(by);
+		this.#page.close();
+	}
+
 	/**
 	 * Adds the entity, and closes the sheet once the server has it. The campaign is
 	 * read again then, and when the refusal says that what the page shows of it is
@@ -118,7 +121,7 @@ export class AddSheetState {
 	 */
 	async #save(entity: UnsavedEntity, campaign: string, by: string): Promise<void> {
 		const { sessions, after, lastDone } = this.#saving;
-		const saved = await this.#page.orChoose(entity, () =>
+		const saved = await this.#page.choice.openAfter(entity, () =>
 			entity.save(this.#api, campaign, () => sessions.ofText())
 		);
 		if (saved) {
@@ -145,7 +148,7 @@ export class AddSheetState {
 		by: string
 	): Promise<void> {
 		const { sessions, after, lastDone } = this.#saving;
-		const saved = await this.#page.orChoose(text, () =>
+		const saved = await this.#page.choice.openAfter(text, () =>
 			entity.saveText(this.#api, campaign, () => sessions.ofText())
 		);
 		if (saved) {

@@ -8,6 +8,7 @@
 import type { AfterAdding } from '#lib/after-adding.ts';
 import type { Api } from '#lib/api/client.ts';
 import type { CampaignSessions } from '#lib/campaign-sessions.svelte.ts';
+import type { ChoiceState } from '#lib/choice.svelte.ts';
 import type { UnsavedText } from '#lib/journal.svelte.ts';
 import type { LastDone } from '#lib/last-done.svelte.ts';
 import { whyNotAdded, withUnlinked } from '#lib/not-saved.ts';
@@ -18,9 +19,7 @@ export interface WritingPage {
 	/** Reads the campaign again. */
 	readonly read: () => void;
 	/** Opens the sheet with both texts. */
-	readonly choose: (text: UnsavedText) => void;
-	/** Has a save open that sheet when it ends in a choice. */
-	readonly orChoose: <Saved>(text: UnsavedText, save: () => Promise<Saved>) => Promise<Saved>;
+	readonly choice: ChoiceState;
 }
 
 /**
@@ -83,7 +82,7 @@ export class Writing {
 	/** Save the text about an entity as the user sends it, once there is nothing to choose about it. */
 	async send(text: UnsavedText, entity: string, campaign: string): Promise<void> {
 		this.#lastDone.forgetInPanel();
-		if (text.choice) this.#page.choose(text);
+		if (text.choice) this.#page.choice.open(text);
 		else await this.save(text, entity, campaign);
 	}
 
@@ -93,7 +92,7 @@ export class Writing {
 	 * and when a refusal says that what the page shows is out of date.
 	 */
 	async save(text: UnsavedText, entity: string, campaign: string): Promise<void> {
-		const saved = await this.#page.orChoose(text, () =>
+		const saved = await this.#page.choice.openAfter(text, () =>
 			text.save(this.#api, campaign, entity, () => this.#sessions.ofText())
 		);
 		if (saved) await this.#after.showWritten(saved);

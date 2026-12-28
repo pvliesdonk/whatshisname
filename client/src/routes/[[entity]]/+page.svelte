@@ -30,6 +30,7 @@ SPDX-License-Identifier: MIT
 	import { versionsOfCorrection, versionsOfEntity, versionsOfText } from '#lib/both-versions.ts';
 	import { CampaignReader, type CampaignContent } from '#lib/campaign.svelte.ts';
 	import { CampaignSessions } from '#lib/campaign-sessions.svelte.ts';
+	import { ChoiceState } from '#lib/choice.svelte.ts';
 	import { apiBaseUrl } from '#lib/config.ts';
 	import { CorrectSheetState } from '#lib/correct-sheet.svelte.ts';
 	import { UnsavedEntryCorrection } from '#lib/entry-correction.svelte.ts';
@@ -112,7 +113,7 @@ SPDX-License-Identifier: MIT
 		// This page went there itself, on what it has just read.
 		if (reader.content && !hasOpened) return undefined;
 		lastDone.forget();
-		choosing = undefined;
+		choosing.drop();
 		// With the sheet open, only the browser's own Back and Forward lead there. What
 		// is typed stays, for ＋.
 		if (!inSheet?.toSave.saving) sheet?.close();
@@ -223,7 +224,7 @@ SPDX-License-Identifier: MIT
 		if ('sheet' in last) openSheet(last.sheet.list);
 		await tick();
 		if ('entity' in last && params.entity === last.entity) goOnAbout(last);
-		else chooseIfAny();
+		else choosing.openIfAny(inFront);
 	}
 
 	/** Goes on in the open panel: in its field, or in the sheet that corrects its entity or an entry. */
@@ -232,7 +233,7 @@ SPDX-License-Identifier: MIT
 		if (kept) correctSheet.openEntry(kept);
 		else if (corrects) openCorrection();
 		else openPanel?.focusField();
-		chooseIfAny();
+		choosing.openIfAny(inFront);
 	}
 
 	/** Keeps the answer to the question, for whatever is written next, and ends what waited for it. */
@@ -259,6 +260,12 @@ SPDX-License-Identifier: MIT
 	const unsaved = $derived(user === undefined ? undefined : keptSheets.waitingFor(user));
 	/** Shows and reads again what an answer to something that was to be added tells. */
 	const afterAdding = new AfterAdding(sessions, { showJournal, read });
+	/**
+	 * Where the user is to choose between what the notebook has and what they typed: the
+	 * sheet for that opens as soon as there is something to choose there, also when a save
+	 * ends so. It never lies over what they type in another sheet.
+	 */
+	const choosing = new ChoiceState();
 	/** The sheet of ＋. */
 	const addSheet: AddSheetState = new AddSheetState(
 		shownCampaign,
@@ -268,10 +275,7 @@ SPDX-License-Identifier: MIT
 		{
 			read,
 			close: () => sheet?.close(),
-			choose: (typed) => {
-				choosing = typed;
-			},
-			orChoose
+			choice: choosing
 		}
 	);
 	/** What it holds, while it is open. */
@@ -293,10 +297,7 @@ SPDX-License-Identifier: MIT
 	/** Saves what is typed in the open panel. */
 	const writing: Writing = new Writing(sessions, afterAdding, lastDone, api, {
 		read,
-		choose: (typed) => {
-			choosing = typed;
-		},
-		orChoose
+		choice: choosing
 	});
 
 	/** The sheet that corrects an entity or an entry. */
@@ -312,10 +313,7 @@ SPDX-License-Identifier: MIT
 			read,
 			close: () => openCorrectSheet?.close(),
 			confirmRemoval: () => openCorrectSheet?.confirmRemoval?.(),
-			choose: (typed) => {
-				choosing = typed;
-			},
-			orChoose
+			choice: choosing
 		}
 	);
 	/** The correction in it. */
@@ -325,15 +323,9 @@ SPDX-License-Identifier: MIT
 	const toAdd = $derived(inSheet?.toSave ?? text);
 	/** What is typed where the user is: in the sheet that corrects an entity or an entry, or else to be added. */
 	const inFront = $derived(correction ? correction.typed : toAdd);
-	/**
-	 * Where the user is to choose between what the notebook has and what they typed: the
-	 * sheet for that opens as soon as there is something to choose there, also when a save
-	 * ends so. It never lies over what they type in another sheet.
-	 */
-	let choosing: typeof inFront = $state.raw();
 	/** The two versions to choose from, while the sheet for that is open. */
 	const versions = $derived.by(() => {
-		if (inFront !== choosing) return undefined;
+		if (inFront !== choosing.about) return undefined;
 		if (inFront instanceof UnsavedEntryCorrection)
 			return inFront.choice && versionsOfEntry(inFront.choice);
 		const choice = inFront?.choice;
@@ -359,35 +351,13 @@ SPDX-License-Identifier: MIT
 		const corrects = untrack(() => correction !== undefined);
 		return () => {
 			void tick().then(() => {
-				stopChoosing();
+				choosing.stop();
 				if (document.activeElement !== document.body) return;
 				if (corrects) openCorrectSheet?.takeFocus();
 				else openPanel?.focusField();
 			});
 		};
 	});
-
-	/** Opens the sheet with both versions if there is something to choose where the user is. */
-	function chooseIfAny(): void {
-		if (inFront?.choice) choosing = inFront;
-	}
-
-	/** Closes the sheet with both versions, unless a save is under way that may open it again. */
-	function stopChoosing(): void {
-		if (!choosing?.saving) choosing = undefined;
-	}
-
-	/** Has a save open the sheet with both versions when it ends in a choice, and not for anything later. */
-	async function orChoose<Saved>(
-		typed: NonNullable<typeof inFront>,
-		save: () => Promise<Saved>
-	): Promise<Saved> {
-		choosing = typed;
-		const saved = await save();
-		// A second tap while a save is under way ends at once, and leaves that one its sheet.
-		if (choosing === typed && !typed.choice) stopChoosing();
-		return saved;
-	}
 
 	function titleOf(entity: string): string {
 		return titleNow(content, { id: entity, title: '' });
@@ -688,11 +658,8 @@ SPDX-License-Identifier: MIT
 
 	/** Leaves it at what an earlier try saved: what is typed where the user is goes. */
 	function leaveIt(by: string): void {
-		if (!inSheet) text?.leave();
-		else if (inSheet.leave()) {
-			keptSheets.letGoOf(by);
-			sheet?.close();
-		}
+		if (inSheet) addSheet.leaveIt(inSheet, by);
+		else text?.leave();
 	}
 
 	/**
@@ -1051,7 +1018,9 @@ SPDX-License-Identifier: MIT
 			if (correction) void correctSheet.goOnWith('theirs', correction, campaign);
 			else leaveIt(by);
 		}}
-		onclose={stopChoosing}
+		onclose={() => {
+			choosing.stop();
+		}}
 	/>
 {/if}
 

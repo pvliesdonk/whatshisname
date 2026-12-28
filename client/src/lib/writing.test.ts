@@ -6,6 +6,7 @@ import { afterTwoSessions, serving } from '../../tests/support/campaign.ts';
 import { notAMember } from '../../tests/support/problems.ts';
 import { readCampaign } from '../../tests/support/read-campaign.ts';
 import { AfterAdding, type AnsweredPage } from './after-adding.ts';
+import { ChoiceState } from './choice.svelte.ts';
 import { UnsavedText, type TextAsTyped } from './journal.svelte.ts';
 import { m } from './paraglide/messages.js';
 import { hasBar, whyNotSent, Writing, type WritingPage } from './writing.ts';
@@ -107,17 +108,17 @@ async function writingIn(
 	});
 	const read = vi.fn<WritingPage['read']>();
 	const showJournal = vi.fn<AnsweredPage['showJournal']>().mockResolvedValue();
-	const choose = vi.fn<WritingPage['choose']>();
+	const choice = new ChoiceState();
 	const lastDone = { forgetInPanel: vi.fn<() => void>() };
 	const writing = new Writing(
 		sessions,
 		new AfterAdding(sessions, { showJournal, read }),
 		lastDone,
 		api,
-		{ read, choose, orChoose: (_, save) => save() }
+		{ read, choice }
 	);
 	const send = (text: UnsavedText) => writing.send(text, 'inn', 'salt-road');
-	return { send, sent, read, showJournal, choose, lastDone };
+	return { send, sent, read, showJournal, choice, lastDone };
 }
 
 describe('saving what is typed in the bar', { tags: ['small'] }, () => {
@@ -131,7 +132,7 @@ describe('saving what is typed in the bar', { tags: ['small'] }, () => {
 	});
 
 	it('sends it for the session it goes into, and shows the journal it is in then', async () => {
-		const { send, sent, showJournal, read, choose, lastDone } = await writingIn();
+		const { send, sent, showJournal, read, choice, lastDone } = await writingIn();
 
 		await send(left(words));
 
@@ -139,16 +140,16 @@ describe('saving what is typed in the bar', { tags: ['small'] }, () => {
 		expect(showJournal.mock.calls[0]?.[0]).toMatchObject({ id: 'inn', journal: [{ text: words }] });
 		expect(read).toHaveBeenCalledOnce();
 		expect(lastDone.forgetInPanel).toHaveBeenCalledOnce();
-		expect(choose).not.toHaveBeenCalled();
+		expect(choice.about).toBeUndefined();
 	});
 
 	it('has the user choose first once an earlier try did arrive, and sends nothing', async () => {
-		const { send, sent, choose, read, lastDone } = await writingIn();
+		const { send, sent, choice, read, lastDone } = await writingIn();
 		const text = left(words, { arrived: true });
 
 		await send(text);
 
-		expect(choose).toHaveBeenCalledExactlyOnceWith(text);
+		expect(choice.about).toBe(text);
 		expect(lastDone.forgetInPanel).toHaveBeenCalledOnce();
 		expect(sent).toEqual([]);
 		expect(read).not.toHaveBeenCalled();
