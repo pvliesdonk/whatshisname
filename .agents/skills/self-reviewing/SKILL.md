@@ -53,7 +53,7 @@ sees — never "since my last push".
    - otherwise the nearest of `origin/main` and `origin/integration/*` by
      ancestry. Never assume `main`: a stacked PR reviewed against the default
      branch sweeps in the base branch's whole divergence.
-   An `integration/<name>` → `main` PR is the one exception to reviewing
+   An `integration/<name>` → `main` PR is one exception to reviewing
    the whole range as new: every child was reviewed on its way into the
    integration branch. Review what those reviews could not see — the
    conflict resolutions in each merge of `main`
@@ -61,10 +61,14 @@ sees — never "since my last push".
    semantic conflicts with `main`, whether the children fit together and
    the docs describe the finished result, and the `Closes` lines.
    `docs/contribute/integration-branches.md` covers the rebased case.
-   The size limits do not apply to an `integration/<name>` → `main` PR,
-   because each PR it carries passed them, nor to the PR from `sync/<name>`
-   that brings `main` into the integration branch, because what that one
-   carries was reviewed on its way into `main`.
+   A `sync/<name>` → `integration/<name>` PR, which brings `main` into the
+   integration branch, is the other: what it carries was reviewed on its
+   way into `main`. Review the conflict resolutions of its merge and any
+   commit added after the merge, and nothing else:
+   `git log --first-parent --remerge-diff -p "origin/$BASE_REF..HEAD"`.
+   Neither PR gets a hosted review, so this one is the only one. The size
+   limits apply to neither: every PR behind the commits it carries passed
+   them.
 2. Compute and **check** the endpoints before reviewing:
 
    ```bash

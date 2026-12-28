@@ -91,7 +91,7 @@ Before you open a pull request to `main`, count the open pull requests to `main`
 
 An update whose registry gives no publish date is never taken by Renovate on its own. It waits on the Dependency Dashboard (#125) under "Pending Status Checks", where it looks like one still under its three-day age, until the owner ticks it there (#139). Leave it to the owner: do not tick it, and do not set `minimumReleaseAgeBehaviour` to let such updates through.
 
-Claude reviews a pull request once when it leaves draft (`claude-code-review.yml`); request Claude on a pull request or issue with an explicit `@claude` mention (`claude.yml`). `REVIEW.md` holds the review's rules; deterministic CI remains the merge gate.
+Claude reviews a pull request once when it leaves draft, except one from an `integration/` or `sync/` branch (`claude-code-review.yml`); request Claude on a pull request or issue with an explicit `@claude` mention (`claude.yml`). `REVIEW.md` holds the review's rules; deterministic CI remains the merge gate.
 
 ## GitHub Review Types
 

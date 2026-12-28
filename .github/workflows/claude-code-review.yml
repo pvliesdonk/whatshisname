@@ -50,11 +50,18 @@ jobs:
     #   is reviewed. The app's own events are already skipped as a bot's; this
     #   clause decides only when a person marks one of its pull requests
     #   ready. Both signals guard against a mistake, not against someone with
-    #   push access.
+    #   push access;
+    # - the final pull request of an integration branch, from
+    #   `integration/...`, and one from `sync/...`, which brings `main` into an
+    #   integration branch (#665): each is too large to review, and every
+    #   change in it was reviewed in the pull request that made it
+    #   (docs/contribute/integration-branches.md).
     if: >-
       github.event.pull_request.draft == false &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.sender.type != 'Bot' &&
+      !startsWith(github.event.pull_request.head.ref, 'integration/') &&
+      !startsWith(github.event.pull_request.head.ref, 'sync/') &&
       !(startsWith(github.event.pull_request.head.ref, 'renovate/') &&
         github.event.pull_request.user.login == 'renovate[bot]')
     runs-on: ubuntu-latest
