@@ -159,7 +159,7 @@ What the browser does for a small menu opened from a button, written for the top
 ### jsdom
 
 - jsdom 31.3.0 implements no popover: `HTMLElement` has no `popover` or `showPopover`, and its web-platform tests for popovers are skipped as "Popover is not implemented". [source: jsdom] [observed: `new JSDOM('<div popover>')` in `client/`, `typeof el.showPopover` is `undefined`, 20 December 2026]
-- Its default stylesheet has the spec's `[popover]` rule. Testing Library's role queries therefore leave out a closed popover's content, and the page's component tests ask for it with `hidden: true`. [source: jsdom] [observed: `client/src/routes/[[entity]]/page.svelte.test.ts` failed on role queries until they did]
+- Its default stylesheet has the spec's `[popover]` rule. Testing Library's role queries therefore leave out a closed popover's content, and the main page's component tests ask for it with `hidden: true`. [source: jsdom] [observed: the tests now in `client/src/routes/[[entity]]/page-account.svelte.test.ts` failed on role queries until they did]
 
 ## Where this project departs from the subject
 
