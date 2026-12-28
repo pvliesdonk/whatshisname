@@ -62,8 +62,9 @@ answered in this order, with different remedies:
 - **Past either limit**, plan several PRs for the same issue, each
   passing both tests: `Refs #N` on each, `Closes #N` on the last. Never
   ship the work of several issues in one PR.
-- **One PR at a time.** Start the next one only when the current one is
-  settled (step 6). The `stacking-prs` skill runs a stack.
+- **One PR at a time.** Take the current PR to settled (step 6) before you
+  start the next; `AGENTS.md`, "PR Discipline", has the reasons and what
+  holds with a subagent per PR. The `stacking-prs` skill runs a stack.
 - **The line count is the backstop.** Count the changed lines in the files
   the file test counts, so tests, docs and reference pages stay out of it.
   Past 400, check the diff against the one-behaviour test and say in the
