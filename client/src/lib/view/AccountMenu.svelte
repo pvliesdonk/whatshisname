@@ -60,8 +60,8 @@ SPDX-License-Identifier: MIT
      accessibility tree (docs/design/reference/popover-menu.md). -->
 <p class="line type-body-medium" aria-live="polite">
 	{#await me then answer}
-		<!-- The name is the load's answer: once a later call finds the login
-		     ended, the page no longer claims anyone is logged in. -->
+		<!-- The name is what the server said as the page loaded: once a later call finds
+		     the login ended, nobody is named any more. -->
 		{#if loginEnded}
 			<!-- The layout says the login has ended. -->
 		{:else if answer.ok}
