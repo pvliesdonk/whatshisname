@@ -17,7 +17,7 @@ import {
 	serving,
 	type Notebook
 } from '../../../tests/support/campaign.ts';
-import { navigation } from '../../../tests/support/navigation.ts';
+import { leaveFor, navigation } from '../../../tests/support/navigation.ts';
 import {
 	answered,
 	bothTexts,
@@ -440,6 +440,25 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 					expect(screen.queryByRole('dialog')).toBeNull();
 				});
 				expect(value(m.bar_label())).toBe('Dark by nine.');
+			});
+
+			it('still shows both when the browser goes back to the lists, where the sheet stays open', async () => {
+				const notebook = withJournal();
+				const server = losingFirstAnswer(notebook);
+				ask(notebook, (request) => (request.method === 'POST' ? server(request) : undefined));
+				const page = renderAt('inn');
+				await tapPlus();
+				await fireEvent.input(title(), { target: { value: 'The Old Mill' } });
+				await press(m.sheet_add());
+				await alert();
+				await fireEvent.input(title(), { target: { value: 'The Older Mill' } });
+				await press(m.sheet_retry());
+				await bothTexts();
+
+				leaveFor();
+				await page.rerender({ params: {} });
+
+				expect(noChoice()).not.toBeNull();
 			});
 
 			it('does not open the choice by itself for what another tab learnt since the page was loaded', async () => {

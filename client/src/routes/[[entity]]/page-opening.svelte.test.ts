@@ -174,6 +174,32 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 				expect((await field()).value).toBe('Dark by nine.');
 			});
 
+			it('there also when the login ended by itself while the campaign was read', async () => {
+				await typeAgain();
+				const held = Promise.withResolvers<undefined>();
+				answeringMembers(withJournal(), held.promise);
+				loadAt();
+				login.ended = true;
+
+				held.resolve(undefined);
+
+				expect(await screen.findByRole('article', { name: 'The Bitter Cup' })).toBeTruthy();
+				expect(navigation.goto).toHaveBeenCalledExactlyOnceWith('#/inn');
+			});
+
+			it('on the entity that the user goes to when the campaign could not be read at first', async () => {
+				const server = failingAtWill(withJournal());
+				server.down = true;
+				const page = loadAt();
+				await screen.findByRole('button', { name: m.campaign_try_again() });
+				server.down = false;
+
+				leaveFor('ferryman');
+				await page.rerender({ params: { entity: 'ferryman' } });
+
+				expect(await screen.findByRole('article', { name: 'Find the ferryman' })).toBeTruthy();
+			});
+
 			it('there only as it opens, and not when the user is on the lists and returns to the page', async () => {
 				await typeAgain();
 				const reads = countingReads(withJournal());
