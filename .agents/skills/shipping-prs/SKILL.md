@@ -113,6 +113,9 @@ and CI is green on the latest commit.
 - **When no hosted review comes**, because its run failed or the PR changes
   the review workflow itself, say so on the PR. It is then settled once CI is
   green.
+- **A PR from an `integration/` or `sync/` branch gets no hosted review.** It
+  is settled on green CI and on the self-review
+  `docs/contribute/integration-branches.md` describes for it.
 
 Once it is settled, tell the owner, or start the next PR of the stack. Never
 merge a PR and never enable auto-merge: the owner merges.

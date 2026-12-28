@@ -30,10 +30,12 @@ says of a stack holds for it.
   ruleset's `required_status_checks` are required only on the final pull
   request to `main`. See
   [Repository Protection](repository-protection.md).
-- `ci.yml`, `codeql.yml` and the hosted review run on pull
-  requests that target an `integration/*` branch, as on every pull request.
-  None of them runs on a push to one: the final pull request's CI checks
-  the branch itself.
+- `ci.yml` and `codeql.yml` run on pull requests that target an
+  `integration/*` branch, as on every pull request. Neither runs on a push
+  to one: the final pull request's CI checks the branch itself.
+- The hosted review (`claude-code-review.yml`) runs on the child pull
+  requests. It leaves out the final one and the one that brings `main` in
+  (step 4).
 - The gates that compare with `main` take the siblings already on the branch
   along: changed-line coverage always, and `make sign-off` and `make secrets`
   when run locally. A sibling passed them on its way in, so this adds no
@@ -93,20 +95,30 @@ How GitHub and git behave here, with sources:
 
     ```bash
     git fetch origin
-    git switch -c sync/<name> origin/integration/<name>
+    git switch -C sync/<name> origin/integration/<name>
     git merge origin/main
     ```
 
-    Self-review the conflicts resolved by hand and record it, which the
-    pre-push hook asks for. Then push the branch, and open the pull request
-    from `sync/<name>` into `integration/<name>`:
+    What the merge brings in was reviewed on its way into `main`, so this pull
+    request gets no hosted review, and the size limits do not apply to it.
+    Before each push, self-review what nobody has read yet: the conflicts the
+    merge resolved by hand, and any commit added on top of the merge, to turn
+    CI green for one. Git 2.36 and later shows both:
+
+    ```bash
+    git log --first-parent --remerge-diff -p origin/integration/<name>..sync/<name>
+    ```
+
+    Record that self-review, which the pre-push hook asks for. Then push the
+    branch, and open the pull request from `sync/<name>` into
+    `integration/<name>`:
 
     ```bash
     git push -u origin sync/<name>
     ```
 
-    The owner merges it with **Create a merge commit**, so that the ancestry of
-    `main` is kept.
+    It is settled on green CI and that self-review. The owner merges it with
+    **Create a merge commit**, so that the ancestry of `main` is kept.
 
     A rebase rewrites every child commit already on the branch, so each open
     child pull request would suddenly show its siblings' changes as its own,
@@ -118,7 +130,7 @@ How GitHub and git behave here, with sources:
    deleted, GitHub retargets open children to `main`. The `main` ruleset
    requires the final pull request to be up to date with `main`, so merge
    `main` in first, as in step 4. Once its CI is green and it is
-   reviewed as below, the owner merges it with **Create a merge commit**,
+   self-reviewed as below, the owner merges it with **Create a merge commit**,
    never with squash.
 
     A pull request for one issue is squashed to drop its small fixes and
@@ -144,8 +156,10 @@ How GitHub and git behave here, with sources:
 
 ## Reviewing the final pull request
 
-Every child was reviewed when it merged into the integration branch. The
-final review covers what those reviews could not see:
+The final pull request gets no hosted review: its whole diff against `main`
+is too large to review, and each child was reviewed, at a size that can be, on
+its way in. It is settled on green CI and on a self-review (the
+`self-reviewing` skill) of what the children's reviews could not see:
 
 - **Conflict resolutions.** Each merge of `main` into the branch may have
   resolved conflicts by hand. Git 2.36 and later shows exactly those
@@ -157,7 +171,7 @@ final review covers what those reviews could not see:
 
 - **Semantic conflicts.** Changes on `main` that merged cleanly but break an
   assumption the stack or milestone relies on. The final pull request's CI is the
-  mechanical check; the review is the other.
+  mechanical check; the self-review is the other.
 - **The stack or milestone as a whole.** Whether the children fit together, and whether
   docs, configuration and migration notes describe the finished result
   rather than an intermediate step.
@@ -172,11 +186,6 @@ final review covers what those reviews could not see:
 
   An issue that is only in this list closes too. Add it to the final body, or,
   when it should stay open, tell the owner to reopen it after the merge.
-
-The hosted review runs when the final pull request leaves draft, once, and
-sees the whole diff against `main`. Its
-findings on code a child review already accepted can be dismissed with a
-pointer to that child pull request.
 
 If the branch was rebased after all, the reviewed commits no longer exist
 and GitHub's "changes since last review" view cannot be relied on. Compare the old series
