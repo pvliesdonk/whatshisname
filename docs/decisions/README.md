@@ -29,3 +29,4 @@ Each record has the same sections: status, context, the options that were consid
 | [0017](0017-one-format-for-errors.md) | Every error of the API is an RFC 9457 problem, and each client writes the text a user reads | Accepted |
 | [0018](0018-shape-of-a-change.md) | A change has one shape everywhere, and every read names its position in the history | Accepted |
 | [0019](0019-programs-and-permission.md) | A program logs in by the OAuth standards and acts as a person, and being a member is checked in one place | Accepted |
+| [0020](0020-campaigns-apart-admin-above.md) | Campaigns are kept apart, an admin stands above them, and nothing is enforced inside a campaign | Accepted |
