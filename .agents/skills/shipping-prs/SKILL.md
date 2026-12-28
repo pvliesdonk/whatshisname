@@ -83,8 +83,8 @@ Open the PR in the same repo as its issue, always as a draft, then follow
 `CONTRIBUTING.md`'s "Pull requests" section: pass the gates and run the
 `self-reviewing` skill first, and fill every section of the PR template.
 
-Pick the base branch before creating the PR: when the stack, the milestone or
-the second stream of your own the work belongs to runs on an integration
+Pick the base branch before creating the PR: when the work belongs to a
+stack, a milestone or a second stream of your own that runs on an integration
 branch (the plan or the milestone's refinement issue names
 `integration/<name>`), pass `--base integration/<name>` (in a stack, for the
 bottom PR). Write `Closes #N` and `Refs #N` as in a PR to `main`; the issue
