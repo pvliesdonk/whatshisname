@@ -90,7 +90,9 @@ decision, recorded for them.
 
 Follow `AGENTS.md` for issue linking ("PR Discipline") and the gates and
 the `self-reviewing` skill before every push ("Hard PR Acceptance Gates"), and fill every section of
-`.github/PULL_REQUEST_TEMPLATE.md`. Squash-merge every PR. A pull request
+`.github/PULL_REQUEST_TEMPLATE.md`. Squash-merge every PR, except an
+integration branch's final one, which takes a merge commit
+(`docs/contribute/integration-branches.md`). A pull request to `main`
 merges only when its branch is up to date with `main`, so work on one of your
 own at a time, or on a stack of dependent pull requests; `AGENTS.md`, PR
 Discipline, says which pull requests count.

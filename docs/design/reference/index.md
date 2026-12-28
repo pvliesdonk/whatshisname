@@ -157,6 +157,12 @@ frontmatter of every page and of this bundle.
   what each bypass mode lets an actor do, and how to read the bypass the
   calling account holds. Read it before changing `.github/rulesets/` or
   `scripts/check_protection.py`.
+- [GitHub and git behaviour behind integration branches](github-integration-branches.md):
+  what a closing keyword does on a base other than `main`, what deleting a
+  branch does to its pull requests, and how a merge commit is traced to its
+  pull request. Read it before changing
+  `docs/contribute/integration-branches.md` or
+  `scripts/check_merge_method.py`.
 - [GitHub squash merges and the sign-off line](github-squash-sign-off.md):
   why the sign-off check reads a pull request's own commits: a squash
   commit on `main` carries their sign-offs. Read it before

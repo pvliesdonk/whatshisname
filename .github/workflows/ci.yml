@@ -6,8 +6,9 @@
 # every pull request and on main, one job per gate and side (server,
 # client), and reports them through one job:
 # CI Success. Branch rules require only that job, so adding a gate never
-# means editing the rules. One more gate, pr-title, checks a pull request's
-# title: it runs only on pull requests and is not part of `make check`.
+# means editing the rules. Two more gates are not part of `make check`:
+# pr-title checks a pull request's title and runs only on pull requests;
+# merge-method checks how a push to main was merged and runs only there.
 # The browser tests, which `make check` leaves out too (they need a
 # browser), run on main, on a manual run and on Renovate's pull requests,
 # not on any other pull request (#406).
@@ -281,9 +282,10 @@ jobs:
 
   pr-title:
     name: Pull-request title
-    # A pull request is squash-merged and its title becomes the commit
-    # subject on main. A push to main has no title to check, so the job is
-    # skipped there; ci-success allows that by name.
+    # A squash merge makes the title the commit subject on main; an
+    # integration branch's final pull request, merged with a merge commit, is
+    # checked all the same. A push to main has no title to check, so the job
+    # is skipped there; ci-success allows that by name.
     if: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -313,10 +315,10 @@ jobs:
   sign-off:
     name: Sign-off
     # Every commit of a pull request carries its author's sign-off (DCO).
-    # The squash merge carries the sign-offs into the commit on main, so a
-    # push to main has nothing new to check and the job is skipped there;
-    # ci-success allows that by name. Merge commits are skipped
-    # (scripts/check_sign_off.py says why).
+    # A squash merge carries the sign-offs into its commit, and a merge
+    # commit brings in commits checked here, so a push to main has nothing
+    # new to check and the job is skipped there; ci-success allows that by
+    # name. Merge commits are skipped (scripts/check_sign_off.py says why).
     if: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -332,6 +334,33 @@ jobs:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: make sign-off SIGN_OFF_RANGE="${PR_BASE}..${PR_HEAD}"
+
+  merge-method:
+    name: Merge method
+    # main allows a merge commit for an integration branch's final pull
+    # request, and a ruleset cannot allow it for that one alone. This job
+    # fails after any other merge commit; it cannot prevent one. It is skipped
+    # on every event but a push; ci-success allows that by name.
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          # The check reads every commit the push added.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - name: Check the merge method of each new commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: make merge-method
 
   audit-server:
     name: Dependency audit (server)
@@ -563,8 +592,9 @@ jobs:
     # required check as passed, so this job must never be skipped itself.
     # A gate that may legitimately be skipped (one that runs only on pull
     # requests, say) has to be allowed for by name here when it is added.
-    # Allowed now: pr-title and sign-off, skipped outside pull requests, and
-    # test-browser, skipped on a pull request that is not Renovate's.
+    # Allowed now: pr-title and sign-off, skipped outside pull requests;
+    # merge-method, skipped on anything but a push; and test-browser, skipped
+    # on a pull request that is not Renovate's.
     needs:
       - lint-server
       - types-server
@@ -580,6 +610,7 @@ jobs:
       - sonar
       - pr-title
       - sign-off
+      - merge-method
       - audit-server
       - audit-client
       - secrets
@@ -600,9 +631,10 @@ jobs:
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
           PR_BRANCH: ${{ github.event.pull_request.head.ref }}
         # Each gate must have succeeded, except that pr-title and sign-off
-        # may be skipped on an event that is not a pull request, and
-        # test-browser on a pull request that is not Renovate's. That test is
-        # the one in test-browser's `if:`; change both together.
+        # may be skipped on an event that is not a pull request, merge-method
+        # on one that is not a push, and test-browser on a pull request that
+        # is not Renovate's. That last test is the one in test-browser's
+        # `if:`; change both together.
         run: |
           failed=0
           seen=0
@@ -613,6 +645,7 @@ jobs:
             echo "$gate: $result"
             if [ "$result" = "success" ]; then continue; fi
             if { [ "$gate" = "pr-title" ] || [ "$gate" = "sign-off" ]; } && [ "$result" = "skipped" ] && [ "$EVENT" != "pull_request" ]; then continue; fi
+            if [ "$gate" = "merge-method" ] && [ "$result" = "skipped" ] && [ "$EVENT" != "push" ]; then continue; fi
             if [ "$gate" = "test-browser" ] && [ "$result" = "skipped" ] && [ "$EVENT" = "pull_request" ] && [ "$renovate" = "false" ]; then continue; fi
             echo "::error::Gate $gate did not pass (result: $result)"
             failed=1

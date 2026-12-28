@@ -17,6 +17,7 @@ version = 1
 path = [
   ".claude/settings.json",
   ".github/repository-settings.json",
+  ".github/rulesets/protect-integration-branches.json",
   ".github/rulesets/protect-main.json",
   ".python-version",
   "uv.lock",

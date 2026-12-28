@@ -64,6 +64,6 @@ After a squash merge, never rebase onto `main` without `--onto`: git replays the
 
 ## 5. Hand the stack to the owner
 
-When every PR is settled and GitHub lists them all as one stack, tell the owner that the whole stack can be merged at once, from the top PR. Never merge any of it yourself, with `gh stack merge` either.
+When every PR is settled and GitHub lists them all as one stack, tell the owner that the whole stack can be merged at once, from the top PR, with a squash merge: `main` also allows a merge commit, which is not for a stack (`docs/contribute/repository-protection.md`). Never merge any of it yourself, with `gh stack merge` either.
 
 If `main` moved, say that the stack needs one rebase first: the owner clicks "Rebase Stack" on the website, or asks you for it. When asked, run `git fetch origin main && git rebase --update-refs origin/main` from the top branch, or `gh stack rebase`, push as in step 4, and wait for green CI. The PRs stay settled and get no new hosted review (`docs/contribute/lifecycle.md`, "Pull request").

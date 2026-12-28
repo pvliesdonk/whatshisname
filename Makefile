@@ -177,6 +177,10 @@ SIGN_OFF_RANGE ?= $(shell git rev-parse --verify -q origin/main >/dev/null && ec
 sign-off: ## Check that every commit in SIGN_OFF_RANGE is signed off by its author (CI runs it on pull requests)
 	uv run python -m scripts.check_sign_off "$(SIGN_OFF_RANGE)"
 
+.PHONY: merge-method
+merge-method: ## Check that each merge commit in BEFORE..AFTER came from an integration branch (CI runs it on a push to main; needs gh and REPO=owner/name)
+	uv run python -m scripts.check_merge_method "$(BEFORE)" "$(AFTER)"
+
 .PHONY: audit audit-server audit-client
 audit: audit-server audit-client ## Look up the locked dependencies of both sides in vulnerability databases
 audit-server: ## Audit uv.lock (uv's audit command, a preview feature in this uv)
