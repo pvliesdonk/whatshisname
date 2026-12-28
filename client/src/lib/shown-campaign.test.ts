@@ -5,7 +5,13 @@ import { describe, expect, it } from 'vitest';
 import { saltRoad } from '../../tests/support/campaign.ts';
 import type { Entity } from './api/client.ts';
 import type { CampaignContent } from './campaign.svelte.ts';
-import { nameOfList, saysOutOfDate, ShownCampaign, titleNow } from './shown-campaign.svelte.ts';
+import {
+	hasPanel,
+	nameOfList,
+	saysOutOfDate,
+	ShownCampaign,
+	titleNow
+} from './shown-campaign.svelte.ts';
 
 const { lists, entities } = saltRoad();
 const [inn, well] = entities;
@@ -79,6 +85,15 @@ describe('what is looked up in it', { tags: ['small'] }, () => {
 		expect(titleNow(read('first'), then)).toBe(inn.title);
 		expect(titleNow(read('first'), { ...then, id: 'gone' })).toBe('The Old Inn');
 		expect(titleNow(undefined, then)).toBe('The Old Inn');
+	});
+
+	it('is whether an entity has a panel: it is there, in a list that is shown', () => {
+		const shown = { ...read('first'), lists: { position: 'first', data: lists.slice(0, 1) } };
+
+		expect(hasPanel(read('first'), 'inn')).toBe(true);
+		expect(hasPanel(shown, 'inn')).toBe(false);
+		expect(hasPanel(read('first'), 'gone')).toBe(false);
+		expect(hasPanel(undefined, 'inn')).toBe(false);
 	});
 });
 
