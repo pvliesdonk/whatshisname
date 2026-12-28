@@ -8,7 +8,7 @@ description: >-
 
 A stack is a chain of dependent pull requests, each based on the branch of the one below it, that GitHub lists as one stack and the owner merges at once. Chained bases alone are not a stack: until the chain is linked, each PR above the bottom one merges into the branch below it, not into `main` (`docs/design/reference/github-stacks.md`).
 
-Build a stack planned at more than three PRs, or one for a milestone whose features must reach `main` together, on an integration branch instead of `main`: every PR in it then writes `Refs`, not `Closes` (`docs/contribute/integration-branches.md`). The same goes for a stack that would stand beside a pull request `AGENTS.md`, "PR Discipline", counts.
+Build a stack planned at more than three PRs, or one for a milestone whose features must reach `main` together, on an integration branch instead of `main` (`docs/contribute/integration-branches.md`). The same goes for a stack that would stand beside a pull request `AGENTS.md`, "PR Discipline", counts.
 
 ## 1. Plan the stack before the first edit
 
@@ -22,7 +22,7 @@ Build a stack planned at more than three PRs, or one for a milestone whose featu
 - Create a PR's branch only when the PR below is settled (the `shipping-prs` skill, step 6), and branch it from that PR's pushed branch. While the hosted review or CI below still runs, wait: start no work on the next PR, on a local branch either.
 - With one subagent per PR, the same gate holds. The session that started them keeps the plan, waits for CI and the hosted review, sends each finding to the subagent that built that PR, and starts the next subagent once the PR is settled.
 - Run the `self-reviewing` skill on each PR against its own base. A plan executor's own review step does not replace it, and one review over the whole stack is not a review of any PR in it.
-- Write `Stacked on #<PR below>` in each PR body. Close each issue from the PR that completes it (on an integration branch, from the final PR, with `Refs #<issue>` in every PR of the stack), and write `Refs #<issue>` in the PRs before that one.
+- Write `Stacked on #<PR below>` in each PR body. Close each issue from the PR that completes it, and write `Refs #<issue>` in the PRs before that one. A stack on an integration branch writes them the same way, and the final PR lists every `Closes` line as well.
 - When a lower PR needs a change, commit it on that PR's branch, restack (step 4), and run `self-reviewing` again on each PR above before you push it: the `self-review` hook keys its record by commit, and a restack rewrites every commit above.
 
 ## 3. Make the chain a GitHub stack

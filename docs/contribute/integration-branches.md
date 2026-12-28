@@ -71,12 +71,21 @@ How GitHub and git behave here, with sources:
    into the integration branch. The pull request title still has to
    be a conventional commit: the squash commit carries it to `main` later.
 
-    Write `Refs #N` in a child's body, not `Closes #N`. The child's merge
-    closes no issue, because its base is not the default branch. But its body
-    becomes the message of its squash commit, so a closing keyword there
-    closes the issue once that commit reaches `main`, also where the sentence
-    says the opposite ("does not close #N"). Collect the `Closes` lines in
-    the final pull request, where a reader finds them all.
+    Write `Closes #N` in a child's body for each issue it completes, as in a
+    pull request to `main`, and `Refs #N` for an issue it only advances. The
+    child's own merge closes no issue, because its base is not the default
+    branch, so the issue stays open. The body becomes the message of the
+    child's squash commit, and GitHub closes the issue once that commit is on
+    `main`, after step 5.
+
+    Write a `Closes` line for the same issues in the final pull request's
+    body too, and add to it as children merge. A reader finds them all there,
+    and an issue still closes when a child's keyword was forgotten or its
+    commit message was changed at the merge.
+
+    GitHub reads the keyword wherever it stands. "Does not close #N", under
+    what a pull request leaves out, closes that issue too: write "#N stays
+    open" instead.
 
 4. **Merge `main` in; never rebase.** Bring `main` into the integration
    branch at the end, and earlier only to resolve a conflict, through a pull
@@ -115,9 +124,10 @@ How GitHub and git behave here, with sources:
     A pull request for one issue is squashed to drop its small fixes and
     review rounds, which leaves one commit on `main` per clearly defined piece
     of work. Squashing an integration branch of forty pull requests would
-    throw exactly those commits away. The rules against orphan pull requests,
-    several issues in one pull request and oversized pull requests exist so
-    that each commit on `main` is such a piece; the merge commit keeps them.
+    throw exactly those commits away, and their `Closes` lines with them. The
+    rules against orphan pull requests, several issues in one pull request and
+    oversized pull requests exist so that each commit on `main` is such a
+    piece; the merge commit keeps them.
 
     Every commit this brings to `main` is signed off: a squash commit carries
     the sign-offs of its pull request's commits
@@ -151,7 +161,17 @@ final review covers what those reviews could not see:
 - **The stack or milestone as a whole.** Whether the children fit together, and whether
   docs, configuration and migration notes describe the finished result
   rather than an intermediate step.
-- **The `Closes` lines** in the final pull request's body.
+- **The `Closes` lines.** The final pull request's body lists every issue the
+  branch completes. This lists the ones its children close with a keyword and
+  `#N`, and errs on the side of listing too much:
+
+    ```bash
+    git log --no-merges --format=%B origin/main..origin/integration/<name> |
+      grep -ioE '(close[sd]?|fix(e[sd])?|resolve[sd]?):? +#[0-9]+'
+    ```
+
+  An issue that is only in this list closes too. Add it to the final body, or,
+  when it should stay open, tell the owner to reopen it after the merge.
 
 The hosted review runs when the final pull request leaves draft, once, and
 sees the whole diff against `main`. Its
