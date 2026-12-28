@@ -4,7 +4,8 @@
 // The tint of a mention in a field lies behind the letters it belongs to, which no other
 // test can see: it is drawn in a layer under the field, that breaks its lines by itself
 // (docs/design/reference/text-over-a-layer.md). So is the line under a mention, for which
-// the layer lies over the field in forced colours.
+// the layer lies over the field in forced colours. The edges of the tint are looked at here
+// in an entry too, where the same rule of the style sheet rounds them.
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { newMention, withMade } from '#lib/new-mentions.ts';
@@ -29,9 +30,11 @@ const ENTITY = { id: 'mill', title: 'The Old Mill', summary: '', latest_session_
 async function openMill(page: Page, text: string): Promise<void> {
 	const [list] = (await servedCampaign(page.request)).lists;
 	const mill = { ...ENTITY, list_id: list.id };
-	await giveEntities(page, [mill, { ...mill, id: 'long', title: LONG }]);
+	const entities = [mill, { ...mill, id: 'long', title: LONG }];
+	const mentioned_entities = entities.filter(({ id }) => text.includes(`@[e:${id}]`));
+	await giveEntities(page, entities);
 	await giveSessions(page, [latestSession(3)]);
-	await giveJournal(page, mill, [entry(3, text)]);
+	await giveJournal(page, mill, [{ ...entry(3, text), mentioned_entities }]);
 	await page.goto('/#/mill');
 }
 
@@ -330,6 +333,78 @@ async function changedBy(page: Page, clip: Box, style: string): Promise<number> 
 			other++;
 	return other / (as.length / 4);
 }
+
+/** Opens the panel on an entry with a mention that wraps, and gives that mention. */
+async function mentionInEntry(page: Page, text: string): Promise<Locator> {
+	await openMill(page, text);
+	const mention = page.getByRole('link', { name: LONG });
+	await expect(mention).toBeVisible();
+	await settled(page);
+	return mention;
+}
+
+/** Opens a sheet's field with a mention that wraps, and gives that mention in the layer. */
+async function mentionInField(page: Page, text: string): Promise<Locator> {
+	await openOn(page, 'a sheet', text);
+	return page.locator('[data-measured] .mention');
+}
+
+/** The points of a line's tint that say how its edges are: its corners, and half way down each side. */
+function edgesOf({ x, y, width, height }: Box): Record<'corners' | 'sides', [number, number][]> {
+	// A corner of 4 px is round where this is, and a side is not.
+	const inside = 0.75;
+	const [left, right] = [x + inside, x + width - inside];
+	const [top, bottom] = [y + inside, y + height - inside];
+	return {
+		corners: [
+			[left, top],
+			[right, top],
+			[left, bottom],
+			[right, bottom]
+		],
+		sides: [
+			[left, y + height / 2],
+			[right, y + height / 2]
+		]
+	};
+}
+
+/** What tells whether a point of the window has this colour, with no letter drawn in it. */
+async function colourAt(page: Page, colour: number[]): Promise<(at: [number, number]) => boolean> {
+	const style = '* { color: transparent !important; caret-color: transparent !important }';
+	const picture = await page.screenshot({ style, animations: 'disabled' });
+	const points = await pointsOf(page, picture);
+	// A PNG has its width at its 16th byte.
+	const across = picture.readUInt32BE(16);
+	const scale = across / (page.viewportSize()?.width ?? across);
+	return ([x, y]) => {
+		const from = 4 * (Math.floor(y * scale) * across + Math.floor(x * scale));
+		return [0, 1, 2].every((of) => Math.abs((points[from + of] ?? 0) - (colour[of] ?? 0)) <= 2);
+	};
+}
+
+for (const [where, open] of Object.entries({
+	'an entry': mentionInEntry,
+	"a sheet's field": mentionInField
+}))
+	test(
+		`the tint of a mention in ${where} has round corners on each of its lines`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			const mention = await open(page, 'He asked at @[e:long] twice.');
+			const isTint = await colourAt(page, await colourOf(mention, 'background-color'));
+
+			const lines = await linesOf(mention);
+			expect(lines.length).toBeGreaterThan(1);
+			for (const [at, line] of lines.entries()) {
+				const { corners, sides } = edgesOf(line);
+				expect(sides.map(isTint), `sides of line ${String(at + 1)}`).toEqual([true, true]);
+				expect(corners.map(isTint), `corners of line ${String(at + 1)}`).toEqual(
+					corners.map(() => false)
+				);
+			}
+		}
+	);
 
 /** What the page is asked to look like. */
 const LOOKS = {

@@ -326,6 +326,8 @@ SPDX-License-Identifier: MIT
 	.mention {
 		border-radius: var(--m3-shape-extra-small);
 		background-color: var(--m3c-primary-container);
+		/* WebKit knows it by the prefixed name only (docs/design/reference/text-over-a-layer.md). */
+		-webkit-box-decoration-break: clone;
 		box-decoration-break: clone;
 	}
 
