@@ -23,7 +23,6 @@ SPDX-License-Identifier: MIT
 	import { dateOn } from '#lib/view/dates.ts';
 	import { entryView } from '#lib/view/entry.ts';
 	import { setMentionSource } from '#lib/view/mention-offer.svelte.ts';
-	import { typedText } from '#lib/view/typed-mentions.ts';
 	import { createApi, logOut, type Entity, type EntityWithJournal } from '#lib/api/client.ts';
 	import { AddSheetState } from '#lib/add-sheet.svelte.ts';
 	import { AfterAdding } from '#lib/after-adding.ts';
@@ -55,8 +54,9 @@ SPDX-License-Identifier: MIT
 	import { m } from '#lib/paraglide/messages.js';
 	import { SessionSheetState } from '#lib/session-sheet.svelte.ts';
 	import type { SessionStart } from '#lib/session-start.svelte.ts';
-	import { ShownCampaign, titleNow } from '#lib/shown-campaign.svelte.ts';
+	import { hasPanel, ShownCampaign, titleNow } from '#lib/shown-campaign.svelte.ts';
 	import { TitleMatches } from '#lib/title-matches.svelte.ts';
+	import { Waiting } from '#lib/waiting.svelte.ts';
 	import { hasBar, whyNotSent, Writing } from '#lib/writing.ts';
 	import type { PageProps } from './$types';
 
@@ -205,7 +205,7 @@ SPDX-License-Identifier: MIT
 			: lastTyped(read.user.id, keptTexts, keptSheets, keptCorrections, keptEntryCorrections);
 		if (!last) return undefined;
 		if (params.entity !== undefined && params.entity !== panelOf(last)) return undefined;
-		return 'sheet' in last || hasPanel(last.entity, read) ? last : undefined;
+		return 'sheet' in last || hasPanel(read, last.entity) ? last : undefined;
 	}
 
 	/** Opens the page where the user goes on, with the text in its field, once it has read the campaign first. */
@@ -215,7 +215,7 @@ SPDX-License-Identifier: MIT
 		const entity = typed && panelOf(typed);
 		// In the history after the lists, so that Back leads to them. If it fails, the
 		// lists show, which name the text, or have the sheet over them.
-		if (entity !== undefined && params.entity === undefined && hasPanel(entity, read))
+		if (entity !== undefined && params.entity === undefined && hasPanel(read, entity))
 			await goto(resolve('/[[entity]]', { entity })).catch(() => undefined);
 		// Asked again, since the browser's Back or Forward may have led elsewhere meanwhile.
 		const last = whereToGoOn(read);
@@ -239,7 +239,7 @@ SPDX-License-Identifier: MIT
 	/** Keeps the answer to the question, for whatever is written next, and ends what waited for it. */
 	function answerSession(number: number): void {
 		sessions.answer(number);
-		for (const waiting of [text, unsaved?.toSave]) waiting?.settleSession();
+		for (const typed of [text, unsaved?.toSave]) typed?.settleSession();
 	}
 
 	/** What this user typed about each entity and has not saved, also in an earlier page. */
@@ -363,83 +363,28 @@ SPDX-License-Identifier: MIT
 		return titleNow(content, { id: entity, title: '' });
 	}
 
-	/** Whether an entity has a panel: it is there, in a list that is shown. */
-	function hasPanel(entity: string, from = content): boolean {
-		const found = from?.entities.data.find(({ id }) => id === entity);
-		return from?.lists.data.some(({ id }) => id === found?.list_id) ?? false;
-	}
-	/** This user's texts that are not saved nor on their way, apart from the one in the open panel. */
-	const waiting = $derived(
-		user === undefined
-			? []
-			: keptTexts.waitingOf(user).filter(({ entity, text }) => {
-					return !text.saving && !(entity === openEntity && hasPanel(entity));
-				})
+	/** What is typed and not saved, where it does not show by itself. */
+	const waiting: Waiting = new Waiting(
+		shownCampaign,
+		{
+			texts: keptTexts,
+			sheets: keptSheets,
+			entities: keptCorrections,
+			entries: keptEntryCorrections
+		},
+		{ add: addSheet, correct: correctSheet },
+		{
+			get entity() {
+				return openEntity;
+			},
+			get journal() {
+				return journal;
+			},
+			get correctsEntries() {
+				return canCorrectEntries;
+			}
+		}
 	);
-	/** Those whose entity's panel has them in its field. */
-	const leftUnsaved = $derived(waiting.filter(({ entity }) => hasPanel(entity)));
-	/** This user's corrections that are not saved nor on their way, apart from the one in the open sheet. */
-	const waitingCorrections = $derived(
-		user === undefined
-			? []
-			: keptCorrections
-					.waitingOf(user)
-					.filter(({ text }) => !text.saving && text !== correction?.typed)
-	);
-	/** The same of the corrections of entries. */
-	const waitingEntries = $derived(
-		keptEntries.filter(({ text }) => !text.saving && text !== correction?.typed)
-	);
-	/**
-	 * Those in the open journal without a Correct to go on by: their entry was removed, the
-	 * journal cannot be read, or the user has no member any more. One stays while it is in
-	 * the open sheet, so that focus can go back to it.
-	 */
-	const withoutCorrect = $derived(
-		keptEntries.filter(({ entity, entry, text }) => {
-			if (entity !== openEntity || (text.saving && text !== correction?.typed)) return false;
-			if (!journal?.entries) return journal?.failed ?? false;
-			return !canCorrectEntries || !journal.entries.some(({ id }) => id === entry);
-		})
-	);
-	/** What was typed about each entity that is gone, which no panel can show. */
-	const leftOver = $derived([
-		...waiting
-			.filter(({ entity }) => !hasPanel(entity))
-			.map(({ entity, title, text }) => ({
-				id: `text-${entity}`,
-				about: m.text_left_over({ title }),
-				words: withTitles(text.text),
-				empty: () => {
-					text.text = '';
-				}
-			})),
-		...waitingCorrections
-			.filter(({ entity }) => !hasPanel(entity))
-			.map(({ entity, title, text }) => ({
-				id: `correction-${entity}`,
-				about: m.correction_left_over({ title }),
-				words: `${text.title}\n${text.summary}`.trim(),
-				empty: () => {
-					text.discard();
-				}
-			})),
-		...waitingEntries
-			.filter(({ entity }) => !hasPanel(entity))
-			.map(({ entry, title, session, text }) => ({
-				id: `entry-${entry}`,
-				about: m.entry_correction_left_over({ title, number: session }),
-				words: withTitles(text.text),
-				empty: () => {
-					text.discard();
-				}
-			}))
-	]);
-
-	/** A text with the titles of the entities it mentions, in place of how a mention is stored. */
-	function withTitles(stored: string): string {
-		return typedText(stored, content?.entities.data ?? []).shown;
-	}
 
 	/** Throws away what was typed about an entity that is gone. */
 	async function throwAway(empty: () => void): Promise<void> {
@@ -480,7 +425,7 @@ SPDX-License-Identifier: MIT
 	const canCorrect = $derived(
 		!!content?.member ||
 			(correction !== undefined && !('entry' in correction)) ||
-			waitingCorrections.some(({ entity }) => entity === openEntity)
+			waiting.hasCorrection
 	);
 	/** The open one. */
 	let openCorrectSheet:
@@ -625,17 +570,6 @@ SPDX-License-Identifier: MIT
 				}
 	);
 
-	/** What the main screen says of what waits for ＋ while the sheet is closed. */
-	const leftInSheet = $derived.by(() => {
-		if (!unsaved || inSheet || unsaved.toSave.saving) return undefined;
-		const { writingOn, title, hasText } = unsaved;
-		if (writingOn)
-			return hasText
-				? m.sheet_text_not_saved({ title: titleNow(content, writingOn.entity) })
-				: undefined;
-		return title.trim() === '' ? m.first_entry_not_saved() : m.entity_not_saved({ title });
-	});
-
 	/** Opens the sheet over the lists or the open panel, for the list in view. */
 	function openSheet(list: string): void {
 		addSheet.open(list, params.entity);
@@ -740,7 +674,7 @@ SPDX-License-Identifier: MIT
 			<div class="journal-again">{@render tryAgain()}</div>
 		{/if}
 	{/if}
-	{#each withoutCorrect as waits (waits.entry)}
+	{#each waiting.withoutCorrect as waits (waits.entry)}
 		<p class="about-journal">{m.entry_correction_waits({ number: waits.session })}</p>
 		<div class="journal-again">
 			<Button
@@ -823,7 +757,7 @@ SPDX-License-Identifier: MIT
 					<p class="notice">{reader.reading ? m.campaign_reading() : m.entity_not_there()}</p>
 				{/if}
 			</div>
-			<WhatWasDone done={lastDone} openPanel={shown?.id} {leftInSheet} />
+			<WhatWasDone done={lastDone} openPanel={shown?.id} leftInSheet={waiting.leftInSheet} />
 			<!-- Only when the sheet went while the start was on its way, as Android's Back
 			     can close it. The bar's button opens it again on what went wrong. Nothing of a
 			     start that settled otherwise: the bar has the latest session, and the sheet says why. -->
@@ -833,22 +767,10 @@ SPDX-License-Identifier: MIT
 				{/if}
 			</div>
 			<div aria-live="polite">
-				{#each leftUnsaved as { entity } (entity)}
-					<p class="notice">{m.text_not_saved({ title: titleOf(entity) })}</p>
+				{#each waiting.notSaved as { id, words } (id)}
+					<p class="notice">{words}</p>
 				{/each}
-				{#each waitingCorrections as { entity } (entity)}
-					{#if hasPanel(entity)}
-						<p class="notice">{m.correction_not_saved({ title: titleOf(entity) })}</p>
-					{/if}
-				{/each}
-				{#each waitingEntries as { entity, entry, session } (entry)}
-					{#if hasPanel(entity)}
-						<p class="notice">
-							{m.entry_correction_not_saved({ title: titleOf(entity), number: session })}
-						</p>
-					{/if}
-				{/each}
-				{#each leftOver as { id, about, words, empty } (id)}
+				{#each waiting.leftOver as { id, about, words, empty } (id)}
 					<div class="notice">
 						<p id="left-over-{id}">{about}</p>
 						<!-- A field, which a keyboard can scroll and copy from. -->
