@@ -11,7 +11,8 @@ import {
 	noSuchEntity,
 	noSuchList,
 	notLoggedIn,
-	savedBefore
+	savedBefore,
+	sessionMovedOn
 } from '../../tests/support/problems.ts';
 import { FakeWindow, full, refused } from '../../tests/support/storage.ts';
 import { createApi } from './api/client.ts';
@@ -522,6 +523,31 @@ describe('KeptSheets', { tags: ['small'] }, () => {
 			await saving;
 
 			expect(sheet.choice?.saved).toMatchObject({ title: 'The Older Mill', entry: 'Empty.' });
+		});
+
+		it('takes a try that another tab has under way for one that may arrive, once this one was refused for its session', async () => {
+			const refusal = Promise.withResolvers<Response>();
+			const sheet = typeMill(loaded());
+			const here = server('user-zoe', () => refusal.promise);
+			const refused = save(sheet, here);
+			await vi.waitFor(() => {
+				expect(here.sent).toHaveLength(1);
+			});
+			const other = sheetOf(loaded());
+			other.title = 'The Older Mill';
+			const there = server('user-zoe', () => new Promise(() => undefined));
+			void save(other, there);
+			await vi.waitFor(() => {
+				expect(there.sent).toHaveLength(1);
+			});
+
+			refusal.resolve(sessionMovedOn(third));
+			await refused;
+			sheet.settleSession();
+
+			// Its first entry could be in two journals if it could go to another entity now.
+			expect([sheet.problem, sheet.tried, sheet.canWriteOn]).toEqual([undefined, true, false]);
+			expect(sheetOf(loaded()).mayHaveArrived).toBe(true);
 		});
 
 		/** Expects a sheet to hold what the browser keeps, ready to be saved. */

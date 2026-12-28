@@ -123,6 +123,26 @@ const ANOTHER_REQUEST: ReadonlySet<TextProblem['reason']> = new Set<TextProblem[
 	'another-user'
 ]);
 
+/**
+ * After these the text is not in the notebook: the server looks for a saved request with this
+ * `request_id` first, and refuses a session only without one (docs/design/api.md, Adding text
+ * to a journal).
+ */
+const REFUSED_SESSION: ReadonlySet<string> = new Set<TextProblem['reason']>([
+	'session-moved-on',
+	'no-such-session'
+]);
+
+/** Whether the server refused the session of a text or a first entry, so that nothing of it is saved. */
+export function isSessionRefused(problem: { readonly reason: string } | undefined): boolean {
+	return problem !== undefined && REFUSED_SESSION.has(problem.reason);
+}
+
+/** Whether a problem is over once the user has said which session it goes into. */
+export function isAboutSession(problem: { readonly reason: string } | undefined): boolean {
+	return problem?.reason === 'which-session' || isSessionRefused(problem);
+}
+
 /** What a text needs to go on after the page is gone, without being saved twice. */
 export interface TextAsTyped {
 	readonly text: string;
@@ -407,6 +427,26 @@ export class UnsavedText {
 	}
 
 	/**
+	 * Take it that the user has said which session it goes into: a problem with that is over,
+	 * and any other stays. The `request_id` stays too, as it does for an edited text.
+	 */
+	settleSession(): void {
+		if (!isAboutSession(this.problem)) return;
+		this.#catchUp();
+		this.#forgetRefused();
+		if (isAboutSession(this.problem)) this.problem = undefined;
+		this.#keep();
+	}
+
+	/**
+	 * Forgets a try whose session the server refused, since that says for certain that it
+	 * saved nothing. Not while another tab sent one meanwhile: that one may have arrived.
+	 */
+	#forgetRefused(): void {
+		if (isSessionRefused(this.problem) && !this.#sent) this.#tried = undefined;
+	}
+
+	/**
 	 * Whether a save was tried and no answer said that it was done, also in an earlier
 	 * page: it failed, or the page went before the answer came.
 	 */
@@ -468,6 +508,7 @@ export class UnsavedText {
 	): Promise<AddedText | undefined> {
 		if (this.saving) return undefined;
 		this.saving = true;
+		this.#forgetRefused();
 		this.problem = undefined;
 		this.added = undefined;
 		this.unlinked = [];
@@ -600,9 +641,15 @@ export class UnsavedText {
 			this.#tried = undefined;
 		}
 		if (made) this.#settle(made);
-		if (NOT_AGAIN.has(problem.reason)) this.#sent = undefined;
+		// Not what another tab sent meanwhile: this answer says nothing of that.
+		if (NOT_AGAIN.has(problem.reason) && isSameRequest(this.#sent, request)) this.#sent = undefined;
 		this.#keep();
 	}
+}
+
+/** Whether two requests ask just the same, also one that was kept and read back. */
+export function isSameRequest(one: object | undefined, other: object): boolean {
+	return JSON.stringify(one) === JSON.stringify(other);
 }
 
 /** Whether two texts say the same: a blank at an end makes another request, and no other text. */

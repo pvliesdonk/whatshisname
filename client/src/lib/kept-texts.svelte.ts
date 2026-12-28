@@ -98,7 +98,7 @@ const ABOUT_ENTITY = { ids: ['entity'], names: ['title'] } as const;
  *
  * With one text open in two tabs the last input wins, and the other tab follows it,
  * but not under the hands of someone who types: while the page has the focus, a field
- * with text in it changes only by a save of its own.
+ * with text in it changes only by a save of its own, or by an answer given there about it.
  */
 class KeptByPlace<Typed, Text extends Unsaved<Typed>, Where extends Place = Place> {
 	readonly #kind: Kind<Typed, Text, Where>;

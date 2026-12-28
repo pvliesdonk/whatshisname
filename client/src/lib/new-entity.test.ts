@@ -314,6 +314,63 @@ describe('an entity that is not saved yet', { tags: ['small'] }, () => {
 			expect(session).toHaveBeenCalledTimes(2);
 			expect(sent[1]?.request_id).toBe(sent[0]?.request_id);
 		});
+
+		describe('once the user says which session that goes into', () => {
+			const nobodySaid = () => Promise.resolve(undefined);
+
+			it.each([
+				['the campaign had moved on', () => sessionMovedOn(session13)],
+				['its session was gone', noSuchSession]
+			])('is one that was not tried when %s, under the same request_id', async (_, refusal) => {
+				const { api, sent } = answeringInTurn(refusal, () => added(session13));
+				const entity = withEntry();
+				await entity.save(api, 'salt-road', inSession13);
+
+				entity.settleSession();
+
+				expect([entity.problem, entity.tried, entity.retries]).toEqual([undefined, false, false]);
+				await entity.save(api, 'salt-road', inSession13);
+				expect(sent[1]?.request_id).toBe(sent[0]?.request_id);
+			});
+
+			it('is that too when the refusal was followed by a save that asked which', async () => {
+				const { api } = answeringInTurn(() => sessionMovedOn(session13));
+				const entity = withEntry();
+				await entity.save(api, 'salt-road', inSession13);
+				await entity.save(api, 'salt-road', nobodySaid);
+
+				entity.settleSession();
+
+				expect([entity.problem, entity.tried]).toEqual([undefined, false]);
+			});
+
+			it('still has an earlier try that was not confirmed', async () => {
+				const { api } = answeringInTurn(lost);
+				const entity = withEntry();
+				await entity.save(api, 'salt-road', inSession13);
+				entity.entry = 'Empty again.';
+				await entity.save(api, 'salt-road', nobodySaid);
+
+				entity.settleSession();
+
+				expect([entity.problem, entity.tried, entity.mayHaveArrived]).toEqual([
+					undefined,
+					true,
+					true
+				]);
+			});
+
+			it('is still not saved for any other reason', async () => {
+				const { api } = answeringInTurn(lost);
+				const entity = withEntry();
+				await entity.save(api, 'salt-road', inSession13);
+
+				entity.settleSession();
+
+				expect(entity.problem).toMatchObject({ reason: 'unreachable' });
+				expect(entity.tried).toBe(true);
+			});
+		});
 	});
 
 	it('keeps a first entry that mentions what is not there, to be changed and not sent as it was', async () => {
@@ -473,8 +530,7 @@ describe('an entity that is not saved yet', { tags: ['small'] }, () => {
 			await entity.save(api, 'salt-road', inSession13);
 			entity.entry = 'Empty.';
 			await entity.save(api, 'salt-road', () => Promise.resolve(undefined));
-			// As the page does with the answer.
-			entity.problem = undefined;
+			entity.settleSession();
 
 			entity.writeOn(inn);
 
@@ -487,8 +543,7 @@ describe('an entity that is not saved yet', { tags: ['small'] }, () => {
 			entity.entry = 'Empty.';
 			await entity.save(api, 'salt-road', inSession13);
 			await entity.save(api, 'salt-road', () => Promise.resolve(undefined));
-			// As the page does with the answer.
-			entity.problem = undefined;
+			entity.settleSession();
 
 			entity.writeOn(inn);
 

@@ -1676,7 +1676,11 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 				expect(alert()).toBe(notSaved(m.not_saved_which_session()));
 				expect((await field()).value).toBe('Dark by nine.');
 				expect(sent).toMatchObject([{ start: { follows: 'second' } }]);
+				// As a click or a key does in a browser; the button then goes with the focus on it.
+				screen.getByRole('button', { name: answer }).focus();
 				await press(answer);
+				expect(within(screen.getByRole('article')).queryByRole('alert')).toBeNull();
+				expect(document.activeElement).toBe(await field());
 				await press(m.bar_send());
 				await vi.waitFor(() => {
 					expect(state()).toBe(m.bar_added({ number }));
@@ -1684,6 +1688,24 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 				expect(sent[1]).toMatchObject({ ...goesInto, request_id: sent[0]?.['request_id'] });
 			}
 		);
+
+		it('goes on saying anything else that is wrong once the question is answered', async () => {
+			const why = notSaved(m.not_saved_no_mention_list());
+			duringSession2();
+			open(withJournal(), () => noSuchList());
+			await write('Dark by nine.');
+			await vi.waitFor(() => {
+				expect(alert()).toBe(why);
+			});
+			aWeekLater();
+			vi.advanceTimersByTime(60_000);
+			flushSync();
+			await fireEvent.input(await field(), { target: { value: 'Dark by ten.' } });
+
+			await fireEvent.click(await asksFor(2));
+
+			expect(alert()).toBe(why);
+		});
 
 		it('does not ask about a text it sends again, which has its session', async () => {
 			duringSession2();
@@ -2998,7 +3020,10 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			const add = await inSheet().findByRole('button', { name: m.session_add({ number: 3 }) });
 			expect(await alert()).toBe(notSaved(m.not_saved_which_session()));
 			expect(entryField().value).toBe('Empty.');
+			add.focus();
 			await fireEvent.click(add);
+			expect(inSheet().queryByRole('alert')).toBeNull();
+			expect(document.activeElement).toBe(entryField());
 			await press(m.sheet_add());
 			expect(await said()).toBe(addedIn(m.entity_added_entry({ number: 3 })));
 			expect(sent[1]).toMatchObject({
@@ -3408,6 +3433,35 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			await pressIn(m.sheet_add());
 			expect(await screen.findByText(wroteIn(3))).toBeTruthy();
 			expect(sent[1]).toMatchObject({ body: { session_id: 'started-3' } });
+		});
+
+		it('keeps a text whose start finds a session that is over, and only asks until that is answered', async () => {
+			vi.setSystemTime(new Date(2026, 11, 30, 20, 0));
+			const notebook = withJournal();
+			let first = true;
+			const sent = await write(notebook, () => {
+				// Started by another user last week, after what this page read.
+				if (first) addSession(notebook, '2026-12-24', '2026-12-25T16:00:00.000Z');
+				first = false;
+				return undefined;
+			});
+			await pressIn(m.session_start({ number: 3 }));
+
+			await pressIn(m.sheet_add());
+
+			const add = await inSheet().findByRole('button', { name: m.session_add({ number: 3 }) });
+			expect(await alert()).toBe(notSaved(m.not_saved_which_session()));
+			add.focus();
+			await fireEvent.click(add);
+			expect(inSheet().queryByRole('alert')).toBeNull();
+			expect(document.activeElement).toBe(sheetField());
+			await pressIn(m.sheet_add());
+			expect(await screen.findByText(wroteIn(3))).toBeTruthy();
+			expect(sent[1]?.body).toMatchObject({
+				text: 'Dark by nine.',
+				session_id: 'started-3',
+				request_id: sent[0]?.body['request_id']
+			});
 		});
 
 		describe('whose entry was removed after an earlier try did arrive', () => {

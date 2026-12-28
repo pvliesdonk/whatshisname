@@ -375,6 +375,62 @@ describe('a text that is not saved yet', { tags: ['small'] }, () => {
 		});
 	});
 
+	describe('once the user says which session it goes into', () => {
+		const nobodySaid = () => Promise.resolve(undefined);
+
+		it.each([
+			['the campaign had moved on', () => sessionMovedOn(third)],
+			['its session was not there', noSuchSession]
+		])('is a text that was not tried when %s, under the same request_id', async (_, refusal) => {
+			const { unsaved, sent, save } = typed('Closed.', refusal, () => added());
+			await save(starting);
+
+			unsaved.settleSession();
+
+			expect([unsaved.problem, unsaved.tried, unsaved.retries]).toEqual([undefined, false, false]);
+			expect(unsaved.text).toBe('Closed.');
+			await save();
+			expect(sent[1]?.request_id).toBe(sent[0]?.request_id);
+		});
+
+		it('is that too when the refusal was followed by a save that asked which', async () => {
+			const { unsaved, save } = typed('Closed.', () => sessionMovedOn(third));
+			await save(starting);
+			await save(nobodySaid);
+
+			unsaved.settleSession();
+
+			expect([unsaved.problem, unsaved.tried]).toEqual([undefined, false]);
+		});
+
+		it('still has an earlier try that was not confirmed, which a save that asked which says nothing of', async () => {
+			const { unsaved, sent, save } = typed('Closed.', lost, () => added());
+			await save();
+			unsaved.text = 'Closed again.';
+			await save(nobodySaid);
+
+			unsaved.settleSession();
+
+			expect([unsaved.problem, unsaved.tried, unsaved.mayHaveArrived]).toEqual([
+				undefined,
+				true,
+				true
+			]);
+			await save();
+			expect(sent[1]?.request_id).toBe(sent[0]?.request_id);
+		});
+
+		it('is still not saved for any other reason', async () => {
+			const { unsaved, save } = typed('Closed.', lost);
+			await save();
+
+			unsaved.settleSession();
+
+			expect(unsaved.problem).toMatchObject({ reason: 'unreachable' });
+			expect([unsaved.tried, unsaved.repeats]).toEqual([true, true]);
+		});
+	});
+
 	it('keeps a text that mentions what is not there, to be changed and not sent as it was', async () => {
 		const { unsaved, sent, save } = typed('Ask @[e:gone].', noSuchMention, () => added());
 

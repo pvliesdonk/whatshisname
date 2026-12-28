@@ -8,7 +8,8 @@ import {
 	noSuchSession,
 	notLoggedIn,
 	savedAndRemoved,
-	savedBefore
+	savedBefore,
+	sessionMovedOn
 } from '../../tests/support/problems.ts';
 import { FakeWindow, full, refused } from '../../tests/support/storage.ts';
 import { createApi, type AddedText, type TextToAdd } from './api/client.ts';
@@ -631,6 +632,66 @@ describe('KeptTexts', { tags: ['small'] }, () => {
 		await page.of(inn).save(api, 'salt-road', 'inn', intoThird);
 
 		expect(sent[1]).toEqual(sent[0]);
+	});
+
+	describe('once the user says which session a refused text goes into', () => {
+		const movedOn = () => sessionMovedOn(null);
+
+		it('has a next page say nothing of the refused try, and send the text as the same request', async () => {
+			const page = loaded();
+			page.of(inn).text = 'Closed.';
+			const first = server('user-zoe', movedOn);
+			await save(page, first);
+			expect(loaded().of(inn).tried).toBe(true);
+
+			page.of(inn).settleSession();
+
+			const later = loaded();
+			expect([later.of(inn).text, later.of(inn).tried]).toEqual(['Closed.', false]);
+			const second = server('user-zoe', answered);
+			await save(later, second);
+			expect(second.sent).toEqual(first.sent);
+		});
+
+		it('still says that a try from another tab since was not confirmed', async () => {
+			const [here, there] = [loaded(), loaded()];
+			here.of(inn).text = 'Closed.';
+			await save(here, server('user-zoe', movedOn));
+			there.refresh('user-zoe');
+			await save(there, server('user-zoe', lost));
+
+			here.of(inn).settleSession();
+
+			expect([here.of(inn).problem, here.of(inn).tried]).toEqual([undefined, true]);
+			expect(loaded().of(inn).repeats).toBe(true);
+		});
+	});
+
+	it('still says that a try is not confirmed which another tab sent while this one was refused for its session', async () => {
+		const [refusal, loss] = [Promise.withResolvers<Response>(), Promise.withResolvers<Response>()];
+		const [here, there] = [loaded(), loaded()];
+		here.of(inn).text = 'Closed.';
+		const first = server('user-zoe', () => refusal.promise);
+		const refused = save(here, first);
+		await vi.waitFor(() => {
+			expect(first.sent).toHaveLength(1);
+		});
+		there.of(inn).text = 'Closed again.';
+		const second = server('user-zoe', () => loss.promise);
+		const unanswered = save(there, second);
+		await vi.waitFor(() => {
+			expect(second.sent).toHaveLength(1);
+		});
+
+		refusal.resolve(sessionMovedOn(null));
+		await refused;
+		loss.reject(new TypeError('connection lost'));
+		await unanswered;
+		here.of(inn).settleSession();
+
+		const later = loaded().of(inn);
+		expect([here.of(inn).tried, later.tried, later.mayHaveArrived]).toEqual([true, true, true]);
+		expect(second.sent[0]?.request_id).toBe(first.sent[0]?.request_id);
 	});
 
 	describe('with another tab', () => {
