@@ -27,11 +27,11 @@ SPDX-License-Identifier: MIT
 	import {
 		createApi,
 		logOut,
-		type AddedText,
 		type Entity,
 		type EntityFields,
 		type EntityWithJournal
 	} from '#lib/api/client.ts';
+	import { AfterAdding } from '#lib/after-adding.ts';
 	import { CampaignReader, type CampaignContent } from '#lib/campaign.svelte.ts';
 	import { CampaignSessions } from '#lib/campaign-sessions.svelte.ts';
 	import { apiBaseUrl } from '#lib/config.ts';
@@ -76,6 +76,7 @@ SPDX-License-Identifier: MIT
 	import type { SessionStart } from '#lib/session-start.svelte.ts';
 	import { nameOfList, ShownCampaign, titleNow } from '#lib/shown-campaign.svelte.ts';
 	import { TitleMatches } from '#lib/title-matches.svelte.ts';
+	import { hasBar, whyNotSent, Writing } from '#lib/writing.ts';
 	import type { PageProps } from './$types';
 
 	// The campaign's lists at #/, and at #/<an entity's id> that entity's panel
@@ -292,19 +293,20 @@ SPDX-License-Identifier: MIT
 		const place = { user, entity };
 		return untrack(() => keptTexts.of({ ...place, title: titleOf(entity) }));
 	});
-	const notSaved = $derived.by(() => {
-		if (!text || text.isBlank || text.saving || versions) return undefined;
-		return withUnlinked(whyNotSent(text), text);
+	/** What to say in the bar of a save that failed. While both texts show, that says enough. */
+	const notSaved = $derived.by(() =>
+		text && !versions ? whyNotSent(text, entrySession) : undefined
+	);
+	/** Shows and reads again what an answer to something that was to be added tells. */
+	const afterAdding = new AfterAdding(sessions, { showJournal, read });
+	/** Saves what is typed in the open panel. */
+	const writing: Writing = new Writing(sessions, afterAdding, lastDone, api, {
+		read,
+		choose: (typed) => {
+			choosing = typed;
+		},
+		orChoose
 	});
-	/** Why the text in the open panel is not saved, if a save failed or an earlier try arrived. */
-	function whyNotSent(text: UnsavedText): string | undefined {
-		// Also when an earlier page tried to save it.
-		if (text.choice) return m.not_saved_text_before();
-		if (text.problem) return whyNotAdded(text.problem, entrySession);
-		if (text.removed) return m.not_saved_text_removed();
-		// Why it failed is not said: that may be over, as an ended login is once this page is read.
-		return text.tried ? m.not_saved_unconfirmed() : undefined;
-	}
 
 	/** The sheet that corrects an entity or an entry. */
 	const correctSheet: CorrectSheetState = new CorrectSheetState(
@@ -537,47 +539,6 @@ SPDX-License-Identifier: MIT
 		mainElement?.focus({ preventScroll: true });
 	}
 
-	/**
-	 * Saves the text about an entity, and shows it in the journal when that is still
-	 * open. The campaign is read again then, for the entity's row and the sessions,
-	 * and when a refusal says that what this page shows is out of date.
-	 */
-	async function saveText(text: UnsavedText, entity: string, campaign: string): Promise<void> {
-		const saved = await orChoose(text, () => text.save(api, campaign, entity, sessionOfText));
-		if (saved) await showWritten(saved);
-		else if (text.problem) await learnFrom(text.problem);
-		else read(); // Another tab may have saved it.
-	}
-
-	/** Shows what a text added to a journal, and reads the campaign again. */
-	async function showWritten({ data, session, position }: AddedText): Promise<void> {
-		sessions.showWritten(session);
-		await showJournal(data, position);
-		read();
-	}
-
-	/** Takes what a refusal of a text or an entity says that this page did not know. */
-	async function learnFrom(problem: TextProblem | EntityProblem): Promise<void> {
-		switch (problem.reason) {
-			case 'saved-before':
-				await showJournal(problem.saved);
-				break;
-			case 'session-moved-on':
-				sessions.showLatest(problem.latest ?? undefined);
-				break;
-			case 'saved-and-removed':
-			case 'not-a-member':
-			case 'no-such-list':
-			case 'no-such-session':
-			case 'no-such-mention':
-				break;
-			// Nor after 'another-user': a read would put the text off the screen with the reason.
-			default:
-				return;
-		}
-		read();
-	}
-
 	/** Shows the journal a write answered with, at its end, when its entity's panel is open. */
 	async function showJournal(
 		{ id, journal: written }: EntityWithJournal,
@@ -589,27 +550,20 @@ SPDX-License-Identifier: MIT
 		openPanel?.showEnd();
 	}
 
-	/**
-	 * What the open panel gets for its bar: nothing for a user without a member,
-	 * but for a text that is typed already, as before they lost their member.
-	 */
+	/** What the open panel gets for its bar, if it has one. */
 	const bar = $derived.by(() => {
 		const campaign = campaignId;
 		const entity = openEntity;
-		const unsaved = text;
-		if (campaign === undefined || entity === undefined || !unsaved) return {};
-		if (!content?.member && !unsaved.saving && unsaved.isBlank) return {};
+		const typed = text;
+		if (campaign === undefined || entity === undefined || !typed) return {};
+		if (!hasBar(typed, !!content?.member)) return {};
 		return {
-			text: unsaved,
+			text: typed,
 			notSaved,
 			session: entrySession,
-			asks: unsaved.repeats ? undefined : asks,
+			asks: typed.repeats ? undefined : asks,
 			onanswer: answerSession,
-			onsave: () => {
-				lastDone.forgetInPanel();
-				if (unsaved.choice) choosing = unsaved;
-				else void saveText(unsaved, entity, campaign);
-			}
+			onsave: () => void writing.send(typed, entity, campaign)
 		};
 	});
 
@@ -805,7 +759,7 @@ SPDX-License-Identifier: MIT
 			sheet?.close();
 			if (saved.session) sessions.showWritten(saved.session);
 			read();
-		} else if (entity.problem) await learnFrom(entity.problem);
+		} else if (entity.problem) await afterAdding.learnFrom(entity.problem);
 		else read(); // Another tab may have saved it.
 	}
 
@@ -826,8 +780,8 @@ SPDX-License-Identifier: MIT
 			if (by !== user) return;
 			lastDone.sayWroteOn(text.added && { title: saved.data.title, ...text.added });
 			sheet?.close();
-			await showWritten(saved);
-		} else if (text.problem) await learnFrom(text.problem);
+			await afterAdding.showWritten(saved);
+		} else if (text.problem) await afterAdding.learnFrom(text.problem);
 		else read(); // As above.
 	}
 
@@ -846,7 +800,7 @@ SPDX-License-Identifier: MIT
 		const sheetOpen = inSheet;
 		if (!toAdd?.addToo()) return;
 		if (sheetOpen) saveSheet(sheetOpen, campaign, by);
-		else if (text && openEntity !== undefined) void saveText(text, openEntity, campaign);
+		else if (text && openEntity !== undefined) void writing.save(text, openEntity, campaign);
 	}
 
 	/** Leaves it at what an earlier try saved: what is typed where the user is goes. */
