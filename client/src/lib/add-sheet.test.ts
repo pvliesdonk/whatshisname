@@ -298,7 +298,8 @@ describe('the sheet of ＋', { tags: ['small'] }, () => {
 			expect(over.page.close).not.toHaveBeenCalled();
 		});
 
-		it('has the user choose first once an earlier try did arrive, and sends nothing', async () => {
+		/** The sheet with a text of which an earlier try did arrive, with another one. */
+		async function arrivedBefore() {
 			const notebook = afterTwoSessions();
 			const over = await sheetOver(notebook, { server: losingFirstAnswer(notebook) });
 			const typed = over[how]('Dark by nine.');
@@ -308,12 +309,50 @@ describe('the sheet of ＋', { tags: ['small'] }, () => {
 			await over.save(typed);
 			expect(typed.toSave.choice).toBeDefined();
 			over.page.choice.stop();
+			over.page.read.mockClear();
 			over.sent.length = 0;
+			return { ...over, typed };
+		}
 
-			await over.save(typed);
+		it('has the user choose first once an earlier try did arrive, and sends nothing', async () => {
+			const { page, sent, typed, save } = await arrivedBefore();
 
-			expect(over.page.choice.about).toBe(typed.toSave);
-			expect(over.sent).toEqual([]);
+			await save(typed);
+
+			expect(page.choice.about).toBe(typed.toSave);
+			expect(sent).toEqual([]);
+		});
+
+		it('is let go of at what that try saved, and the sheet closes', async () => {
+			const { sheet, page, kept, sent, typed } = await arrivedBefore();
+
+			sheet.leaveIt(typed, zoe);
+
+			expect(kept.ofUser(zoe)).not.toBe(typed);
+			expect(keptHere().waitingFor(zoe)).toBeUndefined();
+			expect(page.close).toHaveBeenCalledOnce();
+			expect(page.read).not.toHaveBeenCalled();
+			expect(sent).toEqual([]);
+		});
+
+		it('is let go of there for who typed it, also with another user logged in by then', async () => {
+			const { sheet, kept, typed, logInAsJoost } = await arrivedBefore();
+			await logInAsJoost();
+
+			sheet.leaveIt(typed, zoe);
+
+			expect(kept.ofUser(zoe)).not.toBe(typed);
+		});
+
+		it('stays in the sheet when another tab made something else of it meanwhile', async () => {
+			const { sheet, page, kept, typed } = await arrivedBefore();
+			keptHere().ofUser(zoe).title = 'The Older Mill';
+
+			sheet.leaveIt(typed, zoe);
+
+			expect(typed.title).toBe('The Older Mill');
+			expect(kept.ofUser(zoe)).toBe(typed);
+			expect(page.close).not.toHaveBeenCalled();
 		});
 
 		it('is thrown away without a read when it was not tried', async () => {

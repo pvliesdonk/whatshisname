@@ -268,6 +268,7 @@ describe('the sheet that corrects an entity or an entry', { tags: ['small'] }, (
 			correctText(over.notebook, 'entry-2', 'Sold.');
 			await over.save(open);
 			expect(open.typed.choice?.theirs).toEqual({ text: 'Sold.' });
+			expect(over.page.choice.about).toBe(open.typed);
 			over.page.choice.stop();
 			over.page.read.mockClear();
 			over.sent.length = 0;

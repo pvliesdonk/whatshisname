@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { afterTwoSessions, serving } from '../../tests/support/campaign.ts';
-import { notAMember } from '../../tests/support/problems.ts';
+import { afterTwoSessions, entry, saltRoad, serving } from '../../tests/support/campaign.ts';
+import { notAMember, savedBefore } from '../../tests/support/problems.ts';
 import { readCampaign } from '../../tests/support/read-campaign.ts';
 import { AfterAdding, type AnsweredPage } from './after-adding.ts';
 import { ChoiceState } from './choice.svelte.ts';
@@ -153,6 +153,19 @@ describe('saving what is typed in the bar', { tags: ['small'] }, () => {
 		expect(lastDone.forgetInPanel).toHaveBeenCalledOnce();
 		expect(sent).toEqual([]);
 		expect(read).not.toHaveBeenCalled();
+	});
+
+	it('has the user choose as a save finds that an earlier try did arrive', async () => {
+		const [inn] = saltRoad().entities;
+		if (!inn) throw new Error('there is no inn');
+		const arrived = savedBefore({ ...inn, journal: [entry(2, 'Dark.')] });
+		const { send, choice } = await writingIn(() => arrived);
+		const text = left(words);
+
+		await send(text);
+
+		expect(text.choice).toBeDefined();
+		expect(choice.about).toBe(text);
 	});
 
 	it('has the campaign read after a refusal that says the page is out of date', async () => {
