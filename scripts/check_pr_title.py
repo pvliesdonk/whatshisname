@@ -3,9 +3,10 @@
 """Check that a pull-request title is a Conventional Commit subject.
 
 Pull requests are squash-merged, so the title becomes the commit subject on
-``main``. The types accepted are the ones ``AGENTS.md`` lists; a test holds
-the two in step. A ``Revert "..."`` title, as ``git revert`` and GitHub's
-revert button write it, passes too.
+``main``; an integration branch's final pull request is the one exception.
+The types accepted are the ones ``AGENTS.md`` lists; a test holds the two in
+step. A ``Revert "..."`` title, as ``git revert`` and GitHub's revert button
+write it, passes too.
 
 Usage: ``python -m scripts.check_pr_title "feat(client): show the purse"``
 """

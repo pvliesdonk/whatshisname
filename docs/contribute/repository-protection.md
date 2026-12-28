@@ -14,12 +14,13 @@ in the UI and forgotten.
 
 ## What ships
 
-One ruleset, and the merge settings:
+Two rulesets, and the merge settings:
 
 | File | Targets | Rules |
 |---|---|---|
-| `protect-main.json` | the default branch | pull request required (zero approvals, squash merges only), `CI Success` status check from the GitHub Actions app, on a branch up to date with `main`, CodeQL results without an error or a high or critical security alert, no deletion, no force push |
-| `repository-settings.json` | the repository | squash merges only, with the pull request's title and description as the commit message, and auto-merge allowed, which Renovate uses (`renovate.json5`) |
+| `protect-main.json` | the default branch | pull request required (zero approvals, squash merge or merge commit), `CI Success` status check from the GitHub Actions app, on a branch up to date with `main`, CodeQL results without an error or a high or critical security alert, no deletion, no force push |
+| `protect-integration-branches.json` | `integration/*` branches | pull request required (zero approvals, squash merge or merge commit), `CI Success` status check from the GitHub Actions app, no force push |
+| `repository-settings.json` | the repository | squash merges, with the pull request's title and description as the commit message, merge commits, and auto-merge allowed, which Renovate uses (`renovate.json5`) |
 
 The reasoning:
 
@@ -38,6 +39,28 @@ The reasoning:
   merge sends each open pull request back for an update and a fresh CI run,
   an agent keeps one pull request, or one stack, that it built itself open to
   `main` at a time (`AGENTS.md`, PR Discipline).
+- **`main` allows a merge commit** beside a squash (#665), for an integration
+  branch's final pull request. A ruleset cannot allow a merge commit only
+  from `integration/*`: its conditions select the target branch, and
+  `allowed_merge_methods` then holds for every pull request into it. So the
+  `merge-method` job in `ci.yml` (`scripts/check_merge_method.py`) runs on
+  every push to `main` and fails when a new commit on `main` is a merge
+  commit whose pull request did not come from an `integration/*` branch. It
+  cannot prevent the merge; it turns `main` red at once, and that push
+  publishes no image.
+- **`integration/*`** branches park the child pull requests of a stack or a
+  milestone until the whole goes to `main` at once; the
+  [integration branches](integration-branches.md) page covers the workflow.
+  Child pull requests need a pull request and `CI Success`, and force pushes
+  are blocked because a rebase would rewrite the commits every open child is
+  based on. A squash merge is for the children, a merge commit for bringing
+  `main` in. Deletion stays open, so the branch can be removed once its final
+  pull request merges. The code scanning rule of the main ruleset, and any
+  extra check it requires (below), are not required here: the
+  final pull request to `main` has to pass them anyway. The ruleset is not
+  strict: pull requests to an integration branch merge while their base has
+  moved on, and its final pull request passes the strict check on its way to
+  `main`. The ruleset has no bypass entry.
 - **CodeQL's findings block a merge** (#78). CodeQL runs as a workflow of
   its own (`codeql.yml`), so `CI Success` cannot wait for it; the
   ruleset's code scanning rule does instead. A pull request cannot merge
@@ -111,7 +134,7 @@ workflows run (#220).
 
 ## Requiring a check outside `ci.yml`
 
-`CI Success` is the only context the shipped ruleset requires, and it is an
+`CI Success` is the only context the shipped rulesets require, and it is an
 aggregate: it passes when every job in `ci.yml` passed, so
 adding a job there needs no ruleset change. A check that lives outside that
 workflow is a different matter. A workflow cannot list another workflow's

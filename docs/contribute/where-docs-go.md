@@ -29,7 +29,7 @@ goes.
 | `docs/design/reference/` | Dated, sourced pages on how something outside the repository behaves (the `researching-references` skill) |
 | `docs/decisions/` | Architecture decision records; `README.md` lists them |
 | `docs/superpowers/` | Specs and plans written with an agent |
-| `docs/contribute/` | How the project is run: repository protection, the [OpenSSF criteria map](openssf-criteria-map.md), [the lifecycle of work](lifecycle.md), this page |
+| `docs/contribute/` | How the project is run: repository protection, the [OpenSSF criteria map](openssf-criteria-map.md), [the lifecycle of work](lifecycle.md), [integration branches](integration-branches.md), this page |
 
 ## Elsewhere
 

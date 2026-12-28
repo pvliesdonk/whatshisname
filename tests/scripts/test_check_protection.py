@@ -224,9 +224,33 @@ def test_every_required_check_is_the_name_of_a_job_in_ci() -> None:
         for check in rule["parameters"]["required_status_checks"]
     ]
 
-    assert required == ["CI Success"]
+    assert set(required) == {"CI Success"}
     assert set(required) <= job_names
 
+
+@pytest.mark.medium
+def test_every_ruleset_allows_the_two_merge_methods_the_repository_offers() -> None:
+    # A pull request is squash-merged; an integration branch's final pull
+    # request, and the one that brings main into it, take a merge commit
+    # (docs/contribute/integration-branches.md).
+    settings = json.loads((ROOT / ".github/repository-settings.json").read_text(encoding="utf-8"))
+    offered = {m for m in ("squash", "merge", "rebase") if settings[SETTING_OF_METHOD[m]]}
+    allowed = {
+        path.stem: set(rule["parameters"]["allowed_merge_methods"])
+        for path in (ROOT / ".github/rulesets").glob("*.json")
+        for rule in json.loads(path.read_text(encoding="utf-8"))["rules"]
+        if rule["type"] == "pull_request"
+    }
+
+    assert offered == {"squash", "merge"}
+    assert allowed == {"protect-main": offered, "protect-integration-branches": offered}
+
+
+SETTING_OF_METHOD = {
+    "squash": "allow_squash_merge",
+    "merge": "allow_merge_commit",
+    "rebase": "allow_rebase_merge",
+}
 
 # The GitHub Actions app (`gh api /apps/github-actions`), which reports CI's jobs.
 GITHUB_ACTIONS_APP_ID = 15368

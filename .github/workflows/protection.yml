@@ -3,9 +3,9 @@
 
 # Applies the repository's protection from its files, and checks that the
 # live state matches them:
-#   - .github/repository-settings.json: the merge settings (squash only, the
-#     pull request's title and description as the commit message, auto-merge
-#     allowed for Renovate);
+#   - .github/repository-settings.json: the merge settings (squash, with
+#     the pull request's title and description as the commit message, merge
+#     commits, auto-merge allowed for Renovate);
 #   - .github/rulesets/*.json: the rulesets, upserted by name.
 #
 # The files own this state. A change made by hand in GitHub's settings is
