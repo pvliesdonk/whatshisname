@@ -96,7 +96,7 @@ This section is the agent's, from the references, except the two lines that carr
 
 - **One check, for every method.** `require_member` on the router of everything in a campaign asks today only when a request changes something. It asks for every request. Decision 0019's "checked in one place" stays as it is.
 - **Refused unless allowed.** A route outside a campaign is named with its reason in the test that walks the routes, as `POST /api/logout` is today, and that test covers reads as well. OWASP asks that access is denied by default and that the rules are test input: one table of who may do what, tried by two users in two campaigns against every route (`access-control-guidance.md`, Where the check is enforced; Tests).
-- **Not part of it, and not there, answer alike.** OWASP's sheet on several groups in one application chooses it: "Return 404 rather than 403 so the response does not reveal that the object exists in another tenant" (same page, 401, 403 and 404). The refusal `not-a-member` goes with it.
+- **Not part of it, and not there, answer alike.** OWASP's sheet on several groups in one application chooses it: "Return 404 rather than 403 so the response does not reveal that the object exists in another tenant" (same page, 401, 403 and 404). The 403 `not-a-member` is then no longer answered: a user who is not part of a campaign gets the 404 for a change as for a read. What becomes of its type, which the description and the clients name today, the feature decides.
 - **The admin's routes have a check of their own**: making a campaign, and reading or changing a campaign's title, archiving and roster from outside it.
 - **A link is refused** when the identifier belongs to no user yet, or to a user who already has a member in that campaign.
 - **A refused request is logged**, which OWASP's standard asks at its second level (`access-control-guidance.md`, Logging what is refused).
@@ -113,7 +113,7 @@ For the threat model, when a feature builds this:
 
 - **A group can expect** that users who are not part of its campaign read nothing of it and do not learn that it exists. One thing tells them that other groups are writing, and how much: a position counts the changes of the whole notebook (Q27).
 - **It cannot expect that of an admin**, who can add themselves, nor of the operator, who has the data folder. Adding themselves is a change in the campaign's history that its members can see.
-- **It cannot expect anything of its own members.** Every member reads everything, changes everything, lets people in and puts people out. One member can put out all the others; an admin repairs that.
+- **It cannot expect anything of its own members.** Every member reads everything, changes everything, lets people in and puts people out. One member can let in anyone whose identifier they have, without asking the others, and whoever is let in reads the campaign's whole history (follows, rules 3, 5 and 7). One member can put out all the others; an admin repairs that.
 - **A spoiler warning is a courtesy and no protection.** A member who wants to read what it covers can, in the history, in an export and through the API. The owner: "If a group cannot be trusted, then the gm should not rely on it."
 
 ## 7. What the model leaves out, and why
