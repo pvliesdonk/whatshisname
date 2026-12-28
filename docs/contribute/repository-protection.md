@@ -36,8 +36,8 @@ The reasoning:
   into `behind-base-branch` when it auto-merges or `main` requires
   up-to-date branches, `docs/design/reference/renovate.md`). Because every
   merge sends each open pull request back for an update and a fresh CI run,
-  pull requests are not opened side by side unless they form a stack
-  (`AGENTS.md`, PR Discipline).
+  an agent keeps one pull request, or one stack, that it built itself open to
+  `main` at a time (`AGENTS.md`, PR Discipline).
 - **CodeQL's findings block a merge** (#78). CodeQL runs as a workflow of
   its own (`codeql.yml`), so `CI Success` cannot wait for it; the
   ruleset's code scanning rule does instead. A pull request cannot merge
