@@ -117,6 +117,11 @@ carries `{ tag: '@large' }`; nothing checks that it does ([#108](https://github.
   The server's refusals (a request without a login, a user without a member, no
   such list, a repeated `request_id`) are each written once, with the generated
   type, in `client/tests/support/problems.ts`, for the browser tests too.
+- The main page's tests are in files beside it, each named after what it
+  checks: `page.svelte.test.ts` has the page as it is read and shown,
+  `page-moving.svelte.test.ts` the move to another list. They share their
+  set-up and clean-up in `client/tests/support/page.ts`, and what the files on
+  one subject share is in a module beside it, such as `page-writing.ts`.
 - Each shared fake passes the same contract suite as the real
   implementations, so it stays faithful. The fake clock shares a test with
   `time.monotonic`; the fake login service has none yet, and Authlib's

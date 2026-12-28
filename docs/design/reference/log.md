@@ -2,6 +2,7 @@
 
 ## 2026-12-28
 
+- For #586: [client component tests](client-component-tests.md), [popover menu](popover-menu.md) and [testing a static single-page app](sveltekit-static-testing.md) name the files that the main page's tests are in now. Where jsdom's gaps are stubbed was found again with `grep`; no other claim was read again, so the `verified` dates stay.
 - For #423: added to [checking the quality floor in a browser](quality-floor-checks.md) what `finish()` does and when it throws, from the draft of Web Animations, and that the ring after it is the ring after waiting, observed in Chromium 161 and WebKit 27.2; and to [Playwright browser tests](playwright-browser-tests.md) the time of the suite before and after the focus check used it. Their other claims were not read again, so their `verified` dates stay.
 
 ## 2026-12-27
