@@ -19,6 +19,7 @@ SPDX-License-Identifier: MIT
 	import NotInRoster from '#lib/view/NotInRoster.svelte';
 	import SessionSheet from '#lib/view/SessionSheet.svelte';
 	import TopBar from '#lib/view/TopBar.svelte';
+	import WhatWasDone from '#lib/view/WhatWasDone.svelte';
 	import { dateOn } from '#lib/view/dates.ts';
 	import { entryView } from '#lib/view/entry.ts';
 	import { setMentionSource } from '#lib/view/mention-offer.svelte.ts';
@@ -50,8 +51,7 @@ SPDX-License-Identifier: MIT
 		type EntityChoice,
 		type EntityContent,
 		type UnsavedEntity,
-		type EntityProblem,
-		type SavedEntity
+		type EntityProblem
 	} from '#lib/new-entity.svelte.ts';
 	import {
 		JournalReader,
@@ -68,6 +68,7 @@ SPDX-License-Identifier: MIT
 		type EntryPlace,
 		type TypedIn
 	} from '#lib/kept-texts.svelte.ts';
+	import { LastDone } from '#lib/last-done.svelte.ts';
 	import { EntityMove, type EntityPlace } from '#lib/move.svelte.ts';
 	import {
 		whichSession,
@@ -134,7 +135,7 @@ SPDX-License-Identifier: MIT
 		if (next === undefined) return undefined;
 		// This page went there itself, on what it has just read.
 		if (reader.content && !hasOpened) return undefined;
-		stopSaying();
+		lastDone.forget();
 		choosing = undefined;
 		// With the sheet open, only the browser's own Back and Forward lead there. What
 		// is typed stays, for ＋.
@@ -154,6 +155,9 @@ SPDX-License-Identifier: MIT
 	/** What the answers to corrections gave, until the campaign is read again. */
 	let corrected: CorrectedSince | undefined = $state.raw();
 	const content = $derived(asRead && withCorrected(asRead, corrected));
+
+	/** What the page says was done last, until the user goes on. */
+	const lastDone = new LastDone(() => content);
 
 	const campaignId = $derived(content?.campaign.id);
 	/** The entity the address names, once the campaign as it was read has it. */
@@ -600,8 +604,7 @@ SPDX-License-Identifier: MIT
 			asks: unsaved.repeats ? undefined : asks,
 			onanswer: answerSession,
 			onsave: () => {
-				moved = undefined;
-				removed = undefined;
+				lastDone.forgetInPanel();
 				if (unsaved.choice) choosing = unsaved;
 				else void saveText(unsaved, entity, campaign);
 			}
@@ -632,7 +635,7 @@ SPDX-License-Identifier: MIT
 	function openCorrection(): void {
 		const entity = content?.entities.data.find(({ id }) => id === openEntity);
 		if (!asRead || !entity || user === undefined) return;
-		stopSaying();
+		lastDone.forget();
 		const typed = keptCorrections.of({ user, entity: entity.id, title: entity.title });
 		typed.begin(startOf(entity, asRead, corrected));
 		correcting = { user, entity: entity.id, typed };
@@ -657,7 +660,7 @@ SPDX-License-Identifier: MIT
 		{ user, entity, entry, title, session }: EntryPlace,
 		start?: { readonly position: string; readonly text: string }
 	): void {
-		stopSaying();
+		lastDone.forget();
 		const place = { user, entity, entry, title, session };
 		const typed = keptEntryCorrections.of(place);
 		if (start) typed.begin(start);
@@ -689,7 +692,7 @@ SPDX-License-Identifier: MIT
 		correcting = undefined;
 		// A move that is under way goes on, and the page says what becomes of it.
 		choosesList = false;
-		moved = undefined;
+		lastDone.forgetMove();
 		if (toLists && isBehind) read();
 	}
 
@@ -751,10 +754,8 @@ SPDX-License-Identifier: MIT
 		const { typed } = open;
 		if (reader.content) corrected = alsoCorrected(reader.content, corrected, saved);
 		if (saved.data.id === openEntity) journal?.take(saved.data.journal, saved.position);
-		if ('entry' in open && !saved.data.journal.some(({ id }) => id === open.entry)) {
-			moved = undefined;
-			removed = open;
-		}
+		if ('entry' in open && !saved.data.journal.some(({ id }) => id === open.entry))
+			lastDone.sayRemoved(open);
 		if (correction?.typed === typed && typed.isBlank) correctionSheet?.close();
 	}
 
@@ -809,10 +810,6 @@ SPDX-License-Identifier: MIT
 	/** The move that sheet is for, while its user is logged in. It stays when a read finds the entity gone, to say so. */
 	const moveInSheet = $derived(choosesList && move?.user === user ? move : undefined);
 	let moveSheet: { close: () => void } | undefined = $state();
-	/** The move whose end the page says something of, until the user goes on: that it worked, or that it did not once its sheet had closed. */
-	let moved: EntityMove | undefined = $state.raw();
-	/** The entry that was removed last, which the panel of its entity says for as long. */
-	let removed: Pick<EntryPlace, 'entity' | 'session'> | undefined = $state.raw();
 	const nameOfList = (list: string) => content?.lists.data.find(({ id }) => id === list)?.name;
 
 	/** Where the page shows an entity, and by which read; one that is gone where it was. */
@@ -826,7 +823,7 @@ SPDX-License-Identifier: MIT
 	function openMove(): void {
 		const entity = content?.entities.data.find(({ id }) => id === openEntity);
 		if (!entity || user === undefined) return;
-		stopSaying();
+		lastDone.forget();
 		if (!move?.saving || move.user !== user || move.entity.id !== entity.id)
 			move = new EntityMove(user, entity, () => placeOf(entity));
 		choosesList = true;
@@ -857,7 +854,7 @@ SPDX-License-Identifier: MIT
 
 	/** Has the page say what became of a move, without its sheet, and reads the campaign again. */
 	function endMove(moving: EntityMove): void {
-		moved = moving;
+		lastDone.sayMoved(moving, () => whyNotMoved(moving));
 		if (moveInSheet === moving) moveSheet?.close();
 		read();
 	}
@@ -876,22 +873,6 @@ SPDX-License-Identifier: MIT
 		if (!met) return problem && whyNotAdded(problem, entrySession);
 		const list = nameOfList(place.list);
 		return list === undefined ? m.move_met_elsewhere() : m.move_met({ list });
-	}
-
-	/** What the panel of an entity says of the last move of it, or of an entry of its journal that was removed. */
-	function whatWasDone(entity: string): string | undefined {
-		if (moved?.entity.id === entity) return whatBecame(moved, true);
-		return removed?.entity === entity ? m.entry_removed({ number: removed.session }) : undefined;
-	}
-
-	/** What to say of the move that ended last, with the entity's title where its panel does not show. */
-	function whatBecame(ended: EntityMove, inPanel: boolean): string | undefined {
-		const title = titleNow(ended.entity);
-		if (ended.movedTo === undefined)
-			return `${m.move_failed({ title })} ${whyNotMoved(ended) ?? ''}`.trim();
-		const list = nameOfList(ended.movedTo);
-		if (list === undefined) return undefined;
-		return inPanel ? m.move_done({ list }) : m.move_done_title({ title, list });
 	}
 
 	/** The address of an entity's panel. */
@@ -943,22 +924,15 @@ SPDX-License-Identifier: MIT
 	}
 
 	let sheet: { close: () => void } | undefined = $state();
-	/** The entity last added, which the page says until the user goes on. */
-	let added: SavedEntity | undefined = $state.raw();
-	/** Where the text written in the sheet on an entity that was there went, said as long. */
-	let wroteOn: { title: string; session: number; wasThere: boolean } | undefined = $state.raw();
-	const addedTo = $derived(content?.lists.data.find((list) => list.id === added?.entity.list_id));
 
-	/** Stops saying what became of the last save from the sheet, of the last move and of the last entry that was removed, as the user goes on. */
-	function stopSaying(): void {
-		added = undefined;
-		wroteOn = undefined;
-		moved = undefined;
-		removed = undefined;
-	}
-
-	// Nor does another user see what this one saved.
-	$effect(() => (user === undefined ? undefined : stopSaying));
+	// Another user does not see what this one did.
+	$effect(() =>
+		user === undefined
+			? undefined
+			: () => {
+					lastDone.forget();
+				}
+	);
 
 	/** What the main screen says of what waits for ＋ while the sheet is closed. */
 	const leftInSheet = $derived.by(() => {
@@ -971,7 +945,7 @@ SPDX-License-Identifier: MIT
 
 	/** Opens the sheet on what was not saved, or on a new entity in the list in view. */
 	function openSheet(list: string): void {
-		stopSaying();
+		lastDone.forget();
 		if (user === undefined) return;
 		const typed = keptSheets.ofUser(user);
 		if (typed.isBlank && !typed.saving && !typed.mayHaveArrived) typed.list = list;
@@ -997,7 +971,7 @@ SPDX-License-Identifier: MIT
 			keptSheets.letGoOf(by);
 			// Another user's page neither says nor closes anything for it.
 			if (by !== user) return;
-			added = saved;
+			lastDone.sayAdded(saved);
 			sheet?.close();
 			if (saved.session) sessions.showWritten(saved.session);
 			read();
@@ -1020,7 +994,7 @@ SPDX-License-Identifier: MIT
 		if (saved) {
 			keptSheets.letGoOf(by);
 			if (by !== user) return;
-			wroteOn = text.added && { title: saved.data.title, ...text.added };
+			lastDone.sayWroteOn(text.added && { title: saved.data.title, ...text.added });
 			sheet?.close();
 			await showWritten(saved);
 		} else if (text.problem) await learnFrom(text.problem);
@@ -1274,37 +1248,7 @@ SPDX-License-Identifier: MIT
 					<p class="notice">{reader.reading ? m.campaign_reading() : m.entity_not_there()}</p>
 				{/if}
 			</div>
-			<!-- Kept while it is empty, as above. That an entity was added stays when the
-			     campaign cannot be read again after it, so nobody takes it for lost. -->
-			<div aria-live="polite">
-				{#if added && addedTo}
-					<p class="notice">
-						{m.entity_added({ title: added.entity.title, list: addedTo.name })}
-						{#if added.entryRemoved}
-							{m.entity_added_entry_removed()}
-						{:else if added.session}
-							{added.wasThere
-								? m.entity_added_entry_was_there({ number: added.session.number })
-								: m.entity_added_entry({ number: added.session.number })}
-						{/if}
-					</p>
-				{:else if content && wroteOn}
-					<p class="notice">
-						{wroteOn.wasThere
-							? m.text_added_was_there({ title: wroteOn.title, number: wroteOn.session })
-							: m.text_added({ title: wroteOn.title, number: wroteOn.session })}
-					</p>
-				{:else if leftInSheet}
-					<p class="notice">{leftInSheet}</p>
-				{/if}
-			</div>
-			<!-- Of a move whose sheet went while it was under way, as Back closes it. Of an entity
-			     whose panel is open, that says it. -->
-			<div aria-live="polite">
-				{#if content && moved && moved.entity.id !== shown?.id}
-					<p class="notice">{whatBecame(moved, false)}</p>
-				{/if}
-			</div>
+			<WhatWasDone done={lastDone} openPanel={shown?.id} {leftInSheet} />
 			<!-- Only when the sheet went while the start was on its way, as Android's Back
 			     can close it. The bar's button opens it again on what went wrong. Nothing of a
 			     start that settled otherwise: the bar has the latest session, and the sheet says why. -->
@@ -1347,7 +1291,7 @@ SPDX-License-Identifier: MIT
 					entities={content.entities.data}
 					href={addressOf}
 					current={shown?.id}
-					added={added?.entity.id}
+					added={lastDone.added?.entity.id}
 					{...canAdd && { onadd: openSheet }}
 				/>
 			{:else if !login.ended && reader.failed}
@@ -1377,7 +1321,7 @@ SPDX-License-Identifier: MIT
 			{...canCorrect && { onedit: openCorrection }}
 			{...content?.member && { onmove: openMove }}
 			{...canCorrectEntries && { oncorrect: correctEntryOf }}
-			done={whatWasDone(entity.id)}
+			done={lastDone.inPanelOf(entity.id)}
 			{beside}
 			{onback}
 		/>
