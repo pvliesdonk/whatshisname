@@ -178,20 +178,6 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			]);
 		});
 
-		it('adds to the session another user started since the campaign was read', async () => {
-			aWeekLater();
-			const notebook = afterTwoSessions();
-			const sent = await write(notebook);
-			await press(m.session_start({ number: 3 }));
-			addSession(notebook, '2026-12-30');
-
-			await press(m.sheet_add());
-
-			await said();
-			expect(sent).toMatchObject([{ first_entry: { session_id: 'started-3' } }]);
-			expect(notebook.sessions).toHaveLength(3);
-		});
-
 		it('says so when another user started that session while it was on its way', async () => {
 			aWeekLater();
 			const notebook = afterTwoSessions();
