@@ -6,6 +6,7 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/svelte';
 import { expect, vi } from 'vitest';
 import { m } from '#lib/paraglide/messages.js';
+import { serving, type Notebook } from './campaign.ts';
 import { standInForDialogs } from './dialog.ts';
 import { answered, renderAt, renderWith, setUp, tearDown } from './page.ts';
 
@@ -59,3 +60,11 @@ export async function typeCup(entity?: string) {
 	});
 	return page;
 }
+
+/** A server that holds `notebook`, of which nothing but the login can be read any more once `isDown` says so. */
+export const goingDown = (notebook: Notebook, isDown: () => boolean) =>
+	serving(notebook, (path, { method }) =>
+		method === 'GET' && !path.endsWith('/me') && isDown()
+			? new Response(null, { status: 503 })
+			: undefined
+	);

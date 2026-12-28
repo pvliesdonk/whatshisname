@@ -19,6 +19,7 @@ import {
 } from '../../../tests/support/campaign.ts';
 import { notSaved, returnToThePage } from '../../../tests/support/page.ts';
 import {
+	goingDown,
 	press,
 	setUpAdding,
 	sheet,
@@ -68,10 +69,10 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 		 */
 		async function write(
 			notebook: Notebook,
-			answer: () => Response | undefined | Promise<Response | undefined> = () => undefined
+			answer: () => Response | undefined | Promise<Response | undefined> = () => undefined,
+			server = serving(notebook)
 		) {
 			const sent: Record<string, unknown>[] = [];
-			const server = serving(notebook);
 			vi.stubGlobal('fetch', async (request: Request) => {
 				if (request.method === 'POST') {
 					sent.push((await request.clone().json()) as Record<string, unknown>);
@@ -273,6 +274,25 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 				request_id: sent[0]?.['request_id'],
 				first_entry: { session_id: 'started-3' }
 			});
+		});
+
+		it('names that session also when nothing can be read after the refusal', async () => {
+			const notebook = afterTwoSessions();
+			let isDown = false;
+			const refuse = () => {
+				isDown = true;
+				return sessionMovedOn(addSession(notebook, '2026-12-23'));
+			};
+			await write(
+				notebook,
+				refuse,
+				goingDown(notebook, () => isDown)
+			);
+
+			await press(m.sheet_add());
+
+			await screen.findByText(m.campaign_behind(), { exact: false });
+			expect(await alert()).toBe(notSaved(m.not_saved_entry_moved_on({ number: 3 })));
 		});
 
 		it('sends the same again on Retry a while later, and asks nothing about it', async () => {
