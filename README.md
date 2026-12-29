@@ -254,7 +254,7 @@ identity_providers:
         consent_mode: pre-configured
 ```
 
-Authelia matches the redirect address exactly, letter case included. A login finds its user by their credential: Authelia's issuer, and the subject, a random identifier Authelia keeps in its database. The notebook stores both at a user's first login, and not their name. A user's credential cannot be replaced yet ([#746](https://github.com/pvliesdonk/whatshisname/issues/746), decision [0022](docs/decisions/0022-user-and-credential.md)). So everyone is a new user to the notebook after a move to another login service, and also when Authelia's database is lost, unless its identifiers were exported (`authelia storage user identifiers export`).
+Authelia matches the redirect address exactly, letter case included. A login finds its user by their credential: Authelia's issuer, and the subject, a random identifier Authelia keeps in its database. The notebook stores both at a user's first login. At every login it also stores the user's name and username at Authelia (the claims `name` and `preferred_username`), in the place of the ones before, and no email address; a login never finds its user by them. A user's credential cannot be replaced yet ([#746](https://github.com/pvliesdonk/whatshisname/issues/746), decision [0022](docs/decisions/0022-user-and-credential.md)). So everyone is a new user to the notebook after a move to another login service, and also when Authelia's database is lost, unless its identifiers were exported (`authelia storage user identifiers export`).
 
 In the notebook's compose file, beside the data folder's part and the campaign's name, set the login and give the route no ForwardAuth middleware:
 

@@ -85,7 +85,8 @@ class Login(Protocol):
         ``display_name`` that ``/api/me`` answers, and the ``user_id`` of the
         user in the database. Every login records whom it lets in there, at
         their first login (``find_or_add_user``): ``/api/me`` and whatever the
-        user changes need that record. Inside that it adds ``RequireLogin``
+        user changes need that record. One that has names for them keeps
+        those at each login (``keep_claims``). Inside that it adds ``RequireLogin``
         with at least ``OPEN_PATHS``, which refuses everyone the first left
         anonymous.
 
