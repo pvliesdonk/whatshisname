@@ -22,7 +22,8 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 
 - Belongs to: the notebook, not a campaign.
 - The same one: the same issuer and subject at the login service, whatever name it gives.
-- Avoid: person (a member who never logs in is a person too, and so is a person in the story), username, account.
+- Shown and found by: the claims `name` and `preferred_username` of the scope `profile`, which the login service may change. The notebook has no username of its own (the owner, 29 December 2026). Texts and code use the claims' own names; on a screen, the label of `preferred_username` is "username".
+- Avoid: person (a member who never logs in is a person too, and so is a person in the story), username (for the user), account.
 
 **Admin**: a user whom the operator has named to manage the notebook's campaigns and their rosters.
 
@@ -126,7 +127,7 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 - Belongs to: one roster.
 - May be linked to one user; a user has at most one member in a campaign.
 - A user has a member in a campaign before they first write there what the group writes, so that every such write has a member's name. An admin's change to a roster, or to a campaign's name or archiving, may have none.
-- Whoever is part of the campaign, or an admin, adds a member and links a user to one, by the identifier that user passes on, once that user has logged in.
+- Whoever is part of the campaign, or an admin, adds a member and links a user to one, chosen from a list or by their exact `preferred_username`. A member can wait for a `preferred_username` that no user has yet: the first user who logs in with it is linked (the owner, 29 December 2026, decision [0021](../decisions/0021-users-found-by-name.md)).
 - The same one: it stays itself through a rename.
 - Avoid: player (a member may run the game), roster member.
 
