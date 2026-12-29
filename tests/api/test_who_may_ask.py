@@ -17,6 +17,7 @@ import re
 from dataclasses import dataclass
 from datetime import date
 from enum import Enum
+from functools import partial
 from typing import TYPE_CHECKING, Final
 from uuid import UUID, uuid7
 
@@ -45,7 +46,7 @@ from whatshisname.storage.tables import CAMPAIGN, MEMBER
 from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator, Mapping
+    from collections.abc import Awaitable, Callable, Iterator, Mapping
 
     from fastapi import FastAPI
 
@@ -192,15 +193,24 @@ def _finds_no_campaign(response: httpx2.Response) -> bool:
     return found
 
 
-def _what_departs(
-    asker: Asker, answer: httpx2.Response, *, unknown: httpx2.Response, may_ask: bool
+async def _what_departs(
+    asker: Asker,
+    answer: httpx2.Response,
+    *,
+    ask_unknown: Callable[[], Awaitable[httpx2.Response]],
+    may_ask: bool,
 ) -> str | None:
     """Say how an answer departs from the table.
+
+    For an asker who may ask, any answer but a refusal will do: the requests
+    have no body and some made-up identifiers, so a 422 or another 404 shows
+    that they got past the check. An error the server does not handle fails
+    the test by itself, since the transport raises it.
 
     Args:
         asker: Who asked.
         answer: What they were answered.
-        unknown: What the same request is answered in a campaign there is not.
+        ask_unknown: Makes the same request in a campaign there is not.
         may_ask: Whether the table lets them ask.
     """
     if may_ask:
@@ -210,6 +220,7 @@ def _what_departs(
         return None if answer.status_code == 401 else f"answers {asker.value}"
     if not _finds_no_campaign(answer):
         return f"answers {asker.value}"
+    unknown = await ask_unknown()
     alike = (answer.status_code, answer.headers, answer.content) == (
         unknown.status_code,
         unknown.headers,
@@ -236,8 +247,13 @@ async def departures(
                 transport=transport, base_url=NOTEBOOK_URL, headers=filled.headers(asker)
             ) as http:
                 answer = await http.request(method, filled.address(path))
-                unknown = await http.request(method, filled.address(path, campaign_id=uuid7()))
-            departs = _what_departs(asker, answer, unknown=unknown, may_ask=asker in MAY_ASK[kind])
+                elsewhere = filled.address(path, campaign_id=uuid7())
+                departs = await _what_departs(
+                    asker,
+                    answer,
+                    ask_unknown=partial(http.request, method, elsewhere),
+                    may_ask=asker in MAY_ASK[kind],
+                )
             if departs:
                 found.append(f"{route}: {departs}")
     return found

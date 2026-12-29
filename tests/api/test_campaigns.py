@@ -3,7 +3,7 @@
 """Tests of the routes that serve the campaigns, their lists and their members.
 
 That an unknown campaign is a 404 on every route is in
-``test_conventions.py``.
+``test_who_may_ask.py``.
 """
 
 from datetime import date

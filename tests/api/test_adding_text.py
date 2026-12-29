@@ -8,7 +8,7 @@ moment, also when both start a session, that a text goes into the session
 started since, that a refused one starts none, and which entity and session
 are refused: ``tests/storage/test_entries.py``. Which session a start means:
 ``tests/domain/test_sessions.py``. That only a member writes:
-``test_membership.py`` and ``test_conventions.py``.
+``test_membership.py`` and ``test_who_may_ask.py``.
 """
 
 from datetime import date

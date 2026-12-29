@@ -3,7 +3,7 @@
 """Tests of the routes that serve a campaign's entities, add one, correct one and match titles.
 
 That an unknown campaign is a 404 on every route is in
-``test_conventions.py``; that only a member writes, in ``test_membership.py``;
+``test_who_may_ask.py``; that only a member writes, in ``test_membership.py``;
 what of a request is recognised when it arrives again, in ``test_writes.py``
 and ``tests/storage/test_entities.py``; and which correction is refused, in the
 last of those. Which titles match, and how well: ``tests/domain/test_matching.py``.

@@ -4,7 +4,7 @@
 
 Which changes a part of it has, whole and in which order, is in
 ``tests/storage/test_history.py``; that an unknown campaign is a 404 on every
-route, in ``test_conventions.py``.
+route, in ``test_who_may_ask.py``.
 """
 
 from datetime import date
