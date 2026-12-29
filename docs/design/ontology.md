@@ -27,7 +27,7 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 **Admin**: a user whom the operator has named to manage the notebook's campaigns and their rosters.
 
 - Belongs to: the notebook, not a campaign.
-- Makes a campaign and adds its first member; may change any campaign's roster, title and whether it is archived. Reads what a group writes only when part of that campaign (Member, below).
+- Makes a campaign and adds its first member; may change any campaign's roster, name and whether it is archived. Reads what a group writes only when part of that campaign (Member, below).
 - Avoid: administrator, operator (who runs the server and need not be a user), owner.
 
 ## A campaign
@@ -125,7 +125,7 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 
 - Belongs to: one roster.
 - May be linked to one user; a user has at most one member in a campaign.
-- A user has a member in a campaign before they first write there what the group writes, so that every such write has a member's name. An admin's change to a roster, or to a campaign's title or archiving, may have none.
+- A user has a member in a campaign before they first write there what the group writes, so that every such write has a member's name. An admin's change to a roster, or to a campaign's name or archiving, may have none.
 - Whoever is part of the campaign, or an admin, adds a member and links a user to one, by the identifier that user passes on, once that user has logged in.
 - The same one: it stays itself through a rename.
 - Avoid: player (a member may run the game), roster member.
@@ -194,6 +194,7 @@ Texts written before a term was decided use older words, and are read with this 
 | an entry's timeline of notes | the entity's journal; "timeline" is now the view |
 | a session's own notes | the entry for that session in the campaign's own journal |
 | roster member | member |
+| a campaign's title (the answers of 27 December 2026 and the pages written from them) | a campaign's name |
 | person, as `login.md` and the code (`LoggedInPerson`) used it until #318 | user |
 | session, as `login.md` and the code (`rpg_tracker.api.sessions`) used it until #318 | the login session, a development concept |
 | login username | user, identified by issuer and subject |
