@@ -25,9 +25,14 @@ export function whyFailed(failure: Failure): string | undefined {
 	}
 }
 
-/** What to say of anything typed that is not saved, for a reason that is the same wherever it was typed. */
+/** What to say of anything that is not saved, unless the place where it is made has words of its own for the reason. */
 export function whyRefused(
-	problem: Failure | { readonly reason: 'another-user' | 'not-a-member' | 'no-such-mention' }
+	problem:
+		| Failure
+		| {
+				readonly reason:
+					'another-user' | 'not-a-member' | 'no-such-entity' | 'no-such-list' | 'no-such-mention';
+		  }
 ): string | undefined {
 	switch (problem.reason) {
 		case 'login-ended':
@@ -36,6 +41,10 @@ export function whyRefused(
 			return m.not_saved_another_user();
 		case 'not-a-member':
 			return m.not_saved_not_in_roster();
+		case 'no-such-entity':
+			return m.not_saved_no_entity();
+		case 'no-such-list':
+			return m.not_saved_no_list();
 		case 'no-such-mention':
 			return m.not_saved_no_mention();
 		default:
@@ -44,15 +53,12 @@ export function whyRefused(
 }
 
 /**
- * What to say of a text, a correction or a move that is not saved, where it is made in or from
- * the panel.
+ * What to say of a text that is not added to a journal, unless the place where it is typed has words of its own.
  *
  * @param session - The number of the session a new entry goes into now, as for `whichSession`.
  */
 export function whyNotAdded(problem: TextProblem, session: number | undefined): string | undefined {
 	switch (problem.reason) {
-		case 'no-such-entity':
-			return m.not_saved_no_entity();
 		case 'saved-before':
 			return m.not_saved_text_before();
 		case 'saved-and-removed':

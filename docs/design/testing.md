@@ -122,6 +122,8 @@ carries `{ tag: '@large' }`; nothing checks that it does ([#108](https://github.
   `page-moving.svelte.test.ts` the move to another list. They share their
   set-up and clean-up in `client/tests/support/page.ts`, and what the files on
   one subject share is in a module beside it, such as `page-writing.ts`.
+  The small tests of the modules behind the page get the campaign as the page
+  has it once it was read from `client/tests/support/read-campaign.ts`.
 - Each shared fake passes the same contract suite as the real
   implementations, so it stays faithful. The fake clock shares a test with
   `time.monotonic`; the fake login service has none yet, and Authlib's

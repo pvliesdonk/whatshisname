@@ -17,12 +17,13 @@ import {
 	serving,
 	type Notebook
 } from '../../../tests/support/campaign.ts';
-import { navigation } from '../../../tests/support/navigation.ts';
+import { leaveFor, navigation } from '../../../tests/support/navigation.ts';
 import {
 	answered,
 	bothTexts,
 	closeChoice,
 	loadAt,
+	noChoice,
 	notSaved,
 	renameInn,
 	renderAt,
@@ -178,6 +179,19 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			expect(title()).toHaveProperty('value', 'The Old Mill');
 		});
 
+		it('gives the lists the focus once the sheet that opened by itself has saved it', async () => {
+			ask(afterTwoSessions());
+			await typeAll();
+			await loadAgain();
+
+			await fireEvent.click(screen.getByRole('button', { name: m.sheet_add() }));
+
+			await vi.waitFor(() => {
+				expect(screen.queryByRole('dialog')).toBeNull();
+				expect(document.activeElement).toBe(screen.getByRole('main'));
+			});
+		});
+
 		it('is open again over the panel it was opened beside, whose focus it takes and gives back', async () => {
 			ask(withJournal());
 			await typeCup('ferryman');
@@ -189,6 +203,15 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			await vi.waitFor(() => {
 				expect(document.activeElement).toBe(screen.getByRole('article'));
 			});
+		});
+
+		it('is open again at the address of an entity that is not there, where it was opened', async () => {
+			ask(withJournal());
+			await typeCup('gone');
+
+			await loadAgain('gone');
+
+			expect(title()).toHaveProperty('value', 'cup');
 		});
 
 		it('is open again over that panel in a new tab too, which goes there first, as often as it is typed in', async () => {
@@ -394,6 +417,64 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 				expect(Object.keys(localStorage)).toEqual([]);
 				await tapPlus();
 				expect(title()).toHaveProperty('value', '');
+			});
+
+			it('leaves what is typed in the panel beside it when the user throws theirs away', async () => {
+				const notebook = withJournal();
+				const server = losingFirstAnswer(notebook);
+				ask(notebook, (request) => (request.method === 'POST' ? server(request) : undefined));
+				renderAt('inn');
+				await screen.findByRole('textbox', { name: m.bar_label() });
+				await type(m.bar_label(), 'Dark by nine.');
+				await tapPlus();
+				await fireEvent.input(title(), { target: { value: 'The Old Mill' } });
+				await press(m.sheet_add());
+				await alert();
+				await fireEvent.input(title(), { target: { value: 'The Older Mill' } });
+				await press(m.sheet_retry());
+				await bothTexts();
+
+				await press(m.both_leave());
+
+				await vi.waitFor(() => {
+					expect(screen.queryByRole('dialog')).toBeNull();
+				});
+				expect(value(m.bar_label())).toBe('Dark by nine.');
+			});
+
+			it('still shows both when the browser goes back to the lists, where the sheet stays open', async () => {
+				const notebook = withJournal();
+				const server = losingFirstAnswer(notebook);
+				ask(notebook, (request) => (request.method === 'POST' ? server(request) : undefined));
+				const page = renderAt('inn');
+				await tapPlus();
+				await fireEvent.input(title(), { target: { value: 'The Old Mill' } });
+				await press(m.sheet_add());
+				await alert();
+				await fireEvent.input(title(), { target: { value: 'The Older Mill' } });
+				await press(m.sheet_retry());
+				await bothTexts();
+
+				leaveFor();
+				await page.rerender({ params: {} });
+
+				expect(noChoice()).not.toBeNull();
+			});
+
+			it('does not open the choice by itself for what another tab learnt since the page was loaded', async () => {
+				ask(afterTwoSessions());
+				await typeAll();
+				await loadAgain();
+				vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+				const key = localStorage.key(0) ?? '';
+				const kept = JSON.parse(localStorage.getItem(key) ?? '') as Record<string, unknown>;
+				const newValue = JSON.stringify({ ...kept, arrived: 'The Old Mill' });
+				localStorage.setItem(key, newValue);
+
+				window.dispatchEvent(new StorageEvent('storage', { key, newValue }));
+
+				expect(await alert()).toBe(notSaved(m.not_saved_before({ title: 'The Old Mill' })));
+				expect(noChoice()).toBeNull();
 			});
 
 			it('adds no entity without a title, which only its own sheet can give it', async () => {

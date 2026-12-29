@@ -26,11 +26,13 @@ describe('what is said of a call that failed', { tags: ['small'] }, () => {
 	});
 });
 
-describe('what is said of anything typed that is not saved', { tags: ['small'] }, () => {
+describe('what is said of anything that is not saved', { tags: ['small'] }, () => {
 	it.each([
 		['the login has ended', { reason: 'login-ended' }, m.login_ended()],
 		['someone else is logged in', { reason: 'another-user' }, m.not_saved_another_user()],
 		['the user has no member', { reason: 'not-a-member' }, m.not_saved_not_in_roster()],
+		['the entity is gone', { reason: 'no-such-entity' }, m.not_saved_no_entity()],
+		['that list is gone', { reason: 'no-such-list' }, m.not_saved_no_list()],
 		['it mentions what is not there', { reason: 'no-such-mention' }, m.not_saved_no_mention()],
 		['the call failed', { reason: 'status', status: 503 }, m.server_error({ status: 503 })]
 	] as const)('names the reason when %s', (_, problem, words) => {
@@ -40,7 +42,6 @@ describe('what is said of anything typed that is not saved', { tags: ['small'] }
 
 describe('what is said of a text that is not added', { tags: ['small'] }, () => {
 	it.each([
-		['the entity is gone', { reason: 'no-such-entity' }, m.not_saved_no_entity()],
 		['an earlier try did arrive', { reason: 'saved-before', saved }, m.not_saved_text_before()],
 		[
 			'the entry of an earlier try was removed',
@@ -53,7 +54,7 @@ describe('what is said of a text that is not added', { tags: ['small'] }, () => 
 			m.not_saved_no_mention_list()
 		],
 		[
-			'the reason is the same for anything typed',
+			'the reason has the same words anywhere',
 			{ reason: 'not-a-member' },
 			m.not_saved_not_in_roster()
 		]

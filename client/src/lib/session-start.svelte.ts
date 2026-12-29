@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// The start of a campaign's next session, and what its answer says of the
-// campaign until that is read again. Kept apart from the sheet that asks for it,
-// which goes from the page when it closes.
+// The start of a campaign's next session. Kept apart from the sheet that asks for
+// it, which goes from the page when it closes.
 
 import {
 	startSession,
@@ -12,7 +11,6 @@ import {
 	type SessionToStart,
 	type StartSessionFailure
 } from '#lib/api/client.ts';
-import type { CampaignContent } from '#lib/campaign.svelte.ts';
 import { dateOn } from '#lib/view/dates.ts';
 
 /**
@@ -74,37 +72,4 @@ export class SessionStart {
 			? { latest: answer.latest ?? undefined }
 			: undefined;
 	}
-}
-
-/** The latest session a start's answer gave, or that there is none, newer than what `content` has. */
-export interface LatestFromStart {
-	/** The campaign as it was read before the answer. */
-	readonly content: CampaignContent;
-	readonly latest: Session | undefined;
-}
-
-/** A campaign's latest session, if it has one, and the number of a session started now, while that is known. */
-export interface SessionsNow {
-	readonly latest: Session | undefined;
-	readonly next: number | undefined;
-}
-
-/**
- * Where a campaign is with its sessions, by the last read or, until the next one,
- * by the answer to a start.
- *
- * The number of a session started now is the server's, read a moment before the
- * sessions. One that the latest session has already, or that was read before a
- * start's answer, is not known any more: nobody is offered session 4 beside
- * session 4 (docs/design/api.md, Resources: `next_session_number`).
- */
-export function sessionsNow(content: CampaignContent, started?: LatestFromStart): SessionsNow {
-	const { campaign, latestSession } = content;
-	if (started?.content === content) {
-		const { latest } = started;
-		return { latest, next: latest ? undefined : campaign.first_session_number };
-	}
-	const next = campaign.next_session_number;
-	const known = latestSession === undefined || next > latestSession.number;
-	return { latest: latestSession, next: known ? next : undefined };
 }

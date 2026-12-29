@@ -1,0 +1,31 @@
+// SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+// SPDX-License-Identifier: MIT
+
+// A campaign as the main page has it once it was read, without the page, for the small tests of
+// the modules that go by it.
+
+import { createApi } from '#lib/api/client.ts';
+import { CampaignReader } from '#lib/campaign.svelte.ts';
+import { CampaignSessions } from '#lib/campaign-sessions.svelte.ts';
+import { ShownCampaign } from '#lib/shown-campaign.svelte.ts';
+
+/**
+ * Reads the campaign of a server, and gives what the page makes of it.
+ *
+ * What the user answers about a session is kept in `sessionStorage`, which Node and jsdom each
+ * have in memory; the page has localStorage. A test that is asked about a session clears it.
+ *
+ * @param fetch - The server, as `serving` gives it.
+ */
+export async function readCampaign(fetch: (request: Request) => Promise<Response>) {
+	const api = createApi({ baseUrl: 'http://api.test', fetch });
+	const reader = new CampaignReader(api);
+	await reader.read();
+	const shown = new ShownCampaign(() => reader.content);
+	const sessions = new CampaignSessions(
+		reader,
+		() => ({ shows: true, loginEnded: false }),
+		() => sessionStorage
+	);
+	return { api, reader, shown, sessions };
+}

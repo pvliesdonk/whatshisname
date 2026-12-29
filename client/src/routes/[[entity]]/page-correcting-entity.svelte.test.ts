@@ -378,6 +378,26 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 			expect(fieldNamed(m.correct_title()).value).toBe(mug.title);
 		});
 
+		it('does not open by itself on coming back to it while a text is being saved', async () => {
+			const notebook = withJournal();
+			await refuseMug(notebook, ({ method }) =>
+				method === 'POST' ? new Promise<undefined>(() => undefined) : undefined
+			);
+			(await versionsOf()).close();
+			await noVersions();
+			(await sheet()).close();
+			await noSheet();
+			await typeInto(m.bar_label(), 'Dark by nine.');
+			await fireEvent.click(screen.getByRole('button', { name: m.bar_send() }));
+
+			await edit();
+
+			expect(await alert()).toBe(
+				notSaved(`${m.correct_title_changed(better)} ${m.correct_choose()}`)
+			);
+			await noVersions();
+		});
+
 		it('takes the choice off the screen when another tab chose, with focus in the title', async () => {
 			await refuseMug(withJournal());
 			const key = localStorage.key(0) ?? '';
@@ -679,6 +699,28 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 
 		await panel(mug.title);
 		await noSheet();
+	});
+
+	it('names the entity as corrected in the sheet with both texts, also when nothing can be read after it', async () => {
+		const notebook = withJournal();
+		const [inn] = notebook.entities;
+		if (!inn) throw new Error('there is no inn');
+		let saved = false;
+		open(notebook, ({ method, url }) => {
+			if (method === 'POST') return savedBefore({ ...inn, journal: [] });
+			if (method === 'PATCH') saved = true;
+			else if (saved && url.endsWith('/campaigns')) return new Response(null, { status: 503 });
+			return undefined;
+		});
+		await edit();
+		await typeInto(m.correct_title(), mug.title);
+		await press(m.correct_save());
+		await noSheet();
+
+		await typeInto(m.bar_label(), 'Dark by nine.');
+		await fireEvent.click(screen.getByRole('button', { name: m.bar_send() }));
+
+		expect((await bothTexts()).getByText(m.both_about_text(mug))).toBeTruthy();
 	});
 
 	it('has the sheet with both texts wait until it is closed', async () => {
