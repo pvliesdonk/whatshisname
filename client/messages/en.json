@@ -144,6 +144,7 @@
 	"entry_session": "Session {number}",
 	"entry_writer_without_member": "someone not in the roster",
 	"mention_not_read": "an entity",
+	"mention_not_made": ", not made yet",
 	"mention_offer": "Entities to mention",
 	"mention_offer_count": "To mention: {count}",
 	"mention_offer_none": "No matches",

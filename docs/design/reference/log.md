@@ -2,6 +2,7 @@
 
 ## 2026-12-29
 
+- For #641: added to [copying text from a web page on a phone](copying-text.md) how text that nobody sees stays out of a copy, from CSS's `user-select` and WAI-ARIA 1.2, and observed in Chromium 161 and Playwright's WebKit. No screen reader was tried. Its claims on the Clipboard API were not read again.
 - For #636: added to [SonarQube Cloud analysis from CI](sonarqube-cloud-ci-analysis.md) how a scan of a branch other than `main` outside a pull request ends, from the logs of three CI runs started by hand and SonarQube Cloud's page on its plans, and that pull requests into such a branch are analysed although that page says otherwise. Its other claims were not read again, so its `verified` date stays.
 - For #295: added [what uvicorn's access log writes of a request's address](uvicorn-access-log.md), from the source of uvicorn 0.58.0 and of Python 3.15.3's `logging.config`, Python's documentation, and runs of the server with and without the filter. The WebSocket lines were read and not run. [Models of who may do what](access-control-guidance.md) now says that the access log has the path without the query; its other claims were not read again, so its `verified` date stays.
 
