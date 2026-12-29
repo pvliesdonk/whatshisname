@@ -21,6 +21,8 @@ SPDX-License-Identifier: MIT
 	 * start of a session does (SessionSheet.svelte). When the removal fails the sheet is back
 	 * at the field, which says why, and saving again asks nothing more while it stays open and
 	 * the field stays empty.
+	 *
+	 * Remove stands clear of where Save stood, so that a double tap on Save removes nothing.
 	 */
 	let {
 		unsaved,
@@ -126,10 +128,10 @@ SPDX-License-Identifier: MIT
 	{#if asks}
 		<p class="about type-body-large" id={aboutId}>{m.remove_entry_about({ number: session })}</p>
 		<div class="actions">
-			<!-- Kept while it is empty, so that what it says is announced. -->
-			<p class="saving type-body-medium" role="status">
-				{#if unsaved.saving}{m.sheet_saving()}{/if}
-			</p>
+			<!-- Not disabled while it saves, which would take its focus. -->
+			<Button variant="filled" aria-disabled={unsaved.saving} onclick={remove}>
+				{m.remove_entry()}
+			</Button>
 			<!-- Has focus, so that a key held down removes nothing. What is on its way to the
 			     server cannot be called back. -->
 			<Button
@@ -143,10 +145,10 @@ SPDX-License-Identifier: MIT
 			>
 				{m.sheet_cancel()}
 			</Button>
-			<!-- Not disabled while it saves, which would take its focus. -->
-			<Button variant="filled" aria-disabled={unsaved.saving} onclick={remove}>
-				{m.remove_entry()}
-			</Button>
+			<!-- Kept while it is empty, so that what it says is announced. -->
+			<p class="saving type-body-medium" role="status">
+				{#if unsaved.saving}{m.sheet_saving()}{/if}
+			</p>
 		</div>
 	{:else}
 		<p class="about type-body-medium" id={aboutId} bind:this={start}>
@@ -183,18 +185,26 @@ SPDX-License-Identifier: MIT
 		color: var(--m3c-on-surface-variant);
 	}
 
-	/* As in the sheet that starts a session. */
+	/* From the leading side, so that Remove is clear of where Save stood (#640). On one line
+	   nothing stands there, and a second tap leaves the question to be read. Remove comes
+	   first: where the two do not fit on one line, Cancel is the one on Save's. */
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		justify-content: flex-end;
 		gap: 0.5rem;
+	}
+
+	/* Cancel, scrolled into view as it takes focus, keeps the sheet's foot below it. Flush
+	   with the window's edge it would bring Remove down to where Save stood. */
+	:global(dialog):has(.actions) {
+		scroll-padding-bottom: 1.5rem;
 	}
 
 	.saving {
 		flex: 1;
 		margin: 0;
+		text-align: end;
 		color: var(--m3c-on-surface-variant);
 	}
 
