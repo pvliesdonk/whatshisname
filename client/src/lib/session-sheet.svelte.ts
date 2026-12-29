@@ -54,7 +54,7 @@ export class SessionSheetState {
 		this.#page = page;
 	}
 
-	/** What the bar's button names: the latest session or, to who can start it, the first one. */
+	/** What the bar's button names: the latest session or, while there is none, the first one to start. */
 	get inBar(): { number: number; toStart?: boolean } | undefined {
 		return this.#inBar;
 	}

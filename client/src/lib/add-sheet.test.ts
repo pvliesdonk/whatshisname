@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	afterTwoSessions,
+	logInAsJoost,
 	losingFirstAnswer,
 	saltRoad,
 	serving,
@@ -85,8 +86,8 @@ async function sheetOver(
 		return typed;
 	};
 	const save = (typed: UnsavedEntity) => sheet.saveFromSheet(typed, 'salt-road', zoe);
-	const logInAsJoost = async (): Promise<undefined> => {
-		notebook.user = { id: 'user-joost', name: 'Joost', subject: 'subject-j' };
+	const readAsJoost = async (): Promise<undefined> => {
+		logInAsJoost(notebook);
 		await reader.read();
 	};
 	return {
@@ -101,7 +102,7 @@ async function sheetOver(
 		type,
 		typeOnInn,
 		save,
-		logInAsJoost
+		readAsJoost
 	};
 }
 
@@ -166,10 +167,10 @@ describe('the sheet of ＋', { tags: ['small'] }, () => {
 		});
 
 		it('holds nothing for another user', async () => {
-			const { sheet, type, logInAsJoost } = await sheetOver(saltRoad());
+			const { sheet, type, readAsJoost } = await sheetOver(saltRoad());
 			type('The Old Mill');
 
-			await logInAsJoost();
+			await readAsJoost();
 
 			expect(sheet.inSheet).toBeUndefined();
 		});
@@ -256,7 +257,7 @@ describe('the sheet of ＋', { tags: ['small'] }, () => {
 		it('says, shows and closes nothing for another user, but lets go of what is saved', async () => {
 			const logIn = vi.fn((): Promise<undefined> => Promise.resolve(undefined));
 			const over = await sheetOver(saltRoad(), { instead: logIn });
-			logIn.mockImplementation(over.logInAsJoost);
+			logIn.mockImplementation(over.readAsJoost);
 			const typed = over[how]('Dark by nine.');
 
 			await over.save(typed);
@@ -336,8 +337,8 @@ describe('the sheet of ＋', { tags: ['small'] }, () => {
 		});
 
 		it('is let go of there for who typed it, also with another user logged in by then', async () => {
-			const { sheet, kept, typed, logInAsJoost } = await arrivedBefore();
-			await logInAsJoost();
+			const { sheet, kept, typed, readAsJoost } = await arrivedBefore();
+			await readAsJoost();
 
 			sheet.leaveIt(typed, zoe);
 

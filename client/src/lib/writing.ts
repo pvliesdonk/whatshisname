@@ -23,14 +23,6 @@ export interface WritingPage {
 }
 
 /**
- * Whether the panel has a bar with this text: for a member, and for a user without one when
- * the text is typed already, as before they lost their member.
- */
-export function hasBar(text: UnsavedText, isMember: boolean): boolean {
-	return isMember || text.saving || !text.isBlank;
-}
-
-/**
  * What the bar says of a text that is not saved, if a save failed or an earlier try arrived.
  *
  * @param session - The number of the session a new entry goes into now, as for `whyNotAdded`.

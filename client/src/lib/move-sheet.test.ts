@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it, vi } from 'vitest';
-import { correct, saltRoad, serving } from '../../tests/support/campaign.ts';
+import { correct, logInAsJoost, saltRoad, serving } from '../../tests/support/campaign.ts';
 import { noSuchEntity } from '../../tests/support/problems.ts';
 import { readCampaign } from '../../tests/support/read-campaign.ts';
 import type { Entity } from './api/client.ts';
@@ -42,11 +42,11 @@ async function sheetOver(refuse: () => Response | undefined = () => undefined) {
 		if (!move) throw new Error('the sheet is not open');
 		return move;
 	};
-	const logInAsJoost = async () => {
-		notebook.user = { id: joost, name: 'Joost', subject: 'subject-j' };
+	const readAsJoost = async () => {
+		logInAsJoost(notebook);
 		await reader.read();
 	};
-	return { notebook, sent, reader, shown, done, page, sheet, open, logInAsJoost };
+	return { notebook, sent, reader, shown, done, page, sheet, open, readAsJoost };
 }
 
 describe('the sheet that moves an entity', { tags: ['small'] }, () => {
@@ -192,10 +192,10 @@ describe('the sheet that moves an entity', { tags: ['small'] }, () => {
 	});
 
 	it('neither shows, says nor closes anything of it for another user', async () => {
-		const { sheet, page, shown, done, open, logInAsJoost } = await sheetOver();
+		const { sheet, page, shown, done, open, readAsJoost } = await sheetOver();
 		const move = open();
 		const moving = sheet.moveTo('quests', move, 'salt-road');
-		await logInAsJoost();
+		await readAsJoost();
 		expect(sheet.inSheet).toBeUndefined();
 		const his = open('inn', joost);
 

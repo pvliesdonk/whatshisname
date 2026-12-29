@@ -17,13 +17,12 @@ import {
 	type Entity,
 	type Failure,
 	type List,
-	type Member,
 	type Read,
 	type Session,
 	type User
 } from '#lib/api/client.ts';
 
-/** A campaign with what is in it, the lists and the entities each with their own read's position, and its user. */
+/** A campaign with what is in it, the lists and the entities each with their own read's position, and its user, who is part of it. */
 export interface CampaignContent {
 	readonly campaign: Campaign;
 	/** The lists in use, in the campaign's order: the archived ones are left out. */
@@ -34,13 +33,6 @@ export interface CampaignContent {
 	readonly latestSession: Session | undefined;
 	/** Who the server took this page's user for. */
 	readonly user: User;
-	/**
-	 * The member the user has in the campaign, without whom they may not write: what
-	 * offers a write asks this. An archived one counts as none, as the server has it
-	 * (docs/design/api.md, Who may read and change a campaign), whose next answer then
-	 * is that there is no such campaign. While there is no content yet, it is not known.
-	 */
-	readonly member: Member | undefined;
 }
 
 /**
@@ -116,7 +108,21 @@ export class CampaignReader {
 	}
 }
 
+/** What a read gives when the campaign is not there for the user: what the server's refusal of a part gives. */
+const NOT_THERE = { ok: false, reason: 'status', status: 404 } as const;
+
+/**
+ * Reads the campaign. When it goes between the list of campaigns and the rest, as for a user
+ * who is put out meanwhile, all is read once more: the list then says what the user is part of.
+ * Never a third time, so that a server that contradicts itself is not asked without end.
+ */
 async function readContent(api: Api): Promise<Answer<Found>> {
+	const found = await readOnce(api);
+	const isGone = !found.ok && found.reason === 'status' && found.status === NOT_THERE.status;
+	return isGone ? readOnce(api) : found;
+}
+
+async function readOnce(api: Api): Promise<Answer<Found>> {
 	const campaigns = await readCampaigns(api);
 	if (!campaigns.ok) return campaigns;
 	// The notebook has one campaign, which the server makes before it starts
@@ -143,11 +149,15 @@ async function readPartsOf(api: Api, campaign: Campaign): Promise<Answer<Found>>
 	if (!sessions.ok) return sessions;
 	if (!user.ok) return user;
 	if (!members.ok) return members;
-	const { position, data } = lists.value;
-	const inUse = { position, data: data.filter((list) => !list.archived) };
-	const member = members.value.data.find(
+	// Who is part of it is as the server has it (docs/design/api.md, Who may read and change a
+	// campaign). The roster can lack the user only when they were put out, or another tab
+	// logged in as someone else, between two requests of this read.
+	const isPart = members.value.data.some(
 		({ user_id, archived }) => user_id === user.value.id && !archived
 	);
+	if (!isPart) return NOT_THERE;
+	const { position, data } = lists.value;
+	const inUse = { position, data: data.filter((list) => !list.archived) };
 	return {
 		ok: true,
 		value: {
@@ -156,8 +166,7 @@ async function readPartsOf(api: Api, campaign: Campaign): Promise<Answer<Found>>
 				lists: inUse,
 				entities: entities.value,
 				latestSession: sessions.value.data.at(-1),
-				user: user.value,
-				member
+				user: user.value
 			}
 		}
 	};

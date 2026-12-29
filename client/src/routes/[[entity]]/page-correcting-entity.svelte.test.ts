@@ -659,22 +659,18 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 		expect(localStorage).toHaveLength(1);
 	});
 
-	it('stays in reach of a user who lost their member, until they throw it away', async () => {
+	it('is left to read when the user is put out as they save it, without the sheet', async () => {
 		const notebook = withJournal();
 		await typeMug(notebook);
-		(await sheet()).close();
-		notebook.members = [];
-		returnToThePage();
-		await screen.findByText(m.not_in_roster());
+		notebook.campaigns = [];
 
-		await edit();
-		await press(m.sheet_cancel());
+		await press(m.correct_save());
 
-		await noSheet();
-		await vi.waitFor(() => {
-			expect(screen.queryByRole('button', { name: m.panel_edit() })).toBeNull();
+		const left = await screen.findByRole<HTMLTextAreaElement>('textbox', {
+			name: m.correction_left_over({ title: cup.title })
 		});
-		expect(document.activeElement).toBe(await panel(cup.title));
+		expect(left.value).toContain(mug.title);
+		await noSheet();
 	});
 
 	it('has what another tab typed as the page is shown again, before the campaign is read', async () => {

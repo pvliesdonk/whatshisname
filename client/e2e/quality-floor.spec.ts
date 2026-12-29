@@ -20,7 +20,6 @@ import {
 	giveEntities,
 	giveJournal,
 	giveMatches,
-	giveMembers,
 	giveNoCampaign,
 	giveSessions,
 	latestSession,
@@ -358,11 +357,11 @@ async function startRefused(page: Page, latest: Session | null): Promise<void> {
 	await atRest(page);
 }
 
-/** Opens an entity's panel as a user without a member, who has just copied their identifier. */
-async function copyWithoutMember(page: Page): Promise<void> {
+/** Opens the page as a user who is part of no campaign, who has just copied their identifier. */
+async function copyInNoCampaign(page: Page): Promise<void> {
 	await allowCopying(page);
-	await giveMembers(page, []);
-	await openEntity(page);
+	await giveNoCampaign(page);
+	await page.goto('/');
 	await page.getByRole('button', { name: m.not_in_roster_copy_label() }).click();
 	await expect(page.getByText(m.not_in_roster_copied())).toBeVisible();
 	await expect(page.locator('.active-ripple')).toHaveCount(0);
@@ -1192,24 +1191,8 @@ const STATES: State[] = [
 		}
 	})),
 	{
-		name: "the campaign's first list, to a user without a member",
-		reach: async (page) => {
-			await giveMembers(page, []);
-			await openCampaign(page);
-			await expect(page.getByText(m.not_in_roster())).toBeVisible();
-		}
-	},
-	{
 		name: 'the page of a user who is part of no campaign, who copied their identifier',
-		reach: async (page) => {
-			await allowCopying(page);
-			await giveNoCampaign(page);
-			await page.goto('/');
-			await page.getByRole('button', { name: m.not_in_roster_copy_label() }).click();
-			await expect(page.getByText(m.not_in_roster_copied())).toBeVisible();
-			await expect(page.locator('.active-ripple')).toHaveCount(0);
-			await settled(page);
-		}
+		reach: copyInNoCampaign
 	},
 	{
 		name: 'the page of a user who was put out of the campaign, with a text they had typed',
@@ -1224,10 +1207,6 @@ const STATES: State[] = [
 			await expect(page.getByRole('button', { name: m.text_throw_away() })).toBeVisible();
 			await atRest(page);
 		}
-	},
-	{
-		name: "an entity's panel, to a user without a member who copied their identifier",
-		reach: copyWithoutMember
 	},
 	{ name: "the campaign's first list", reach: openCampaign },
 	{ name: "the panel of one of the campaign's entities", reach: (page) => openEntity(page) },
@@ -1511,8 +1490,8 @@ const TABLET_STATES: State[] = [
 		}
 	},
 	{
-		name: 'a tablet with an entity chosen, to a user without a member who copied their identifier',
-		reach: copyWithoutMember
+		name: 'a tablet with the page of a user who is part of no campaign, who copied their identifier',
+		reach: copyInNoCampaign
 	}
 ];
 

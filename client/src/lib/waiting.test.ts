@@ -120,17 +120,6 @@ describe('what is typed and not saved', { tags: ['small'] }, () => {
 
 		expect(waiting.leftOver.map(({ words }) => words)).toEqual(['The Mug']);
 	});
-
-	it("keeps the open panel's entity one to correct, and no other", async () => {
-		const over = async (entity: string) => {
-			const { waiting, correct } = await waitingFor({ panel: { entity } });
-			correct(inn);
-			return waiting.hasCorrection;
-		};
-
-		expect(await over('inn')).toBe(true);
-		expect(await over('ferryman')).toBe(false);
-	});
 });
 
 describe('what waits in the sheet of ＋', { tags: ['small'] }, () => {
@@ -241,7 +230,7 @@ describe('a corrected entry of the open journal', { tags: ['small'] }, () => {
 
 	it.each<[string, boolean, Partial<OpenPanel>]>([
 		['does once its entry was removed', true, { journal: { entries: [], failed: false } }],
-		['does once the user can correct no entry', true, { journal: there, correctsEntries: false }],
+		['does while its entry has no Correct', true, { journal: there, correctsEntries: false }],
 		['does when the journal cannot be read', true, { journal: { ...none(), failed: true } }],
 		['does not while the journal is read', false, { journal: none() }],
 		['does not with a Correct at its entry', false, { journal: there }],

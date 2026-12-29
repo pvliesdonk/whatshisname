@@ -9,11 +9,22 @@ import {
 	serving,
 	type Notebook
 } from '../../tests/support/campaign.ts';
+import { noSuchCampaign } from '../../tests/support/problems.ts';
 import { createApi, type Session } from './api/client.ts';
 import { CampaignReader, takesEntries } from './campaign.svelte.ts';
 
 function readerOf(fetch: (request: Request) => Promise<Response>): CampaignReader {
 	return new CampaignReader(createApi({ baseUrl: 'http://api.test', fetch }));
+}
+
+/** Serves a notebook, and gives the addresses that are read, in order. */
+function watching(notebook: Notebook, instead?: (path: string) => Response | undefined) {
+	const paths: string[] = [];
+	const fetch = serving(notebook, (path) => {
+		paths.push(path);
+		return instead?.(path);
+	});
+	return { paths, fetch };
 }
 
 describe('CampaignReader', { tags: ['small'] }, () => {
@@ -40,14 +51,13 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 		expect(reader.content?.lists.data.map((list) => list.name)).toEqual(['Quests', 'Places']);
 	});
 
-	it("gives the user, and the member of the campaign's that is linked to them", async () => {
+	it('gives the user', async () => {
 		const notebook = saltRoad();
 		const reader = readerOf(serving(notebook));
 
 		await reader.read();
 
 		expect(reader.content?.user).toEqual(notebook.user);
-		expect(reader.content?.member?.name).toBe('Zoë');
 	});
 
 	it("gives the campaign's latest session, and none while it has none", async () => {
@@ -76,13 +86,75 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 			"the user's member is archived",
 			[{ id: 'zoe', name: 'Zoë', user_id: 'user-zoe', archived: true }]
 		]
-	])('gives the user without a member when %s', async (_, members) => {
-		const reader = readerOf(serving({ ...saltRoad(), members }));
+	])('gives no campaign, after reading it all once more, when %s', async (_, members) => {
+		const { paths, fetch } = watching({ ...saltRoad(), members });
+		const reader = readerOf(fetch);
 
 		await reader.read();
 
-		expect(reader.content?.user.subject).toBe('subject-z');
-		expect(reader.content?.member).toBeUndefined();
+		expect(reader.content).toBeUndefined();
+		// As when the server says that there is no such campaign.
+		expect(reader.failure).toMatchObject({ reason: 'status', status: 404 });
+		expect(paths.filter((path) => path === '/api/campaigns')).toHaveLength(2);
+	});
+
+	it('reads no third time when the server refuses each part of a campaign that it still lists', async () => {
+		const { paths, fetch } = watching(saltRoad(), (path) =>
+			path.startsWith('/api/campaigns/') ? noSuchCampaign() : undefined
+		);
+		const reader = readerOf(fetch);
+
+		await reader.read();
+
+		expect(reader.failure).toMatchObject({ reason: 'status', status: 404 });
+		expect(paths.filter((path) => path === '/api/campaigns')).toHaveLength(2);
+	});
+
+	it.each<[string, (path: string) => Response | undefined]>([
+		['is refused', (path) => (path.startsWith('/api/campaigns/') ? noSuchCampaign() : undefined)],
+		[
+			'gives a roster without them',
+			(path) => (path.endsWith('/members') ? Response.json({ position: 'p', data: [] }) : undefined)
+		]
+	])(
+		'finds a user in no campaign who is put out in the middle of a read, when the rest of it %s',
+		async (_, instead) => {
+			const notebook = saltRoad();
+			const reader = readerOf(
+				serving(notebook, (path) => {
+					if (path !== '/api/campaigns') return instead(path);
+					// The first list still has it, and the next one does not.
+					const listed = notebook.campaigns;
+					notebook.campaigns = [];
+					return Response.json({ position: 'p', data: listed });
+				})
+			);
+
+			await reader.read();
+
+			expect(reader.outsider).toEqual(notebook.user);
+			expect(reader.content).toBeUndefined();
+			expect(reader.failed).toBe(false);
+		}
+	);
+
+	it('finds the campaign of a user whom another tab logged in during the read', async () => {
+		const notebook = saltRoad();
+		const { user } = notebook;
+		notebook.user = { id: 'user-joost', name: 'Joost', subject: 'subject-j' };
+		const reader = readerOf(
+			serving(notebook, (path) => {
+				if (path !== '/api/me') return undefined;
+				const asked = notebook.user;
+				notebook.user = user;
+				return Response.json(asked);
+			})
+		);
+
+		await reader.read();
+
+		expect(reader.content?.user).toEqual(user);
+		expect(reader.failure).toBeUndefined();
 	});
 
 	it.each([

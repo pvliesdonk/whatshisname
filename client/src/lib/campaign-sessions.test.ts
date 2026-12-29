@@ -21,10 +21,10 @@ const second = session(2, ASKS_FROM.toISOString());
 /** One that another user started a moment ago. */
 const third = session(3, new Date(2026, 11, 31, 16, 0).toISOString());
 
-/** The campaign as Zoë, who is a member, reads it, of which only its sessions count here. */
+/** The campaign as Zoë reads it, of which only its sessions count here. */
 function read(
 	latestSession: Session | undefined,
-	{ isMember = true, next = (latestSession?.number ?? 0) + 1 } = {}
+	{ next = (latestSession?.number ?? 0) + 1 } = {}
 ): CampaignContent {
 	return {
 		campaign: {
@@ -37,8 +37,7 @@ function read(
 		lists: { position: 'p', data: [] },
 		entities: { position: 'p', data: [] },
 		latestSession,
-		user: { id: 'user-zoe', name: 'Zoë', subject: 'z' },
-		member: isMember ? { id: 'zoe', name: 'Zoë', user_id: 'user-zoe', archived: false } : undefined
+		user: { id: 'user-zoe', name: 'Zoë', subject: 'z' }
 	};
 }
 
@@ -95,15 +94,6 @@ describe("the campaign's sessions", { tags: ['small'] }, () => {
 	// Started between the read of the campaign and that of its sessions.
 	it('have no next one while the number read is that of the latest itself', () => {
 		expect(seen(sessionsOf(read(third, { next: 3 })).sessions)).toEqual([3, undefined, 3]);
-	});
-
-	it('have no next one for a user without a member', () => {
-		expect(seen(sessionsOf(read(second, { isMember: false })).sessions)).toEqual([2, undefined, 2]);
-		expect(seen(sessionsOf(read(undefined, { isMember: false })).sessions)).toEqual([
-			undefined,
-			undefined,
-			undefined
-		]);
 	});
 
 	it('have the user asked by the clock as it was looked at last, and follow the answer', () => {

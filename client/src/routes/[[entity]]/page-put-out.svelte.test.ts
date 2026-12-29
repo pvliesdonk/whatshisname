@@ -172,7 +172,7 @@ describe('a user who is put out while the page is open', { tags: ['medium'] }, (
 		await told();
 	});
 
-	it('reads the list once for a refusal, also when the list still names the campaign', async () => {
+	it('reads the campaign once more for a refusal, and then no more, when the list still names it', async () => {
 		const notebook = withJournal();
 		let gone = false;
 		const { paths, fetch } = watching(notebook, (path) =>
@@ -188,7 +188,8 @@ describe('a user who is put out while the page is open', { tags: ['medium'] }, (
 		await write('Dark by nine.');
 
 		await screen.findByText(m.campaign_behind(), { exact: false });
-		expect(paths.filter((path) => path === '/api/campaigns')).toHaveLength(1);
+		// The read that the refusal starts, and that one again as it is refused too.
+		expect(paths.filter((path) => path === '/api/campaigns')).toHaveLength(2);
 		expect((await field()).value).toBe('Dark by nine.');
 	});
 });

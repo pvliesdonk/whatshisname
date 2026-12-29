@@ -184,8 +184,8 @@ export class Waiting {
 
 	/**
 	 * The corrected entries of the open journal without a Correct to go on by: their entry was
-	 * removed, the journal cannot be read, or the user has no member any more. One stays while
-	 * it is in the open sheet, so that focus can go back to it.
+	 * removed, or the journal cannot be read. One stays while it is in the open sheet, so that
+	 * focus can go back to it.
 	 */
 	get withoutCorrect(): ReturnType<KeptEntryCorrections['waitingOf']> {
 		const { entity: open, journal, correctsEntries } = this.#panel;
@@ -194,11 +194,6 @@ export class Waiting {
 			if (!journal?.entries) return journal?.failed ?? false;
 			return !correctsEntries || !journal.entries.some(({ id }) => id === entry);
 		});
-	}
-
-	/** Whether a correction of the open panel's entity waits. */
-	get hasCorrection(): boolean {
-		return this.#corrections.some(({ entity }) => entity === this.#panel.entity);
 	}
 
 	get #user(): string | undefined {

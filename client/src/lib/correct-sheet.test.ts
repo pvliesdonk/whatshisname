@@ -2,7 +2,14 @@
 // SPDX-License-Identifier: MIT
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { correct, correctText, entry, saltRoad, serving } from '../../tests/support/campaign.ts';
+import {
+	correct,
+	correctText,
+	entry,
+	logInAsJoost,
+	saltRoad,
+	serving
+} from '../../tests/support/campaign.ts';
 import { noSuchEntity } from '../../tests/support/problems.ts';
 import { readCampaign } from '../../tests/support/read-campaign.ts';
 import { ChoiceState } from './choice.svelte.ts';
@@ -70,11 +77,11 @@ async function sheetOver(refuse: () => Response | Promise<never> | undefined = (
 		return open;
 	};
 	const save = (open: Correcting) => sheet.saveFromSheet(open, 'salt-road');
-	const logInAsJoost = async () => {
-		notebook.user = { id: 'user-joost', name: 'Joost', subject: 'subject-j' };
+	const readAsJoost = async () => {
+		logInAsJoost(notebook);
 		await reader.read();
 	};
-	return { notebook, sent, shown, done, page, sheet, typeTitle, typeEntry, save, logInAsJoost };
+	return { notebook, sent, shown, done, page, sheet, typeTitle, typeEntry, save, readAsJoost };
 }
 
 describe('the sheet that corrects an entity or an entry', { tags: ['small'] }, () => {
@@ -173,9 +180,9 @@ describe('the sheet that corrects an entity or an entry', { tags: ['small'] }, (
 	});
 
 	it('neither shows, says nor closes anything of it for another user', async () => {
-		const { sheet, page, shown, done, typeEntry, save, logInAsJoost } = await sheetOver();
+		const { sheet, page, shown, done, typeEntry, save, readAsJoost } = await sheetOver();
 		const saving = save(typeEntry(''));
-		await logInAsJoost();
+		await readAsJoost();
 		expect(sheet.inSheet).toBeUndefined();
 		expect(sheet.isOpen).toBe(true);
 		const read = shown.content;
