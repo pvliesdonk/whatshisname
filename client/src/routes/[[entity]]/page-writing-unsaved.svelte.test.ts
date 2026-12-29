@@ -303,6 +303,22 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			expect((await field()).value).toBe('');
 		});
 
+		it('leaves what the user types as it is when the campaign is read, whatever another tab types', async () => {
+			const notebook = withJournal();
+			open(notebook);
+			await type('Dark');
+			vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+			renameInn(notebook, 'The Sweet Cup');
+
+			returnToThePage();
+			const key = localStorage.key(0) ?? '';
+			const there = (localStorage.getItem(key) ?? '').replace('Dark', 'Dark by nine.');
+			localStorage.setItem(key, there);
+
+			expect(await screen.findByRole('heading', { name: 'The Sweet Cup' })).toBeTruthy();
+			expect((await field()).value).toBe('Dark');
+		});
+
 		it('follows what another tab types', async () => {
 			open(withJournal());
 			await type('Dark');

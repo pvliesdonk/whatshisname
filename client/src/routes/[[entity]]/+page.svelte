@@ -38,14 +38,8 @@ SPDX-License-Identifier: MIT
 	import { endLogin, endLoginByLoggingOut, login, onShownAgain } from '#lib/login.svelte.ts';
 	import type { UnsavedEntity } from '#lib/new-entity.svelte.ts';
 	import { JournalReader } from '#lib/journal.svelte.ts';
-	import {
-		KeptCorrections,
-		KeptEntryCorrections,
-		KeptSheets,
-		KeptTexts,
-		lastTyped,
-		type TypedIn
-	} from '#lib/kept-texts.svelte.ts';
+	import type { TypedIn } from '#lib/kept-texts.svelte.ts';
+	import { KeptTyped } from '#lib/kept-typed.ts';
 	import { LastDone } from '#lib/last-done.svelte.ts';
 	import { MoveSheetState } from '#lib/move-sheet.svelte.ts';
 	import type { EntityMove } from '#lib/move.svelte.ts';
@@ -87,12 +81,7 @@ SPDX-License-Identifier: MIT
 	onMount(() => {
 		read();
 		return onShownAgain(document, () => {
-			if (user !== undefined) {
-				keptTexts.showAgain(user);
-				keptSheets.showAgain(user);
-				keptCorrections.showAgain(user);
-				keptEntryCorrections.showAgain(user);
-			}
+			if (user !== undefined) kept.showAgain(user);
 			read();
 		});
 	});
@@ -184,10 +173,7 @@ SPDX-License-Identifier: MIT
 		const read = reader.content;
 		if (read)
 			untrack(() => {
-				keptTexts.refresh(read.user.id);
-				keptSheets.refresh(read.user.id);
-				keptCorrections.refresh(read.user.id);
-				keptEntryCorrections.refresh(read.user.id);
+				kept.refresh(read.user.id);
 				if (!opens) void goOn(read);
 			});
 	});
@@ -201,9 +187,7 @@ SPDX-License-Identifier: MIT
 	 * typed elsewhere then waits there. So does a text whose entity is gone: the lists show it.
 	 */
 	function whereToGoOn(read: CampaignContent): TypedIn | undefined {
-		const last = login.loggedOut
-			? undefined
-			: lastTyped(read.user.id, keptTexts, keptSheets, keptCorrections, keptEntryCorrections);
+		const last = login.loggedOut ? undefined : kept.lastOf(read.user.id);
 		if (!last) return undefined;
 		if (params.entity !== undefined && params.entity !== panelOf(last)) return undefined;
 		return 'sheet' in last || hasPanel(read, last.entity) ? last : undefined;
@@ -230,8 +214,8 @@ SPDX-License-Identifier: MIT
 
 	/** Goes on in the open panel: in its field, or in the sheet that corrects its entity or an entry. */
 	function goOnAbout({ corrects, entry }: Extract<TypedIn, { entity: string }>): void {
-		const kept = keptEntries.find((each) => each.entry === entry);
-		if (kept) correctSheet.openEntry(kept);
+		const corrected = keptEntries.find((each) => each.entry === entry);
+		if (corrected) correctSheet.openEntry(corrected);
 		else if (corrects) openCorrection();
 		else openPanel?.focusField();
 		choosing.openIfAny(inFront);
@@ -243,22 +227,13 @@ SPDX-License-Identifier: MIT
 		for (const typed of [text, unsaved?.toSave]) typed?.settleSession();
 	}
 
-	/** What this user typed about each entity and has not saved, also in an earlier page. */
-	const keptTexts = new KeptTexts(() => localStorage);
-	onMount(() => keptTexts.followTabs(window));
+	/** What each user typed and has not saved, also in an earlier page. */
+	const kept = new KeptTyped(() => localStorage);
+	onMount(() => kept.followTabs(window));
 	const user = $derived(content?.user.id);
-	/** What each user typed in the sheet and has not saved, also in an earlier page. */
-	const keptSheets = new KeptSheets(() => localStorage);
-	onMount(() => keptSheets.followTabs(window));
-	/** What each user typed to correct an entity's title or summary and has not saved, also in an earlier page. */
-	const keptCorrections = new KeptCorrections(() => localStorage);
-	onMount(() => keptCorrections.followTabs(window));
-	/** What each user typed to correct an entry and has not saved, also in an earlier page. */
-	const keptEntryCorrections = new KeptEntryCorrections(() => localStorage);
-	onMount(() => keptEntryCorrections.followTabs(window));
-	const keptEntries = $derived(user === undefined ? [] : keptEntryCorrections.waitingOf(user));
+	const keptEntries = $derived(user === undefined ? [] : kept.entries.waitingOf(user));
 	/** What this user typed in it, also while the sheet is closed: ＋ brings it back. */
-	const unsaved = $derived(user === undefined ? undefined : keptSheets.waitingFor(user));
+	const unsaved = $derived(user === undefined ? undefined : kept.sheets.waitingFor(user));
 	/** Shows and reads again what an answer to something that was to be added tells. */
 	const afterAdding = new AfterAdding(sessions, { showJournal, read });
 	/**
@@ -270,7 +245,7 @@ SPDX-License-Identifier: MIT
 	/** The sheet of ＋. */
 	const addSheet: AddSheetState = new AddSheetState(
 		shownCampaign,
-		keptSheets,
+		kept.sheets,
 		{ sessions, after: afterAdding, lastDone },
 		api,
 		{
@@ -289,7 +264,7 @@ SPDX-License-Identifier: MIT
 		const entity = openEntity;
 		if (entity === undefined || user === undefined) return undefined;
 		const place = { user, entity };
-		return untrack(() => keptTexts.of({ ...place, title: titleOf(entity) }));
+		return untrack(() => kept.texts.of({ ...place, title: titleOf(entity) }));
 	});
 	/** What to say in the bar of a save that failed. While both texts show, that says enough. */
 	const notSaved = $derived.by(() =>
@@ -304,7 +279,7 @@ SPDX-License-Identifier: MIT
 	/** The sheet that corrects an entity or an entry. */
 	const correctSheet: CorrectSheetState = new CorrectSheetState(
 		shownCampaign,
-		{ entities: keptCorrections, entries: keptEntryCorrections },
+		kept,
 		lastDone,
 		api,
 		{
@@ -367,12 +342,7 @@ SPDX-License-Identifier: MIT
 	/** What is typed and not saved, where it does not show by itself. */
 	const waiting: Waiting = new Waiting(
 		shownCampaign,
-		{
-			texts: keptTexts,
-			sheets: keptSheets,
-			entities: keptCorrections,
-			entries: keptEntryCorrections
-		},
+		kept,
 		{ add: addSheet, correct: correctSheet },
 		{
 			get entity() {

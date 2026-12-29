@@ -8,25 +8,14 @@
 import type { AddSheetState } from '#lib/add-sheet.svelte.ts';
 import type { CorrectSheetState } from '#lib/correct-sheet.svelte.ts';
 import type { JournalReader } from '#lib/journal.svelte.ts';
-import type {
-	KeptCorrections,
-	KeptEntryCorrections,
-	KeptSheets,
-	KeptTexts
-} from '#lib/kept-texts.svelte.ts';
+import type { KeptEntryCorrections } from '#lib/kept-texts.svelte.ts';
+import type { KeptTyped } from '#lib/kept-typed.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { hasPanel, titleNow, type ShownCampaign } from '#lib/shown-campaign.svelte.ts';
 import { typedText } from '#lib/view/typed-mentions.ts';
 
 /** Where all that is typed is kept until it is saved. */
-export interface KeptTyped {
-	readonly texts: KeptTexts;
-	readonly sheets: KeptSheets;
-	/** The corrections of entities' titles and summaries. */
-	readonly entities: KeptCorrections;
-	/** The corrections of entries. */
-	readonly entries: KeptEntryCorrections;
-}
+type KeptStores = Pick<KeptTyped, 'texts' | 'sheets' | 'entities' | 'entries'>;
 
 /** The sheets that something typed shows in while they are open. */
 export interface TypingSheets {
@@ -65,7 +54,7 @@ export interface LeftOver {
 /** Gives what is typed and not saved, apart from what is on its way or shows where it was typed. */
 export class Waiting {
 	readonly #campaign: ShownCampaign;
-	readonly #kept: KeptTyped;
+	readonly #kept: KeptStores;
 	readonly #sheets: TypingSheets;
 	readonly #panel: OpenPanel;
 
@@ -75,7 +64,7 @@ export class Waiting {
 	 * @param sheets - The sheets it is typed in.
 	 * @param panel - The panel that is open.
 	 */
-	constructor(campaign: ShownCampaign, kept: KeptTyped, sheets: TypingSheets, panel: OpenPanel) {
+	constructor(campaign: ShownCampaign, kept: KeptStores, sheets: TypingSheets, panel: OpenPanel) {
 		this.#campaign = campaign;
 		this.#kept = kept;
 		this.#sheets = sheets;
