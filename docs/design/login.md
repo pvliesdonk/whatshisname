@@ -115,14 +115,14 @@ A user is the same issuer and subject at the login service, whatever name it giv
 
 The operator names the admins ([ontology](ontology.md), Admin) in `WHATSHISNAME_ADMINS`, each by their subject at the login service, with commas between them ([#683](https://github.com/pvliesdonk/whatshisname/issues/683)). `load_admins` in `whatshisname.api.admins` reads it when the server starts, and `create_app` takes what it gives. The owner agreed to a setting on 27 December 2026, on the agent's proposal, and not a group at the login service (decision [0020](../decisions/0020-campaigns-apart-admin-above.md)); on 29 December they asked for the group after all, since looking up and copying a subject is inconvenient. That is still to be built ([#739](https://github.com/pvliesdonk/whatshisname/issues/739)).
 
-- **It only tells the user, for now**: `/api/me` says whether they are an admin (Telling the client, above). No route is the admin's yet.
+- **It only tells the user, for now**: `/api/me` says whether they are an admin (Telling the client, above). No route is the admin's yet; the check that such a route will have is there, `require_admin` ([API](api.md), What only an admin may do).
 - **Without it nobody is an admin**, and the server starts all the same (owner, 29 December 2026, [#9, round 3](https://github.com/pvliesdonk/whatshisname/issues/9#issuecomment-8189304617), Q17).
 - **A user is an admin when their issuer and their subject both match**: the setting holds subjects of the login service in `WHATSHISNAME_OIDC_ISSUER`, and another login service can give the same subject to someone else ([reference](reference/authorization-mechanisms.md), What the standards define). So a login session from before the operator changed login services makes nobody an admin. Capitals count.
 - **A subject in it need not be a user's yet**: they are an admin from their first login.
 - **White space around a subject is ignored.** With an empty one, such as after a last comma, or one with white space inside, the server does not start, and says which by its place in the list and never what it is: `whatshisname: WHATSHISNAME_ADMINS: admin 2 is empty`. So a login service's subject that has a comma or white space in it, which the standard allows, cannot be named.
 - **A developer's run has no admin**: the script does not read the setting.
 
-`tests/api/test_admins.py`, `tests/api/test_me.py` and `tests/api/test_serve.py` have these.
+`tests/api/test_admins.py`, `tests/api/test_admin_routes.py`, `tests/api/test_me.py` and `tests/api/test_serve.py` have these.
 
 ## Login sessions
 

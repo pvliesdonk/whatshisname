@@ -20,6 +20,7 @@ from whatshisname.api.problems import (
     ABOUT_BLANK,
     FORGED_REQUEST,
     INVALID_REQUEST,
+    NOT_AN_ADMIN,
     NOT_LOGGED_IN,
     PROBLEM_MEDIA_TYPE,
     REQUEST_ID_REUSED,
@@ -29,7 +30,7 @@ from whatshisname.api.problems import (
     describe_problems,
     problem_response,
 )
-from whatshisname.api.schemas import RequestIdReused
+from whatshisname.api.schemas import NotAnAdmin, RequestIdReused
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -322,6 +323,42 @@ def test_a_problem_a_route_gives_as_its_model_is_described_as_a_problem() -> Non
 
 
 @pytest.mark.small
+def test_a_routes_own_403_stands_beside_the_one_of_a_forged_request() -> None:
+    app = _application()
+    refusal: dict[int | str, dict[str, Any]] = {403: {"model": NotAnAdmin, "description": "No"}}
+
+    @app.get("/api/thing", responses=refusal)
+    async def read_thing() -> None: ...
+
+    @app.post("/api/thing", responses=refusal)
+    async def add_thing() -> None: ...
+
+    # Twice, since FastAPI gives the same description again.
+    once = str(_described(app))
+    description = _described(app)
+
+    assert str(description) == once
+    # A read is never refused as forged.
+    assert _error_schema(description, "/api/thing", "get", "403") == "NotAnAdmin"
+    answer = description["paths"]["/api/thing"]["post"]["responses"]["403"]
+    forged, own = "#/components/schemas/ForgedRequest", "#/components/schemas/NotAnAdmin"
+    assert answer == {
+        "description": "Forged request, or: No",
+        "content": {
+            PROBLEM_MEDIA_TYPE: {
+                "schema": {
+                    "oneOf": [{"$ref": forged}, {"$ref": own}],
+                    "discriminator": {
+                        "propertyName": "type",
+                        "mapping": {FORGED_REQUEST: forged, NOT_AN_ADMIN: own},
+                    },
+                }
+            }
+        },
+    }
+
+
+@pytest.mark.small
 def test_nothing_but_a_missing_detail_is_left_out_of_a_problem() -> None:
     problem = RequestIdReused[dict[str, None]](
         type=REQUEST_ID_REUSED, title="No", status=409, position="p", data={"parent_id": None}
@@ -349,6 +386,7 @@ def test_describing_the_problems_again_changes_nothing() -> None:
     [
         INVALID_REQUEST,
         NOT_LOGGED_IN,
+        NOT_AN_ADMIN,
         FORGED_REQUEST,
         REQUEST_ID_REUSED,
         SAVED_AND_REMOVED,

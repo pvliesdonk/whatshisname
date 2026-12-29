@@ -63,6 +63,11 @@ FORGED_REQUEST: Final = (
 )
 """The type of a request another site may have made a browser send. It never changes."""
 
+NOT_AN_ADMIN: Final = (
+    "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#not-an-admin"
+)
+"""The type of a request only an admin may make, from another user. It never changes."""
+
 REQUEST_ID_REUSED: Final = (
     "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#request-id-reused"
 )
@@ -227,7 +232,7 @@ def describe_problems(
     the route gives as its ``model``. Two refusals are given in front of the
     routes, where FastAPI does not see them: ``NotLoggedIn`` on every path that
     needs a login, and ``ForgedRequest`` on every method that may change
-    something.
+    something, beside the 403 a route lists itself.
     Describing a description again changes nothing.
 
     Args:
@@ -248,9 +253,36 @@ def describe_problems(
             if path not in open_paths:
                 responses["401"] = _described("Not logged in", schemas, NotLoggedIn)
             if method.upper() not in safe_methods:
-                responses["403"] = _described("Forged request", schemas, ForgedRequest)
+                responses["403"] = _forged_or(responses.get("403"), schemas)
             responses["default"] = _described("Any other error", schemas, PlainProblem)
     return description
+
+
+def _forged_or(own: dict[str, Any] | None, schemas: dict[str, Any]) -> dict[str, Any]:
+    """The 403 of an operation that may change something: a forged request, or its own."""
+    forged = _described("Forged request", schemas, ForgedRequest)
+    if own is None:
+        return forged
+    forged_schema = forged["content"][PROBLEM_MEDIA_TYPE]["schema"]
+    own_schema = own["content"][PROBLEM_MEDIA_TYPE]["schema"]
+    own_schemas = own_schema.get("oneOf", [own_schema])
+    if forged_schema in own_schemas:
+        # Described before.
+        return own
+    either = [forged_schema, *own_schemas]
+    types = {_type_of(each, schemas): each["$ref"] for each in either}
+    schema = {"oneOf": either, "discriminator": {"propertyName": "type", "mapping": types}}
+    return {
+        "description": f"{forged['description']}, or: {own['description']}",
+        "content": {PROBLEM_MEDIA_TYPE: {"schema": schema}},
+    }
+
+
+def _type_of(reference: dict[str, str], schemas: dict[str, Any]) -> str:
+    """The one ``type`` of the kind of problem a reference is to."""
+    schema = schemas[reference["$ref"].removeprefix(_SCHEMA_REF)]
+    kind: str = schema["properties"]["type"]["const"]
+    return kind
 
 
 def _describe_listed_errors(responses: dict[str, Any], schemas: dict[str, Any]) -> None:

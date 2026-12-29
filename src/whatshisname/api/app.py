@@ -17,7 +17,7 @@ from starlette.status import (
 )
 
 from whatshisname import __version__
-from whatshisname.api.admins import NO_ADMINS
+from whatshisname.api.admins import NO_ADMINS, admin_router
 from whatshisname.api.campaigns import campaign_router, campaigns_router
 from whatshisname.api.changes import changes_router
 from whatshisname.api.client_files import CLIENT_DIR_VARIABLE, ClientCacheControl, client_router
@@ -232,6 +232,7 @@ def _api_router(end_login_session: EndLoginSession) -> APIRouter:
 
     router.include_router(campaigns_router)
     router.include_router(campaign_router)
+    router.include_router(admin_router)
     return router
 
 
