@@ -36,7 +36,7 @@ export interface paths {
         };
         /**
          * Read Current User
-         * @description Tell the user asking who they are, and nobody else.
+         * @description Tell the user asking who they are and whether they are an admin, and nobody else.
          */
         get: operations["read_current_user"];
         put?: never;
@@ -1270,7 +1270,8 @@ export interface components {
          *     ``id`` is the user's own identifier, never a member's: a member who is
          *     linked to this user has it as their ``user_id``. ``name`` is what the login
          *     calls the user. ``subject`` is what the login service knows them by, and
-         *     is given to that user only.
+         *     is given to that user only. ``is_admin`` says whether the operator named
+         *     them as an admin.
          */
         User: {
             /**
@@ -1282,6 +1283,8 @@ export interface components {
             name: string;
             /** Subject */
             subject: string;
+            /** Is Admin */
+            is_admin: boolean;
         };
         /**
          * VersionInfo

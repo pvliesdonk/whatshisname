@@ -37,7 +37,7 @@ function read(
 		lists: { position: 'p', data: [] },
 		entities: { position: 'p', data: [] },
 		latestSession,
-		user: { id: 'user-zoe', name: 'Zoë', subject: 'z' }
+		user: { id: 'user-zoe', name: 'Zoë', subject: 'z', is_admin: false }
 	};
 }
 

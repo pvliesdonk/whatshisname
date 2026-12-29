@@ -65,7 +65,7 @@ function server(user: string, ...answers: (() => Response | Promise<Response>)[]
 		baseUrl: 'http://api.test',
 		fetch: async (request) => {
 			if (request.url.endsWith('/api/me'))
-				return Response.json({ id: user, name: 'Someone', subject: 'subject' });
+				return Response.json({ id: user, name: 'Someone', subject: 'subject', is_admin: false });
 			const body = (await request.json()) as Record<string, unknown>;
 			sent.push({ to: request.url.split('/salt-road/')[1], ...body });
 			const answer = answers[sent.length - 1];
@@ -269,7 +269,7 @@ describe('KeptSheets', { tags: ['small'] }, () => {
 				Promise.resolve(
 					atOnce || !request.url.endsWith('/api/me')
 						? answer()
-						: Response.json({ id: 'user-zoe', name: 'Zoë', subject: 's' })
+						: Response.json({ id: 'user-zoe', name: 'Zoë', subject: 's', is_admin: false })
 				)
 			);
 			const page = loaded();
@@ -703,7 +703,12 @@ describe('KeptSheets', { tags: ['small'] }, () => {
 							await act(there);
 							// Of anything but that it is gone this tab has not heard yet.
 							if (sessionStorage.length === 0) hear();
-							return Response.json({ id: 'user-zoe', name: 'Zoë', subject: 'subject' });
+							return Response.json({
+								id: 'user-zoe',
+								name: 'Zoë',
+								subject: 'subject',
+								is_admin: false
+							});
 						}
 					});
 
@@ -727,7 +732,7 @@ describe('KeptSheets', { tags: ['small'] }, () => {
 					sent.push(new URL(url).pathname);
 					other.writeOn(ferry);
 					return Promise.resolve(
-						Response.json({ id: 'user-zoe', name: 'Zoë', subject: 'subject' })
+						Response.json({ id: 'user-zoe', name: 'Zoë', subject: 'subject', is_admin: false })
 					);
 				}
 			});

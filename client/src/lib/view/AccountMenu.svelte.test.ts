@@ -11,7 +11,12 @@ import AccountMenu from './AccountMenu.svelte';
 
 const zoe: Answer<User> = {
 	ok: true,
-	value: { id: '0193e0a0-0000-7000-8000-000000000001', name: 'Zoë', subject: 'subject-z' }
+	value: {
+		id: '0193e0a0-0000-7000-8000-000000000001',
+		name: 'Zoë',
+		subject: 'subject-z',
+		is_admin: false
+	}
 };
 const version: Answer<VersionInfo> = {
 	ok: true,

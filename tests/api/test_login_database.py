@@ -78,7 +78,12 @@ async def test_a_request_says_which_recorded_user_it_is_from(
         named = (await browser.http.get("/api/me")).json()
 
     [user] = rows(database, USER)
-    assert named == {"id": str(user["id"]), "name": "Alice", "subject": user["subject"]}
+    assert named == {
+        "id": str(user["id"]),
+        "name": "Alice",
+        "subject": user["subject"],
+        "is_admin": False,
+    }
 
 
 async def test_a_user_who_cannot_be_recorded_is_told_so_and_not_logged_in(

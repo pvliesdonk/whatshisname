@@ -141,7 +141,7 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 	it('finds the campaign of a user whom another tab logged in during the read', async () => {
 		const notebook = saltRoad();
 		const { user } = notebook;
-		notebook.user = { id: 'user-joost', name: 'Joost', subject: 'subject-j' };
+		notebook.user = { id: 'user-joost', name: 'Joost', subject: 'subject-j', is_admin: false };
 		const reader = readerOf(
 			serving(notebook, (path) => {
 				if (path !== '/api/me') return undefined;
@@ -241,7 +241,7 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 		const reader = readerOf(serving(notebook));
 		await reader.read();
 		notebook.campaigns = [];
-		notebook.user = { id: 'user-joost', name: 'Joost', subject: 'subject-j' };
+		notebook.user = { id: 'user-joost', name: 'Joost', subject: 'subject-j', is_admin: false };
 
 		await reader.read();
 

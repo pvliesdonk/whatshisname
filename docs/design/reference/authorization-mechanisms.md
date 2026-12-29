@@ -16,7 +16,7 @@ sources:
   - id: oidc-core
     title: "OpenID Connect Core 1.0 incorporating errata set 2"
     resource: https://openid.net/specs/openid-connect-core-1_0.html
-    accessed: 2026-12-27
+    accessed: 2026-12-29
   - id: rfc6749
     title: "RFC 6749, The OAuth 2.0 Authorization Framework"
     resource: https://www.rfc-editor.org/rfc/rfc6749.txt
@@ -141,7 +141,7 @@ has, so that the project invents only what does not exist.
 - Covers: claims and scopes for groups, roles or permissions; Authelia's `groups`, their freshness and its policy for a client; FastAPI's `Security`; Starlette's `requires`; Python authorization libraries and whether each runs in one process beside SQLite; access control in SQLite.
 - Does not cover: which model the project should choose; guidance on designing access control, which is in [models of who may do what](access-control-guidance.md); what the documentation of other applications says, which is in [comparable applications](membership-in-comparable-apps.md); authorization at the proxy ([forward-auth](authelia-forward-auth.md)).
 - See also, for claims not repeated here: [Authelia](authelia.md) (OpenID Connect provider: flows and clients; Refresh tokens, where an access token lasts 1 hour; Claims and the subject), [access tokens for programs](program-access-tokens.md) (What the answer says; Presenting a token, and refusing one), [shared checks in FastAPI](fastapi-shared-checks.md) (what the scopes of a `Security(...)` do to the description and to caching; Proving that every route has the check), [authentication building blocks](python-web-auth-libraries.md) (fastapi.security at request time) and [Starlette's authentication middleware](starlette-authentication.md) (Users).
-- Depended on by: the model of who may do what that research issue [#328](https://github.com/pvliesdonk/whatshisname/issues/328) decides; no code depends on it yet. What `src/whatshisname/api/campaigns.py` and `src/whatshisname/api/login_sessions.py` do today is under Where this project departs from the subject.
+- Depended on by: the model of who may do what that research issue [#328](https://github.com/pvliesdonk/whatshisname/issues/328) decides, and `src/whatshisname/api/admins.py`, which compares subjects. What `src/whatshisname/api/campaigns.py` and `src/whatshisname/api/login_sessions.py` do today is under Where this project departs from the subject.
 
 Authelia was read, in its documentation and source at v4.39.28, and not run:
 what follows from its source is marked as inferred. The observations were made
@@ -152,6 +152,8 @@ on 27 December 2026 on Python 3.15.3 with SQLite 3.55.0.
 ### What the standards define
 
 - OpenID Connect's standard claims are twenty, and none is about groups, roles or permissions. [source: oidc-core] (§5.1, Table 1) In the whole text, "groups" is a claim only in the made-up `http://example.info/claims/groups` of an example. [observed: a search of the whole text for group, role, permission and entitlement, eight lines, none a claim or scope it defines]
+- `sub` is "A locally unique and never reassigned identifier within the Issuer for the End-User". "It MUST NOT exceed 255 ASCII [...] characters in length. The sub value is a case-sensitive string." [source: oidc-core] (§2) Nothing there keeps a comma or a space out of it. [observed: the definition in §2 read in full] [pins: tests/api/test_admins.py::test_only_the_named_subject_of_the_same_login_service_is_an_admin]
+- "The sub (subject) and iss (issuer) Claims from the ID Token, used together, are the only Claims that an RP can rely upon as a stable identifier for the End-User". [source: oidc-core] (§5.7) So a subject without its issuer names nobody. Inferred.
 - More claims are allowed: "other Claims MAY be used in conjunction with the standard Claims." [source: oidc-core] (§5.1.2) So a `groups` claim is the login service's own addition. Inferred.
 - An authorization server that puts such things in a JWT access token "SHOULD use the "groups", "roles", and "entitlements" attributes of the "User" resource schema" of SCIM, and "No specific vocabulary is provided for "roles" and "entitlements"." [source: rfc9068] (§2.2.3.1)
 - What the resource server does with them "is beyond the scope of this profile specification". [source: rfc9068] (§4) SCIM gives `groups` no meaning either: "no explicit authorization model is defined". [source: rfc7643] (§4.1.2)
@@ -251,8 +253,9 @@ they are part of (29 December 2026). The owner answered the questions of
 research issue [#328](https://github.com/pvliesdonk/whatshisname/issues/328)
 on 27 December 2026 and approved the model that follows (the
 [model page](../../superpowers/specs/2026-12-27-who-may-do-what.md); decision
-[0020](../../decisions/0020-campaigns-apart-admin-above.md)); of that
-model the admin is not built.
+[0020](../../decisions/0020-campaigns-apart-admin-above.md)); of the
+admin, only the setting that names them is built, and `GET /api/me`, which tells
+a user whether they are one.
 
 ## Not covered
 

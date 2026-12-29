@@ -17,7 +17,12 @@ import Page from '../../src/routes/[[entity]]/+page.svelte';
 
 const zoe = Promise.resolve<Answer<User>>({
 	ok: true,
-	value: { id: '0193e0a0-0000-7000-8000-000000000001', name: 'Zoë', subject: 'subject-z' }
+	value: {
+		id: '0193e0a0-0000-7000-8000-000000000001',
+		name: 'Zoë',
+		subject: 'subject-z',
+		is_admin: false
+	}
 });
 
 /** The page with these answers to who is logged in and to the server's version, at an address. */
