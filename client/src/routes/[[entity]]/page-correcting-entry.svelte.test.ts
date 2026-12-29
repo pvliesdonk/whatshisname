@@ -257,6 +257,25 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 			expect(textOf(notebook)).toBe('Dark by nine.');
 		});
 
+		it('says why it was not saved also while that text is on its way', async () => {
+			const pending = Promise.withResolvers<Response>();
+			await typeDark(withJournal(), ({ method }) => {
+				if (method === 'PATCH') return losing();
+				return method === 'POST' ? pending.promise : undefined;
+			});
+			await pressThere(m.correct_save());
+			await refused();
+			(await entrySheet()).close();
+			await noEntrySheet();
+			await typeInBar('The beer is flat.');
+			await sendIt();
+
+			await chooseCorrect();
+
+			expect(await refused()).toBe(notSaved(m.server_unreachable()));
+			expect(screen.getByText(m.sheet_saving())).toBeTruthy();
+		});
+
 		it('has the sheet with both of its texts wait until this one is closed', async () => {
 			const notebook = withJournal();
 			const answer = Promise.withResolvers<Response>();
