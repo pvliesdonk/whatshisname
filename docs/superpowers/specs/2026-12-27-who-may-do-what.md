@@ -53,12 +53,12 @@ Outside the model, as today:
 4. **The server enforces nothing for a DM** (Q8). The model leaves room for something a DM adds early and shows the others later (Q1), as a spoiler warning: when one is built, it is something the screen shows, and the server gives every member what it warns about.
 5. **Any member lets someone in** (Q17): adds a member, renames one, and links a user to one.
 6. **Any member puts someone out** (Q18): archives a member, and unlinks a user from one. Someone put out cannot undo it; an admin can (Q18), and so can another member, by rule 5 and by bringing an archived member back (follows).
-7. **A user is linked to a member by choosing them from a list, or by their exact username** (0021). The link holds the notebook's own identifier of the user, so a username that changes breaks nothing. Their subject at the login service is shown to nobody else. A user can be linked once they have logged in at least once (Q12). The notebook sends no invitation and keeps no codes: the owner wants no "invite/registration system inside the server".
+7. **A user is linked to a member by choosing them from a list, or by their exact `preferred_username`** (0021). The link holds the notebook's own identifier of the user, so a `preferred_username` that changes breaks nothing. Their subject at the login service is shown to nobody else. A user can be linked once they have logged in at least once (Q12). The notebook sends no invitation and keeps no codes: the owner wants no "invite/registration system inside the server".
 8. **Making a campaign is the admin's** (Q19). Renaming it, archiving it and bringing it back are its members' as well.
 9. **An admin does to any campaign's roster what a member does to their own** (Q7, Q17), and must add the first member of a new campaign, linked to a user, so that someone can go on from there.
 10. **An admin sees every campaign, by its title, and its roster** (Q15), since those are what they manage, and whether it is archived (agent).
 11. **An admin reads what a group writes only as part of the campaign** (Q15). They get there by adding themselves, which rule 9 allows and the campaign's history shows. No path lets an admin read without a member. The owner: "An admin can likely add himself to any campaign, which means nothing in any campaign can be secret anyway."
-12. **A member is shown the users they share a campaign with and the users who are part of no campaign; an admin is shown every user** (0021). A member finds anyone else only by the exact username.
+12. **A member is shown the users they share a campaign with and the users who are part of no campaign; an admin is shown every user** (0021). A member finds anyone else only by the exact `preferred_username`.
 13. **Who is an admin is a setting of the notebook that lists them by their identifier at the login service** (Q16). It acts when the server starts. A group at the login service is not used; it can be added later without changing the model.
 
 ## 4. Who may do what, for the whole domain
@@ -81,7 +81,7 @@ The model covers every concept of the ontology, also what is not built yet (Q3).
 | An export of the campaign | nothing | makes one (agent: an export is a reading of everything) | nothing |
 | Live updates of the campaign | nothing | receives them, until they are put out (agent) | nothing |
 | Themselves (`/api/me`): the notebook's identifier, name, subject | their own (Q20) | their own | their own |
-| A list of users | nothing | those they share a campaign with, those who are part of no campaign, and anyone else by the exact username (0021) | every user (0021) |
+| A list of users | nothing | those they share a campaign with, those who are part of no campaign, and anyone else by the exact `preferred_username` (0021) | every user (0021) |
 | The notebook's own history | nothing (Q25) | nothing (Q25) | reads; it has no address until something needs one (Q25) |
 | Logging in and out, the version | as today | as today | as today |
 
@@ -107,7 +107,7 @@ This section is the agent's, from the references, except the two lines that carr
 - **A change names a user, not a member.** So an admin can change a roster in a campaign they are not part of. The history has no member's name for such a change and says that an admin made it (Q29). That goes for a roster and for a campaign's title and archiving only: whatever an admin does to what the group writes, they do as a member.
 - **The temporary roster file goes** with the roster's screen, as planned ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)). Until then the operator fills the roster, which is what an admin does afterwards.
 
-Of a user the notebook keeps the issuer and the subject, as today, and, since 0021, a display name and a username that it refreshes at each login. Until that is built, the name that the login service gives stays with each login session ([Storage](../../design/storage.md), Login sessions).
+Of a user the notebook keeps the issuer and the subject, as today, and, since 0021, the claims `name` and `preferred_username`, which it refreshes at each login. Until that is built, the name that the login service gives stays with each login session ([Storage](../../design/storage.md), Login sessions).
 
 ## 6. What a group can and cannot expect
 
@@ -115,7 +115,7 @@ For the threat model, when a feature builds this:
 
 - **A group can expect** that users who are not part of its campaign read nothing of it and do not learn that it exists. One thing tells them that other groups are writing, and how much: a position counts the changes of the whole notebook (Q27).
 - **It cannot expect that of an admin**, who can add themselves, nor of the operator, who has the data folder. Adding themselves is a change in the campaign's history that its members can see.
-- **It cannot expect anything of its own members.** Every member reads everything, changes everything, lets people in and puts people out. One member can let in any user, from the list or by the exact username (0021), without asking the others, and whoever is let in reads the campaign's whole history (follows, rules 3, 5 and 7). One member can put out all the others; an admin repairs that.
+- **It cannot expect anything of its own members.** Every member reads everything, changes everything, lets people in and puts people out. One member can let in any user, from the list or by the exact `preferred_username` (0021), without asking the others, and whoever is let in reads the campaign's whole history (follows, rules 3, 5 and 7). One member can put out all the others; an admin repairs that.
 - **A spoiler warning is a courtesy and no protection.** A member who wants to read what it covers can, in the history, in an export and through the API. The owner: "If a group cannot be trusted, then the gm should not rely on it."
 
 ## 7. What the model leaves out, and why
@@ -142,7 +142,7 @@ Pages under `docs/design/` describe what is built, and change when a feature bui
 | [Threat model](../../design/threat-model.md), What users can and cannot expect | "protection from the notebook's other users" is not to be expected; every user reads every campaign and its history | Section 6 |
 | [API](../../design/api.md), Resources and Who may change something in a campaign | "Every user who is logged in reads every campaign"; the check asks by the method; an archived member does not count | Section 5 |
 | [Errors](../../design/errors.md), not-a-member | 403 for a change by a user without a member | Section 5: an address that is not there |
-| [The look](../../design/look.md), Not in the roster | "You are not in this campaign's roster yet", and that they can read everything | Rules 2, 7 and 13: an empty notebook, whom to ask, and their username; their identifier only while the notebook has no admin (0021) |
+| [The look](../../design/look.md), Not in the roster | "You are not in this campaign's roster yet", and that they can read everything | Rules 2, 7 and 13: an empty notebook, whom to ask, and their `preferred_username`; their `sub` only while the notebook has no admin (0021) |
 | `README.md` | "Everyone who logs in can read the notebook." | Rule 1 |
 | [Roadmap](../../design/roadmap.md), Campaigns and their setup | the unknown "Whether a user sees only the campaigns they have a member in" | Answered here |
 | Decision [0019](../../decisions/0019-programs-and-permission.md) | "Being a member is checked in one place"; "The model of who may do what stays postponed" | The first stays, and asks for reads too. The second is answered |
