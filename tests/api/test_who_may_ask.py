@@ -36,11 +36,13 @@ from tests.support.campaigns import (
 )
 from tests.support.database import rows
 from tests.support.login import NOTEBOOK_URL
+from whatshisname.api.admins import Admins, admin_router
 from whatshisname.api.app import CLIENT_DIR_VARIABLE, create_app
 from whatshisname.api.campaigns import NO_SUCH_CAMPAIGN, campaign_router
 from whatshisname.api.forgery import REQUEST_HEADER
 from whatshisname.api.login_sessions import DEFAULT_ABSOLUTE, DEFAULT_IDLE, LOGIN_SESSION_COOKIE
 from whatshisname.api.oidc import OidcLogin
+from whatshisname.api.problems import NOT_AN_ADMIN
 from whatshisname.storage.login_sessions import LoginSessions
 from whatshisname.storage.tables import CAMPAIGN, MEMBER
 from whatshisname.storage.users import find_or_add_user
@@ -62,6 +64,7 @@ class Asker(Enum):
     PART_OF_IT = "a user who is part of the campaign"
     ELSEWHERE = "a user who is part of another campaign only"
     PUT_OUT = "a user whose member there is archived"
+    ADMIN = "an admin who is part of no campaign"
 
 
 class Kind(Enum):
@@ -70,16 +73,18 @@ class Kind(Enum):
     FOR_ANYONE = "for anyone"
     FOR_USERS = "for any user who is logged in"
     IN_A_CAMPAIGN = "for whoever is part of the campaign"
+    FOR_ADMINS = "for admins"
 
 
 MAY_ASK: Final = {
     Kind.FOR_ANYONE: frozenset(Asker),
     Kind.FOR_USERS: frozenset(Asker) - {Asker.NOBODY},
     Kind.IN_A_CAMPAIGN: frozenset({Asker.PART_OF_IT}),
+    Kind.FOR_ADMINS: frozenset({Asker.ADMIN}),
 }
 """Who may ask a route of each kind."""
 
-OUTSIDE_A_CAMPAIGN: Final = {
+OUTSIDE_A_CAMPAIGN: Final[dict[Kind, dict[str, str]]] = {
     Kind.FOR_ANYONE: {
         "GET /api/health": "whether the server is up, for the image's health check",
         "GET /api/openapi.json": "the API's description, which holds nothing of a campaign",
@@ -95,6 +100,8 @@ OUTSIDE_A_CAMPAIGN: Final = {
         "POST /api/logout": "ends the user's own login session, and touches no campaign",
         "GET /api/campaigns": "gives only the campaigns the user is part of",
     },
+    # None yet (https://github.com/pvliesdonk/whatshisname/issues/730).
+    Kind.FOR_ADMINS: {},
 }
 """The routes outside a campaign by their kind, each with the reason."""
 
@@ -128,7 +135,7 @@ class _Notebook:
 
 @pytest.fixture
 def filled(notebook: Database, campaign_id: UUID) -> _Notebook:
-    """The first campaign with an entity that has an entry, and three users."""
+    """The first campaign with an entity that has an entry, and a user for each asker."""
     # The first campaign has lists already.
     entity_id = add_entity_in(notebook, campaign_id)
     session_id = add_session(notebook, campaign_id, on=date(2026, 12, 23))
@@ -166,7 +173,7 @@ def app(notebook: Database, provider: FakeOidcProvider, monkeypatch: pytest.Monk
         public_url=NOTEBOOK_URL,
         transport=provider.transport,
     )
-    return create_app(login, notebook)
+    return create_app(login, notebook, Admins(ISSUER, frozenset({Asker.ADMIN.name})))
 
 
 def _routes(app: FastAPI) -> Iterator[tuple[str, str]]:
@@ -193,12 +200,20 @@ def _finds_no_campaign(response: httpx2.Response) -> bool:
     return found
 
 
+def _takes_an_admin(response: httpx2.Response) -> bool:
+    """Whether an answer says that it takes an admin."""
+    if response.status_code != 403:
+        return False
+    given: str = response.json()["type"]
+    return given == NOT_AN_ADMIN
+
+
 async def _what_departs(
     asker: Asker,
     answer: httpx2.Response,
     *,
     ask_unknown: Callable[[], Awaitable[httpx2.Response]],
-    may_ask: bool,
+    kind: Kind,
 ) -> str | None:
     """Say how an answer departs from the table.
 
@@ -211,13 +226,15 @@ async def _what_departs(
         asker: Who asked.
         answer: What they were answered.
         ask_unknown: Makes the same request in a campaign there is not.
-        may_ask: Whether the table lets them ask.
+        kind: The kind of the route that answered.
     """
-    if may_ask:
+    if asker in MAY_ASK[kind]:
         is_refused = answer.status_code in {401, 403} or _finds_no_campaign(answer)
         return f"refuses {asker.value}" if is_refused else None
     if asker is Asker.NOBODY:
         return None if answer.status_code == 401 else f"answers {asker.value}"
+    if kind is Kind.FOR_ADMINS:
+        return None if _takes_an_admin(answer) else f"answers {asker.value}"
     if not _finds_no_campaign(answer):
         return f"answers {asker.value}"
     unknown = await ask_unknown()
@@ -252,7 +269,7 @@ async def departures(
                     asker,
                     answer,
                     ask_unknown=partial(http.request, method, elsewhere),
-                    may_ask=asker in MAY_ASK[kind],
+                    kind=kind,
                 )
             if departs:
                 found.append(f"{route}: {departs}")
@@ -269,6 +286,27 @@ async def test_every_route_answers_those_who_may_ask_it_and_nobody_else(
     named = {route for each in OUTSIDE_A_CAMPAIGN.values() for route in each}
     assert named <= set(routes)
     assert f"GET {_A_CAMPAIGN}/entities/{{entity_id}}" in routes
+
+
+def _add_routes_for_admins(app: FastAPI) -> None:
+    """Add a read and a change that only an admin may ask, and two without the check."""
+    admins = APIRouter(prefix="/api/admins", dependencies=admin_router.dependencies)
+
+    @admins.get("/guarded")
+    async def read_as_admin() -> None: ...
+
+    @admins.post("/guarded")
+    async def change_as_admin(name: str) -> str:
+        return name
+
+    @app.get("/api/admins/unguarded")
+    async def read_as_anyone() -> None: ...
+
+    @app.post("/api/admins/unguarded")
+    async def change_as_anyone(name: str) -> str:
+        return name
+
+    app.include_router(admins)
 
 
 async def test_the_check_finds_the_routes_that_depart(app: FastAPI, filled: _Notebook) -> None:
@@ -303,25 +341,38 @@ async def test_the_check_finds_the_routes_that_depart(app: FastAPI, filled: _Not
     async def follow(_socket: WebSocket) -> None: ...
 
     app.include_router(in_a_campaign)
-    # Each named as of the other kind.
+    _add_routes_for_admins(app)
     outside = {
+        Kind.FOR_ADMINS: {
+            f"{method} /api/admins/{name}": ""
+            for method in ("GET", "POST")
+            for name in ("guarded", "unguarded")
+        },
+        # Two named as of each other's kind.
         Kind.FOR_ANYONE: OUTSIDE_A_CAMPAIGN[Kind.FOR_ANYONE] | {"GET /api/version": ""},
         Kind.FOR_USERS: OUTSIDE_A_CAMPAIGN[Kind.FOR_USERS] | {"GET /api/health": ""},
     }
     del outside[Kind.FOR_ANYONE]["GET /api/health"]
 
-    telling = f"GET {_A_CAMPAIGN}/telling: tells a user"
+    telling = f"GET {_A_CAMPAIGN}/telling: tells"
+    not_part_of_it = (Asker.ELSEWHERE, Asker.PUT_OUT, Asker.ADMIN)
+    no_admin = (Asker.PART_OF_IT, Asker.ELSEWHERE, Asker.PUT_OUT)
     assert set(await departures(app, filled, outside)) == {
         "GET /api/health: answers someone who is not logged in",
         "GET /api/version: refuses someone who is not logged in",
         "POST /api/campaigns: is of no kind the table knows",
         f"WITHOUT A METHOD {_A_CAMPAIGN}/live: is of no kind the table knows",
-        f"GET {_A_CAMPAIGN}/unguarded: answers a user who is part of another campaign only",
-        f"GET {_A_CAMPAIGN}/unguarded: answers a user whose member there is archived",
-        f"POST {_A_CAMPAIGN}/unguarded: answers a user who is part of another campaign only",
-        f"POST {_A_CAMPAIGN}/unguarded: answers a user whose member there is archived",
+        *(
+            f"{method} {_A_CAMPAIGN}/unguarded: answers {asker.value}"
+            for method in ("GET", "POST")
+            for asker in not_part_of_it
+        ),
+        *(
+            f"{method} /api/admins/unguarded: answers {asker.value}"
+            for method in ("GET", "POST")
+            for asker in no_admin
+        ),
         f"GET {_A_CAMPAIGN}/for-the-archived-too: answers a user whose member there is archived",
         f"GET {_A_CAMPAIGN}/telling: refuses a user who is part of the campaign",
-        f"{telling} who is part of another campaign only that there is such a campaign",
-        f"{telling} whose member there is archived that there is such a campaign",
+        *(f"{telling} {asker.value} that there is such a campaign" for asker in not_part_of_it),
     }

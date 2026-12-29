@@ -601,6 +601,14 @@ class ForgedRequest(Problem):
     ]
 
 
+class NotAnAdmin(Problem):
+    """A request for what only an admin may do, from a user who is not one."""
+
+    type: Literal[
+        "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#not-an-admin"
+    ]
+
+
 class RequestIdReused[Data](Problem):
     """A write whose ``request_id`` the user sent before with another request, which was saved.
 
