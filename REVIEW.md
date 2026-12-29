@@ -4,8 +4,9 @@
 ## CI result
 
 Read CI's result for the commit you review: the run of the workflow `CI` on
-that commit, the latest one that was not cancelled. Runs of other workflows
-do not count.
+that commit that the pull request started (event `pull_request`), the latest
+one that was not cancelled. Runs of other workflows do not count, and neither
+does a run of `CI` started by hand, which leaves gates out.
 
 ## Verdict
 

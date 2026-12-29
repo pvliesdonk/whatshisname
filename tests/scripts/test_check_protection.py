@@ -10,6 +10,7 @@ import pytest
 import yaml
 
 from scripts.check_protection import Json, differences, evaluate, main
+from tests.support.workflow_expressions import evaluated
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -210,12 +211,15 @@ def test_main_reports_a_live_state_it_cannot_use(
 
 
 @pytest.mark.medium
-def test_every_required_check_is_the_name_of_a_job_in_ci() -> None:
+def test_every_required_check_is_the_name_of_a_job_in_ci_on_a_pull_request() -> None:
     # A required check that no job reports blocks every merge, and the check
     # is named by the job's `name:`, so a renamed job must fail here.
     ci = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
     # A check is named by the job's `name:`, or by its id when it has none.
-    job_names = {job.get("name", job_id) for job_id, job in ci["jobs"].items()}
+    job_names = {
+        evaluated(job.get("name", job_id), event="pull_request", ref="refs/pull/1/merge")
+        for job_id, job in ci["jobs"].items()
+    }
     required = [
         check["context"]
         for path in (ROOT / ".github/rulesets").glob("*.json")

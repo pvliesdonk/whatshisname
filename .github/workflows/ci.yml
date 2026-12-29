@@ -11,7 +11,8 @@
 # merge-method checks how a push to main was merged and runs only there.
 # The browser tests, which `make check` leaves out too (they need a
 # browser), run on main, on a manual run and on Renovate's pull requests,
-# not on any other pull request (#406).
+# not on any other pull request (#406). SonarQube is left out of a manual
+# run on a branch other than main (#636).
 #
 # To add a gate: add a job that calls a `make` target, and add its id to
 # `needs` of ci-success.
@@ -234,10 +235,18 @@ jobs:
     # any other run a missing SONAR_TOKEN fails the job, so a removed or
     # renamed secret cannot switch the gate off unseen.
     #
+    # A manual run on a branch other than main leaves the job out: SonarQube
+    # Cloud takes such a scan as the analysis of a branch, and then refuses to
+    # give its quality gate, so the job could only fail (#636). The branch's
+    # pull request, once it has one, does get the analysis.
+    # This condition and ci-success's exception for sonar are one rule: change
+    # both together.
+    #
     # No dependency is installed here: an install script would run in the
     # job that holds the token. So client/tsconfig.json's base under
     # client/.svelte-kit/ is missing, and the TypeScript analysis warns and
     # goes on without it (#89).
+    if: ${{ github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main' }}
     needs:
       - coverage-server
       - coverage-client
@@ -586,15 +595,21 @@ jobs:
           retention-days: 1
 
   ci-success:
-    name: CI Success
+    # A manual run on a branch other than main reports under a name of its own.
+    # It runs on the same commit as the branch's pull request, but without
+    # sonar, pr-title and sign-off, so under the required name a green one
+    # could stand in for a pull request's red run (#636).
+    name: ${{ github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' && 'CI Success (by hand)' || 'CI Success' }}
     # The one check the branch rules require. It runs whatever happened
     # upstream and fails unless every gate succeeded: GitHub counts a skipped
     # required check as passed, so this job must never be skipped itself.
     # A gate that may legitimately be skipped (one that runs only on pull
     # requests, say) has to be allowed for by name here when it is added.
     # Allowed now: pr-title and sign-off, skipped outside pull requests;
-    # merge-method, skipped on anything but a push; and test-browser, skipped
-    # on a pull request that is not Renovate's.
+    # merge-method, skipped on anything but a push; test-browser, skipped on a
+    # pull request that is not Renovate's; and sonar, skipped on a manual run
+    # on a branch other than main. tests/scripts/test_ci_success.py runs the
+    # script below and holds the name above.
     needs:
       - lint-server
       - types-server
@@ -627,14 +642,16 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
           EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
           # Empty outside a pull request.
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
           PR_BRANCH: ${{ github.event.pull_request.head.ref }}
         # Each gate must have succeeded, except that pr-title and sign-off
         # may be skipped on an event that is not a pull request, merge-method
-        # on one that is not a push, and test-browser on a pull request that
-        # is not Renovate's. That last test is the one in test-browser's
-        # `if:`; change both together.
+        # on one that is not a push, test-browser on a pull request that is
+        # not Renovate's, and sonar on a manual run on a branch other than
+        # main. Those last two tests are the ones in the `if:` of test-browser
+        # and of sonar; change each together with its `if:`.
         run: |
           failed=0
           seen=0
@@ -647,6 +664,7 @@ jobs:
             if { [ "$gate" = "pr-title" ] || [ "$gate" = "sign-off" ]; } && [ "$result" = "skipped" ] && [ "$EVENT" != "pull_request" ]; then continue; fi
             if [ "$gate" = "merge-method" ] && [ "$result" = "skipped" ] && [ "$EVENT" != "push" ]; then continue; fi
             if [ "$gate" = "test-browser" ] && [ "$result" = "skipped" ] && [ "$EVENT" = "pull_request" ] && [ "$renovate" = "false" ]; then continue; fi
+            if [ "$gate" = "sonar" ] && [ "$result" = "skipped" ] && [ "$EVENT" = "workflow_dispatch" ] && [ "$REF" != "refs/heads/main" ]; then continue; fi
             echo "::error::Gate $gate did not pass (result: $result)"
             failed=1
           done < <(jq -r 'to_entries[] | "\(.key) \(.value.result)"' <<< "$NEEDS")
