@@ -43,7 +43,7 @@ SPDX-License-Identifier: MIT
 
 <svelte:element
 	this={inNone ? 'section' : 'aside'}
-	class={['told', inNone ? 'in-place-of-lists' : 'at-foot']}
+	class={['told', { 'at-foot': !inNone }]}
 	aria-labelledby={headingId}
 >
 	<h2 id={headingId} class="type-title-medium">
@@ -69,22 +69,16 @@ SPDX-License-Identifier: MIT
 	/* Its end is the window's, clear of the phone's home bar. */
 	.told {
 		box-sizing: border-box;
-		overflow-y: auto;
+		flex: none;
 		padding: 1rem 1rem calc(1.5rem + env(safe-area-inset-bottom));
 	}
 
 	/* The window's last line. In a low window it scrolls inside half of it, so
 	   the campaign keeps the other half. */
 	.at-foot {
-		flex: none;
+		overflow-y: auto;
 		max-height: 50dvh;
 		background-color: var(--m3c-surface-container);
-	}
-
-	/* What the page leaves of the window, as the lists have it. */
-	.in-place-of-lists {
-		flex: 1;
-		min-height: 0;
 	}
 
 	h2,

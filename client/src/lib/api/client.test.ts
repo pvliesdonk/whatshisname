@@ -4,6 +4,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
 	changedSince,
+	noSuchCampaign,
 	noSuchEntity,
 	noSuchEntry,
 	noSuchList,
@@ -268,6 +269,40 @@ describe('createApi with onLoginEnded', { tags: ['small'] }, () => {
 	);
 });
 
+describe('createApi with onCampaignGone', { tags: ['small'] }, () => {
+	/** How many times it is told, of a read and a save that a server answers so. */
+	async function timesTold(response: () => Response): Promise<number> {
+		let count = 0;
+		const api = createApi({
+			baseUrl: BASE,
+			fetch: answering(response).fetch,
+			onCampaignGone: () => (count += 1)
+		});
+		await readLists(api, 'salt-road');
+		await addEntity(api, 'salt-road', {
+			title: 'The Old Mill',
+			summary: '',
+			list_id: 'places',
+			request_id: 'a-request'
+		});
+		return count;
+	}
+
+	it('is told when any call finds that the campaign is not there', async () => {
+		expect(await timesTold(noSuchCampaign)).toBe(2);
+	});
+
+	it.each<[string, () => Response]>([
+		['a list in it that is not there', noSuchList],
+		['an address that something in front does not know', () => new Response('', { status: 404 })],
+		['a user without a member', notAMember],
+		['an ended login', notLoggedIn],
+		['an answer', () => Response.json({ position: 'p', data: [] })]
+	])('is not told about %s', async (_, response) => {
+		expect(await timesTold(response)).toBe(0);
+	});
+});
+
 describe('createApi', { tags: ['small'] }, () => {
 	it("marks every call as the notebook's own, which the server asks of a call that changes something", async () => {
 		const server = answering(() => Response.json(zoe));
@@ -409,6 +444,7 @@ describe('addEntity', { tags: ['small'] }, () => {
 			{ reason: 'saved-before', position: 'a-position', saved: earlier }
 		],
 		['the login has ended', notLoggedIn, { reason: 'login-ended' }],
+		['the campaign itself is not there', noSuchCampaign, { reason: 'status', status: 404 }],
 		[
 			'something in front of the server knows no such address',
 			() => new Response('Not Found', { status: 404 }),

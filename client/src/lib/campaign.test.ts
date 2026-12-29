@@ -147,6 +147,35 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 		expect(reader.outsider).toBeUndefined();
 	});
 
+	it('keeps what it knew of the entities of a campaign that it lets go of, until it has one again', async () => {
+		const notebook = saltRoad();
+		const { campaigns } = notebook;
+		const reader = readerOf(serving(notebook));
+		await reader.read();
+		expect(reader.lostEntities).toEqual([]);
+		notebook.campaigns = [];
+
+		await reader.read();
+		await reader.read();
+		expect(reader.lostEntities).toEqual(notebook.entities);
+		notebook.campaigns = campaigns;
+
+		await reader.read();
+		expect(reader.lostEntities).toEqual([]);
+	});
+
+	it('tells another user nothing of a campaign that it let go of', async () => {
+		const notebook = saltRoad();
+		const reader = readerOf(serving(notebook));
+		await reader.read();
+		notebook.campaigns = [];
+		notebook.user = { id: 'user-joost', name: 'Joost', subject: 'subject-j' };
+
+		await reader.read();
+
+		expect(reader.lostEntities).toEqual([]);
+	});
+
 	it('goes on giving the user who is part of no campaign when a later read fails', async () => {
 		let down = false;
 		const reader = readerOf(

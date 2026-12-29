@@ -23,6 +23,7 @@ import {
 	haveSession,
 	latestSession,
 	loseFirstAnswer,
+	putOut,
 	refuseAsChanged,
 	refuseToKeep,
 	returnToPage,
@@ -2881,6 +2882,47 @@ for (const { where, size } of [
 			const copy = told.getByRole('button', { name: m.not_in_roster_copy_label() });
 			await copy.scrollIntoViewIfNeeded();
 			await expect(copy).toBeInViewport({ ratio: 1 });
+			expect(
+				await page.evaluate(() => {
+					const { scrollWidth, scrollHeight, clientWidth, clientHeight } = document.documentElement;
+					return scrollWidth <= clientWidth && scrollHeight <= clientHeight;
+				})
+			).toBe(true);
+		}
+	);
+
+for (const { where, size } of [
+	{ where: 'on a phone', size: undefined },
+	{ where: 'in a low window', size: { width: 640, height: 200 } }
+])
+	test(
+		`a text stays above what a user reads who is put out as they send it ${where}, and all of it can be reached`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			const { id, title } = await haveEntity(page);
+			await giveSessions(page, [latestSession(3)]);
+			await withLongSubject(page);
+			await page.goto(`/#/${id}`);
+			await page.getByRole('textbox', { name: m.bar_label() }).fill('He left his cloak.');
+			if (size) await page.setViewportSize(size);
+			await putOut(page);
+
+			await page.getByRole('button', { name: m.bar_send() }).click();
+
+			const told = page.getByRole('region', { name: m.in_no_campaign() });
+			await expect(told).toBeVisible();
+			const text = page.getByRole('textbox', { name: m.text_left_over({ title }) });
+			await expect(text).toHaveValue('He left his cloak.');
+			const [above, below] = [await text.boundingBox(), await told.boundingBox()];
+			if (!above || !below) throw new Error('the text or what is told has no box');
+			expect(above.y + above.height).toBeLessThanOrEqual(below.y);
+			for (const reached of [
+				told.getByRole('button', { name: m.not_in_roster_copy_label() }),
+				page.getByRole('button', { name: m.text_throw_away() })
+			]) {
+				await reached.scrollIntoViewIfNeeded();
+				await expect(reached).toBeInViewport({ ratio: 1 });
+			}
 			expect(
 				await page.evaluate(() => {
 					const { scrollWidth, scrollHeight, clientWidth, clientHeight } = document.documentElement;

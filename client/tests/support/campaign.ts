@@ -13,6 +13,7 @@
 import type { components } from '#lib/api/generated/schema.ts';
 import {
 	changedSince,
+	noSuchCampaign,
 	noSuchEntity,
 	noSuchEntry,
 	noSuchList,
@@ -590,6 +591,12 @@ async function correctAt(path: string, request: Request, notebook: Notebook): Pr
 	return what ? correctEntryOf(id, request, notebook) : new Response(null, { status: 404 });
 }
 
+/** Whether an address is in a campaign that the notebook does not give, as it is to a user who was put out. */
+function isInNoCampaign(path: string, { campaigns }: Notebook): boolean {
+	const about = /^\/api\/campaigns\/([^/]+)\//.exec(path)?.[1];
+	return about !== undefined && !campaigns.some(({ id }) => id === about);
+}
+
 /**
  * A `fetch` answered by a server that holds `notebook`, read at each request. An
  * entity or a text it is asked to add, a correction, or a session to start, goes into
@@ -607,6 +614,7 @@ export function serving(
 		const path = url.pathname;
 		const first = instead(path, request);
 		if (first) return first;
+		if (isInNoCampaign(path, notebook)) return noSuchCampaign();
 		if (request.method === 'PATCH') return correctAt(path, request, notebook);
 		const reads = request.method === 'GET' ? answerTo(url, notebook) : undefined;
 		const writes = request.method === 'POST' ? await write(path, request, notebook) : undefined;

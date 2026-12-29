@@ -9,7 +9,12 @@
 import type { APIRequestContext, Page, Route } from '@playwright/test';
 import type { components } from '#lib/api/generated/schema.ts';
 import { entry } from '../tests/support/campaign.ts';
-import { changedSince, savedAndRemoved, savedBefore } from '../tests/support/problems.ts';
+import {
+	changedSince,
+	noSuchCampaign,
+	savedAndRemoved,
+	savedBefore
+} from '../tests/support/problems.ts';
 
 /** The developer's fixed name the tests' servers run with, a member by scripts/developer_roster.toml. */
 export const TESTS_USER = 'dev';
@@ -98,6 +103,17 @@ export async function giveMembers(
 export async function giveNoCampaign(page: Page): Promise<void> {
 	const json: Schemas['Answer_list_Campaign__'] = { position: 'a-position', data: [] };
 	await page.route('**/api/campaigns', (route) => route.fulfill({ json }));
+}
+
+/** Has the server answer this page as it does a user who was put out of the campaign since it was read. */
+export async function putOut(page: Page): Promise<void> {
+	const refusal = noSuchCampaign();
+	const { status } = refusal;
+	const body = await refusal.text();
+	await page.route('**/api/campaigns/*/**', (route) =>
+		route.fulfill({ status, contentType: 'application/problem+json', body })
+	);
+	await giveNoCampaign(page);
 }
 
 /**
