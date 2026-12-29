@@ -31,6 +31,7 @@ SPDX-License-Identifier: MIT
 		type EntityFields,
 		type EntityWithJournal
 	} from '#lib/api/client.ts';
+	import { AddSheetState } from '#lib/add-sheet.svelte.ts';
 	import { AfterAdding } from '#lib/after-adding.ts';
 	import { CampaignReader, type CampaignContent } from '#lib/campaign.svelte.ts';
 	import { CampaignSessions } from '#lib/campaign-sessions.svelte.ts';
@@ -45,7 +46,7 @@ SPDX-License-Identifier: MIT
 		type EntityContent,
 		type UnsavedEntity
 	} from '#lib/new-entity.svelte.ts';
-	import { JournalReader, type TextChoice, type UnsavedText } from '#lib/journal.svelte.ts';
+	import { JournalReader, type TextChoice } from '#lib/journal.svelte.ts';
 	import {
 		KeptCorrections,
 		KeptEntryCorrections,
@@ -244,9 +245,6 @@ SPDX-License-Identifier: MIT
 		chooseIfAny();
 	}
 
-	/** Which session a text or a first entry saved now goes into, as its save asks it. */
-	const sessionOfText = () => sessions.ofText();
-
 	/** Keeps the answer to the question, for whatever is written next, and ends what waited for it. */
 	function answerSession(number: number): void {
 		sessions.answer(number);
@@ -269,9 +267,25 @@ SPDX-License-Identifier: MIT
 	const keptEntries = $derived(user === undefined ? [] : keptEntryCorrections.waitingOf(user));
 	/** What this user typed in it, also while the sheet is closed: ＋ brings it back. */
 	const unsaved = $derived(user === undefined ? undefined : keptSheets.waitingFor(user));
-	/** What the open sheet holds, and whose it is; it stays until the sheet has closed. */
-	let opened: { readonly user: string; readonly typed: UnsavedEntity } | undefined = $state.raw();
-	const inSheet = $derived(opened?.user === user ? opened?.typed : undefined);
+	/** Shows and reads again what an answer to something that was to be added tells. */
+	const afterAdding = new AfterAdding(sessions, { showJournal, read });
+	/** The sheet of ＋. */
+	const addSheet: AddSheetState = new AddSheetState(
+		shownCampaign,
+		keptSheets,
+		{ sessions, after: afterAdding, lastDone },
+		api,
+		{
+			read,
+			close: () => sheet?.close(),
+			choose: (typed) => {
+				choosing = typed;
+			},
+			orChoose
+		}
+	);
+	/** What it holds, while it is open. */
+	const inSheet = $derived(addSheet.inSheet);
 	/** Whether there is ＋: for a member, and for whoever typed something in the sheet before they lost theirs. */
 	const canAdd = $derived(!!content?.member || !!unsaved || !!inSheet);
 
@@ -286,8 +300,6 @@ SPDX-License-Identifier: MIT
 	const notSaved = $derived.by(() =>
 		text && !versions ? whyNotSent(text, entrySession) : undefined
 	);
-	/** Shows and reads again what an answer to something that was to be added tells. */
-	const afterAdding = new AfterAdding(sessions, { showJournal, read });
 	/** Saves what is typed in the open panel. */
 	const writing: Writing = new Writing(sessions, afterAdding, lastDone, api, {
 		read,
@@ -716,79 +728,23 @@ SPDX-License-Identifier: MIT
 		return title.trim() === '' ? m.first_entry_not_saved() : m.entity_not_saved({ title });
 	});
 
-	/** Opens the sheet on what was not saved, or on a new entity in the list in view. */
+	/** Opens the sheet over the lists or the open panel, for the list in view. */
 	function openSheet(list: string): void {
-		lastDone.forget();
-		if (user === undefined) return;
-		const typed = keptSheets.ofUser(user);
-		if (typed.isBlank && !typed.saving && !typed.mayHaveArrived) typed.list = list;
-		typed.beside = params.entity;
-		opened = { user, typed };
+		addSheet.open(list, params.entity);
 	}
 
 	/** Gives focus to what shows after a sheet that opened by itself: ＋ takes it back otherwise. */
 	async function leaveSheet(): Promise<void> {
-		opened = undefined;
+		addSheet.closed();
 		await tick();
 		if (document.activeElement === document.body) focusWhatShows();
-	}
-
-	/**
-	 * Saves what the sheet holds, and closes the sheet once the server has it.
-	 * The campaign is read again then, and when the refusal says that what this
-	 * page shows of it is out of date.
-	 */
-	async function save(entity: UnsavedEntity, campaign: string, by: string): Promise<void> {
-		const saved = await orChoose(entity, () => entity.save(api, campaign, sessionOfText));
-		if (saved) {
-			keptSheets.letGoOf(by);
-			// Another user's page neither says nor closes anything for it.
-			if (by !== user) return;
-			lastDone.sayAdded(saved);
-			sheet?.close();
-			if (saved.session) sessions.showWritten(saved.session);
-			read();
-		} else if (entity.problem) await afterAdding.learnFrom(entity.problem);
-		else read(); // Another tab may have saved it.
-	}
-
-	/**
-	 * Saves the text the sheet has for an entity that is there already, and closes
-	 * the sheet once the server has it. Then nothing of what was typed for a new
-	 * entity is kept either.
-	 */
-	async function saveWritingOn(
-		entity: UnsavedEntity,
-		text: UnsavedText,
-		campaign: string,
-		by: string
-	): Promise<void> {
-		const saved = await orChoose(text, () => entity.saveText(api, campaign, sessionOfText));
-		if (saved) {
-			keptSheets.letGoOf(by);
-			if (by !== user) return;
-			lastDone.sayWroteOn(text.added && { title: saved.data.title, ...text.added });
-			sheet?.close();
-			await afterAdding.showWritten(saved);
-		} else if (text.problem) await afterAdding.learnFrom(text.problem);
-		else read(); // As above.
-	}
-
-	/** Saves what the sheet holds, once there is nothing to choose about it. */
-	function saveSheet(entity: UnsavedEntity, campaign: string, by: string): void {
-		const { toSave, writingOn } = entity;
-		if (toSave.choice) choosing = toSave;
-		else
-			void (writingOn
-				? saveWritingOn(entity, writingOn.text, campaign, by)
-				: save(entity, campaign, by));
 	}
 
 	/** Adds what is typed where the user is too, beside what an earlier try saved. */
 	function addToo(campaign: string, by: string): void {
 		const sheetOpen = inSheet;
 		if (!toAdd?.addToo()) return;
-		if (sheetOpen) saveSheet(sheetOpen, campaign, by);
+		if (sheetOpen) void addSheet.saveFromSheet(sheetOpen, campaign, by);
 		else if (text && openEntity !== undefined) void writing.save(text, openEntity, campaign);
 	}
 
@@ -844,13 +800,6 @@ SPDX-License-Identifier: MIT
 	$effect(() => () => {
 		matches.stop();
 	});
-
-	/** Throws away what is typed. A save that seemed to fail may have arrived: a read shows it. */
-	function discard(entity: UnsavedEntity, by: string): void {
-		entity.discard();
-		keptSheets.letGoOf(by);
-		if (entity.toSave.problem || entity.toSave.mayHaveArrived) read();
-	}
 
 	/** Why what the sheet holds is not saved, while the sheet with both versions is not there to say it. */
 	function notSavedInSheet(entity: UnsavedEntity): string | undefined {
@@ -1088,10 +1037,10 @@ SPDX-License-Identifier: MIT
 		{...sheetText}
 		matches={matches.entities}
 		onsave={() => {
-			saveSheet(entity, campaign, by);
+			void addSheet.saveFromSheet(entity, campaign, by);
 		}}
 		oncancel={() => {
-			discard(entity, by);
+			addSheet.discard(entity, by);
 		}}
 		onclose={() => void leaveSheet()}
 	/>

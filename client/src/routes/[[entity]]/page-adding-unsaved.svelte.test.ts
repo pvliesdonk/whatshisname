@@ -178,6 +178,19 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			expect(title()).toHaveProperty('value', 'The Old Mill');
 		});
 
+		it('gives the lists the focus once the sheet that opened by itself has saved it', async () => {
+			ask(afterTwoSessions());
+			await typeAll();
+			await loadAgain();
+
+			await fireEvent.click(screen.getByRole('button', { name: m.sheet_add() }));
+
+			await vi.waitFor(() => {
+				expect(screen.queryByRole('dialog')).toBeNull();
+				expect(document.activeElement).toBe(screen.getByRole('main'));
+			});
+		});
+
 		it('is open again over the panel it was opened beside, whose focus it takes and gives back', async () => {
 			ask(withJournal());
 			await typeCup('ferryman');
@@ -189,6 +202,15 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			await vi.waitFor(() => {
 				expect(document.activeElement).toBe(screen.getByRole('article'));
 			});
+		});
+
+		it('is open again at the address of an entity that is not there, where it was opened', async () => {
+			ask(withJournal());
+			await typeCup('gone');
+
+			await loadAgain('gone');
+
+			expect(title()).toHaveProperty('value', 'cup');
 		});
 
 		it('is open again over that panel in a new tab too, which goes there first, as often as it is typed in', async () => {
