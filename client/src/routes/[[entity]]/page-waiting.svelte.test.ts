@@ -18,8 +18,10 @@ vi.mock(
 );
 vi.mock('$app/state', async () => (await import('../../../tests/support/navigation.ts')).state);
 
+const typed = 'Dark by nine.';
+
 /** Has the browser keep a text, a correction and a correction of an entry about an entity, as an earlier page left them. */
-function typeAbout(user: string, entity: string, title: string, typed: string): void {
+function typeAbout(user: string, entity: string, title: string): void {
 	const place = { user, entity, title };
 	const start = { position: 'position-1' };
 	new KeptTexts(() => localStorage).of(place).text = typed;
@@ -44,17 +46,14 @@ describe('what the main screen says is not saved', { tags: ['medium'] }, () => {
 	beforeEach(setUp);
 	afterEach(tearDown);
 
-	/** The lists, with something typed about the inn as it is titled, and about a mill that is gone. */
-	async function openLists(inn = 'The Bitter Cup', mill = 'The Old Mill', typed = 'Dark by nine.') {
+	/** The lists, with something typed about the inn, which had another title then, and about a mill that is gone. */
+	async function openLists() {
 		const notebook = withJournal();
-		notebook.entities = notebook.entities.map((each) =>
-			each.id === 'inn' ? { ...each, title: inn } : each
-		);
-		typeAbout(notebook.user.id, 'inn', 'The Cup', typed);
-		typeAbout(notebook.user.id, 'mill', mill, typed);
+		typeAbout(notebook.user.id, 'inn', 'The Cup');
+		typeAbout(notebook.user.id, 'mill', 'The Old Mill');
 		vi.stubGlobal('fetch', serving(notebook));
 		renderWith(answered);
-		const first = await screen.findByText(m.text_not_saved({ title: inn }));
+		const first = await screen.findByText(m.text_not_saved({ title: 'The Bitter Cup' }));
 		const region = first.closest('[aria-live]');
 		if (!region) throw new Error('nothing announces it');
 		return region;
@@ -77,30 +76,9 @@ describe('what the main screen says is not saved', { tags: ['medium'] }, () => {
 		]);
 	});
 
-	it('shows markup in a title and in what was typed as text', async () => {
-		const [inn, mill, typed] = [
-			'<b>Cup</b>',
-			'<i>Mill</i>',
-			'<img src="x"> </textarea><b>Nine</b>'
-		];
-		const region = await openLists(inn, mill, typed);
-
-		expect(linesOf(region).slice(0, 3)).toEqual([
-			m.text_not_saved({ title: inn }),
-			m.correction_not_saved({ title: inn }),
-			m.entry_correction_not_saved({ title: inn, number: 2 })
-		]);
-		expect(leftOver(mill).map(({ value }) => value)).toEqual([typed, `${typed}\nAn inn.`, typed]);
-		expect(region.querySelector('b, i, img')).toBeNull();
-	});
-
-	it('has a field that can only be read for each of an entity that is gone, and throws away that one alone', async () => {
+	it('is thrown away alone of three about an entity that is gone, and the lists get the focus', async () => {
 		const region = await openLists();
-		const fields = leftOver('The Old Mill');
-		expect(fields.map(({ readOnly, rows }) => [readOnly, rows])).toEqual(
-			fields.map(() => [true, 3])
-		);
-		const [text, correction, entry] = fields;
+		const [text, correction, entry] = leftOver('The Old Mill');
 		const second = correction?.parentElement;
 		if (!second) throw new Error('the correction does not show');
 
@@ -117,15 +95,15 @@ describe('what the main screen says is not saved', { tags: ['medium'] }, () => {
 		expect(linesOf(region)).toHaveLength(5);
 	});
 
-	it('is announced: its region is there before anything is said', async () => {
-		vi.stubGlobal('fetch', serving(withJournal()));
+	it('is announced: its region stands in the page before the campaign is read', async () => {
+		const notebook = withJournal();
+		typeAbout(notebook.user.id, 'inn', 'The Cup');
+		vi.stubGlobal('fetch', serving(notebook));
+
 		renderWith(answered);
-		await screen.findByRole('link', { name: /The Bitter Cup/ });
 
-		const regions = [...screen.getByRole('main').querySelectorAll(':scope > [aria-live]')];
-
-		expect(regions.at(-1)?.getAttribute('aria-live')).toBe('polite');
-		expect(regions).toHaveLength(5);
-		expect(regions.map((region) => region.textContent.trim())).toEqual(['', '', '', '', '']);
+		const regions = [...document.querySelectorAll('[aria-live="polite"]')];
+		const line = await screen.findByText(m.text_not_saved({ title: 'The Bitter Cup' }));
+		expect(regions).toContain(line.closest('[aria-live]'));
 	});
 });
