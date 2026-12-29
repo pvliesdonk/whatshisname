@@ -10,7 +10,7 @@ import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { login } from '#lib/login.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
-import { correct, serving, type Notebook } from '../../../tests/support/campaign.ts';
+import { correct, entry, serving, type Notebook } from '../../../tests/support/campaign.ts';
 import { standInForDialogs } from '../../../tests/support/dialog.ts';
 import { leaveFor } from '../../../tests/support/navigation.ts';
 import {
@@ -381,6 +381,38 @@ describe('moving an entity to another list on the page', { tags: ['medium'] }, (
 
 		await noListsSheet();
 		await within(screen.getByRole('list', { name: 'Quests' })).findByRole('link', { name: /Cup/ });
+	});
+
+	it('is read from the server once the sheet is cancelled after such a try', async () => {
+		const notebook = withJournal();
+		openInn(
+			notebook,
+			moves(() => {
+				correct(notebook, 'inn', { list_id: 'quests' });
+				return Promise.reject(new TypeError());
+			})
+		);
+		await chooseMove();
+		await tapList(/Quests/);
+		expect(await refusal()).toContain(m.server_unreachable());
+
+		await tapList(new RegExp(m.sheet_cancel()));
+
+		await noListsSheet();
+		await within(await openPanel()).findByText('Quests');
+	});
+
+	it('has the open journal read again too', async () => {
+		const notebook = withJournal();
+		openInn(notebook);
+		const panel = within(await openPanel());
+		await panel.findByText('Open again.');
+		await chooseMove();
+		notebook.journals['inn']?.push(entry(3, 'Sold.'));
+
+		await tapList(/Quests/);
+
+		expect(await panel.findByText('Sold.')).toBeTruthy();
 	});
 
 	it('opens again on a move that is under way, and closes when that worked', async () => {

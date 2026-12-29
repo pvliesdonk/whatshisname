@@ -36,14 +36,7 @@ SPDX-License-Identifier: MIT
 	import { CampaignReader, type CampaignContent } from '#lib/campaign.svelte.ts';
 	import { CampaignSessions } from '#lib/campaign-sessions.svelte.ts';
 	import { apiBaseUrl } from '#lib/config.ts';
-	import {
-		alsoCorrected,
-		startOf,
-		withCorrected,
-		UnsavedCorrection,
-		type CorrectedSince,
-		type CorrectionChoice
-	} from '#lib/correction.svelte.ts';
+	import { UnsavedCorrection, type CorrectionChoice } from '#lib/correction.svelte.ts';
 	import { UnsavedEntryCorrection } from '#lib/entry-correction.svelte.ts';
 	import { versionsOfEntry } from '#lib/entry-versions.ts';
 	import { endLogin, endLoginByLoggingOut, login, onShownAgain } from '#lib/login.svelte.ts';
@@ -69,7 +62,8 @@ SPDX-License-Identifier: MIT
 		type TypedIn
 	} from '#lib/kept-texts.svelte.ts';
 	import { LastDone } from '#lib/last-done.svelte.ts';
-	import { EntityMove, type EntityPlace } from '#lib/move.svelte.ts';
+	import { MoveSheetState } from '#lib/move-sheet.svelte.ts';
+	import type { EntityMove } from '#lib/move.svelte.ts';
 	import {
 		whichSession,
 		whyFailed,
@@ -80,6 +74,12 @@ SPDX-License-Identifier: MIT
 	import { m } from '#lib/paraglide/messages.js';
 	import { SessionSheetState } from '#lib/session-sheet.svelte.ts';
 	import type { SessionStart } from '#lib/session-start.svelte.ts';
+	import {
+		nameOfList,
+		saysOutOfDate,
+		ShownCampaign,
+		titleNow
+	} from '#lib/shown-campaign.svelte.ts';
 	import { TitleMatches } from '#lib/title-matches.svelte.ts';
 	import type { PageProps } from './$types';
 
@@ -152,9 +152,9 @@ SPDX-License-Identifier: MIT
 	// Nor does any of it show before the page is where the user goes on, so that the
 	// lists do not flash past.
 	const asRead = $derived(login.loggedOut || !hasOpened ? undefined : reader.content);
-	/** What the answers to corrections gave, until the campaign is read again. */
-	let corrected: CorrectedSince | undefined = $state.raw();
-	const content = $derived(asRead && withCorrected(asRead, corrected));
+	/** The same with what was corrected and not read again yet. */
+	const shownCampaign = new ShownCampaign(() => asRead);
+	const content = $derived(shownCampaign.content);
 
 	/** What the page says was done last, until the user goes on. */
 	const lastDone = new LastDone(() => content);
@@ -371,7 +371,7 @@ SPDX-License-Identifier: MIT
 
 	function versionsOfText({ saved, isSame }: TextChoice) {
 		const title = inSheet?.writingOn
-			? titleNow(inSheet.writingOn.entity)
+			? titleNow(content, inSheet.writingOn.entity)
 			: titleOf(openEntity ?? '');
 		return {
 			heading: m.both_heading(),
@@ -425,8 +425,7 @@ SPDX-License-Identifier: MIT
 
 	/** An entity's content as the user reads it. */
 	function versionOf({ title, list, entry }: EntityContent) {
-		const name = content?.lists.data.find(({ id }) => id === list)?.name;
-		return { title, list: name, text: entry };
+		return { title, list: nameOfList(content, list), text: entry };
 	}
 
 	/** Has a save open the sheet with both versions when it ends in a choice, and not for anything later. */
@@ -442,12 +441,7 @@ SPDX-License-Identifier: MIT
 	}
 
 	function titleOf(entity: string): string {
-		return content?.entities.data.find(({ id }) => id === entity)?.title ?? '';
-	}
-
-	/** An entity's title as it is now, or as it was when it was last seen once it is gone. */
-	function titleNow({ id, title }: Pick<Entity, 'id' | 'title'>): string {
-		return titleOf(id) || title;
+		return titleNow(content, { id: entity, title: '' });
 	}
 
 	/** Whether an entity has a panel: it is there, in a list that is shown. */
@@ -622,22 +616,14 @@ SPDX-License-Identifier: MIT
 		{ close: () => void; takeFocus: () => void; confirmRemoval?: () => void } | undefined =
 		$state();
 
-	/** Why a correction or a move is refused that says that what this page shows is out of date. */
-	const BEHIND: ReadonlySet<string> = new Set([
-		'not-a-member',
-		'no-such-entity',
-		'no-such-entry',
-		'no-such-list',
-		'no-such-mention'
-	]);
-
 	/** Opens the sheet on the open entity's title and summary, or on what was typed there and not saved. */
 	function openCorrection(): void {
 		const entity = content?.entities.data.find(({ id }) => id === openEntity);
-		if (!asRead || !entity || user === undefined) return;
+		const start = entity && shownCampaign.startOf(entity);
+		if (!start || user === undefined) return;
 		lastDone.forget();
 		const typed = keptCorrections.of({ user, entity: entity.id, title: entity.title });
-		typed.begin(startOf(entity, asRead, corrected));
+		typed.begin(start);
 		correcting = { user, entity: entity.id, typed };
 	}
 
@@ -685,13 +671,11 @@ SPDX-License-Identifier: MIT
 	 * fail.
 	 */
 	function dropSheets(toLists: boolean): void {
-		const isBehind = correcting
-			? mayBeBehind(correcting.typed)
-			: choosesList && move?.problem !== undefined;
+		const isBehind = correcting ? mayBeBehind(correcting.typed) : moveSheet.mayBeBehind;
 		// What is typed in it stays, for Edit or Correct.
 		correcting = undefined;
 		// A move that is under way goes on, and the page says what becomes of it.
-		choosesList = false;
+		moveSheet.closed();
 		lastDone.forgetMove();
 		if (toLists && isBehind) read();
 	}
@@ -730,7 +714,7 @@ SPDX-License-Identifier: MIT
 		// Without a problem it was saved, or changed by someone else or in another tab. What is
 		// typed stays on the screen when the read finds the entity gone. A sheet that Back
 		// closed during the save has read nothing yet.
-		if (!typed.problem || BEHIND.has(typed.problem.reason) || correction?.typed !== typed) read();
+		if (!typed.problem || saysOutOfDate(typed.problem) || correction?.typed !== typed) read();
 	}
 
 	/**
@@ -752,7 +736,7 @@ SPDX-License-Identifier: MIT
 	/** Shows an entity and its journal as they are once one of them is corrected, says that an entry was removed, and closes the sheet, unless another tab typed on in it. */
 	function showCorrected(saved: Read<EntityWithJournal>, open: Correcting): void {
 		const { typed } = open;
-		if (reader.content) corrected = alsoCorrected(reader.content, corrected, saved);
+		shownCampaign.take(saved);
 		if (saved.data.id === openEntity) journal?.take(saved.data.journal, saved.position);
 		if ('entry' in open && !saved.data.journal.some(({ id }) => id === open.entry))
 			lastDone.sayRemoved(open);
@@ -803,76 +787,28 @@ SPDX-License-Identifier: MIT
 		return why && typed.kept && hasText ? `${why} ${m.text_kept()}` : why;
 	}
 
-	/** The last move of an entity to another list, also once its sheet has closed. */
-	let move: EntityMove | undefined = $state.raw();
-	/** Whether the sheet to choose the list in is open. */
-	let choosesList = $state(false);
-	/** The move that sheet is for, while its user is logged in. It stays when a read finds the entity gone, to say so. */
-	const moveInSheet = $derived(choosesList && move?.user === user ? move : undefined);
-	let moveSheet: { close: () => void } | undefined = $state();
-	const nameOfList = (list: string) => content?.lists.data.find(({ id }) => id === list)?.name;
-
-	/** Where the page shows an entity, and by which read; one that is gone where it was. */
-	function placeOf(entity: Entity): EntityPlace {
-		const shown = content?.entities.data.find(({ id }) => id === entity.id) ?? entity;
-		const position = asRead ? startOf(shown, asRead, corrected).position : '';
-		return { list: shown.list_id, position, content: asRead };
-	}
+	/** The sheet that moves an entity to another list. */
+	const moveSheet = new MoveSheetState(shownCampaign, lastDone, api, {
+		read,
+		close: () => openMoveSheet?.close()
+	});
+	const moveInSheet = $derived(moveSheet.inSheet);
+	let openMoveSheet: { close: () => void } | undefined = $state();
 
 	/** Opens the sheet to move the open entity to another list, or again on a move of it that is under way. */
 	function openMove(): void {
 		const entity = content?.entities.data.find(({ id }) => id === openEntity);
 		if (!entity || user === undefined) return;
 		lastDone.forget();
-		if (!move?.saving || move.user !== user || move.entity.id !== entity.id)
-			move = new EntityMove(user, entity, () => placeOf(entity));
-		choosesList = true;
+		moveSheet.open(user, entity);
 	}
 
-	/**
-	 * Moves an entity to the list that is tapped, or only closes the sheet when it is there.
-	 * Why it is not moved the sheet says, while that is open.
-	 */
-	async function moveTo(list: string, moving: EntityMove, campaign: string): Promise<void> {
-		if (moving.saving) return;
-		if (moving.isIn(list)) {
-			moveSheet?.close();
-			return;
-		}
-		const answer = await moving.to(api, campaign, list);
-		// Another user's page neither shows nor closes anything for it.
-		if (moving.user !== user) return;
-		if (answer && reader.content) corrected = alsoCorrected(reader.content, corrected, answer);
-		if (answer || moveInSheet !== moving) endMove(moving);
-		else if (showsOutOfDate(moving)) read();
-	}
-
-	/** Whether a move was refused in a way that says that what this page shows is out of date. */
-	function showsOutOfDate({ met, problem }: EntityMove): boolean {
-		return met || (problem !== undefined && BEHIND.has(problem.reason));
-	}
-
-	/** Has the page say what became of a move, without its sheet, and reads the campaign again. */
-	function endMove(moving: EntityMove): void {
-		lastDone.sayMoved(moving, () => whyNotMoved(moving));
-		if (moveInSheet === moving) moveSheet?.close();
-		read();
-	}
-
-	/** Gives focus back to More once the sheet has closed. A try that seemed to fail may have arrived: a read shows it. */
+	/** Gives focus back to More once the sheet has closed. */
 	async function leaveMove(moving: EntityMove): Promise<void> {
-		choosesList = false;
-		if (moving.problem) read();
+		moveSheet.leave(moving);
 		await tick();
 		if (openPanel) openPanel.focusMore();
 		else focusWhatShows();
-	}
-
-	/** Why the last try did not move the entity, if it did not. */
-	function whyNotMoved({ met, place, problem }: EntityMove): string | undefined {
-		if (!met) return problem && whyNotAdded(problem, entrySession);
-		const list = nameOfList(place.list);
-		return list === undefined ? m.move_met_elsewhere() : m.move_met({ list });
 	}
 
 	/** The address of an entity's panel. */
@@ -939,7 +875,9 @@ SPDX-License-Identifier: MIT
 		if (!unsaved || inSheet || unsaved.toSave.saving) return undefined;
 		const { writingOn, title, hasText } = unsaved;
 		if (writingOn)
-			return hasText ? m.sheet_text_not_saved({ title: titleNow(writingOn.entity) }) : undefined;
+			return hasText
+				? m.sheet_text_not_saved({ title: titleNow(content, writingOn.entity) })
+				: undefined;
 		return title.trim() === '' ? m.first_entry_not_saved() : m.entity_not_saved({ title });
 	});
 
@@ -1082,8 +1020,6 @@ SPDX-License-Identifier: MIT
 	/** What to say in the sheet of a save that failed. */
 	function whyNotSaved(problem: EntityProblem): string | undefined {
 		switch (problem.reason) {
-			case 'no-such-list':
-				return m.not_saved_no_list();
 			case 'saved-before':
 				return m.not_saved_before({ title: problem.saved.title });
 			case 'session-moved-on':
@@ -1117,7 +1053,7 @@ SPDX-License-Identifier: MIT
 	function whyNotInSheet({ problem, writingOn, choice, tried }: UnsavedEntity): string | undefined {
 		if (writingOn) {
 			const { text, entity } = writingOn;
-			const title = titleNow(entity);
+			const title = titleNow(content, entity);
 			if (text.problem) return whyNotWritten(text.problem, title);
 			if (text.isBlank) return undefined;
 			if (text.choice) return m.not_saved_match_before({ title });
@@ -1412,12 +1348,12 @@ SPDX-License-Identifier: MIT
 	{const moving = $derived(moveInSheet)}
 	{const campaign = $derived(content.campaign.id)}
 	<MoveEntitySheet
-		bind:this={moveSheet}
+		bind:this={openMoveSheet}
 		lists={moving.problem?.reason === 'no-such-entity' ? [] : content.lists.data}
 		current={moving.place.list}
 		saving={moving.saving}
-		notMoved={moving.saving ? undefined : whyNotMoved(moving)}
-		onchoose={(list: string) => void moveTo(list, moving, campaign)}
+		notMoved={moveSheet.notMoved}
+		onchoose={(list: string) => void moveSheet.moveTo(list, moving, campaign)}
 		onclose={() => void leaveMove(moving)}
 	/>
 {/if}
