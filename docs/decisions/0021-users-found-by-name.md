@@ -11,7 +11,7 @@ Decision 0020 had a user pass on their identifier at the login service, for a me
 
 The owner, on seeing the screens: "The identifier route really doesn't work. If that were an email address or username that might be feasible, but for an app entry that is not good enough. Especially since it is a uuid for authelia." And: "There is a difference between what the user enters and what the database links underneath."
 
-The login service gives the claims `name` and `preferred_username` in the scope `profile`, which the notebook asks for already. Authelia says that `preferred_username` has no guarantee of staying the same, and that only `iss` and `sub` say who a user is (same reference). So `preferred_username` can find a user and cannot be the link.
+The login service gives the claims `name` and `preferred_username` in the scope `profile`, which the notebook asks for already. Authelia says that `preferred_username` has no guarantee of staying the same, and that only `iss` and `sub` say who a user is (same reference). The standard says the same of every login service: "other Claims such as email, phone_number, preferred_username, and name MUST NOT be used as unique identifiers for the End-User" ([OpenID Connect Core 1.0](https://openid.net/specs/openid-connect-core-1_0.html), section 5.7, as the owner quoted it on 29 December 2026). So `preferred_username` can find a user and cannot be the link.
 
 The owner, asked the same day whether the ontology should define "username": "we did not want to *introduce* a username as unique identifier in this server", and "probably better use oidc terminology". So this record uses the claims' own names. On a screen, `preferred_username` has the label "username".
 
@@ -45,5 +45,6 @@ The reasoning below is the record writer's.
 
 - **Something about people is newly stored**, where 0020 said that nothing is. The feature that builds it ([#743](https://github.com/pvliesdonk/whatshisname/issues/743)) puts it in the [threat model](../design/threat-model.md).
 - **A member can learn whether a `preferred_username` exists here**, by trying it, and sees the names of users who are part of no campaign yet. The owner accepted both with Q8 and Q12.
+- **A `preferred_username` can find more than one user, or the wrong one.** The standard promises neither that it is unique nor that it stays with one person, and the notebook's copy is as old as that user's last login. So it never links by itself: a member sees who was found and chooses. Whoever is linked by mistake reads the whole campaign until they are unlinked.
 - **A user who logged in before this is built has no name stored** until their next login.
 - **Revisit** if a notebook's users should not know of each other at all, or if a login service gives no `preferred_username`.
