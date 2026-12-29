@@ -115,7 +115,7 @@ For the threat model, when a feature builds this:
 
 - **A group can expect** that users who are not part of its campaign read nothing of it and do not learn that it exists. One thing tells them that other groups are writing, and how much: a position counts the changes of the whole notebook (Q27).
 - **It cannot expect that of an admin**, who can add themselves, nor of the operator, who has the data folder. Adding themselves is a change in the campaign's history that its members can see.
-- **It cannot expect anything of its own members.** Every member reads everything, changes everything, lets people in and puts people out. One member can let in anyone whose identifier they have, without asking the others, and whoever is let in reads the campaign's whole history (follows, rules 3, 5 and 7). One member can put out all the others; an admin repairs that.
+- **It cannot expect anything of its own members.** Every member reads everything, changes everything, lets people in and puts people out. One member can let in any user, from the list or by the exact username (0021), without asking the others, and whoever is let in reads the campaign's whole history (follows, rules 3, 5 and 7). One member can put out all the others; an admin repairs that.
 - **A spoiler warning is a courtesy and no protection.** A member who wants to read what it covers can, in the history, in an export and through the API. The owner: "If a group cannot be trusted, then the gm should not rely on it."
 
 ## 7. What the model leaves out, and why
@@ -142,7 +142,7 @@ Pages under `docs/design/` describe what is built, and change when a feature bui
 | [Threat model](../../design/threat-model.md), What users can and cannot expect | "protection from the notebook's other users" is not to be expected; every user reads every campaign and its history | Section 6 |
 | [API](../../design/api.md), Resources and Who may change something in a campaign | "Every user who is logged in reads every campaign"; the check asks by the method; an archived member does not count | Section 5 |
 | [Errors](../../design/errors.md), not-a-member | 403 for a change by a user without a member | Section 5: an address that is not there |
-| [The look](../../design/look.md), Not in the roster | "You are not in this campaign's roster yet", and that they can read everything | Rules 2 and 7: an empty notebook, whom to ask, and their identifier |
+| [The look](../../design/look.md), Not in the roster | "You are not in this campaign's roster yet", and that they can read everything | Rules 2, 7 and 13: an empty notebook, whom to ask, and their username; their identifier only while the notebook has no admin (0021) |
 | `README.md` | "Everyone who logs in can read the notebook." | Rule 1 |
 | [Roadmap](../../design/roadmap.md), Campaigns and their setup | the unknown "Whether a user sees only the campaigns they have a member in" | Answered here |
 | Decision [0019](../../decisions/0019-programs-and-permission.md) | "Being a member is checked in one place"; "The model of who may do what stays postponed" | The first stays, and asks for reads too. The second is answered |
