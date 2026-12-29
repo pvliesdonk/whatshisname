@@ -3,7 +3,7 @@
 
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { m } from '#lib/paraglide/messages.js';
 import { standInForClipboard, type FakeClipboard } from '../../../tests/support/clipboard.ts';
@@ -32,6 +32,17 @@ describe('NotInRoster', { tags: ['medium'] }, () => {
 		expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(m.not_in_roster());
 		expect(screen.getByText(m.not_in_roster_what_to_do())).toBeTruthy();
 		expect(screen.getByText('3f0c9a52')).toBeTruthy();
+	});
+
+	it('says to a user who is part of no campaign whom to ask, and not that they can read', () => {
+		render(NotInRoster, { props: { subject: '3f0c9a52', inNone: true } });
+
+		const place = within(screen.getByRole('region', { name: m.in_no_campaign() }));
+		expect(place.getByRole('heading', { level: 2 }).textContent).toBe(m.in_no_campaign());
+		expect(place.getByText(m.in_no_campaign_what_to_do())).toBeTruthy();
+		expect(place.getByText('3f0c9a52')).toBeTruthy();
+		expect(place.getByRole('button', { name: m.not_in_roster_copy_label() })).toBeTruthy();
+		expect(screen.queryByText(m.not_in_roster_what_to_do())).toBeNull();
 	});
 
 	it('copies the subject and nothing else, and says so without interrupting', async () => {

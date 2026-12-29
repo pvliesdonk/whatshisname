@@ -18,6 +18,7 @@ import {
 	giveLists,
 	giveMatches,
 	giveMembers,
+	giveNoCampaign,
 	giveSessions,
 	haveSession,
 	latestSession,
@@ -2776,13 +2777,18 @@ for (const { where, size } of [
 /** As long as a login service may make a subject: 255 characters (OpenID Connect Core, section 2). */
 const LONG_SUBJECT = 'Zq7-'.repeat(64).slice(0, 255);
 
-/** Makes the page's user one without a member, known to the login service by `LONG_SUBJECT`. */
-async function withoutMember(page: Page): Promise<void> {
-	await giveMembers(page, []);
+/** Has the login service know the page's user by `LONG_SUBJECT`. */
+async function withLongSubject(page: Page): Promise<void> {
 	const user = await servedUser(page.request);
 	await page.route('**/api/me', (route) =>
 		route.fulfill({ json: { ...user, subject: LONG_SUBJECT } })
 	);
+}
+
+/** Makes the page's user one without a member, known to the login service by `LONG_SUBJECT`. */
+async function withoutMember(page: Page): Promise<void> {
+	await giveMembers(page, []);
+	await withLongSubject(page);
 }
 
 test(
@@ -2852,3 +2858,34 @@ test(
 		await expect(page.getByText(m.not_in_roster_copied())).toBeVisible();
 	}
 );
+
+for (const { where, size } of [
+	{ where: 'on a phone', size: undefined },
+	{ where: 'in a low window', size: { width: 640, height: 200 } },
+	{ where: 'on a tablet', size: { width: 1280, height: 800 } }
+])
+	test(
+		`what a user who is part of no campaign reads stands under the top bar ${where}, and all of it can be reached`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			if (size) await page.setViewportSize(size);
+			await giveNoCampaign(page);
+			await withLongSubject(page);
+			await page.goto('/');
+			const told = page.getByRole('region', { name: m.in_no_campaign() });
+			await expect(told).toBeVisible();
+
+			const [bar, block] = [await page.getByRole('banner').boundingBox(), await told.boundingBox()];
+			if (!bar || !block) throw new Error('the top bar or what it tells has no box');
+			expect(block.y).toBeCloseTo(bar.y + bar.height, 0);
+			const copy = told.getByRole('button', { name: m.not_in_roster_copy_label() });
+			await copy.scrollIntoViewIfNeeded();
+			await expect(copy).toBeInViewport({ ratio: 1 });
+			expect(
+				await page.evaluate(() => {
+					const { scrollWidth, scrollHeight, clientWidth, clientHeight } = document.documentElement;
+					return scrollWidth <= clientWidth && scrollHeight <= clientHeight;
+				})
+			).toBe(true);
+		}
+	);

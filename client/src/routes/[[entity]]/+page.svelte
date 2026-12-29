@@ -148,6 +148,8 @@ SPDX-License-Identifier: MIT
 	/** The same with what was corrected and not read again yet. */
 	const shownCampaign = new ShownCampaign(() => asRead);
 	const content = $derived(shownCampaign.content);
+	/** The user, while they are part of no campaign, so that there is none to show. */
+	const outsider = $derived(login.loggedOut ? undefined : reader.outsider);
 
 	/** What the page says was done last, until the user goes on. */
 	const lastDone = new LastDone(() => content);
@@ -487,7 +489,7 @@ SPDX-License-Identifier: MIT
 		entries,
 		behind: reader.failed,
 		canAdd,
-		read: reader.content
+		read: reader.content ?? reader.outsider
 	});
 	$effect.pre(() => {
 		if (!shownNow.read || login.loggedOut) return;
@@ -597,6 +599,9 @@ SPDX-License-Identifier: MIT
 		return whyNotSavedInSheet(entity, (match) => titleNow(content, match), entrySession);
 	}
 
+	/** Whether the page has nothing to show, or a read that failed to make good, until the read under way ends. */
+	const saysReading = $derived(!content && !reader.failure && (!outsider || reader.failed));
+
 	/** What went wrong with logging out, said on the page once the menu has closed. */
 	let logOutProblem: string | undefined = $state();
 </script>
@@ -699,7 +704,7 @@ SPDX-License-Identifier: MIT
 			{/if}
 			<!-- Kept while it is empty, so that a read is announced when Try again starts one. -->
 			<div aria-live="polite">
-				{#if !content && !reader.failure && !login.ended}
+				{#if saysReading && !login.ended}
 					<p class="notice">{m.campaign_reading()}</p>
 				{:else if content && params.entity !== undefined && !shown && !reader.failed}
 					<!-- Another user can have added it a moment ago, so not before a read has
@@ -740,6 +745,9 @@ SPDX-License-Identifier: MIT
 					<p class="notice" role="alert">{m.campaign_not_read()} {whyFailed(reader.failure)}</p>
 				{/if}
 				<div class="again">{@render tryAgain()}</div>
+			{/if}
+			{#if outsider && !login.ended}
+				<NotInRoster subject={outsider.subject} inNone />
 			{/if}
 		</main>
 	{/snippet}
