@@ -55,10 +55,17 @@ export function takesEntries(latest: Session, now: Date): boolean {
 	return latest.asks_from !== null && now.getTime() < Date.parse(latest.asks_from);
 }
 
+/** What a read finds: the campaign, or the user, when they are part of none. */
+type Found =
+	| { readonly content: CampaignContent; readonly outsider?: undefined }
+	| { readonly content?: undefined; readonly outsider: User };
+
 /** Reads the notebook's campaign, and holds what the last read gave. */
 export class CampaignReader {
-	/** What was last read; a read that fails leaves it. */
+	/** What was last read; a read that fails leaves it, and one that finds the user in no campaign takes it away. */
 	content: CampaignContent | undefined = $state.raw();
+	/** The user, when the last read that did not fail found them part of no campaign. */
+	outsider: User | undefined = $state.raw();
 	/** Why the last read failed; none while one is under way or after one that did not. */
 	failure: Failure | undefined = $state.raw();
 	/** Whether the last read to end failed, which stays so while the next one is under way. */
@@ -84,23 +91,28 @@ export class CampaignReader {
 		this.reading = true;
 		this.#asked += 1;
 		const asked = this.#asked;
-		const answer = await readContent(this.#api);
+		const answer = await readFound(this.#api);
 		if (asked !== this.#asked) return;
 		this.reading = false;
 		this.failed = !answer.ok;
-		if (answer.ok) this.content = answer.value;
+		if (answer.ok) ({ content: this.content, outsider: this.outsider } = answer.value);
 		else this.failure = answer;
 	}
 }
 
-async function readContent(api: Api): Promise<Answer<CampaignContent>> {
+async function readFound(api: Api): Promise<Answer<Found>> {
 	const campaigns = await readCampaigns(api);
 	if (!campaigns.ok) return campaigns;
 	// The notebook has one campaign, which the server makes before it starts
-	// (docs/design/storage.md, The first campaign), so an answer with none is
-	// not one to show.
+	// (docs/design/storage.md, The first campaign), so a list with none says that
+	// the user is not part of it.
 	const campaign = campaigns.value.data[0];
-	if (!campaign) return { ok: false, reason: 'unreadable' };
+	if (campaign) return readContent(api, campaign);
+	const user = await readCurrentUser(api);
+	return user.ok ? { ok: true, value: { outsider: user.value } } : user;
+}
+
+async function readContent(api: Api, campaign: Campaign): Promise<Answer<Found>> {
 	// The user is read each time too: another tab can have logged in as someone
 	// else, and an answer that failed once comes with the next read.
 	const [lists, entities, sessions, user, members] = await Promise.all([
@@ -123,12 +135,14 @@ async function readContent(api: Api): Promise<Answer<CampaignContent>> {
 	return {
 		ok: true,
 		value: {
-			campaign,
-			lists: inUse,
-			entities: entities.value,
-			latestSession: sessions.value.data.at(-1),
-			user: user.value,
-			member
+			content: {
+				campaign,
+				lists: inUse,
+				entities: entities.value,
+				latestSession: sessions.value.data.at(-1),
+				user: user.value,
+				member
+			}
 		}
 	};
 }

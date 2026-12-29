@@ -179,6 +179,107 @@ describe('the page', { tags: ['medium'] }, () => {
 		expect(screen.queryByText(m.not_in_roster())).toBeNull();
 	});
 
+	it('tells a user who is part of no campaign whom to ask, in place of the lists', async () => {
+		vi.stubGlobal('fetch', serving({ ...saltRoad(), campaigns: [] }));
+		renderWith(answered);
+
+		const main = within(screen.getByRole('main'));
+		const told = within(await main.findByRole('region', { name: m.in_no_campaign() }));
+		expect(told.getByText('subject-z')).toBeTruthy();
+		expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(m.app_title());
+		expect(screen.getByRole('button', { name: m.menu() })).toBeTruthy();
+		for (const absent of [m.campaign_reading(), m.not_in_roster()])
+			expect(screen.queryByText(absent)).toBeNull();
+		expect(screen.queryByRole('radio')).toBeNull();
+		expect(screen.queryByRole('button', { name: m.add_entity() })).toBeNull();
+		expect(screen.queryByRole('button', { name: m.campaign_try_again() })).toBeNull();
+	});
+
+	it("tells them the same at an entity's address, and nothing of that entity", async () => {
+		vi.stubGlobal('fetch', serving({ ...saltRoad(), campaigns: [] }));
+		renderAt('inn');
+
+		await screen.findByRole('region', { name: m.in_no_campaign() });
+		expect(screen.queryByText(m.entity_not_there())).toBeNull();
+		expect(screen.queryByRole('article')).toBeNull();
+	});
+
+	it('goes on telling them when that cannot be read again, and says so with Try again', async () => {
+		const server = failingAtWill({ ...saltRoad(), campaigns: [] });
+		renderWith(answered);
+		await screen.findByText('subject-z');
+		server.down = true;
+
+		returnToThePage();
+
+		const failed = await screen.findByRole('alert');
+		expect(failed.textContent).toBe(`${m.campaign_not_read()} ${m.server_error({ status: 503 })}`);
+		expect(screen.getByText('subject-z')).toBeTruthy();
+		server.down = false;
+
+		await fireEvent.click(screen.getByRole('button', { name: m.campaign_try_again() }));
+
+		await vi.waitFor(() => {
+			expect(screen.queryByRole('button', { name: m.campaign_try_again() })).toBeNull();
+		});
+		expect(screen.queryByText(m.campaign_reading())).toBeNull();
+		expect(screen.getByText('subject-z')).toBeTruthy();
+	});
+
+	it('opens the campaign once a read finds the user in one, and gives the focus of Copy to the lists', async () => {
+		const notebook = saltRoad();
+		const { campaigns } = notebook;
+		notebook.campaigns = [];
+		vi.stubGlobal('fetch', serving(notebook));
+		renderWith(answered);
+		(await screen.findByRole('button', { name: m.not_in_roster_copy_label() })).focus();
+		notebook.campaigns = campaigns;
+
+		returnToThePage();
+
+		await screen.findByText('Find the ferryman');
+		expect(screen.queryByText(m.in_no_campaign())).toBeNull();
+		await vi.waitFor(() => {
+			expect(document.activeElement).toBe(screen.getByRole('main'));
+		});
+	});
+
+	it('takes the campaign off the screen once a read finds the user in none, and gives the focus to the page', async () => {
+		const notebook = saltRoad();
+		vi.stubGlobal('fetch', serving(notebook));
+		renderWith(answered);
+		(await screen.findByRole('link', { name: 'Find the ferryman' })).focus();
+		notebook.campaigns = [];
+
+		returnToThePage();
+
+		await screen.findByRole('region', { name: m.in_no_campaign() });
+		expect(screen.queryByText('Find the ferryman')).toBeNull();
+		expect(screen.queryByText('The Salt Road')).toBeNull();
+		await vi.waitFor(() => {
+			expect(document.activeElement).toBe(screen.getByRole('main'));
+		});
+	});
+
+	it.each([
+		['ends on its own', false],
+		['is ended by logging out', true]
+	])(
+		'takes the subject of a user in no campaign off too when the login %s',
+		async (_, loggedOut) => {
+			vi.stubGlobal('fetch', serving({ ...saltRoad(), campaigns: [] }));
+			renderWith(answered);
+			await screen.findByText('subject-z');
+
+			login.ended = true;
+			login.loggedOut = loggedOut;
+			flushSync();
+
+			expect(screen.queryByText('subject-z')).toBeNull();
+			expect(screen.queryByText(m.in_no_campaign())).toBeNull();
+		}
+	);
+
 	it('offers nothing in the panel that it cannot do yet, nor Edit and writing to a user without a member', async () => {
 		vi.stubGlobal('fetch', serving({ ...withJournal(), members: [] }));
 		renderAt('inn');

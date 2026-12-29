@@ -94,6 +94,12 @@ export async function giveMembers(
 	await page.route('**/api/campaigns/*/members', (route) => route.fulfill({ json }));
 }
 
+/** Answers this page's read of the campaigns as it does a user who is part of none. */
+export async function giveNoCampaign(page: Page): Promise<void> {
+	const json: Schemas['Answer_list_Campaign__'] = { position: 'a-position', data: [] };
+	await page.route('**/api/campaigns', (route) => route.fulfill({ json }));
+}
+
 /**
  * Answers this page's read of the campaign's sessions with these, the latest last,
  * and its read of the campaign with the number of the next one: both change in the
