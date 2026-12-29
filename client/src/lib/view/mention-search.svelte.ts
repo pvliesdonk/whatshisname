@@ -12,6 +12,9 @@ import type { TypedText } from './typed-mentions.ts';
 /** How many entities a bare @ offers: as many as the server gives at most for a text. */
 const MOST_OFFERED = 20;
 
+/** How many words a new entity can be made of at most: a longer text is taken for a sentence, not a name. */
+const MOST_WORDS = 6;
+
 /** An @ that can start a mention, with what stands before it: nothing, a blank or an opening sign. */
 const START = /(?<=^|[\s\p{Ps}\p{Pi}"'¿¡])@/gu;
 
@@ -69,16 +72,19 @@ export function queryAt(
 }
 
 /**
- * Gives the title of the entity that a typed text can become. A rule for which texts can,
- * such as a limit to their words, belongs here.
+ * Gives the title of the entity that a typed text can become. The rules for which texts can
+ * belong here.
  *
  * @param typed - What is typed after an @.
  * @returns The text, without blanks at its ends and with one space for a run of them; nothing
- *     for one without a letter or a digit, or longer than the server can be asked about.
+ *     for one without a letter or a digit, of too many words, or longer than the server can
+ *     be asked about. A word is what stands between blanks and has a letter or a digit.
  */
 function titleFrom(typed: string): string | undefined {
 	const title = typed.trim().replaceAll(/\s+/g, ' ');
-	return WORD.test(title) && Array.from(title).length <= LONGEST_TYPED ? title : undefined;
+	const words = title.split(' ').filter((part) => WORD.test(part)).length;
+	const isName = words > 0 && words <= MOST_WORDS;
+	return isName && Array.from(title).length <= LONGEST_TYPED ? title : undefined;
 }
 
 /**

@@ -343,6 +343,47 @@ describe('what is offered for an @', { tags: ['small'] }, () => {
 		expect(chosen).toEqual([]);
 	});
 
+	it('has no list any more from the seventh word on, and Enter breaks the line again', async () => {
+		const { type, press, offer, chosen, pause } = offering();
+		type('Met @them on the road to town|');
+		await pause();
+		press('ArrowUp');
+		const [held] = offer.lists;
+
+		type('Met @them on the road to town a|');
+
+		expect([offer.size, offer.lists]).toEqual([0, []]);
+		expect(press('Enter')).toBe(false);
+		// As by a tap that began before the list went.
+		if (held) offer.choose(held);
+		expect(chosen).toEqual([]);
+	});
+
+	it('still offers an entity whose title has more words, and the arrows go to that alone', async () => {
+		const title = 'The mill on the road to Old Town';
+		const read = saltRoad();
+		const entities = read.entities.map((each) => (each.title === CUP ? { ...each, title } : each));
+		const { type, press, offer, titles, selected, chosen, pause } = offering(
+			serving({ ...read, entities }),
+			{ ...read, entities }
+		);
+		type('@the mill on the road to|');
+		await pause();
+		expect([titles(), offer.lists.length]).toEqual([[title], 2]);
+		press('ArrowUp');
+		expect(selected()).toBe('Places');
+
+		type('@the mill on the road to old|');
+		await pause();
+
+		expect([titles(), offer.lists.length, offer.size]).toEqual([[title], 0, 1]);
+		expect(selected()).toBeUndefined();
+		expect(press('Enter')).toBe(false);
+		press('ArrowUp');
+		press('Enter');
+		expect(chosen).toEqual([{ title, at: 0, typed: 'the mill on the road to old' }]);
+	});
+
 	it.each([
 		['brings an entity', '@ferx|', '@fer|', [FERRYMAN]],
 		['takes the entity away', '@fer|', '@ferx|', []]
