@@ -722,8 +722,8 @@ export interface components {
          *     ``session_number`` is the present number of the session. ``text`` is as it
          *     is stored, and ``mentioned_entities`` has each entity that it mentions
          *     once, in the order in which they first come. ``written_by`` has each user
-         *     who added to the entry or corrected it once, in the order in which they
-         *     first did.
+         *     who added to the entry or corrected it, in the order in which they first
+         *     did: once, or once for each member they had as they did.
          */
         Entry: {
             /**
@@ -839,8 +839,9 @@ export interface components {
          * MadeBy
          * @description The user who made a change.
          *
-         *     ``name`` is what their member in the campaign is called now, null when
-         *     they have none there. It is the one part of a change that can differ later.
+         *     ``name`` is what the member they had in the campaign just before the change
+         *     is called now, null when they had none there. It is the one part of a change
+         *     that can differ later.
          */
         MadeBy: {
             /**
@@ -1298,10 +1299,10 @@ export interface components {
         };
         /**
          * Writer
-         * @description A user who wrote an entry.
+         * @description A user who wrote an entry, as one of the members they had in the campaign.
          *
-         *     ``name`` is what their member in the campaign is called now, null when
-         *     they have none there.
+         *     ``name`` is what the member they had as they wrote is called now, null when
+         *     they had none.
          */
         Writer: {
             /**

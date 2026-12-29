@@ -18,6 +18,7 @@ from whatshisname.storage.tables import (
     ENTITY_VERSION,
     ENTRY_VERSION,
     MEMBER,
+    MEMBER_VERSION,
     METADATA,
 )
 
@@ -41,12 +42,25 @@ A versions table in a campaign points at its change together with its campaign,
 so ``user_version``, which has none, is not among them.
 """
 
-MEMBER_OF_ITS_USER: Final = and_(
-    MEMBER.c.campaign_id == CHANGE.c.campaign_id, MEMBER.c.user_id == CHANGE.c.user_id
+_USER_OF_THE_MEMBER_BEFORE: Final = (
+    select(MEMBER_VERSION.c.user_id)
+    .where(MEMBER_VERSION.c.id == MEMBER.c.id, MEMBER_VERSION.c.change_number < CHANGE.c.number)
+    .order_by(MEMBER_VERSION.c.change_number.desc())
+    .limit(1)
+    .correlate(MEMBER, CHANGE)
+    .scalar_subquery()
 )
-"""What joins a change to the member its user has in its campaign, an archived one too.
+"""The user a member was linked to just before a change."""
 
-A user may have none there, so the join is an outer one.
+MEMBER_ITS_USER_HAD: Final = and_(
+    MEMBER.c.campaign_id == CHANGE.c.campaign_id,
+    CHANGE.c.user_id == _USER_OF_THE_MEMBER_BEFORE,
+)
+"""What joins a change to the member its user had in its campaign just before it.
+
+An archived one counts too. A user may have had none there, so the join is an
+outer one. It finds at most one, since a user has at most one member in a
+campaign at any moment and nothing removes a member.
 """
 
 _NO_FIELDS: Final = frozenset({"id", "campaign_id", "change_number", "removed"})
@@ -81,8 +95,8 @@ class Change:
         number: Its place in the order of the whole notebook's changes.
         moment: When it was made.
         user_id: Who made it; None when the notebook itself did.
-        member_name: What the member of that user is called in the campaign
-            now; None when they have none there.
+        member_name: What the member that user had in the campaign just
+            before the change is called now; None when they had none there.
         versions: Everything it touched, by kind and then in the order the
             things were added.
     """
@@ -177,7 +191,7 @@ def _find_changes(connection: Connection, stretch: Stretch, limit: int) -> Seque
     # By name: what is kept of the request is no part of the history.
     statement = (
         select(number, CHANGE.c.moment, CHANGE.c.user_id, MEMBER.c.name)
-        .select_from(CHANGE.outerjoin(MEMBER, MEMBER_OF_ITS_USER))
+        .select_from(CHANGE.outerjoin(MEMBER, MEMBER_ITS_USER_HAD))
         .where(CHANGE.c.campaign_id == stretch.campaign_id)
         .order_by(number if stretch.onward else number.desc())
         .limit(limit)

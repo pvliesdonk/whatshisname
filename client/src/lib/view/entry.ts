@@ -23,7 +23,7 @@ const IDENTIFIER = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
  * Gives an entry of the API's as the panel shows it.
  *
  * Its text is exactly as typed but for the blanks at its ends, which would show as
- * empty lines, and with each mention as a part of its own. A writer without a member in
+ * empty lines, and with each mention as a part of its own. A writer who had no member in
  * the campaign has no name there, and is named as such, so that nobody is left out unseen.
  *
  * Args:
