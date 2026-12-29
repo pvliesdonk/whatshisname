@@ -154,8 +154,8 @@ A query parameter that the description does not name is refused by one
 dependency on the router of the whole API, which looks the operation up in the
 description by its id (`whatshisname.api.parameters`).
 
-Whether the user has a member in the campaign is a dependency on the router
-of everything in a campaign ([API](../api.md), Who may change something in a
+Whether the user is part of the campaign is a dependency on the router of
+everything in a campaign ([API](../api.md), Who may read and change a
 campaign). `tests/api/test_conventions.py` reads each route's `dependant` to
 see that a route that may change something has it.
 

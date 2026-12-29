@@ -3,7 +3,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { afterTwoSessions, entry, saltRoad, serving } from '../../tests/support/campaign.ts';
-import { notAMember, savedBefore } from '../../tests/support/problems.ts';
+import { noSuchMention, savedBefore } from '../../tests/support/problems.ts';
 import { readCampaign } from '../../tests/support/read-campaign.ts';
 import { AfterAdding, type AnsweredPage } from './after-adding.ts';
 import { ChoiceState } from './choice.svelte.ts';
@@ -169,7 +169,7 @@ describe('saving what is typed in the bar', { tags: ['small'] }, () => {
 	});
 
 	it('has the campaign read after a refusal that says the page is out of date', async () => {
-		const { send, read, showJournal } = await writingIn(notAMember);
+		const { send, read, showJournal } = await writingIn(noSuchMention);
 
 		await send(left(words));
 

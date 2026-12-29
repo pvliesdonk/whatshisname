@@ -2,29 +2,28 @@
 # SPDX-License-Identifier: MIT
 """The campaigns, and the router everything in a campaign hangs on."""
 
+import logging
 from typing import TYPE_CHECKING, Annotated, Final
+from urllib.parse import quote
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Request
-from starlette.status import HTTP_403_FORBIDDEN, HTTP_404_NOT_FOUND
+from starlette.status import HTTP_404_NOT_FOUND
 
-from whatshisname.api.forgery import SAFE_METHODS
-from whatshisname.api.problems import NOT_A_MEMBER, ProblemError
 from whatshisname.api.reads import DatabaseDep, answer
-from whatshisname.api.schemas import Answer, Campaign, List, Member, NotAMember
+from whatshisname.api.schemas import Answer, Campaign, List, Member
 from whatshisname.domain.sessions import next_session_number
-from whatshisname.storage.campaigns import find_campaign, find_campaigns, find_lists
-from whatshisname.storage.members import find_member, find_members
+from whatshisname.storage.campaigns import find_campaign, find_campaigns_of, find_lists
+from whatshisname.storage.members import find_members, is_part_of
 from whatshisname.storage.reading import read_notebook
 from whatshisname.storage.sessions import find_sessions
 
 if TYPE_CHECKING:
     from sqlalchemy import Connection, RowMapping
 
-NO_SUCH_CAMPAIGN: Final = "There is no such campaign"
+_LOG: Final = logging.getLogger(__name__)
 
-CAMPAIGN_PATH: Final = "/campaigns/{campaign_id}"
-"""The address of a campaign, with everything in it below."""
+NO_SUCH_CAMPAIGN: Final = "There is no such campaign"
 
 CampaignId = Annotated[UUID, Path()]
 """A campaign's identifier, from the address only.
@@ -37,10 +36,11 @@ parameter).
 
 
 def require_member(request: Request, campaign_id: CampaignId, database: DatabaseDep) -> None:
-    """Let a request that may change something through only from a member of the campaign.
+    """Let a request through only from a user who is part of the campaign.
 
-    An archived member is no longer in use, so it lets nobody write. Reading
-    needs no member.
+    Anyone else is answered as for a campaign that is not there, and is not
+    told which it is. The refusal is logged, without the address's query: that
+    can hold what a user typed (``docs/design/threat-model.md``, T25).
 
     Args:
         request: The request, from a user who is logged in.
@@ -48,42 +48,38 @@ def require_member(request: Request, campaign_id: CampaignId, database: Database
         database: The open database.
 
     Raises:
-        HTTPException: There is no such campaign.
-        ProblemError: The user has no member there, or an archived one.
+        HTTPException: The user is not part of the campaign, or there is none.
     """
-    if request.method in SAFE_METHODS:
-        return
+    user_id = request.user.user_id
     with read_notebook(database) as reading:
-        existing_campaign(reading.connection, campaign_id)
-        member = find_member(reading.connection, campaign_id, request.user.user_id)
-    if member is None or member["archived"]:
-        raise ProblemError(
-            NotAMember(
-                type=NOT_A_MEMBER,
-                title="Only a member of the campaign can change something in it",
-                status=HTTP_403_FORBIDDEN,
-            )
-        )
+        if is_part_of(reading.connection, campaign_id, user_id):
+            return
+    # The path is decoded, so it could hold a line break.
+    address = quote(request.scope["path"])
+    _LOG.warning(
+        "Refused user %s, not part of the campaign: %s %s", user_id, request.method, address
+    )
+    raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_CAMPAIGN)
 
 
 campaigns_router = APIRouter(prefix="/campaigns")
 """The campaigns themselves."""
 
 campaign_router = APIRouter(
-    prefix=CAMPAIGN_PATH,
+    prefix="/campaigns/{campaign_id}",
     dependencies=[Depends(require_member)],
     responses={HTTP_404_NOT_FOUND: {"description": NO_SUCH_CAMPAIGN}},
 )
-"""Every route in a campaign, one campaign itself included: only a member writes there."""
+"""Every route in a campaign, one campaign itself included, for those who are part of it only."""
 
 
 @campaigns_router.get("")
-def read_campaigns(database: DatabaseDep) -> Answer[list[Campaign]]:
-    """Give every campaign, the oldest first."""
+def read_campaigns(request: Request, database: DatabaseDep) -> Answer[list[Campaign]]:
+    """Give the campaigns the user is part of, the oldest first; none is an empty list."""
     with read_notebook(database) as reading:
         campaigns = [
             _with_next_session_number(reading.connection, campaign)
-            for campaign in find_campaigns(reading.connection)
+            for campaign in find_campaigns_of(reading.connection, request.user.user_id)
         ]
         return answer(reading.position, campaigns)
 

@@ -16,7 +16,7 @@ from sqlalchemy import event, select
 
 from scripts.developer_server import DEVELOPER_ISSUER
 from tests.fakes.clock import FakeWallClock
-from tests.support.campaigns import add_another_campaign, add_session
+from tests.support.campaigns import add_another_campaign, add_session, let_in
 from tests.support.database import another_writing, rows
 from whatshisname.api.problems import INVALID_REQUEST, PROBLEM_MEDIA_TYPE, SESSION_MOVED_ON
 from whatshisname.api.reads import position_text
@@ -42,6 +42,7 @@ async def test_the_sessions_come_in_order_and_only_the_latest_says_when_an_entry
     notebook: Database, notebook_client: httpx2.AsyncClient
 ) -> None:
     campaign_id = add_another_campaign(notebook)
+    let_in(notebook, campaign_id)
     # The latest by its date is neither the one added last nor the one started last.
     tonight = add_session(
         notebook,
@@ -88,6 +89,7 @@ async def test_a_campaign_without_a_session_gives_none(
     notebook: Database, notebook_client: httpx2.AsyncClient
 ) -> None:
     campaign_id = add_another_campaign(notebook)
+    let_in(notebook, campaign_id)
     response = await notebook_client.get(f"/api/campaigns/{campaign_id}/sessions")
     assert response.status_code == 200
     assert response.json()["data"] == []
@@ -97,6 +99,7 @@ async def test_a_session_gets_the_number_its_campaign_said_it_would(
     notebook: Database, notebook_client: httpx2.AsyncClient
 ) -> None:
     campaign_id = add_another_campaign(notebook)
+    let_in(notebook, campaign_id)
     anna = find_or_add_user(notebook, issuer="https://login.example.org", subject="a")
     address, follows = f"/api/campaigns/{campaign_id}", None
     for expected in (40, 41):

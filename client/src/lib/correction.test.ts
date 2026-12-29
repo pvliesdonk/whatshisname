@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { correct, saltRoad, serving, type Notebook } from '../../tests/support/campaign.ts';
-import { noSuchEntity, notAMember, notLoggedIn } from '../../tests/support/problems.ts';
+import { noSuchEntity, notLoggedIn } from '../../tests/support/problems.ts';
 import { createApi, type Read } from './api/client.ts';
 import type { CampaignContent } from './campaign.svelte.ts';
 import {
@@ -410,7 +410,6 @@ describe('a correction that is not saved yet', { tags: ['small'] }, () => {
 	});
 
 	it.each([
-		['the user has no member', notAMember, { reason: 'not-a-member' }, false],
 		['the entity is gone', noSuchEntity, { reason: 'no-such-entity' }, false],
 		['the login has ended', notLoggedIn, { reason: 'login-ended' }, false],
 		[
@@ -432,7 +431,7 @@ describe('a correction that is not saved yet', { tags: ['small'] }, () => {
 	});
 
 	it('still knows of an earlier try that may have arrived after one that saved nothing', async () => {
-		const { save } = serverWith(saltRoad(), 'never comes', notAMember);
+		const { save } = serverWith(saltRoad(), 'never comes', noSuchEntity);
 		const correction = correcting();
 		correction.title = 'The Bitter Mug';
 		await save(correction);

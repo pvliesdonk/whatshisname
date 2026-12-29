@@ -20,7 +20,6 @@ from whatshisname.api.problems import (
     ABOUT_BLANK,
     FORGED_REQUEST,
     INVALID_REQUEST,
-    NOT_A_MEMBER,
     NOT_LOGGED_IN,
     PROBLEM_MEDIA_TYPE,
     REQUEST_ID_REUSED,
@@ -249,12 +248,11 @@ async def test_under_a_root_path_an_api_address_is_still_told_apart() -> None:
 
 
 def _described(app: FastAPI) -> dict[str, Any]:
-    """The application's description, with one path open, only GET safe, shelves as campaigns."""
+    """The application's description, with one path open and only GET safe."""
     return describe_problems(
         app.openapi(),
         open_paths=frozenset({"/api/plain"}),
         safe_methods=frozenset({"GET"}),
-        campaign_path="/api/shelves/{shelf_id}",
     )
 
 
@@ -292,32 +290,6 @@ def test_the_refusals_are_named_where_they_can_be_given() -> None:
     assert _error_schema(description, "/api/password", "post", "401") == "NotLoggedIn"
     assert _error_schema(description, "/api/password", "post", "403") == "ForgedRequest"
     assert set(description["paths"]["/api/odd"]["get"]["responses"]) == {"200", "401", "default"}
-
-
-@pytest.mark.small
-def test_a_write_in_a_campaign_names_both_refusals_of_its_status() -> None:
-    app = _application()
-
-    @app.patch("/api/shelves/{shelf_id}")
-    @app.post("/api/shelves/{shelf_id}/books")
-    @app.post("/api/shelves/{shelf_id}s")
-    async def write(shelf_id: str) -> None: ...
-
-    paths = _described(app)["paths"]
-    refused = {
-        path: operation["responses"]["403"]["content"][PROBLEM_MEDIA_TYPE]["schema"]
-        for path, operations in paths.items()
-        for operation in operations.values()
-        if "shelves" in path
-    }
-
-    forged = {"$ref": "#/components/schemas/ForgedRequest"}
-    either = {"oneOf": [forged, {"$ref": "#/components/schemas/NotAMember"}]}
-    assert refused == {
-        "/api/shelves/{shelf_id}": either,
-        "/api/shelves/{shelf_id}/books": either,
-        "/api/shelves/{shelf_id}s": forged,
-    }
 
 
 @pytest.mark.small
@@ -378,7 +350,6 @@ def test_describing_the_problems_again_changes_nothing() -> None:
         INVALID_REQUEST,
         NOT_LOGGED_IN,
         FORGED_REQUEST,
-        NOT_A_MEMBER,
         REQUEST_ID_REUSED,
         SAVED_AND_REMOVED,
         SESSION_MOVED_ON,

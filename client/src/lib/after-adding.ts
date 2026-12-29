@@ -49,7 +49,6 @@ export class AfterAdding {
 				this.#sessions.showLatest(problem.latest ?? undefined);
 				break;
 			case 'saved-and-removed':
-			case 'not-a-member':
 			case 'no-such-list':
 			case 'no-such-session':
 			case 'no-such-mention':

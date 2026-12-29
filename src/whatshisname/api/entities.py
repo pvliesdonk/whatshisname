@@ -69,7 +69,7 @@ from whatshisname.storage.entries import (
     find_journal,
     find_latest_sessions,
 )
-from whatshisname.storage.members import find_member
+from whatshisname.storage.members import is_part_of
 from whatshisname.storage.reading import read_notebook
 from whatshisname.storage.sessions import SessionStart, find_sessions
 
@@ -482,15 +482,14 @@ def _refusal_of_another(
     with read_notebook(database) as reading:
         entity = find_entity_written_by(reading.connection, earlier.number)
         campaign = existing_campaign(reading.connection, entity["campaign_id"])
-        member = find_member(reading.connection, campaign["id"], user_id)
-        is_part_of_it = member is not None and not member["archived"]
+        is_shown = is_part_of(reading.connection, campaign["id"], user_id)
         return ProblemError(
             RequestIdReused[EntityWithJournal](
                 type=REQUEST_ID_REUSED,
                 title="Another request with this request_id was saved before",
                 status=HTTP_409_CONFLICT,
                 position=position_text(reading.position),
-                data=_with_journal(reading.connection, campaign, entity) if is_part_of_it else None,
+                data=_with_journal(reading.connection, campaign, entity) if is_shown else None,
             )
         )
 

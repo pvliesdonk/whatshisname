@@ -15,7 +15,7 @@ Three marks say where a line comes from:
 It builds on these and repeats none of them:
 
 - **The terms:** the [ontology](../../design/ontology.md).
-- **What is built today:** [API](../../design/api.md), Who may change something in a campaign; decision [0019](../../decisions/0019-programs-and-permission.md).
+- **What is built today:** [API](../../design/api.md), Who may read and change a campaign; decision [0019](../../decisions/0019-programs-and-permission.md).
 - **The evidence:** three references, each read against its sources a second time: [what the published guidance asks](../../design/reference/access-control-guidance.md), [what the login service, FastAPI and Python libraries offer](../../design/reference/authorization-mechanisms.md), and [what the documentation of comparable applications says](../../design/reference/membership-in-comparable-apps.md).
 
 ## 1. The model in the owner's words

@@ -10,7 +10,6 @@ import {
 	noSuchList,
 	noSuchMention,
 	noSuchSession,
-	notAMember,
 	notLoggedIn,
 	savedAndRemoved,
 	savedBefore,
@@ -295,7 +294,6 @@ describe('createApi with onCampaignGone', { tags: ['small'] }, () => {
 	it.each<[string, () => Response]>([
 		['a list in it that is not there', noSuchList],
 		['an address that something in front does not know', () => new Response('', { status: 404 })],
-		['a user without a member', notAMember],
 		['an ended login', notLoggedIn],
 		['an answer', () => Response.json({ position: 'p', data: [] })]
 	])('is not told about %s', async (_, response) => {
@@ -425,7 +423,6 @@ describe('addEntity', { tags: ['small'] }, () => {
 		journal: []
 	};
 	it.each([
-		['the user has no member', notAMember, { reason: 'not-a-member' }],
 		['the campaign has no such list', noSuchList, { reason: 'no-such-list' }],
 		['the campaign has no such session', noSuchSession, { reason: 'no-such-session' }],
 		[
@@ -531,7 +528,6 @@ describe('startSession', { tags: ['small'] }, () => {
 	});
 
 	it.each([
-		['the user has no member', notAMember, { reason: 'not-a-member' }],
 		[
 			'the campaign has gone on',
 			() => sessionMovedOn(fourth),
@@ -629,7 +625,6 @@ describe('addText', { tags: ['small'] }, () => {
 	});
 
 	it.each([
-		['the user has no member', notAMember, { reason: 'not-a-member' }],
 		['the campaign has no such entity', noSuchEntity, { reason: 'no-such-entity' }],
 		['the campaign has no list for an entity to make', noSuchList, { reason: 'no-such-list' }],
 		['the campaign has no such session', noSuchSession, { reason: 'no-such-session' }],
@@ -733,7 +728,6 @@ describe('correctEntry', { tags: ['small'] }, () => {
 	});
 
 	it.each([
-		['the user has no member', notAMember, { reason: 'not-a-member' }],
 		['the campaign has no such entry', noSuchEntry, { reason: 'no-such-entry' }],
 		['the campaign has no list for an entity to make', noSuchList, { reason: 'no-such-list' }],
 		[
@@ -788,7 +782,6 @@ describe('correctEntity', { tags: ['small'] }, () => {
 	});
 
 	it.each([
-		['the user has no member', notAMember, { reason: 'not-a-member' }],
 		['the campaign has no such entity', noSuchEntity, { reason: 'no-such-entity' }],
 		[
 			'someone changed a field meanwhile',

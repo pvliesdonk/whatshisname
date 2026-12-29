@@ -21,7 +21,7 @@ import {
 	tearDown,
 	withJournal
 } from '../../../tests/support/page.ts';
-import { notAMember, notLoggedIn } from '../../../tests/support/problems.ts';
+import { notLoggedIn } from '../../../tests/support/problems.ts';
 
 vi.mock(
 	'$app/navigation',
@@ -201,7 +201,11 @@ describe('moving an entity to another list on the page', { tags: ['medium'] }, (
 	});
 
 	it.each([
-		['no member', notAMember, () => m.not_saved_not_in_roster()],
+		[
+			'a server that cannot save',
+			() => new Response(null, { status: 503 }),
+			() => m.server_error({ status: 503 })
+		],
 		['an ended login', notLoggedIn, () => m.login_ended()]
 	])('says why it is not moved for %s, and a tap tries again', async (_, refuse, why) => {
 		const { sent } = openInn(withJournal(), moves(refuse));

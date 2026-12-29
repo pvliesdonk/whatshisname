@@ -35,10 +35,10 @@ export interface CampaignContent {
 	/** Who the server took this page's user for. */
 	readonly user: User;
 	/**
-	 * The member the user has in the campaign, without whom they may read and
-	 * not write: what offers a write asks this. An archived one counts as none,
-	 * as the server has it (docs/design/api.md, Who may change something in a
-	 * campaign). While there is no content yet, it is not known.
+	 * The member the user has in the campaign, without whom they may not write: what
+	 * offers a write asks this. An archived one counts as none, as the server has it
+	 * (docs/design/api.md, Who may read and change a campaign), whose next answer then
+	 * is that there is no such campaign. While there is no content yet, it is not known.
 	 */
 	readonly member: Member | undefined;
 }

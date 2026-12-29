@@ -98,7 +98,7 @@ describe('what is looked up in it', { tags: ['small'] }, () => {
 });
 
 describe('a refusal that says that the page is out of date', { tags: ['small'] }, () => {
-	it.each(['not-a-member', 'no-such-entity', 'no-such-entry', 'no-such-list', 'no-such-mention'])(
+	it.each(['no-such-entity', 'no-such-entry', 'no-such-list', 'no-such-mention'])(
 		'is %s',
 		(reason) => {
 			expect(saysOutOfDate({ reason })).toBe(true);

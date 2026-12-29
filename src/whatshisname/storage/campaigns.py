@@ -12,6 +12,7 @@ from uuid import uuid7
 from sqlalchemy import select
 
 from whatshisname.storage.changes import record_change
+from whatshisname.storage.members import campaigns_of
 from whatshisname.storage.tables import CAMPAIGN, LIST
 
 if TYPE_CHECKING:
@@ -90,6 +91,20 @@ def find_campaigns(connection: Connection) -> Sequence[RowMapping]:
         The campaigns in the order they were made, which their identifiers have.
     """
     return connection.execute(select(CAMPAIGN).order_by(CAMPAIGN.c.id)).mappings().all()
+
+
+def find_campaigns_of(connection: Connection, user_id: UUID) -> Sequence[RowMapping]:
+    """Find the campaigns a user is part of.
+
+    Args:
+        connection: What to read with.
+        user_id: The user's identifier.
+
+    Returns:
+        The campaigns in the order they were made, which their identifiers have.
+    """
+    campaigns = select(CAMPAIGN).where(CAMPAIGN.c.id.in_(campaigns_of(user_id)))
+    return connection.execute(campaigns.order_by(CAMPAIGN.c.id)).mappings().all()
 
 
 def find_campaign(connection: Connection, campaign_id: UUID) -> RowMapping | None:

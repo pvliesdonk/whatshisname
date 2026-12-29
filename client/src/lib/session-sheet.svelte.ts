@@ -111,11 +111,10 @@ export class SessionSheetState {
 		this.leaveStart();
 	}
 
-	/** Send the start. The campaign is read again when the user turns out to have no member. */
+	/** Send the start. */
 	async send(start: SessionStart, campaign: string): Promise<void> {
 		const told = await start.send(this.#api, campaign);
 		if (told) this.#takeLatest(start, told.latest);
-		else if (start.problem?.reason === 'not-a-member') this.#page.read();
 	}
 
 	/**

@@ -135,7 +135,6 @@ export interface FieldsKeeper<Name extends string> {
 const SAVED_NOTHING: ReadonlySet<Reason> = new Set<Reason>([
 	'changed-since',
 	'login-ended',
-	'not-a-member',
 	'no-such-entity',
 	'no-such-entry',
 	'no-such-list',

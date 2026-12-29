@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { correct, saltRoad, serving, type Notebook } from '../../tests/support/campaign.ts';
-import { noSuchEntity, notAMember, notLoggedIn } from '../../tests/support/problems.ts';
+import { noSuchEntity, notLoggedIn } from '../../tests/support/problems.ts';
 import { createApi } from './api/client.ts';
 import type { CampaignContent } from './campaign.svelte.ts';
 import { EntityMove, type EntityPlace } from './move.svelte.ts';
@@ -103,7 +103,6 @@ describe('a move of an entity to another list', { tags: ['small'] }, () => {
 
 	it.each([
 		['an ended login', notLoggedIn, 'login-ended'],
-		['no member', notAMember, 'not-a-member'],
 		['an entity that is gone', noSuchEntity, 'no-such-entity'],
 		['another failure', () => new Response(null, { status: 503 }), 'status']
 	])('says that it failed for %s, and tries again', async (_, refuse, reason) => {

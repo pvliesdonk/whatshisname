@@ -399,7 +399,7 @@ versions in `subject_version`.
   a `discriminator`. [observed: a 409 with two problem models]
 - A `oneOf` of two such models without a `discriminator` became the union
   `ForgedRequest | NotAMember` in TypeScript, each with its literal `type`.
-  [observed: for #451, openapi-typescript 7.13.0]
+  [observed: for #451, openapi-typescript 7.13.0; the project has no `NotAMember` since #681]
 
 ### What the generated client makes of it
 

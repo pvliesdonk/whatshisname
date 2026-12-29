@@ -28,7 +28,7 @@ import {
 	title,
 	typeOldMill
 } from '../../../tests/support/page-adding.ts';
-import { noSuchSession, notAMember, sessionMovedOn } from '../../../tests/support/problems.ts';
+import { noSuchSession, sessionMovedOn } from '../../../tests/support/problems.ts';
 
 vi.mock(
 	'$app/navigation',
@@ -342,20 +342,6 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			await press(m.sheet_cancel());
 			await tapPlus();
 			expect(entryField().value).toBe('');
-		});
-
-		it('keeps it in sight of a user who turns out to have no member', async () => {
-			const notebook = afterTwoSessions();
-			await write(notebook, () => {
-				notebook.members = [];
-				return notAMember();
-			});
-
-			await press(m.sheet_add());
-
-			expect(await alert()).toBe(notSaved(m.not_saved_not_in_roster()));
-			await screen.findByText(m.not_in_roster());
-			expect(entryField().value).toBe('Empty.');
 		});
 	});
 });

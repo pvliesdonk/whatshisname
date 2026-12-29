@@ -12,11 +12,26 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
     from uuid import UUID
 
-    from sqlalchemy import Connection, RowMapping
+    from sqlalchemy import Connection, RowMapping, Select
 
 
-def find_member(connection: Connection, campaign_id: UUID, user_id: UUID) -> RowMapping | None:
-    """Find the member a user has in a campaign, an archived one too.
+def campaigns_of(user_id: UUID) -> Select[tuple[UUID]]:
+    """Select the campaigns a user is part of.
+
+    That takes a member who is linked to the user and is not archived: an
+    archived one is no longer in use.
+
+    Args:
+        user_id: The user's identifier.
+
+    Returns:
+        The query, which gives the identifiers of the campaigns.
+    """
+    return select(MEMBER.c.campaign_id).where(MEMBER.c.user_id == user_id, MEMBER.c.archived == 0)
+
+
+def is_part_of(connection: Connection, campaign_id: UUID, user_id: UUID) -> bool:
+    """Tell whether a user is part of a campaign.
 
     Args:
         connection: What to read with.
@@ -24,10 +39,10 @@ def find_member(connection: Connection, campaign_id: UUID, user_id: UUID) -> Row
         user_id: The user's identifier.
 
     Returns:
-        The member, of whom a user has at most one there; None without one.
+        Whether they are; False as well when there is no such campaign.
     """
-    member = select(MEMBER).where(MEMBER.c.campaign_id == campaign_id, MEMBER.c.user_id == user_id)
-    return connection.execute(member).mappings().one_or_none()
+    found = campaigns_of(user_id).where(MEMBER.c.campaign_id == campaign_id)
+    return connection.scalar(found) is not None
 
 
 def find_members(connection: Connection, campaign_id: UUID) -> Sequence[RowMapping]:

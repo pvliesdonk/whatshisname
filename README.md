@@ -40,7 +40,7 @@ make serve-api      # in one terminal
 make serve-client   # in another
 ```
 
-`make serve-api` serves <http://127.0.0.1:8000/api/version> with no proxy and no login, on this machine only: every request is from the fixed name `dev` (`make serve-api DEV_USER=zoë` picks another). `dev` is a member of the campaign, by [`scripts/developer_roster.toml`](scripts/developer_roster.toml); another name is a user without a member. Its database is in `.data/`, which git ignores; remove that folder to start with an empty one. `make serve-client` serves the client's page and prints its address; it passes `/api` on to the server at `API_PROXY_TARGET` (default `http://127.0.0.1:8000`), and the page shows the campaign, and its menu the server's version and who is logged in. After the drawing in `client/static/favicon.svg` changes, `cd client && node scripts/render-icons.ts` renders the icons a phone installs the notebook with. `make check` leaves out the browser tests, which CI runs after merge, on `main`, and before merge only on Renovate's pull requests. Run them before a push whose changes reach `client/`, `src/` or a lockfile, but not while `make check` runs, since both write `client/.svelte-kit/output`: `make install-browser` once, then `make test-browser`. They run in Chromium and in WebKit. Playwright's WebKit runs only on Debian and Ubuntu among Linux systems; elsewhere on Linux, with Docker, set `WEBKIT_IN_DOCKER=1` for both commands, and WebKit runs in Playwright's own image. It reaches the tests' servers through the host's network, which Docker Desktop on macOS and Windows does not share, so the option is for Linux. `make help` lists the single checks, and [`AGENTS.md`](AGENTS.md) holds the conventions.
+`make serve-api` serves <http://127.0.0.1:8000/api/version> with no proxy and no login, on this machine only: every request is from the fixed name `dev` (`make serve-api DEV_USER=zoë` picks another). `dev` is a member of the campaign, by [`scripts/developer_roster.toml`](scripts/developer_roster.toml); another name is a user who is part of no campaign, and sees none. Its database is in `.data/`, which git ignores; remove that folder to start with an empty one. `make serve-client` serves the client's page and prints its address; it passes `/api` on to the server at `API_PROXY_TARGET` (default `http://127.0.0.1:8000`), and the page shows the campaign, and its menu the server's version and who is logged in. After the drawing in `client/static/favicon.svg` changes, `cd client && node scripts/render-icons.ts` renders the icons a phone installs the notebook with. `make check` leaves out the browser tests, which CI runs after merge, on `main`, and before merge only on Renovate's pull requests. Run them before a push whose changes reach `client/`, `src/` or a lockfile, but not while `make check` runs, since both write `client/.svelte-kit/output`: `make install-browser` once, then `make test-browser`. They run in Chromium and in WebKit. Playwright's WebKit runs only on Debian and Ubuntu among Linux systems; elsewhere on Linux, with Docker, set `WEBKIT_IN_DOCKER=1` for both commands, and WebKit runs in Playwright's own image. It reaches the tests' servers through the host's network, which Docker Desktop on macOS and Windows does not share, so the option is for Linux. `make help` lists the single checks, and [`AGENTS.md`](AGENTS.md) holds the conventions.
 
 ## Running the image
 
@@ -194,10 +194,10 @@ docker stop notebook-check
 
 ### Temporary: the campaign's members
 
-Everyone who logs in can read the notebook. To write in it, a user has to be a member of the campaign. There is no screen for that yet, so for now you list the members in a small file, and the server reads it when it starts. The members themselves are kept in the database. The file goes once the app can do this ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)), so build nothing on it.
+To read the campaign and write in it, a user has to be a member of it. Anyone else who logs in sees no campaign. There is no screen for that yet, so for now you list the members in a small file, and the server reads it when it starts. The members themselves are kept in the database. The file goes once the app can do this ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)), so build nothing on it.
 
 1. **Have each person log in once.** Only then does the notebook know them, and only then does Authelia have an identifier for them, the *subject*.
-2. **Look up their subjects.** Authelia writes them to a new file with `authelia storage user identifiers export`, run where Authelia runs: the subject is the `identifier` beside the `username`, of the entry whose `service` is `openid`. Delete that file afterwards. With another login service, look for the user's `sub`. It is not their username or email address, which can change or go to someone else. Each person can also send you their own: once logged in, they read at the foot of the notebook that they are not in the campaign's roster yet, with their subject under it and a button to copy it.
+2. **Look up their subjects.** Authelia writes them to a new file with `authelia storage user identifiers export`, run where Authelia runs: the subject is the `identifier` beside the `username`, of the entry whose `service` is `openid`. Delete that file afterwards. With another login service, look for the user's `sub`. It is not their username or email address, which can change or go to someone else. Each person can also send you their own: once logged in, they read that they are not part of a campaign yet, with their subject under it and a button to copy it.
 3. **List them in `roster.toml`** beside your compose file, and restart the notebook.
 
 ```toml
@@ -210,14 +210,14 @@ name = "Bram"
 subject = "c1d5e8f4-3b2a-4c6d-8e7f-9a0b1c2d3e4f"
 ```
 
-The first time, give the container the file: remove the `#` before the lines for it in [`compose.yaml`](compose.yaml), `WHATSHISNAME_TEMPORARY_ROSTER_FILE` and the part under `volumes`, and run `docker compose up --detach`. After a later change to the file, this is enough; nobody has to log in again, and someone who was not in the roster yet no longer reads that once they return to the page:
+The first time, give the container the file: remove the `#` before the lines for it in [`compose.yaml`](compose.yaml), `WHATSHISNAME_TEMPORARY_ROSTER_FILE` and the part under `volumes`, and run `docker compose up --detach`. After a later change to the file, this is enough; nobody has to log in again, and someone who was not in the roster yet sees the campaign once they return to the page:
 
 ```sh
 docker compose restart notebook
 docker compose logs notebook
 ```
 
-- **The file decides who may write**, so only you should be able to change it. User 10001 must be able to read it, and it is bound read-only.
+- **The file decides who may read the campaign and write in it**, so only you should be able to change it. User 10001 must be able to read it, and it is bound read-only.
 - **Another name for the same subject renames the member.** Another subject is another person to the notebook, and gives a second member.
 - **Taking someone out of the file does not take them out of the campaign**, and nothing can yet. To keep someone out, refuse them at your login service. A login session they already have in the notebook ends after `WHATSHISNAME_SESSION_MAX_HOURS` at the latest.
 - **Someone who has not logged in yet is left out**, and the log says so: `member 2 of the temporary roster file is not in the campaign`. Have them log in, and restart. The log counts the members from the top of the file and repeats no name.

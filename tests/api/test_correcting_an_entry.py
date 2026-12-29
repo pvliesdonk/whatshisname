@@ -25,7 +25,6 @@ from whatshisname.api.problems import (
     CHANGED_SINCE,
     FORGED_REQUEST,
     INVALID_REQUEST,
-    NOT_A_MEMBER,
     NOT_LOGGED_IN,
     PROBLEM_MEDIA_TYPE,
     SAVED_AND_REMOVED,
@@ -215,27 +214,6 @@ async def test_a_correction_without_a_text_is_refused(
     assert (response.status_code, response.json()["type"]) == (422, INVALID_REQUEST)
     assert response.json()["errors"] == [{"place": ["body", "text"], "kind": kind}]
     assert (await writer.get(mill)).json() == before
-
-
-@pytest.mark.parametrize("archived", [None, 1], ids=["no member", "an archived one"])
-async def test_a_user_without_a_member_in_use_corrects_no_entry(
-    notebook: Database,
-    notebook_client: httpx2.AsyncClient,
-    campaign_id: UUID,
-    burns: str,
-    archived: int | None,
-) -> None:
-    alice = find_or_add_user(notebook, issuer=DEVELOPER_ISSUER, subject="alice")
-    if archived is not None:
-        add_member(notebook, campaign_id, name="Alice", user_id=alice, archived=archived)
-    before = rows(notebook, ENTRY)
-
-    refused = await notebook_client.patch(
-        burns, json=correcting(notebook, "It stands."), headers=FROM_THE_PAGE
-    )
-
-    assert (refused.status_code, refused.json()["type"]) == (403, NOT_A_MEMBER)
-    assert rows(notebook, ENTRY) == before
 
 
 @pytest.mark.usefixtures("writer")  # So that alice does have a member.

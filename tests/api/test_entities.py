@@ -24,6 +24,7 @@ from tests.support.campaigns import (
     add_entry,
     add_member,
     add_session,
+    let_in,
 )
 from tests.support.database import a_request, another_writing, rows
 from whatshisname.api.entities import NO_SUCH_ENTITY, NO_SUCH_LIST
@@ -72,7 +73,7 @@ def write_down(
 
 
 async def test_the_entities_of_every_list_come_whole_with_the_latest_change_first(
-    notebook: Database, notebook_client: httpx2.AsyncClient, campaign_id: UUID
+    notebook: Database, reader: httpx2.AsyncClient, campaign_id: UUID
 ) -> None:
     stranger = write_down(notebook, campaign_id, "The hooded stranger", "Waits at the Old Mill")
     mill = write_down(notebook, campaign_id, "The Old Mill", place=2)
@@ -82,7 +83,7 @@ async def test_the_entities_of_every_list_come_whole_with_the_latest_change_firs
     with read_notebook(notebook) as reading:
         position = position_text(reading.position)
 
-    response = await notebook_client.get(f"/api/campaigns/{campaign_id}/entities")
+    response = await reader.get(f"/api/campaigns/{campaign_id}/entities")
 
     assert response.status_code == 200
     assert response.json() == {
@@ -114,13 +115,13 @@ async def test_the_entities_of_every_list_come_whole_with_the_latest_change_firs
 
 
 async def test_one_entity_comes_as_it_does_among_the_others_and_with_its_journal(
-    notebook: Database, notebook_client: httpx2.AsyncClient, campaign_id: UUID
+    notebook: Database, reader: httpx2.AsyncClient, campaign_id: UUID
 ) -> None:
     mill = write_down(notebook, campaign_id, "The Old Mill")
     write_down(notebook, campaign_id, "The hooded stranger")
     address = f"/api/campaigns/{campaign_id}/entities"
 
-    every, one = await notebook_client.get(address), await notebook_client.get(f"{address}/{mill}")
+    every, one = await reader.get(address), await reader.get(f"{address}/{mill}")
 
     assert one.status_code == 200
     assert one.json() == {
@@ -134,6 +135,7 @@ async def test_each_entry_of_a_journal_names_its_session_and_who_wrote_it(
 ) -> None:
     # Its first session has the number 40.
     campaign_id = add_another_campaign(notebook, 1)
+    let_in(notebook, campaign_id)
     mill = add_entity_in(notebook, campaign_id)
     _first, second = (
         add_session(notebook, campaign_id, on=date(2026, 12, day)) for day in (16, 23)
@@ -170,6 +172,7 @@ async def test_an_entity_has_the_number_of_its_latest_session_wherever_it_is_giv
 ) -> None:
     # Its first session has the number 40.
     campaign_id = add_another_campaign(notebook, 1)
+    let_in(notebook, campaign_id)
     mill, unwritten = (add_entity_in(notebook, campaign_id) for _ in range(2))
     first, second, _later = (
         add_session(notebook, campaign_id, on=date(2026, 12, day)) for day in (9, 16, 23)
@@ -189,17 +192,17 @@ async def test_an_entity_has_the_number_of_its_latest_session_wherever_it_is_giv
 
 
 async def test_an_entity_is_found_in_its_own_campaign_only(
-    notebook: Database, notebook_client: httpx2.AsyncClient, campaign_id: UUID
+    notebook: Database, reader: httpx2.AsyncClient, campaign_id: UUID
 ) -> None:
     elsewhere = write_down(notebook, add_another_campaign(notebook, 1), "Elsewhere")
 
-    response = await notebook_client.get(f"/api/campaigns/{campaign_id}/entities/{elsewhere}")
+    response = await reader.get(f"/api/campaigns/{campaign_id}/entities/{elsewhere}")
 
     assert (response.status_code, response.json()["detail"]) == (404, NO_SUCH_ENTITY)
 
 
 async def test_the_matches_come_from_every_list_the_best_first_then_the_last_changed(
-    notebook: Database, notebook_client: httpx2.AsyncClient, campaign_id: UUID
+    notebook: Database, reader: httpx2.AsyncClient, campaign_id: UUID
 ) -> None:
     write_down(notebook, campaign_id, "Miller's rest")
     write_down(notebook, campaign_id, "The Old Mill", "Burnt down", place=2)
@@ -208,8 +211,8 @@ async def test_the_matches_come_from_every_list_the_best_first_then_the_last_cha
     write_down(notebook, add_another_campaign(notebook, 1), "Mill road")
     address = f"/api/campaigns/{campaign_id}"
 
-    every = (await notebook_client.get(f"{address}/entities")).json()
-    response = await notebook_client.get(f"{address}/title_matches", params={"typed": "mill"})
+    every = (await reader.get(f"{address}/entities")).json()
+    response = await reader.get(f"{address}/title_matches", params={"typed": "mill"})
 
     water_mill, _key, old_mill, rest = every["data"]
     assert response.status_code == 200
@@ -219,13 +222,13 @@ async def test_the_matches_come_from_every_list_the_best_first_then_the_last_cha
 
 
 async def test_one_answer_has_the_best_matches_only(
-    notebook: Database, notebook_client: httpx2.AsyncClient, campaign_id: UUID
+    notebook: Database, reader: httpx2.AsyncClient, campaign_id: UUID
 ) -> None:
     write_down(notebook, campaign_id, "Goblin king")
     for _ in range(MOST_MATCHES):
         write_down(notebook, campaign_id, "A goblin")
 
-    response = await notebook_client.get(
+    response = await reader.get(
         f"/api/campaigns/{campaign_id}/title_matches", params={"typed": "goblin"}
     )
 
@@ -236,23 +239,21 @@ async def test_one_answer_has_the_best_matches_only(
 @pytest.mark.parametrize("params", [{}, {"typed": ""}, {"typed": "x" * LONGEST_TYPED}])
 async def test_a_text_that_matches_nothing_gets_an_empty_answer(
     notebook: Database,
-    notebook_client: httpx2.AsyncClient,
+    reader: httpx2.AsyncClient,
     campaign_id: UUID,
     params: dict[str, str],
 ) -> None:
     write_down(notebook, campaign_id, "The Old Mill")
 
-    response = await notebook_client.get(
-        f"/api/campaigns/{campaign_id}/title_matches", params=params
-    )
+    response = await reader.get(f"/api/campaigns/{campaign_id}/title_matches", params=params)
 
     assert (response.status_code, response.json()["data"]) == (200, [])
 
 
 async def test_a_text_that_is_too_long_is_refused_and_not_repeated(
-    notebook_client: httpx2.AsyncClient, campaign_id: UUID
+    reader: httpx2.AsyncClient, campaign_id: UUID
 ) -> None:
-    response = await notebook_client.get(
+    response = await reader.get(
         f"/api/campaigns/{campaign_id}/title_matches",
         params={"typed": "x" * (LONGEST_TYPED + 1)},
     )

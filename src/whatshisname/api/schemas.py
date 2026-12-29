@@ -599,14 +599,6 @@ class ForgedRequest(Problem):
     ]
 
 
-class NotAMember(Problem):
-    """A write in a campaign by a user who has no member there, or an archived one."""
-
-    type: Literal[
-        "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#not-a-member"
-    ]
-
-
 class RequestIdReused[Data](Problem):
     """A write whose ``request_id`` the user sent before with another request, which was saved.
 

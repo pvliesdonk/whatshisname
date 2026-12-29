@@ -3,7 +3,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { correct, correctText, entry, saltRoad, serving } from '../../tests/support/campaign.ts';
-import { noSuchEntity, notAMember } from '../../tests/support/problems.ts';
+import { noSuchEntity } from '../../tests/support/problems.ts';
 import { readCampaign } from '../../tests/support/read-campaign.ts';
 import { ChoiceState } from './choice.svelte.ts';
 import { CorrectSheetState, type Correcting, type CorrectPage } from './correct-sheet.svelte.ts';
@@ -212,7 +212,7 @@ describe('the sheet that corrects an entity or an entry', { tags: ['small'] }, (
 	});
 
 	it('has the campaign read once it is left after a refusal', async () => {
-		const { notebook, sheet, page, typeTitle, save } = await sheetOver(notAMember);
+		const { notebook, sheet, page, typeTitle, save } = await sheetOver(noSuchEntity);
 		await save(typeTitle('The Bitter Mug'));
 		page.read.mockClear();
 		expect(notebook.corrections).toEqual([]);

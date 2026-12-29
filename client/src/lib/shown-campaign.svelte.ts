@@ -38,7 +38,6 @@ export function hasPanel(shown: ListsAndEntities | undefined, entity: string): b
 
 /** Why a correction or a move is refused that says that what the page shows is out of date. */
 const BEHIND: ReadonlySet<string> = new Set([
-	'not-a-member',
 	'no-such-entity',
 	'no-such-entry',
 	'no-such-list',
