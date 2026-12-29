@@ -72,7 +72,7 @@ repeated here.
 
 - Covers: the `security` part of the generated OpenAPI, alternatives between schemes, `dependencies=` on the application and on routers compared with a Starlette middleware, dependency caching and order, walking the routes in a test, and a check that reads a path parameter.
 - Does not cover: token checking ([access tokens for programs](program-access-tokens.md)); Starlette's `AuthenticationMiddleware` ([its page](starlette-authentication.md)); the rest of the description ([FastAPI's OpenAPI](fastapi-openapi.md)).
-- Depended on by: `require_member` in `whatshisname.api.campaigns`, a check on a router, and `tests/api/test_app.py`, `tests/api/test_route_errors.py` and `tests/api/test_conventions.py`, which walk the routes. Informs the API design of issue #391.
+- Depended on by: `require_member` in `whatshisname.api.campaigns`, a check on a router, and `tests/api/test_app.py`, `tests/api/test_route_errors.py` and `tests/api/test_who_may_ask.py`, which walk the routes. Informs the API design of issue #391.
 
 Every observation was made on 22 December 2026 with small applications and
 `fastapi.testclient.TestClient` on the versions above.
@@ -156,16 +156,16 @@ description by its id (`whatshisname.api.parameters`).
 
 Whether the user is part of the campaign is a dependency on the router of
 everything in a campaign ([API](../api.md), Who may read and change a
-campaign). `tests/api/test_conventions.py` reads each route's `dependant` to
-see that a route that may change something has it.
+campaign). `tests/api/test_who_may_ask.py` asks every route as users who are and
+are not part of the campaign, and reads no route's `dependant`.
 
 The login is a middleware ([the login](../login.md)), so the description has no
 `security`; the 401 and 403 it gives are added to the description afterwards
-([Errors](../errors.md), In the API's description). Two tests walk the routes
+([Errors](../errors.md), In the API's description). Three tests walk the routes
 with `iter_route_contexts`: that every route is under `/api`
-(`tests/api/test_app.py`), and that every route's errors are those described
-(`tests/api/test_route_errors.py`), which asks each route instead of reading
-its `dependant`. Until 23 December 2026 the first looped over `app.routes` and
+(`tests/api/test_app.py`), that every route's errors are those described
+(`tests/api/test_route_errors.py`), and the one above; the last two ask each
+route. Until 23 December 2026 the first looped over `app.routes` and
 would not have seen the routes of an included router.
 
 ## Not covered

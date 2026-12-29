@@ -244,15 +244,15 @@ and change a campaign). The
 authentication backend in `src/whatshisname/api/login_sessions.py` gives every
 logged-in user the one Starlette scope `authenticated`, which no code reads
 with `requires`; no claim of the login service and no OAuth scope takes part.
-`tests/api/test_conventions.py` proves that every route with an unsafe method
-has the dependency or is named in its `WITHOUT_A_MEMBER` (today only `POST
-/api/logout`); reads are not checked, and `GET /api/campaigns` lists every
-campaign (files read at commit `c0c46db`). The owner answered the questions of
+`tests/api/test_who_may_ask.py` asks every route, reads and changes alike, as
+users who are and are not part of the campaign, and names each route outside a
+campaign with the reason; `GET /api/campaigns` gives a user only the campaigns
+they are part of (29 December 2026). The owner answered the questions of
 research issue [#328](https://github.com/pvliesdonk/whatshisname/issues/328)
 on 27 December 2026 and approved the model that follows (the
 [model page](../../superpowers/specs/2026-12-27-who-may-do-what.md); decision
-[0020](../../decisions/0020-campaigns-apart-admin-above.md)); nothing of that
-model is built.
+[0020](../../decisions/0020-campaigns-apart-admin-above.md)); of that
+model the admin is not built.
 
 ## Not covered
 

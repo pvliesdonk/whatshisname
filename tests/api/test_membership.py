@@ -3,7 +3,7 @@
 """Tests of the check that only whoever is part of a campaign reads or changes something in it.
 
 They ask routes made for the test, on a router that has what ``campaign_router``
-has. That the routes have the check is in ``test_conventions.py``.
+has. That every route answers as the check has it is in ``test_who_may_ask.py``.
 """
 
 import logging

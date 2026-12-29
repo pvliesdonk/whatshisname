@@ -1,0 +1,327 @@
+# SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+# SPDX-License-Identifier: MIT
+"""The check that every route answers those who may ask it, and nobody else.
+
+``MAY_ASK`` is the table of who may do what (``docs/design/api.md``, Who may
+read and change a campaign). The check walks every route of the server and
+asks each as everyone the table knows: a route in a campaign without being
+named, any other by its name in ``OUTSIDE_A_CAMPAIGN``. A route that is
+neither fails. It returns what departs, so that a second test can show that
+it finds a departure.
+
+The client's files are no routes of the API, and are left out
+(``test_client_files.py``).
+"""
+
+import re
+from dataclasses import dataclass
+from datetime import date
+from enum import Enum
+from functools import partial
+from typing import TYPE_CHECKING, Final
+from uuid import UUID, uuid7
+
+import httpx2
+import pytest
+from fastapi import APIRouter, HTTPException, Request, WebSocket
+from fastapi.routing import iter_route_contexts
+
+from tests.fakes.oidc_provider import CLIENT_ID, CLIENT_SECRET, ISSUER, FakeOidcProvider
+from tests.support.campaigns import (
+    add_another_campaign,
+    add_entity_in,
+    add_entry,
+    add_member,
+    add_session,
+)
+from tests.support.database import rows
+from tests.support.login import NOTEBOOK_URL
+from whatshisname.api.app import CLIENT_DIR_VARIABLE, create_app
+from whatshisname.api.campaigns import NO_SUCH_CAMPAIGN, campaign_router
+from whatshisname.api.forgery import REQUEST_HEADER
+from whatshisname.api.login_sessions import DEFAULT_ABSOLUTE, DEFAULT_IDLE, LOGIN_SESSION_COOKIE
+from whatshisname.api.oidc import OidcLogin
+from whatshisname.storage.login_sessions import LoginSessions
+from whatshisname.storage.tables import CAMPAIGN, MEMBER
+from whatshisname.storage.users import find_or_add_user
+
+if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable, Iterator, Mapping
+
+    from fastapi import FastAPI
+
+    from whatshisname.storage.engines import Database
+
+pytestmark = [pytest.mark.medium, pytest.mark.anyio]
+
+
+class Asker(Enum):
+    """Everyone a route is asked as."""
+
+    NOBODY = "someone who is not logged in"
+    PART_OF_IT = "a user who is part of the campaign"
+    ELSEWHERE = "a user who is part of another campaign only"
+    PUT_OUT = "a user whose member there is archived"
+
+
+class Kind(Enum):
+    """The kinds of route there are, by whom they are for."""
+
+    FOR_ANYONE = "for anyone"
+    FOR_USERS = "for any user who is logged in"
+    IN_A_CAMPAIGN = "for whoever is part of the campaign"
+
+
+MAY_ASK: Final = {
+    Kind.FOR_ANYONE: frozenset(Asker),
+    Kind.FOR_USERS: frozenset(Asker) - {Asker.NOBODY},
+    Kind.IN_A_CAMPAIGN: frozenset({Asker.PART_OF_IT}),
+}
+"""Who may ask a route of each kind."""
+
+OUTSIDE_A_CAMPAIGN: Final = {
+    Kind.FOR_ANYONE: {
+        "GET /api/health": "whether the server is up, for the image's health check",
+        "GET /api/openapi.json": "the API's description, which holds nothing of a campaign",
+        "HEAD /api/openapi.json": "as its GET",
+        "GET /api/docs": "a page for a person, made from the description",
+        "HEAD /api/docs": "as its GET",
+        "GET /api/login": "begins a login, so nobody is logged in yet",
+        "GET /api/login/callback": "ends a login, on the login service's word",
+    },
+    Kind.FOR_USERS: {
+        "GET /api/me": "who is asking, told to them alone",
+        "GET /api/version": "which software answers",
+        "POST /api/logout": "ends the user's own login session, and touches no campaign",
+        "GET /api/campaigns": "gives only the campaigns the user is part of",
+    },
+}
+"""The routes outside a campaign by their kind, each with the reason."""
+
+_A_CAMPAIGN: Final = "/api/campaigns/{campaign_id}"
+
+
+@dataclass(frozen=True)
+class _Notebook:
+    """A campaign with something in it, and who is and is not part of it."""
+
+    database: Database
+    in_it: Mapping[str, UUID]
+    """What stands in an address for each thing of the campaign, by the parameter's name."""
+    users: Mapping[Asker, UUID]
+    login_sessions: LoginSessions
+
+    def address(self, path: str, **others: UUID) -> str:
+        """An address of a route, with a made-up identifier for what the campaign has none of."""
+        known = {**self.in_it, **others}
+        return re.sub(r"\{(\w+)\}", lambda name: str(known.get(name[1], uuid7())), path)
+
+    def headers(self, asker: Asker) -> dict[str, str]:
+        """What the page of this asker sends, in a login session of its own if they have one."""
+        asked = {REQUEST_HEADER: "tests"}
+        if asker in self.users:
+            # A new one each time, since a route may end it.
+            session = self.login_sessions.begin(user_id=self.users[asker], name=asker.name)
+            asked["cookie"] = f"{LOGIN_SESSION_COOKIE}={session}"
+        return asked
+
+
+@pytest.fixture
+def filled(notebook: Database, campaign_id: UUID) -> _Notebook:
+    """The first campaign with an entity that has an entry, and three users."""
+    # The first campaign has lists already.
+    entity_id = add_entity_in(notebook, campaign_id)
+    session_id = add_session(notebook, campaign_id, on=date(2026, 12, 23))
+    entry_id = add_entry(
+        notebook, campaign_id, entity_id=entity_id, session_id=session_id, text="Fog."
+    )
+    users: dict[Asker, UUID] = {
+        asker: find_or_add_user(notebook, issuer=ISSUER, subject=asker.name)
+        for asker in Asker
+        if asker is not Asker.NOBODY
+    }
+    another = add_another_campaign(notebook)
+    for asker, campaign, archived in (
+        (Asker.PART_OF_IT, campaign_id, 0),
+        (Asker.ELSEWHERE, another, 0),
+        (Asker.PUT_OUT, campaign_id, 1),
+    ):
+        add_member(notebook, campaign, name=asker.name, user_id=users[asker], archived=archived)
+    return _Notebook(
+        notebook,
+        {"campaign_id": campaign_id, "entity_id": entity_id, "entry_id": entry_id},
+        users,
+        LoginSessions(notebook, idle=DEFAULT_IDLE, absolute=DEFAULT_ABSOLUTE),
+    )
+
+
+@pytest.fixture
+def app(notebook: Database, provider: FakeOidcProvider, monkeypatch: pytest.MonkeyPatch) -> FastAPI:
+    """The application as it is served, with the notebook's own login."""
+    monkeypatch.delenv(CLIENT_DIR_VARIABLE, raising=False)
+    login = OidcLogin(
+        issuer=ISSUER,
+        client_id=CLIENT_ID,
+        client_secret=CLIENT_SECRET,
+        public_url=NOTEBOOK_URL,
+        transport=provider.transport,
+    )
+    return create_app(login, notebook)
+
+
+def _routes(app: FastAPI) -> Iterator[tuple[str, str]]:
+    """The method and path of every route; one that has no method, as a WebSocket's, says so."""
+    for route in iter_route_contexts(app.routes):
+        for method in sorted(route.methods or {"WITHOUT A METHOD"}):
+            yield method, route.path or ""
+
+
+def _kind_of(route: str, path: str, outside: Mapping[Kind, Mapping[str, str]]) -> Kind | None:
+    """The kind of a route, or ``None`` for one that the table does not know."""
+    if route.startswith("WITHOUT A METHOD"):
+        return None
+    if path == _A_CAMPAIGN or path.startswith(f"{_A_CAMPAIGN}/"):
+        return Kind.IN_A_CAMPAIGN
+    return next((kind for kind, named in outside.items() if route in named), None)
+
+
+def _finds_no_campaign(response: httpx2.Response) -> bool:
+    """Whether an answer says that there is no such campaign."""
+    if response.status_code != 404:
+        return False
+    found: bool = response.json().get("detail") == NO_SUCH_CAMPAIGN
+    return found
+
+
+async def _what_departs(
+    asker: Asker,
+    answer: httpx2.Response,
+    *,
+    ask_unknown: Callable[[], Awaitable[httpx2.Response]],
+    may_ask: bool,
+) -> str | None:
+    """Say how an answer departs from the table.
+
+    For an asker who may ask, any answer but a refusal will do: the requests
+    have no body and some made-up identifiers, so a 422 or another 404 shows
+    that they got past the check. An error the server does not handle fails
+    the test by itself, since the transport raises it.
+
+    Args:
+        asker: Who asked.
+        answer: What they were answered.
+        ask_unknown: Makes the same request in a campaign there is not.
+        may_ask: Whether the table lets them ask.
+    """
+    if may_ask:
+        is_refused = answer.status_code in {401, 403} or _finds_no_campaign(answer)
+        return f"refuses {asker.value}" if is_refused else None
+    if asker is Asker.NOBODY:
+        return None if answer.status_code == 401 else f"answers {asker.value}"
+    if not _finds_no_campaign(answer):
+        return f"answers {asker.value}"
+    unknown = await ask_unknown()
+    alike = (answer.status_code, answer.headers, answer.content) == (
+        unknown.status_code,
+        unknown.headers,
+        unknown.content,
+    )
+    return None if alike else f"tells {asker.value} that there is such a campaign"
+
+
+async def departures(
+    app: FastAPI, filled: _Notebook, outside: Mapping[Kind, Mapping[str, str]] = OUTSIDE_A_CAMPAIGN
+) -> list[str]:
+    """Name each route that answers someone who may not ask it, or refuses someone who may."""
+    found = []
+    transport = httpx2.ASGITransport(app=app)
+    for method, path in _routes(app):
+        route = f"{method} {path}"
+        kind = _kind_of(route, path, outside)
+        if kind is None:
+            found.append(f"{route}: is of no kind the table knows")
+            continue
+        for asker in Asker:
+            # A client for each, so that no cookie of one asker is another's.
+            async with httpx2.AsyncClient(
+                transport=transport, base_url=NOTEBOOK_URL, headers=filled.headers(asker)
+            ) as http:
+                answer = await http.request(method, filled.address(path))
+                elsewhere = filled.address(path, campaign_id=uuid7())
+                departs = await _what_departs(
+                    asker,
+                    answer,
+                    ask_unknown=partial(http.request, method, elsewhere),
+                    may_ask=asker in MAY_ASK[kind],
+                )
+            if departs:
+                found.append(f"{route}: {departs}")
+    return found
+
+
+async def test_every_route_answers_those_who_may_ask_it_and_nobody_else(
+    app: FastAPI, filled: _Notebook
+) -> None:
+    routes = [f"{method} {path}" for method, path in _routes(app)]
+
+    assert await departures(app, filled) == []
+
+    named = {route for each in OUTSIDE_A_CAMPAIGN.values() for route in each}
+    assert named <= set(routes)
+    assert f"GET {_A_CAMPAIGN}/entities/{{entity_id}}" in routes
+
+
+async def test_the_check_finds_the_routes_that_depart(app: FastAPI, filled: _Notebook) -> None:
+    in_a_campaign = APIRouter(prefix=_A_CAMPAIGN)
+
+    @in_a_campaign.get("/guarded/{thing_id}", dependencies=campaign_router.dependencies)
+    async def read_guarded(thing_id: UUID) -> UUID:
+        return thing_id
+
+    @in_a_campaign.get("/unguarded")
+    async def read_unguarded() -> None: ...
+
+    @in_a_campaign.post("/unguarded")
+    async def change_unguarded(name: str) -> str:
+        return name
+
+    @in_a_campaign.get("/for-the-archived-too")
+    def read_as_archived(request: Request, campaign_id: UUID) -> None:
+        member = {"user_id": request.user.user_id, "campaign_id": campaign_id}
+        if not any(member.items() <= dict(each).items() for each in rows(filled.database, MEMBER)):
+            raise HTTPException(404, NO_SUCH_CAMPAIGN)
+
+    @in_a_campaign.get("/telling")
+    def tell(campaign_id: UUID) -> None:
+        is_there = any(each["id"] == campaign_id for each in rows(filled.database, CAMPAIGN))
+        raise HTTPException(404, NO_SUCH_CAMPAIGN, {"x-there": "yes"} if is_there else None)
+
+    @app.post("/api/campaigns")
+    async def make_campaign() -> None: ...
+
+    @app.websocket(f"{_A_CAMPAIGN}/live")
+    async def follow(_socket: WebSocket) -> None: ...
+
+    app.include_router(in_a_campaign)
+    # Each named as of the other kind.
+    outside = {
+        Kind.FOR_ANYONE: OUTSIDE_A_CAMPAIGN[Kind.FOR_ANYONE] | {"GET /api/version": ""},
+        Kind.FOR_USERS: OUTSIDE_A_CAMPAIGN[Kind.FOR_USERS] | {"GET /api/health": ""},
+    }
+    del outside[Kind.FOR_ANYONE]["GET /api/health"]
+
+    telling = f"GET {_A_CAMPAIGN}/telling: tells a user"
+    assert set(await departures(app, filled, outside)) == {
+        "GET /api/health: answers someone who is not logged in",
+        "GET /api/version: refuses someone who is not logged in",
+        "POST /api/campaigns: is of no kind the table knows",
+        f"WITHOUT A METHOD {_A_CAMPAIGN}/live: is of no kind the table knows",
+        f"GET {_A_CAMPAIGN}/unguarded: answers a user who is part of another campaign only",
+        f"GET {_A_CAMPAIGN}/unguarded: answers a user whose member there is archived",
+        f"POST {_A_CAMPAIGN}/unguarded: answers a user who is part of another campaign only",
+        f"POST {_A_CAMPAIGN}/unguarded: answers a user whose member there is archived",
+        f"GET {_A_CAMPAIGN}/for-the-archived-too: answers a user whose member there is archived",
+        f"GET {_A_CAMPAIGN}/telling: refuses a user who is part of the campaign",
+        f"{telling} who is part of another campaign only that there is such a campaign",
+        f"{telling} whose member there is archived that there is such a campaign",
+    }

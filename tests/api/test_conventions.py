@@ -4,32 +4,26 @@
 
 Each check returns what departs, so that a second test can show that it
 finds a departure. The errors have a walk of their own, in
-``test_route_errors.py``.
+``test_route_errors.py``, and so has who may ask, in ``test_who_may_ask.py``.
 """
 
 import re
 from typing import TYPE_CHECKING, Annotated, Any, Final
-from uuid import uuid7
 
-import httpx2
 import pytest
-from fastapi import APIRouter, Query, Request, Response
-from fastapi.routing import iter_route_contexts
+from fastapi import Query
 from pydantic import BaseModel
 
 from tests.support.login import AS_DEVELOPER
 from whatshisname.api.app import create_app
-from whatshisname.api.campaigns import NO_SUCH_CAMPAIGN, campaign_router, require_member
-from whatshisname.api.forgery import REQUEST_HEADER, SAFE_METHODS
+from whatshisname.api.forgery import SAFE_METHODS
 from whatshisname.api.schemas import Answer, User
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
     from fastapi import FastAPI
-    from fastapi.dependencies.models import Dependant
 
-    from whatshisname.storage.engines import Database
 
 WITHOUT_THE_ENVELOPE: Final = {
     "/api/health": "whether the server is up, for the image's health check",
@@ -37,11 +31,6 @@ WITHOUT_THE_ENVELOPE: Final = {
     "/api/version": "which software answers",
 }
 """The reads that give nothing of what the notebook records, each with the reason."""
-
-WITHOUT_A_MEMBER: Final = {
-    "POST /api/logout": "ends the user's own login session, and touches no campaign",
-}
-"""The writes anyone who is logged in may make, each with the reason."""
 
 WHAT_MAKES_IT_SAFE: Final = {"request_id", "based_on", "follows"}
 """What a write carries, so that it can meet another one and arrive twice."""
@@ -126,48 +115,6 @@ def answers_that_name_a_user_at_the_login_service(app: FastAPI) -> set[str]:
     }
 
 
-def _routes_in_a_campaign(app: FastAPI) -> Iterator[tuple[str, str]]:
-    """The method and address of every route in a campaign, one campaign itself included."""
-    for route in iter_route_contexts(app.routes):
-        path = route.path or ""
-        if path.startswith("/api/campaigns/"):
-            yield from ((method, path) for method in route.methods or ())
-
-
-async def routes_that_miss_an_unknown_campaign(app: FastAPI) -> set[str]:
-    """The routes that answer something else than the 404 for a campaign there is not."""
-    found = set()
-    transport = httpx2.ASGITransport(app=app)
-    async with httpx2.AsyncClient(
-        transport=transport, base_url="http://testserver", headers={REQUEST_HEADER: "tests"}
-    ) as http:
-        for method, path in _routes_in_a_campaign(app):
-            response = await http.request(method, re.sub(r"\{\w+\}", str(uuid7()), path))
-            if response.status_code != 404 or response.json().get("detail") != NO_SUCH_CAMPAIGN:
-                found.add(f"{method} {path}")
-    return found
-
-
-def _asks_for_a_member(dependant: Dependant | None) -> bool:
-    """Whether the check for a member is among what a route depends on."""
-    if dependant is None:
-        return False
-    return dependant.call is require_member or any(
-        _asks_for_a_member(each) for each in dependant.dependencies
-    )
-
-
-def writes_without_the_member_check(app: FastAPI) -> set[str]:
-    """Every route that may change something and lets anyone who is logged in do so."""
-    return {
-        f"{method} {route.path}"
-        for route in iter_route_contexts(app.routes)
-        for method in (route.methods or set()) - SAFE_METHODS
-        # A plain Starlette route has no dependencies at all.
-        if not _asks_for_a_member(getattr(route, "dependant", None))
-    }
-
-
 def _bodies(app: FastAPI) -> Iterator[tuple[str, dict[str, Any], dict[str, Any]]]:
     """Every operation that may change something, with the schema of its body, if it has one."""
     description = app.openapi()
@@ -234,19 +181,6 @@ def test_the_check_finds_a_subject_deep_in_an_answer_and_in_an_error() -> None:
     }
 
 
-@pytest.mark.medium
-@pytest.mark.anyio
-async def test_nothing_is_found_in_a_campaign_there_is_not(notebook: Database) -> None:
-    app = create_app(AS_DEVELOPER, notebook)
-    assert ("GET", f"{IN_A_CAMPAIGN}/lists") in set(_routes_in_a_campaign(app))
-    assert await routes_that_miss_an_unknown_campaign(app) == set()
-
-
-@pytest.mark.small
-def test_every_write_asks_for_a_member_or_is_named_with_a_reason() -> None:
-    assert writes_without_the_member_check(create_app(AS_DEVELOPER)) == set(WITHOUT_A_MEMBER)
-
-
 @pytest.mark.small
 def test_every_write_says_what_makes_it_safe_or_is_named_with_a_reason() -> None:
     app = create_app(AS_DEVELOPER)
@@ -292,44 +226,17 @@ class _Odd(BaseModel):
     listId: int  # noqa: N815 -- what the check has to find
 
 
-@pytest.mark.medium
-@pytest.mark.anyio
-async def test_the_checks_find_what_departs(notebook: Database) -> None:
-    app = create_app(AS_DEVELOPER, notebook)
-    router = APIRouter(prefix=IN_A_CAMPAIGN)
+@pytest.mark.small
+def test_the_checks_find_what_departs() -> None:
+    app = create_app(AS_DEVELOPER)
+    path = f"{IN_A_CAMPAIGN}/oddThings/{{thingId}}"
 
-    @router.get("/oddThings/{thingId}")
+    @app.get(path)
     async def read_odd(
-        thingId: str,  # noqa: N803 -- as above
+        thingId: str,  # noqa: N803 -- what the check has to find
         sortBy: Annotated[str, Query()] = "",  # noqa: N803 -- as above
     ) -> _Odd:
         return _Odd(listId=len(thingId + sortBy))
 
-    # In a campaign, but not on the router with the check.
-    @router.post("/things")
-    async def add_unasked() -> None: ...
-
-    guarded = APIRouter(dependencies=campaign_router.dependencies)
-
-    @guarded.post(f"{IN_A_CAMPAIGN}/guarded")
-    async def add_guarded() -> None: ...
-
-    async def write_past_fastapi(_request: Request) -> Response:
-        return Response()
-
-    app.include_router(router)
-    app.include_router(guarded)
-    app.add_route("/api/plain", write_past_fastapi, methods=["PUT"])
-    path = f"{IN_A_CAMPAIGN}/oddThings/{{thingId}}"
-
     assert names_that_are_not_snake_case(app) == {"oddThings", "thingId", "sortBy", "listId"}
     assert reads_without_the_envelope(app) == {*WITHOUT_THE_ENVELOPE, path}
-    assert await routes_that_miss_an_unknown_campaign(app) == {
-        f"GET {path}",
-        f"POST {IN_A_CAMPAIGN}/things",
-    }
-    assert writes_without_the_member_check(app) == {
-        *WITHOUT_A_MEMBER,
-        f"POST {IN_A_CAMPAIGN}/things",
-        "PUT /api/plain",
-    }
