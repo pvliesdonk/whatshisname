@@ -1607,6 +1607,13 @@ const KEYBOARD_SHRINKS = {
 		}, height)
 };
 
+/** Where a control stands on the screen. */
+async function boxOf(control: Locator) {
+	const box = await control.boundingBox();
+	if (!box) throw new Error('the control has no box');
+	return box;
+}
+
 /** Whether a control is whole on screen, `height` high, with nothing over its edges, as the buttons' ground could be. */
 function isClear(control: Locator, height: number): Promise<boolean> {
 	return control.evaluate((element, below) => {
@@ -2434,6 +2441,85 @@ test(
 	}
 );
 
+// On the real server. The second tap is at the same point, whatever stands there by then.
+test(
+	'a second tap on the place of Save removes no entry, and leaves the question to be read',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const { panel, correct, field, save } = await openWithEntry(page, 'Empty.');
+		await correct.click();
+		await field.fill('');
+		// Waits until the sheet has risen.
+		await save.click({ trial: true });
+		const { x, y, width, height } = await boxOf(save);
+		const tap = () => page.mouse.click(x + width / 2, y + height / 2);
+		await tap();
+		const question = page.getByRole('dialog', { name: m.remove_entry_question() });
+		await expect(question).toBeVisible();
+
+		await tap();
+
+		await expect(question).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await page.reload();
+		await expect(panel.getByText('Empty.')).toBeVisible();
+	}
+);
+
+for (const size of ['100%', '200%'])
+	test(
+		`Remove stands clear of where Save or Retry stood, with text at ${size}`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await giveOldMill(page, [entry(3, 'Empty.', ['Joost'])]);
+			await answerEntryCorrection(page, (route) => route.abort('connectionrefused'));
+			await page.goto('/#/old-mill');
+			await page.evaluate((text) => {
+				document.documentElement.style.fontSize = text;
+			}, size);
+			const { sheet, correct, field, save } = correctingOn(page, {
+				title: 'The Old Mill',
+				session: 3
+			});
+			/** Has the sheet ask by the button of this name, and gives how far Remove is beside and above its place. */
+			const askBy = async (action: string) => {
+				const button = sheet.getByRole('button', { name: action });
+				// Waits until the sheet has risen.
+				await button.click({ trial: true });
+				const before = await boxOf(button);
+				await button.click();
+				const after = await boxOf(
+					page.getByRole('button', { name: m.remove_entry(), exact: true })
+				);
+				await page.getByRole('button', { name: m.sheet_cancel() }).click();
+				return {
+					beside: before.x - (after.x + after.width),
+					above: before.y - (after.y + after.height)
+				};
+			};
+			for (const window of WINDOWS) {
+				await page.setViewportSize(window);
+				await correct.click();
+				await field.fill('');
+				const fromSave = await askBy(m.correct_save());
+				await field.fill('Burnt.');
+				await save.click();
+				await expect(sheet.getByRole('alert')).toBeVisible();
+				await field.fill('');
+				const fromRetry = await askBy(m.sheet_retry());
+				await sheet.getByRole('button', { name: m.sheet_cancel() }).click();
+				await expect(sheet).toHaveCount(0);
+				// Large text can put it on the line above.
+				for (const { beside, above } of [fromSave, fromRetry])
+					expect(
+						size === '100%' ? beside : Math.max(beside, above),
+						`${String(window.width)} × ${String(window.height)}`
+					).toBeGreaterThanOrEqual(8);
+			}
+		}
+	);
+
 // On the real server, whose own rule it is what counts as changed since. What is kept, for
 // whom, and what is made of it: src/lib/kept-entry-corrections.test.ts.
 test(
@@ -2795,16 +2881,11 @@ test(
 		const line = page.getByRole('complementary', { name: m.not_in_roster() });
 		await expect(line).toBeVisible();
 		const height = page.viewportSize()?.height ?? 0;
-		const place = async (locator: ReturnType<Page['locator']>) => {
-			const box = await locator.boundingBox();
-			if (!box) throw new Error('nothing has a box there');
-			return box;
-		};
 
-		const foot = await place(line);
+		const foot = await boxOf(line);
 		expect(foot.y + foot.height).toBeCloseTo(height, 0);
 		// The lists end where it starts, so it covers no row.
-		const lists = await place(page.getByRole('main'));
+		const lists = await boxOf(page.getByRole('main'));
 		expect(lists.y + lists.height).toBeCloseTo(foot.y, 0);
 		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
 			page.viewportSize()?.width ?? 0
@@ -2816,8 +2897,8 @@ test(
 		await page.getByRole('link', { name: /^The Old Mill/ }).click();
 		const panel = page.getByRole('article', { name: 'The Old Mill' });
 		await expect(panel).toBeFocused();
-		const over = await place(panel);
-		expect(over.y + over.height).toBeCloseTo((await place(line)).y, 0);
+		const over = await boxOf(panel);
+		expect(over.y + over.height).toBeCloseTo((await boxOf(line)).y, 0);
 	}
 );
 
