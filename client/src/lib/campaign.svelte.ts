@@ -95,8 +95,12 @@ export class CampaignReader {
 		if (asked !== this.#asked) return;
 		this.reading = false;
 		this.failed = !answer.ok;
-		if (answer.ok) ({ content: this.content, outsider: this.outsider } = answer.value);
-		else this.failure = answer;
+		if (!answer.ok) {
+			this.failure = answer;
+			return;
+		}
+		this.content = answer.value.content;
+		this.outsider = answer.value.outsider;
 	}
 }
 

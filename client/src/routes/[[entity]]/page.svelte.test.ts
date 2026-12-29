@@ -218,6 +218,10 @@ describe('the page', { tags: ['medium'] }, () => {
 		server.down = false;
 
 		await fireEvent.click(screen.getByRole('button', { name: m.campaign_try_again() }));
+		// Until the answer comes, which says that the button did something.
+		expect(screen.getByText(m.campaign_reading())).toBeTruthy();
+		expect(screen.queryByRole('alert')).toBeNull();
+		expect(screen.getByText('subject-z')).toBeTruthy();
 
 		await vi.waitFor(() => {
 			expect(screen.queryByRole('button', { name: m.campaign_try_again() })).toBeNull();
