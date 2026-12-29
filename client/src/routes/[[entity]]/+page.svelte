@@ -24,29 +24,19 @@ SPDX-License-Identifier: MIT
 	import { entryView } from '#lib/view/entry.ts';
 	import { setMentionSource } from '#lib/view/mention-offer.svelte.ts';
 	import { typedText } from '#lib/view/typed-mentions.ts';
-	import {
-		createApi,
-		logOut,
-		type Entity,
-		type EntityFields,
-		type EntityWithJournal
-	} from '#lib/api/client.ts';
+	import { createApi, logOut, type Entity, type EntityWithJournal } from '#lib/api/client.ts';
 	import { AddSheetState } from '#lib/add-sheet.svelte.ts';
 	import { AfterAdding } from '#lib/after-adding.ts';
+	import { versionsOfCorrection, versionsOfEntity, versionsOfText } from '#lib/both-versions.ts';
 	import { CampaignReader, type CampaignContent } from '#lib/campaign.svelte.ts';
 	import { CampaignSessions } from '#lib/campaign-sessions.svelte.ts';
 	import { apiBaseUrl } from '#lib/config.ts';
 	import { CorrectSheetState } from '#lib/correct-sheet.svelte.ts';
-	import type { CorrectionChoice } from '#lib/correction.svelte.ts';
 	import { UnsavedEntryCorrection } from '#lib/entry-correction.svelte.ts';
 	import { versionsOfEntry } from '#lib/entry-versions.ts';
 	import { endLogin, endLoginByLoggingOut, login, onShownAgain } from '#lib/login.svelte.ts';
-	import {
-		type EntityChoice,
-		type EntityContent,
-		type UnsavedEntity
-	} from '#lib/new-entity.svelte.ts';
-	import { JournalReader, type TextChoice } from '#lib/journal.svelte.ts';
+	import type { UnsavedEntity } from '#lib/new-entity.svelte.ts';
+	import { JournalReader } from '#lib/journal.svelte.ts';
 	import {
 		KeptCorrections,
 		KeptEntryCorrections,
@@ -64,7 +54,7 @@ SPDX-License-Identifier: MIT
 	import { m } from '#lib/paraglide/messages.js';
 	import { SessionSheetState } from '#lib/session-sheet.svelte.ts';
 	import type { SessionStart } from '#lib/session-start.svelte.ts';
-	import { nameOfList, ShownCampaign, titleNow } from '#lib/shown-campaign.svelte.ts';
+	import { ShownCampaign, titleNow } from '#lib/shown-campaign.svelte.ts';
 	import { TitleMatches } from '#lib/title-matches.svelte.ts';
 	import { hasBar, whyNotSent, Writing } from '#lib/writing.ts';
 	import type { PageProps } from './$types';
@@ -349,63 +339,16 @@ SPDX-License-Identifier: MIT
 		const choice = inFront?.choice;
 		if (!choice) return undefined;
 		if ('theirs' in choice) return versionsOfCorrection(choice);
-		return 'title' in choice ? versionsOfEntity(choice) : versionsOfText(choice);
+		return 'title' in choice
+			? versionsOfEntity(choice, inSheet, content)
+			: versionsOfText(choice, titleOfText());
 	});
 
-	/** What someone else changed meanwhile and what the user typed there, and what else they corrected, which either choice saves. */
-	function versionsOfCorrection({ theirs, mine, besides }: CorrectionChoice) {
-		const about = [
-			m.versions_about(),
-			besides.title !== undefined && m.versions_title_besides(),
-			besides.summary !== undefined && m.versions_summary_besides()
-		];
-		return {
-			heading: headingOfChanged(theirs),
-			about: about.filter(Boolean).join(' '),
-			savedLabel: m.versions_now(),
-			saved: versionOfFields(theirs),
-			typed: versionOfFields(mine),
-			add: m.versions_save(),
-			leave: m.versions_leave()
-		};
-	}
-
-	function headingOfChanged({ title, summary }: EntityFields): string {
-		if (title === undefined) return m.versions_summary_heading();
-		return summary === undefined ? m.versions_title_heading() : m.versions_both_heading();
-	}
-
-	/** An entity's title, its summary or both as the user reads them, one without a summary too. */
-	function versionOfFields({ title, summary }: EntityFields) {
-		return { title, summary: summary === '' ? m.versions_no_summary() : summary };
-	}
-
-	function versionsOfText({ saved, isSame }: TextChoice) {
-		const title = inSheet?.writingOn
+	/** The title of the entity that the text to choose about was typed for. */
+	function titleOfText(): string {
+		return inSheet?.writingOn
 			? titleNow(content, inSheet.writingOn.entity)
 			: titleOf(openEntity ?? '');
-		return {
-			heading: m.both_heading(),
-			about: m.both_about_text({ title }),
-			savedLabel: m.both_in_journal(),
-			saved: saved === undefined ? undefined : { text: saved },
-			notKnown: m.both_text_not_known(),
-			isSame,
-			add: m.both_add_text()
-		};
-	}
-
-	function versionsOfEntity({ title, saved, isSame }: EntityChoice) {
-		return {
-			heading: m.both_heading(),
-			about: m.both_about_entity({ title }),
-			savedLabel: m.both_in_notebook(),
-			saved: saved && versionOf(saved),
-			notKnown: m.both_entity_not_known(),
-			typed: inSheet && versionOf(inSheet),
-			isSame,
-			add: m.both_add_entity()
-		};
 	}
 
 	// Once there is nothing to choose any more, as when another tab chose, the sheet does not
@@ -432,11 +375,6 @@ SPDX-License-Identifier: MIT
 	/** Closes the sheet with both versions, unless a save is under way that may open it again. */
 	function stopChoosing(): void {
 		if (!choosing?.saving) choosing = undefined;
-	}
-
-	/** An entity's content as the user reads it. */
-	function versionOf({ title, list, entry }: EntityContent) {
-		return { title, list: nameOfList(content, list), text: entry };
 	}
 
 	/** Has a save open the sheet with both versions when it ends in a choice, and not for anything later. */

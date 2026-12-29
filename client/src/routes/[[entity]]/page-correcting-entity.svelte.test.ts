@@ -681,6 +681,28 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 		await noSheet();
 	});
 
+	it('names the entity as corrected in the sheet with both texts, also when nothing can be read after it', async () => {
+		const notebook = withJournal();
+		const [inn] = notebook.entities;
+		if (!inn) throw new Error('there is no inn');
+		let saved = false;
+		open(notebook, ({ method, url }) => {
+			if (method === 'POST') return savedBefore({ ...inn, journal: [] });
+			if (method === 'PATCH') saved = true;
+			else if (saved && url.endsWith('/campaigns')) return new Response(null, { status: 503 });
+			return undefined;
+		});
+		await edit();
+		await typeInto(m.correct_title(), mug.title);
+		await press(m.correct_save());
+		await noSheet();
+
+		await typeInto(m.bar_label(), 'Dark by nine.');
+		await fireEvent.click(screen.getByRole('button', { name: m.bar_send() }));
+
+		expect((await bothTexts()).getByText(m.both_about_text(mug))).toBeTruthy();
+	});
+
 	it('has the sheet with both texts wait until it is closed', async () => {
 		const notebook = withJournal();
 		const answer = Promise.withResolvers<Response>();
