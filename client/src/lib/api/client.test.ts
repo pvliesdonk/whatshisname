@@ -649,9 +649,9 @@ describe('addText', { tags: ['small'] }, () => {
 			{ reason: 'saved-before', position: 'a-position', saved: mill }
 		],
 		[
-			'its request_id was used in a campaign that the user is not part of',
+			'its entity is in a campaign that the user is not part of',
 			() => savedBefore(null),
-			{ reason: 'status', status: 409 }
+			{ reason: 'no-such-entity' }
 		],
 		['the text was saved and removed since', savedAndRemoved, { reason: 'saved-and-removed' }],
 		['the login has ended', notLoggedIn, { reason: 'login-ended' }],

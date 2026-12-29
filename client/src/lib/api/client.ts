@@ -380,9 +380,16 @@ function isReused(
 }
 
 /**
+ * Whether a `request_id` came before with other content for a campaign that the user is not
+ * part of. The sheet of ＋ can send one so: it is kept for its user, whatever the campaign.
+ */
+function isSavedElsewhere(error: unknown): boolean {
+	return isReused(error) && error.data === null;
+}
+
+/**
  * The refusal of a `request_id` that came before with other content, with what that request
- * was about. None when that is in a campaign the user is not part of: only what adds an entity
- * can be sent to another campaign than before.
+ * was about. None when that is in a campaign the user is not part of (`isSavedElsewhere`).
  */
 function refusalOfReuse(
 	error: unknown
@@ -416,7 +423,7 @@ function refusalToAdd(error: unknown): Exclude<AddEntityFailure, Failure> | unde
 	if (missing === NO_SUCH_MENTION) return { reason: 'no-such-mention' };
 	// A campaign that is not there is no refusal of this call's own: `onCampaignGone` tells of it.
 	if (missing !== undefined && missing !== NO_SUCH_CAMPAIGN) return { reason: 'no-such-list' };
-	if (isReused(error) && !error.data) return { reason: 'saved-elsewhere' };
+	if (isSavedElsewhere(error)) return { reason: 'saved-elsewhere' };
 	return refusalToStart(error) ?? refusalOfReuse(error);
 }
 
@@ -511,6 +518,8 @@ function refusalToAddText(error: unknown): Exclude<AddTextFailure, Failure> | un
 			return { reason: 'no-such-mention' };
 		default:
 			if (isProblem(error, SAVED_AND_REMOVED)) return { reason: 'saved-and-removed' };
+			// A text keeps its entity, so that one is in the other campaign too.
+			if (isSavedElsewhere(error)) return { reason: 'no-such-entity' };
 			return refusalToStart(error) ?? refusalOfReuse(error);
 	}
 }
