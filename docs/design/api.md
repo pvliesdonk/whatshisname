@@ -192,7 +192,7 @@ Three references say what such a check is measured against: [what the published 
 
 Nothing yet: the first route comes with [#730](https://github.com/pvliesdonk/whatshisname/issues/730). A route that is the admin's hangs on `admin_router` in `whatshisname.api.admins`, whatever its address, and has the check, `require_admin`, and the description of its refusal without naming either ([#683](https://github.com/pvliesdonk/whatshisname/issues/683)).
 
-- **Whoever is not an admin gets a 403 of the type `not-an-admin`** ([Errors](errors.md)), and not a 404, since the API's description shows that the route exists (answered on 29 December 2026, [#9, round 2](https://github.com/pvliesdonk/whatshisname/issues/9#issuecomment-8188697311), Q14). Someone who is not logged in gets the 401 of every route.
+- **Whoever is not an admin gets a 403 of the type `not-an-admin`** ([Errors](errors.md)), and not a 404, since the API's description shows that the route exists (answered on 29 December 2026, [#9, round 2](https://github.com/pvliesdonk/whatshisname/issues/9#issuecomment-8188697311), Q10). Someone who is not logged in gets the 401 of every route.
 - **It asks for every request who the user is at the login service**, and compares that with the setting as the server read it at its start ([Login](login.md), Who is an admin).
 - **A refused request is logged** as `require_member` logs its own: the notebook's own identifier of the user, the method and the address without its query, and not the subject.
 - **The test that asks every route covers it**: a route of the admin's is named there as of that kind. Until there is one, routes made for the test, on the same check, show that it tells a guarded route from one that is not.
