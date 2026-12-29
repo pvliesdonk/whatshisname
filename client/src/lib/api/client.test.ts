@@ -752,6 +752,11 @@ describe('correctEntry', { tags: ['small'] }, () => {
 			() => changedSince('q', { text: '', mentioned_entities: [] }),
 			{ reason: 'changed-since', position: 'q', now: { text: '', mentioned_entities: [] } }
 		],
+		[
+			'the entry is in a campaign that the user is not part of',
+			() => savedBefore(null),
+			{ reason: 'no-such-entry' }
+		],
 		['the login has ended', notLoggedIn, { reason: 'login-ended' }],
 		[
 			'something in front of the server knows no such address',

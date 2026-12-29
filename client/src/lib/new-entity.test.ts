@@ -592,6 +592,25 @@ describe('an entity that is not saved yet', { tags: ['small'] }, () => {
 			}
 		);
 
+		it('goes as a new entity, by another request, once the other entity is in a campaign the user is not part of', async () => {
+			const { api, sent } = answeringInTurn(
+				lost,
+				() => savedBefore(null),
+				() => added()
+			);
+			const { entity, text } = onInn();
+			await text.save(api, 'salt-road', 'inn', inSession13);
+			await text.save(api, 'glass-coast', 'inn', inSession13);
+
+			entity.addInstead();
+
+			expect(await entity.save(api, 'glass-coast', inSession13)).toEqual(saved);
+			const [first, refused, another] = sent;
+			expect(refused?.request_id).toBe(first?.request_id);
+			expect(another?.first_entry?.text).toBe('Empty.');
+			expect(another?.request_id).not.toBe(first?.request_id);
+		});
+
 		it.each([
 			['a lost answer', lost, false],
 			['the entity being gone', () => noSuchEntity(), true],

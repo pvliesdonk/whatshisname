@@ -381,7 +381,7 @@ function isReused(
 
 /**
  * Whether a `request_id` came before with other content for a campaign that the user is not
- * part of. The sheet of ＋ can send one so: it is kept for its user, whatever the campaign.
+ * part of. What is typed is kept for its user, whatever the campaign, so it can be sent so.
  */
 function isSavedElsewhere(error: unknown): boolean {
 	return isReused(error) && error.data === null;
@@ -593,6 +593,8 @@ function refusalToCorrectEntry(error: unknown): Exclude<CorrectEntryFailure, Fai
 	if (isProblem(error, SAVED_AND_REMOVED)) return { reason: 'saved-and-removed' };
 	if (isProblem<components['schemas']['ChangedSince_RefusedEntryFields_']>(error, CHANGED_SINCE))
 		return { reason: 'changed-since', position: error.position, now: error.data };
+	// As a text keeps its entity, a correction keeps its entry.
+	if (isSavedElsewhere(error)) return { reason: 'no-such-entry' };
 	return refusalOfReuse(error);
 }
 
