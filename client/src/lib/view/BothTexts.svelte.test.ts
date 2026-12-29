@@ -81,6 +81,8 @@ describe('the sheet with both versions', { tags: ['medium'] }, () => {
 		const version = (name: string) => screen.getByRole('group', { name });
 
 		expect(version(m.both_in_notebook()).textContent).toContain('Near The Dam.');
-		expect(version(m.both_yours()).textContent).toContain('Near The Dam, says <b>Bram</b>.');
+		expect(version(m.both_yours()).textContent).toContain(
+			`Near The Dam${m.mention_not_made()}, says <b>Bram</b>.`
+		);
 	});
 });

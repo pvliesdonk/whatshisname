@@ -30,6 +30,7 @@ import {
 	TESTS_USER
 } from './campaign.ts';
 import { allowCopying } from './clipboard.ts';
+import { settled } from './floor.ts';
 
 type Schemas = components['schemas'];
 
@@ -2039,31 +2040,36 @@ test(
 	}
 );
 
+/** Shows a first entry that was not saved as only read, beside the entity that an earlier try made. */
+async function readTyped(page: Page, textIn: (list: string) => string): Promise<Locator> {
+	const list = await giveOldMill(page);
+	const answer = loseFirstAnswer({ id: 'ferry', list_id: list.id });
+	await page.route('**/api/campaigns/*/entities', (route) =>
+		route.request().method() === 'POST' ? answer(route) : route.fallback()
+	);
+	await giveSessions(page, [latestSession(3)]);
+	const sheet = await typeEntity(page, 'The Ferry');
+	await sheet.getByRole('button', { name: m.sheet_add() }).click();
+	await sheet.getByRole('textbox', { name: m.sheet_first_entry() }).fill(textIn(list.id));
+	await sheet.getByRole('button', { name: m.sheet_retry() }).click();
+	return page
+		.getByRole('dialog', { name: m.both_heading() })
+		.getByRole('group', { name: m.both_yours() });
+}
+
 test(
 	'a mention of an entity that is still to be made has a dashed line under it, also in forced colours',
 	{ tag: '@large' },
 	async ({ page }) => {
-		const list = await giveOldMill(page);
-		const answer = loseFirstAnswer({ id: 'ferry', list_id: list.id });
-		await page.route('**/api/campaigns/*/entities', (route) =>
-			route.request().method() === 'POST' ? answer(route) : route.fallback()
-		);
-		await giveSessions(page, [latestSession(3)]);
-		const sheet = await typeEntity(page, 'The Ferry');
-		await sheet.getByRole('button', { name: m.sheet_add() }).click();
-		const weir = newMention(list.id, 'The Weir');
-		const made = withMade(weir, new Map([[weir, 'weir']]));
-		await sheet
-			.getByRole('textbox', { name: m.sheet_first_entry() })
-			.fill(`Near ${newMention(list.id, 'The Dam')}, ${made} and @[e:old-mill].`);
-		await sheet.getByRole('button', { name: m.sheet_retry() }).click();
-		const yours = page
-			.getByRole('dialog', { name: m.both_heading() })
-			.getByRole('group', { name: m.both_yours() });
+		const yours = await readTyped(page, (list) => {
+			const weir = newMention(list, 'The Weir');
+			const made = withMade(weir, new Map([[weir, 'weir']]));
+			return `Near ${newMention(list, 'The Dam')}, ${made} and @[e:old-mill].`;
+		});
 
 		for (const forcedColors of ['none', 'active'] as const) {
 			await page.emulateMedia({ forcedColors });
-			const dam = yours.getByText('The Dam', { exact: true });
+			const dam = yours.getByText(`The Dam${m.mention_not_made()}`, { exact: true });
 			await expect(dam).toHaveCSS('text-decoration-line', 'underline');
 			await expect(dam).toHaveCSS('text-decoration-style', 'dashed');
 			for (const there of ['The Weir', 'The Old Mill'])
@@ -2072,6 +2078,63 @@ test(
 					'none'
 				);
 		}
+	}
+);
+
+/** More lines than a version shows at once, with a mention of an entity to make in the last. */
+const LINES = 'He left.\n'.repeat(12);
+const endWithDam = (list: string) => `${LINES}Near ${newMention(list, 'The Dam')}, he said.`;
+
+test(
+	'words that nobody sees say of a mention that its entity is still to be made',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const yours = await readTyped(page, endWithDam);
+		const unseen = yours.getByText(m.mention_not_made(), { exact: true });
+		// Playwright puts a space on either side of words in a box of their own.
+		expect((await yours.ariaSnapshot()).replaceAll(' ,', ',')).toContain(
+			`Near The Dam${m.mention_not_made()}, he said.`
+		);
+
+		await settled(page);
+		const sheet = page.getByRole('dialog', { name: m.both_heading() });
+		const sizes = () =>
+			sheet.evaluate((dialog) =>
+				[dialog, ...dialog.querySelectorAll('*:not(.unseen)')].map((element) => {
+					const { x, y, width, height } = element.getBoundingClientRect();
+					return [x, y, width, height, element.scrollWidth, element.scrollHeight];
+				})
+			);
+		await yours.evaluate((element) => {
+			element.scrollTop = element.scrollHeight;
+		});
+		const withWords = { sizes: await sizes(), seen: await yours.screenshot() };
+		await unseen.evaluate((element) => {
+			element.remove();
+		});
+
+		expect(await sizes()).toEqual(withWords.sizes);
+		expect((await yours.screenshot()).equals(withWords.seen)).toBe(true);
+	}
+);
+
+test(
+	'a copy of a text has nothing of the words that say that an entity is still to be made',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const yours = await readTyped(page, endWithDam);
+		const field = await yours.locator('.words').evaluateHandle((element) => {
+			const pasted = document.createElement('textarea');
+			element.after(pasted);
+			getSelection()?.selectAllChildren(element);
+			return pasted;
+		});
+
+		await page.keyboard.press('ControlOrMeta+C');
+		await field.focus();
+		await page.keyboard.press('ControlOrMeta+V');
+
+		await expect.poll(() => field.inputValue()).toBe(`${LINES}Near The Dam, he said.`);
 	}
 );
 

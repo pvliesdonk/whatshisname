@@ -201,8 +201,9 @@ frontmatter of every page and of this bundle.
   that saves.
 - [Copying text from a web page on a phone](copying-text.md): when
   `navigator.clipboard.writeText` is there and how it refuses, what headless
-  Chromium and WebKit allow a test, and selecting a whole text with one tap.
-  Read it before changing a button that copies.
+  Chromium and WebKit allow a test, selecting a whole text with one tap, and
+  keeping text that is there for a screen reader only out of a copy. Read it
+  before changing a button that copies, or adding text that nobody sees.
 - [How a browser keeps text that is not saved](kept-text.md): which storage
   outlives a reload, a closed tab, a login on another site and the end of
   the browser; when a write is on the disk; the last events of a page on a
