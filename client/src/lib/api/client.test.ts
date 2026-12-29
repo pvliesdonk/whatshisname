@@ -49,7 +49,12 @@ import { newMention } from '#lib/new-mentions.ts';
 
 const BASE = 'http://api.test';
 
-const zoe: User = { id: '0193e0a0-0000-7000-8000-000000000001', name: 'Zoë', subject: 'subject-z' };
+const zoe: User = {
+	id: '0193e0a0-0000-7000-8000-000000000001',
+	name: 'Zoë',
+	subject: 'subject-z',
+	is_admin: false
+};
 
 /** A fetch that answers every request with one response, and keeps the requests it was given. */
 function answering(response: () => Response) {

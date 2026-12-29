@@ -33,6 +33,7 @@ from typing import TYPE_CHECKING, Final
 import uvicorn
 from sqlalchemy.exc import SQLAlchemyError
 
+from whatshisname.api.admins import NO_ADMINS, Admins, AdminsSettingError, load_admins
 from whatshisname.api.app import create_app
 from whatshisname.api.login import LoginSettingsError
 from whatshisname.api.oidc import load_oidc_login
@@ -91,11 +92,13 @@ class NotebookSettings:
             there is none; ``None`` when nothing says.
         temporary_roster: What the temporary roster file says; ``None`` when
             there is no file. It goes with the file (#488).
+        admins: Who the operator named as an admin.
     """
 
     data_folder: Path
     first_campaign_name: str | None
     temporary_roster: TemporaryRoster | None = None
+    admins: Admins = NO_ADMINS
 
 
 def load_root_path(environ: Mapping[str, str]) -> str:
@@ -229,7 +232,7 @@ def serve(
     # end the process inside run. This does so when the application never ran.
     with closing(database):
         _give_a_first_campaign(database, notebook)
-        app = create_app(login, database)
+        app = create_app(login, database, notebook.admins)
         # After the login is put in front, which may record a user of its own then.
         if notebook.temporary_roster is not None:
             _fill_the_roster(database, notebook.data_folder, notebook.temporary_roster)
@@ -336,18 +339,20 @@ def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.r
     """Start the server with the notebook's own login, or back up or restore its database.
 
     A backup or a restore needs the data folder's setting only. For a start, the login's
-    settings are read from the environment first. Without them, with a root
-    path uvicorn would mangle, without a data folder it can use, without a
-    name for the first campaign while there is none, or with a mistake in the
-    temporary roster file, the server does not start.
+    settings are read from the environment first. Without them, with a mistake
+    in who the admins are, with a root path uvicorn would mangle, without a
+    data folder it can use, without a name for the first campaign while there
+    is none, or with a mistake in the temporary roster file, the server does
+    not start.
 
     Args:
         argv: The command's arguments; the process's own when ``None``.
         run: What serves the application; ``uvicorn.run``, replaced in tests.
 
     Raises:
-        SystemExit: A setting of the login is missing or unusable, or the root
-            path is unusable, or the data folder is missing or unusable, or
+        SystemExit: A setting of the login is missing or unusable, or the one
+            that names the admins has a mistake, or the root path is unusable,
+            or the data folder is missing or unusable, or
             the first campaign has no name, or the temporary roster file has
             a mistake; the message names the setting. Or no backup could be
             made or put back.
@@ -361,13 +366,15 @@ def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.r
         return
     try:
         login = load_oidc_login(os.environ)
-    except LoginSettingsError as error:
+        admins = load_admins(os.environ, login.issuer)
+    except (LoginSettingsError, AdminsSettingError) as error:
         message = f"whatshisname: {error}"
         raise SystemExit(message) from error
     notebook = NotebookSettings(
         data_folder=_load_data_folder(os.environ),
         first_campaign_name=os.environ.get(FIRST_CAMPAIGN_VARIABLE, "").strip() or None,
         temporary_roster=_load_temporary_roster(os.environ, login.issuer),
+        admins=admins,
     )
     try:
         serve(login, notebook, host=arguments.host, port=arguments.port, run=run)

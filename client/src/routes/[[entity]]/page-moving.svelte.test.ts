@@ -450,7 +450,7 @@ describe('moving an entity to another list on the page', { tags: ['medium'] }, (
 		await vi.waitFor(() => {
 			expect(sent).toHaveLength(1);
 		});
-		notebook.user = { id: 'user-joost', name: 'Joost', subject: 'subject-j' };
+		notebook.user = { id: 'user-joost', name: 'Joost', subject: 'subject-j', is_admin: false };
 		notebook.members = notebook.members.map((each) =>
 			each.id === 'joost' ? { ...each, user_id: 'user-joost' } : each
 		);

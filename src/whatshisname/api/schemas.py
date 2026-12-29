@@ -38,12 +38,14 @@ class User(BaseModel):
     ``id`` is the user's own identifier, never a member's: a member who is
     linked to this user has it as their ``user_id``. ``name`` is what the login
     calls the user. ``subject`` is what the login service knows them by, and
-    is given to that user only.
+    is given to that user only. ``is_admin`` says whether the operator named
+    them as an admin.
     """
 
     id: UUID
     name: str
     subject: str
+    is_admin: bool
 
 
 class VersionInfo(BaseModel):

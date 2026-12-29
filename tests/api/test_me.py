@@ -16,7 +16,8 @@ from scripts.developer_server import DEVELOPER_ISSUER
 from tests.fakes.oidc_provider import ISSUER
 from tests.support.browser import PUBLIC_URL, Browser, oidc_login
 from tests.support.campaigns import add_member
-from tests.support.login import HeaderLogin
+from tests.support.login import HEADER_ISSUER, HeaderLogin
+from whatshisname.api.admins import Admins
 from whatshisname.api.app import CLIENT_DIR_VARIABLE, create_app
 from whatshisname.storage.temporary_roster import ListedMember, TemporaryRoster, fill_roster
 from whatshisname.storage.users import find_or_add_user
@@ -61,6 +62,23 @@ async def test_each_user_is_told_who_they_are_themselves(
     assert (zoe["name"], zoe["subject"]) == ("zoe", "zoe")
     assert (anna["name"], anna["subject"]) == ("anna", "anna")
     assert zoe["id"] != anna["id"]
+
+
+async def test_each_user_is_told_whether_they_are_an_admin(
+    monkeypatch: pytest.MonkeyPatch, database: Database
+) -> None:
+    monkeypatch.delenv(CLIENT_DIR_VARIABLE, raising=False)
+    app = create_app(HeaderLogin(), database, Admins(HEADER_ISSUER, frozenset({"zoe"})))
+    transport = httpx2.ASGITransport(app=app)
+    async with httpx2.AsyncClient(transport=transport, base_url="http://testserver") as http:
+        zoe = (await http.get("/api/me", headers={"x-test-user": "zoe"})).json()
+        anna = (await http.get("/api/me", headers={"x-test-user": "anna"})).json()
+
+    assert (zoe["is_admin"], anna["is_admin"]) == (True, False)
+
+
+async def test_without_an_admin_named_nobody_is_one(notebook_client: httpx2.AsyncClient) -> None:
+    assert (await notebook_client.get("/api/me")).json()["is_admin"] is False
 
 
 async def test_no_cache_keeps_the_answer(notebook_client: httpx2.AsyncClient) -> None:

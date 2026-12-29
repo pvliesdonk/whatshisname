@@ -17,6 +17,7 @@ from starlette.status import (
 )
 
 from whatshisname import __version__
+from whatshisname.api.admins import NO_ADMINS
 from whatshisname.api.campaigns import campaign_router, campaigns_router
 from whatshisname.api.changes import changes_router
 from whatshisname.api.client_files import CLIENT_DIR_VARIABLE, ClientCacheControl, client_router
@@ -41,12 +42,13 @@ from whatshisname.api.schemas import Health, User, VersionInfo
 from whatshisname.api.sessions import sessions_router
 from whatshisname.api.title_matches import title_matches_router
 from whatshisname.storage.reading import read_notebook
-from whatshisname.storage.users import find_subject
+from whatshisname.storage.users import find_identity
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Callable
     from contextlib import AbstractAsyncContextManager
 
+    from whatshisname.api.admins import Admins
     from whatshisname.api.login import EndLoginSession, Login
     from whatshisname.storage.engines import Database
 
@@ -108,7 +110,9 @@ def _closing_at_the_stop(
     return lifespan
 
 
-def create_app(login: Login, database: Database | None = None) -> FastAPI:
+def create_app(
+    login: Login, database: Database | None = None, admins: Admins = NO_ADMINS
+) -> FastAPI:
     """Build the application.
 
     The API description and its interactive page are served under /api as
@@ -132,6 +136,7 @@ def create_app(login: Login, database: Database | None = None) -> FastAPI:
             keeps users and login sessions, and which the application closes
             when it stops; ``None`` for an application that is only described
             or tested without one.
+        admins: Who the operator named as an admin; nobody unless given.
 
     Returns:
         A new application with every route registered.
@@ -154,6 +159,7 @@ def create_app(login: Login, database: Database | None = None) -> FastAPI:
     )
     # Where a route finds it (whatshisname.api.reads).
     app.state.database = database
+    app.state.admins = admins
     answer_errors_as_problems(app)
 
     client_dir = os.environ.get(CLIENT_DIR_VARIABLE)
@@ -190,12 +196,17 @@ def _api_router(end_login_session: EndLoginSession) -> APIRouter:
 
     @router.get("/me")
     def read_current_user(request: Request, response: Response, database: DatabaseDep) -> User:
-        """Tell the user asking who they are, and nobody else."""
+        """Tell the user asking who they are and whether they are an admin, and nobody else."""
         response.headers["cache-control"] = "no-store"
         user_id = request.user.user_id
         with read_notebook(database) as reading:
-            subject = find_subject(reading.connection, user_id)
-        return User(id=user_id, name=request.user.display_name, subject=subject)
+            identity = find_identity(reading.connection, user_id)
+        return User(
+            id=user_id,
+            name=request.user.display_name,
+            subject=identity.subject,
+            is_admin=request.app.state.admins.include(identity),
+        )
 
     @router.get("/version")
     async def read_version() -> VersionInfo:

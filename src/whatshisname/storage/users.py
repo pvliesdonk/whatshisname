@@ -6,7 +6,7 @@ When a login makes one, and what it records, is in ``docs/design/login.md``,
 The user behind a login.
 """
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 from uuid import uuid7
 
 from sqlalchemy import select
@@ -20,6 +20,19 @@ if TYPE_CHECKING:
     from sqlalchemy import Connection
 
     from whatshisname.storage.engines import Database
+
+
+class Identity(NamedTuple):
+    """Who a user is, as the login service has them.
+
+    Attributes:
+        issuer: The login service.
+        subject: Its name for them. Another login service may use the same one
+            for someone else.
+    """
+
+    issuer: str
+    subject: str
 
 
 def find_or_add_user(database: Database, *, issuer: str, subject: str) -> UUID:
@@ -51,20 +64,20 @@ def find_or_add_user(database: Database, *, issuer: str, subject: str) -> UUID:
     return new
 
 
-def find_subject(connection: Connection, user_id: UUID) -> str:
-    """Find what the login service knows a user by.
+def find_identity(connection: Connection, user_id: UUID) -> Identity:
+    """Find which login service knows a user, and by what.
 
     Args:
         connection: What to read with.
         user_id: The user's identifier.
 
     Returns:
-        The subject, exactly as the login service gave it.
+        The issuer and the subject, exactly as the login service gave them.
 
     Raises:
         sqlalchemy.exc.NoResultFound: There is no such user.
     """
-    subject: str = connection.execute(
-        select(USER.c.subject).where(USER.c.id == user_id)
-    ).scalar_one()
-    return subject
+    found = connection.execute(
+        select(USER.c.issuer, USER.c.subject).where(USER.c.id == user_id)
+    ).one()
+    return Identity(issuer=found.issuer, subject=found.subject)

@@ -55,7 +55,7 @@ function server(user: string, ...answers: (() => Response | Promise<Response>)[]
 		baseUrl: 'http://api.test',
 		fetch: async (request) => {
 			if (request.url.endsWith('/api/me'))
-				return Response.json({ id: user, name: 'Someone', subject: 'subject' });
+				return Response.json({ id: user, name: 'Someone', subject: 'subject', is_admin: false });
 			sent.push((await request.json()) as TextToAdd);
 			const answer = answers[sent.length - 1];
 			if (!answer) throw new Error('one request more than the test expects');
@@ -423,7 +423,8 @@ describe('KeptTexts', { tags: ['small'] }, () => {
 		});
 
 		const silent = () => new Promise<Response>(() => undefined);
-		const asZoe = () => Response.json({ id: 'user-zoe', name: 'Zoë', subject: 's' });
+		const asZoe = () =>
+			Response.json({ id: 'user-zoe', name: 'Zoë', subject: 's', is_admin: false });
 		it.each<[string, () => Response | Promise<Response>, () => Response | Promise<Response>]>([
 			['had no answer', asZoe, lost],
 			['was refused for its session', asZoe, noSuchSession],
@@ -534,7 +535,10 @@ describe('KeptTexts', { tags: ['small'] }, () => {
 		);
 
 		it.each([
-			['says who is logged in', () => Response.json({ id: 'user-zoe', name: 'Zoë', subject: 's' })],
+			[
+				'says who is logged in',
+				() => Response.json({ id: 'user-zoe', name: 'Zoë', subject: 's', is_admin: false })
+			],
 			['does not answer', lost]
 		])(
 			'sends nothing of a text another tab replaced while the server was asked, when that %s',

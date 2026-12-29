@@ -124,7 +124,7 @@ describe('a move of an entity to another list', { tags: ['small'] }, () => {
 		const notebook = saltRoad();
 		const { sent, to } = serverWith(notebook);
 		const { move } = innInPlaces();
-		notebook.user = { id: 'user-joost', name: 'Joost', subject: 'subject-j' };
+		notebook.user = { id: 'user-joost', name: 'Joost', subject: 'subject-j', is_admin: false };
 
 		await to(move, 'quests');
 

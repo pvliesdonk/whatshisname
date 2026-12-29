@@ -14,6 +14,7 @@ import httpx2
 import pytest
 
 from tests.support.database import read_generation, rows
+from whatshisname.api.admins import ADMINS_VARIABLE, Admins
 from whatshisname.api.app import CLIENT_DIR_VARIABLE
 from whatshisname.api.serve import (
     DATA_DIR_VARIABLE,
@@ -40,6 +41,7 @@ def _required_settings_only(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> 
     """Set a login, an empty data folder and a name, and keep the shell's settings out."""
     monkeypatch.delenv(CLIENT_DIR_VARIABLE, raising=False)
     monkeypatch.delenv(ROOT_PATH_VARIABLE, raising=False)
+    monkeypatch.delenv(ADMINS_VARIABLE, raising=False)
     monkeypatch.delenv(TEMPORARY_ROSTER_VARIABLE, raising=False)
     monkeypatch.setenv("WHATSHISNAME_OIDC_ISSUER", "https://login.example.org")
     monkeypatch.setenv("WHATSHISNAME_OIDC_CLIENT_ID", "whatshisname")
@@ -151,6 +153,29 @@ def test_the_command_does_not_start_with_a_data_folder_it_cannot_use(
     ):
         main([], run=lambda app, **_kwargs: calls.append(app))
     assert calls == []
+
+
+def test_a_mistake_in_who_the_admins_are_ends_the_start_before_it_does_anything(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv(ADMINS_VARIABLE, "subject-a,")
+    calls: list[object] = []
+    with pytest.raises(SystemExit) as refused:
+        main([], run=lambda app, **_kwargs: calls.append(app))
+    assert refused.value.code == f"whatshisname: {ADMINS_VARIABLE}: admin 2 is empty"
+    assert calls == []
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_an_admin_is_named_by_their_subject_at_the_logins_own_service(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(ADMINS_VARIABLE, "subject-a, subject-b")
+    served: list[FastAPI] = []
+    main([], run=lambda app, **_kwargs: served.append(app))
+    assert served[0].state.admins == Admins(
+        "https://login.example.org", frozenset({"subject-a", "subject-b"})
+    )
 
 
 def campaign_names(folder: Path) -> list[str]:
