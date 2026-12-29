@@ -1,9 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""What the database holds of a campaign's members, whoever writes them, and adding one."""
+"""What the database holds of a campaign's members, and adding and correcting one."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid7
 
@@ -13,8 +14,22 @@ from sqlalchemy.exc import IntegrityError
 from tests.support.database import a_request, rows
 from whatshisname.storage.campaigns import make_first_campaign
 from whatshisname.storage.changes import record_change
-from whatshisname.storage.entities import NewEntity, add_entity, find_entity_written_by
-from whatshisname.storage.members import NewMember, add_member, find_member_added_by
+from whatshisname.storage.entities import (
+    ChangedSinceError,
+    NewEntity,
+    add_entity,
+    find_entity_written_by,
+)
+from whatshisname.storage.members import (
+    MemberCorrection,
+    NewMember,
+    NoSuchMemberError,
+    add_member,
+    correct_member,
+    find_member_added_by,
+    is_part_of,
+)
+from whatshisname.storage.reading import read_notebook
 from whatshisname.storage.tables import CAMPAIGN, CHANGE, LIST, MEMBER, MEMBER_VERSION
 from whatshisname.storage.users import find_or_add_user
 
@@ -113,3 +128,95 @@ def test_what_a_request_added_is_found_as_the_kind_it_is_and_no_other(
 
     assert found is not None
     assert found["id"] == added.member_id
+
+
+@pytest.fixture
+def joost(database: Database, campaign_id: UUID, anna: UUID) -> MemberCorrection:
+    """Joost turns out to be called Joris; nothing of it is saved yet."""
+    added = add_member(database, NewMember(campaign_id, "Joost"), user_id=anna, request=a_request())
+    with read_notebook(database) as reading:
+        return MemberCorrection(campaign_id, added.member_id, {"name": "Joris"}, reading.position)
+
+
+def test_a_correction_changes_only_the_field_it_names_as_one_change(
+    database: Database, joost: MemberCorrection, anna: UUID
+) -> None:
+    [before] = rows(database, MEMBER)
+
+    correct_member(database, joost, user_id=anna)
+    correct_member(database, replace(joost, fields={"archived": True}), user_id=anna)
+
+    renamed, archived = rows(database, CHANGE)[-2:]
+    assert [(each["campaign_id"], each["user_id"]) for each in (renamed, archived)] == [
+        (joost.campaign_id, anna)
+    ] * 2
+    # From one read: the two do not meet.
+    after = {**before, "name": "Joris"}
+    assert rows(database, MEMBER_VERSION)[1:] == [
+        {**after, "change_number": renamed["number"], "removed": 0},
+        {**after, "archived": 1, "change_number": archived["number"], "removed": 0},
+    ]
+
+
+def test_a_correction_that_arrives_twice_succeeds_and_changes_nothing(
+    database: Database, joost: MemberCorrection, anna: UUID
+) -> None:
+    both = replace(joost, fields={"name": "Joris", "archived": True})
+    correct_member(database, both, user_id=anna)
+    before = rows(database, CHANGE)
+
+    correct_member(database, both, user_id=anna)
+
+    assert rows(database, CHANGE) == before
+
+
+def test_a_field_changed_since_is_refused_with_its_value_now_and_nothing_is_saved(
+    database: Database, joost: MemberCorrection, anna: UUID
+) -> None:
+    correct_member(database, joost, user_id=anna)
+    before = rows(database, CHANGE)
+
+    with pytest.raises(ChangedSinceError) as refused:
+        correct_member(
+            database, replace(joost, fields={"name": "Jorn", "archived": True}), user_id=anna
+        )
+
+    assert refused.value.present == {"name": "Joris"}
+    assert rows(database, CHANGE) == before
+
+
+def test_an_archived_member_is_corrected_like_any_other(
+    database: Database, joost: MemberCorrection, anna: UUID
+) -> None:
+    correct_member(database, replace(joost, fields={"archived": True}), user_id=anna)
+    with read_notebook(database) as reading:
+        now = reading.position
+
+    correct_member(database, joost, user_id=anna)
+    assert [(each["name"], each["archived"]) for each in rows(database, MEMBER)] == [("Joris", 1)]
+
+    correct_member(database, replace(joost, fields={"archived": False}, based_on=now), user_id=anna)
+    assert [(each["name"], each["archived"]) for each in rows(database, MEMBER)] == [("Joris", 0)]
+
+
+def test_a_member_is_corrected_in_their_own_campaign_only(
+    database: Database, joost: MemberCorrection, anna: UUID
+) -> None:
+    for elsewhere in (replace(joost, campaign_id=uuid7()), replace(joost, member_id=uuid7())):
+        with pytest.raises(NoSuchMemberError):
+            correct_member(database, elsewhere, user_id=anna)
+    assert [each["name"] for each in rows(database, MEMBER)] == ["Joost"]
+
+
+def test_what_was_let_through_before_its_user_was_put_out_is_still_saved(
+    database: Database, joost: MemberCorrection, anna: UUID
+) -> None:
+    with record_change(database, user_id=None, campaign_id=joost.campaign_id) as write:
+        write.change(MEMBER, {"id": joost.member_id, "user_id": anna, "archived": 1})
+    with database.reader.connect() as connection:
+        assert not is_part_of(connection, joost.campaign_id, anna)
+
+    # The API has checked that she may before this, in another database transaction.
+    correct_member(database, joost, user_id=anna)
+
+    assert [each["name"] for each in rows(database, MEMBER)] == ["Joris"]

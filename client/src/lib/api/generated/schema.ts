@@ -175,6 +175,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/campaigns/{campaign_id}/members/{member_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Correct Member
+         * @description Rename a member of the campaign, archive them, or bring an archived one back.
+         *
+         *     Nothing is saved when someone else changed one of the fields since the user read it.
+         */
+        patch: operations["correct_member"];
+        trace?: never;
+    };
     "/api/campaigns/{campaign_id}/entities": {
         parameters: {
             query?: never;
@@ -589,6 +611,23 @@ export interface components {
             position: string;
             data: components["schemas"]["RefusedEntryFields"];
         };
+        /** ChangedSince[RefusedMemberFields] */
+        ChangedSince_RefusedMemberFields_: {
+            /**
+             * Type
+             * @constant
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#changed-since";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+            /** Position */
+            position: string;
+            data: components["schemas"]["RefusedMemberFields"];
+        };
         /**
          * Entity
          * @description An entity of a campaign's.
@@ -901,6 +940,24 @@ export interface components {
             name: string;
         };
         /**
+         * MemberToCorrect
+         * @description What to correct about a member: ``name``, ``archived`` or both, and neither can be null.
+         *
+         *     ``archived`` true puts the member's user, if they have one, out of the
+         *     campaign from their next request on, and false brings the member back.
+         */
+        MemberToCorrect: {
+            /**
+             * Based On
+             * @description The position of the read the user started from, as it was given; a field that was changed after it is not overwritten
+             */
+            based_on: string;
+            /** Name */
+            name?: string;
+            /** Archived */
+            archived?: boolean;
+        };
+        /**
          * MemberValue
          * @description What was recorded of a member; ``user_id`` is null for one who never logs in.
          */
@@ -988,6 +1045,18 @@ export interface components {
             text: string;
             /** Mentioned Entities */
             mentioned_entities: components["schemas"]["MentionedEntity"][];
+        };
+        /**
+         * RefusedMemberFields
+         * @description The fields of a member that a correction was refused for, each as it is now.
+         *
+         *     A field that is left out was not refused.
+         */
+        RefusedMemberFields: {
+            /** Name */
+            name?: string;
+            /** Archived */
+            archived?: boolean;
         };
         /** RequestIdReused[EntityWithJournal] */
         RequestIdReused_EntityWithJournal_: {
@@ -1944,6 +2013,96 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["RequestIdReused_Member_"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidRequest"];
+                };
+            };
+            /** @description The notebook cannot save this right now; send the same request again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+        };
+    };
+    correct_member: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                member_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberToCorrect"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer_Member_"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["NotLoggedIn"];
+                };
+            };
+            /** @description Forged request */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ForgedRequest"];
+                };
+            };
+            /** @description There is no such campaign, or no such member */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+            /** @description A field to correct was changed after based_on; nothing is saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ChangedSince_RefusedMemberFields_"];
                 };
             };
             /** @description Invalid request */

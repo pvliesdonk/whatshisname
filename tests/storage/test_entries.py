@@ -1051,7 +1051,8 @@ def test_of_two_corrections_at_once_the_second_is_refused_with_the_first(
         try:
             correct_entry(database, correction, user_id=anna)
         except ChangedSinceError as refused:
-            return refused.present["text"]
+            now: str = refused.present["text"]
+            return now
         return None
 
     with ThreadPoolExecutor(2) as threads:

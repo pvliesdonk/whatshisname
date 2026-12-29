@@ -219,8 +219,8 @@ docker compose logs notebook
 ```
 
 - **The file decides who may read the campaign and write in it**, so only you should be able to change it. User 10001 must be able to read it, and it is bound read-only.
-- **Another name for the same subject renames the member.** Another subject names another user, and gives a second member.
-- **Taking someone out of the file does not take them out of the campaign**, and nothing can yet. To keep someone out, refuse them at your login service. A login session they already have in the notebook ends after `WHATSHISNAME_SESSION_MAX_HOURS` at the latest.
+- **The file's name for a subject is the member's name** at each start: another one renames the member, also when someone renamed them in the notebook since. Another subject names another user, and gives a second member.
+- **Taking someone out of the file does not take them out of the campaign.** Anyone who is part of it can, by archiving their member, through the API only so far ([Correcting a member](docs/design/api.md#correcting-a-member)); the file does not bring them back. To keep someone out of the whole notebook, refuse them at your login service. A login session they already have in the notebook ends after `WHATSHISNAME_SESSION_MAX_HOURS` at the latest.
 - **Someone who has not logged in yet is left out**, and the log says so: `member 2 of the temporary roster file is not in the campaign`. Have them log in, and restart. The log counts the members from the top of the file and repeats no name.
 - **With a mistake in the file the server does not start** and changes nothing. The log says where, such as `whatshisname: WHATSHISNAME_TEMPORARY_ROSTER_FILE: /roster.toml: member 2 has no name`.
 

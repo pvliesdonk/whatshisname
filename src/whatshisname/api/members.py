@@ -2,35 +2,56 @@
 # SPDX-License-Identifier: MIT
 """The routes of a campaign's roster: its members (``docs/design/api.md``)."""
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Annotated, Final
+from uuid import UUID
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, HTTPException, Path, Request, Response
 from starlette.status import (
     HTTP_200_OK,
     HTTP_201_CREATED,
+    HTTP_404_NOT_FOUND,
     HTTP_409_CONFLICT,
     HTTP_503_SERVICE_UNAVAILABLE,
 )
 
 from whatshisname.api.campaigns import CampaignId, existing_campaign
+from whatshisname.api.entities import refusal_to_overwrite
 from whatshisname.api.problems import REQUEST_ID_REUSED, ProblemError
-from whatshisname.api.reads import DatabaseDep, answer, position_text
-from whatshisname.api.schemas import Answer, Member, MemberToAdd, RequestIdReused
+from whatshisname.api.reads import DatabaseDep, answer, position_from_text, position_text
+from whatshisname.api.schemas import (
+    Answer,
+    ChangedSince,
+    Member,
+    MemberToAdd,
+    MemberToCorrect,
+    RefusedMemberFields,
+    RequestIdReused,
+)
 from whatshisname.api.writes import CANNOT_SAVE, saving, sent_request
 from whatshisname.storage.changes import RequestIdReusedError
+from whatshisname.storage.entities import ChangedSinceError
 from whatshisname.storage.members import (
+    CORRECTABLE,
+    MemberCorrection,
     NewMember,
+    NoSuchMemberError,
+    find_member,
     find_member_added_by,
     find_members,
     is_part_of,
 )
 from whatshisname.storage.members import add_member as save_member
+from whatshisname.storage.members import correct_member as save_correction
 from whatshisname.storage.reading import read_notebook
 
 if TYPE_CHECKING:
-    from uuid import UUID
-
     from whatshisname.storage.engines import Database
+    from whatshisname.storage.members import Correctable
+
+NO_SUCH_MEMBER: Final = "There is no such member in this campaign"
+
+MemberId = Annotated[UUID, Path()]
+"""A member's identifier, from the address only, as ``CampaignId`` is."""
 
 members_router = APIRouter(prefix="/members")
 """The members; ``campaign_router`` includes it."""
@@ -85,9 +106,60 @@ def add_member(
         raise _refusal_of_another(database, earlier, user_id) from earlier
     if added.already_saved:
         response.status_code = HTTP_200_OK
+    return _read_member(database, campaign_id, added.member_id)
+
+
+@members_router.patch(
+    "/{member_id}",
+    responses={
+        HTTP_404_NOT_FOUND: {"description": "There is no such campaign, or no such member"},
+        HTTP_409_CONFLICT: {
+            "model": ChangedSince[RefusedMemberFields],
+            "description": "A field to correct was changed after based_on; nothing is saved",
+        },
+        HTTP_503_SERVICE_UNAVAILABLE: {"description": CANNOT_SAVE},
+    },
+)
+def correct_member(
+    campaign_id: CampaignId,
+    member_id: MemberId,
+    correction: MemberToCorrect,
+    request: Request,
+    database: DatabaseDep,
+) -> Answer[Member]:
+    """Rename a member of the campaign, archive them, or bring an archived one back.
+
+    Nothing is saved when someone else changed one of the fields since the user read it.
+    """
+    fields: dict[Correctable, str | bool] = {
+        name: getattr(correction, name)
+        for name in CORRECTABLE
+        if name in correction.model_fields_set
+    }
+    based_on = position_from_text(correction.based_on)
+    try:
+        with saving():
+            save_correction(
+                database,
+                MemberCorrection(campaign_id, member_id, fields, based_on),
+                user_id=request.user.user_id,
+            )
+    except NoSuchMemberError as error:
+        raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_MEMBER) from error
+    except ChangedSinceError as changed:
+        refused = RefusedMemberFields.model_validate(changed.present)
+        raise refusal_to_overwrite(changed, refused) from changed
+    return _read_member(database, campaign_id, member_id)
+
+
+def _read_member(database: Database, campaign_id: UUID, member_id: UUID) -> Answer[Member]:
+    """Answer with a member who was just saved, as they are now.
+
+    Whether the user is part of the campaign is not asked again: they may have
+    just put themselves out.
+    """
     with read_notebook(database) as reading:
-        members = find_members(reading.connection, campaign_id)
-        [member] = [each for each in members if each["id"] == added.member_id]
+        member = find_member(reading.connection, campaign_id, member_id)
         return answer(reading.position, Member.model_validate(member))
 
 

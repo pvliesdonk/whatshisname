@@ -47,7 +47,7 @@ class ChangedSinceError(Exception):
         position: Up to which change those values are true.
     """
 
-    def __init__(self, present: Mapping[str, str | UUID], position: Position) -> None:
+    def __init__(self, present: Mapping[str, Any], position: Position) -> None:
         """Keep what the user has not seen.
 
         Args:
