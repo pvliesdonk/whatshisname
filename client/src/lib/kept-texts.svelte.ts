@@ -150,8 +150,8 @@ class KeptByPlace<Typed, Text extends Unsaved<Typed>, Where extends Place = Plac
 
 	/**
 	 * Take up what the browser keeps of a user, by this page or another tab. To be
-	 * called once the campaign was read, which says that this user is logged in and
-	 * which entities are gone.
+	 * called once a read said that this user is logged in, and which entities are gone or
+	 * that they are part of no campaign.
 	 */
 	refresh(user: string): void {
 		for (const key of this.#keysOf(user))

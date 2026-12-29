@@ -98,6 +98,11 @@ function notThere(detail: string): Response {
 	return Response.json(problem, { status: problem.status });
 }
 
+/** What the server answers to any request in a campaign that it has not, or not for this user. */
+export function noSuchCampaign(): Response {
+	return notThere('There is no such campaign');
+}
+
 /** What the server answers to an entity, also one that a text mentions, for a list the campaign does not have. */
 export function noSuchList(): Response {
 	return notThere('There is no such list in this campaign');

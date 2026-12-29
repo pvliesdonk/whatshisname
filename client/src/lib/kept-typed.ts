@@ -32,7 +32,7 @@ export class KeptTyped {
 		this.entries = new KeptEntryCorrections(storage);
 	}
 
-	/** Takes up what the browser keeps of a user, once the campaign was read, which says who is logged in. */
+	/** Takes up what the browser keeps of a user, once a read said who is logged in. */
 	refresh(user: string): void {
 		for (const kept of this.#all) kept.refresh(user);
 	}

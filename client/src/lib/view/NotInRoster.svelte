@@ -10,13 +10,17 @@ SPDX-License-Identifier: MIT
 	 * Tells a user without a member that they are not in the campaign's roster
 	 * yet, with the identifier that whoever runs the notebook needs to add them
 	 * (capture flow, section 6; the canvas, "Not in the roster"). It stands at
-	 * the window's foot, where ＋ and the fields for writing would be.
+	 * the window's foot, where ＋ and the fields for writing would be. To a user
+	 * who is part of no campaign it says that, in place of the lists.
 	 */
 	let {
-		subject
+		subject,
+		inNone = false
 	}: {
 		/** What the login service knows the user by, which the roster file takes. */
 		subject: string;
+		/** Whether the user is part of no campaign, and so has nothing to read either. */
+		inNone?: boolean;
 	} = $props();
 
 	const headingId = $props.id();
@@ -37,9 +41,17 @@ SPDX-License-Identifier: MIT
 	}
 </script>
 
-<aside aria-labelledby={headingId}>
-	<h2 id={headingId} class="type-title-medium">{m.not_in_roster()}</h2>
-	<p class="type-body-medium">{m.not_in_roster_what_to_do()}</p>
+<svelte:element
+	this={inNone ? 'section' : 'aside'}
+	class={['told', { 'at-foot': !inNone }]}
+	aria-labelledby={headingId}
+>
+	<h2 id={headingId} class="type-title-medium">
+		{inNone ? m.in_no_campaign() : m.not_in_roster()}
+	</h2>
+	<p class="type-body-medium">
+		{inNone ? m.in_no_campaign_what_to_do() : m.not_in_roster_what_to_do()}
+	</p>
 	<div class="identifier">
 		<code>{subject}</code>
 		<Button variant="text" aria-label={m.not_in_roster_copy_label()} onclick={copy}>
@@ -51,17 +63,21 @@ SPDX-License-Identifier: MIT
 	<p class="type-body-medium" aria-live="polite">
 		{#key said}<span>{said?.text}</span>{/key}
 	</p>
-</aside>
+</svelte:element>
 
 <style>
-	/* The window's last line, clear of the phone's home bar. In a low window it
-	   scrolls inside half of it, so the campaign keeps the other half. */
-	aside {
-		flex: none;
+	/* Its end is the window's, clear of the phone's home bar. */
+	.told {
 		box-sizing: border-box;
-		max-height: 50dvh;
-		overflow-y: auto;
+		flex: none;
 		padding: 1rem 1rem calc(1.5rem + env(safe-area-inset-bottom));
+	}
+
+	/* The window's last line. In a low window it scrolls inside half of it, so
+	   the campaign keeps the other half. */
+	.at-foot {
+		overflow-y: auto;
+		max-height: 50dvh;
 		background-color: var(--m3c-surface-container);
 	}
 
