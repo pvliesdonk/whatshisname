@@ -529,9 +529,9 @@ async function typeNew(page: Page, where: Place, name: string, text = 'Ask '): P
 	return field;
 }
 
-const LONG_NAME = 'The Honourable Company of Grumpy Gondoliers by the Old Jetty in the Fog'.repeat(
-	2
-);
+/** A name of six words, the most that a new entity can be made of. */
+const LONG_NAME =
+	'The Honourable-Company-of-Grumpy-Gondoliers by-the-Old-Jetty-in-the-Fog and their-Everlasting-Quarrel-with-the-Ferryman about-the-Bell-that-nobody-rang';
 
 for (const { width, height } of WINDOWS)
 	for (const where of Object.keys(PLACES) as Place[])
