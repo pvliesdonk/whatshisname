@@ -114,7 +114,7 @@ carries `{ tag: '@large' }`; nothing checks that it does ([#108](https://github.
   the network by a `fetch` the unit takes: the generated client's
   (`createApi`) and a route's `load`
   ([component tests](reference/client-component-tests.md#doubles-for-the-network-and-the-generated-client)).
-  The server's refusals (a request without a login, a user without a member, no
+  The server's refusals (a request without a login, no such campaign, no
   such list, a repeated `request_id`) are each written once, with the generated
   type, in `client/tests/support/problems.ts`, for the browser tests too.
 - The main page's tests are in files beside it, each named after what it

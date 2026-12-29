@@ -77,8 +77,8 @@ describe('what is said of a correction that is not saved', { tags: ['small'] }, 
 		],
 		[
 			'the reason has the same words anywhere',
-			{ reason: 'not-a-member' },
-			m.not_saved_not_in_roster()
+			{ reason: 'another-user' },
+			m.not_saved_another_user()
 		]
 	] as const)('names the reason when %s', (_, problem, words) => {
 		const correction = ofEntry('Dark by nine.', { tried: true });

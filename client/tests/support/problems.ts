@@ -49,16 +49,6 @@ export function savedAndRemoved(): Response {
 	return Response.json(problem, { status: problem.status });
 }
 
-/** What the server answers to a write by a user without a member in the campaign. */
-export function notAMember(): Response {
-	const problem: components['schemas']['NotAMember'] = {
-		type: 'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#not-a-member',
-		title: 'Not a member of this campaign',
-		status: 403
-	};
-	return Response.json(problem, { status: problem.status });
-}
-
 /** What the server answers to a start after which the campaign has moved on, with the campaign's latest one. */
 export function sessionMovedOn(latest: components['schemas']['Session'] | null): Response {
 	const problem: components['schemas']['SessionMovedOn'] = {

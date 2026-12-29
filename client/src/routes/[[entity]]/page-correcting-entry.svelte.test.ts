@@ -50,7 +50,6 @@ import {
 	noSuchEntry,
 	noSuchList,
 	noSuchMention,
-	notAMember,
 	notLoggedIn,
 	savedAndRemoved,
 	savedBefore
@@ -494,8 +493,8 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 
 		await within(await entrySheet()).findByText(m.sheet_saving());
 		expect(screen.getByRole('button', goOnButton)).toBeTruthy();
-		answer.resolve(notAMember());
-		expect(await refused()).toBe(notSaved(m.not_saved_not_in_roster()));
+		answer.resolve(new Response(null, { status: 503 }));
+		expect(await refused()).toBe(notSaved(m.server_error({ status: 503 })));
 	});
 
 	it('is named on the lists once the sheet closes without Cancel, and Correct goes on with it', async () => {

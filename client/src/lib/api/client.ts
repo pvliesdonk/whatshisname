@@ -89,21 +89,18 @@ export type Failure =
 export type Answer<T, F = Failure> = { ok: true; value: T } | ({ ok: false } & F);
 
 /**
- * Why no session was started: a failure any call can have, the user has no
- * member in the campaign (any more), or nobody can tell which session the start
- * means, with the campaign's latest one, null when it has none
- * (docs/design/errors.md, session-moved-on).
+ * Why no session was started: a failure any call can have, or nobody can tell
+ * which session the start means, with the campaign's latest one, null when it has
+ * none (docs/design/errors.md, session-moved-on).
  */
-export type StartSessionFailure =
-	Failure | { reason: 'not-a-member' } | { reason: 'session-moved-on'; latest: Session | null };
+export type StartSessionFailure = Failure | { reason: 'session-moved-on'; latest: Session | null };
 
 /**
- * Why an entity was not added: a failure any call can have, the user has no
- * member in the campaign (any more), the campaign does not have the list, the
- * session of the first entry or an entity that this entry mentions (any more),
- * an earlier request with this `request_id` and other content was saved after all,
- * about the entity `saved`, or in a campaign that the user is not part of, which is
- * all that is said of it, or nobody can tell which session the first entry's
+ * Why an entity was not added: a failure any call can have, the campaign does not
+ * have the list, the session of the first entry or an entity that this entry mentions
+ * (any more), an earlier request with this `request_id` and other content was saved
+ * after all, about the entity `saved`, or in a campaign that the user is not part of,
+ * which is all that is said of it, or nobody can tell which session the first entry's
  * start means, or a new entry asks about that one (docs/design/errors.md).
  */
 export type AddEntityFailure =
@@ -115,14 +112,12 @@ export type AddEntityFailure =
 	| { reason: 'saved-elsewhere' };
 
 /**
- * Why a text was not added to a journal: a failure any call can have, the user
- * has no member in the campaign (any more), the campaign does not have the entity,
- * the session, an entity that the text mentions or the list of one to add with it
- * (any more), an earlier request
- * with this `request_id` and other content was saved after all, about the entity
- * `saved`, this one was, into an entry that was removed since, or nobody can tell
- * which session its start means, or a new entry asks about that one
- * (docs/design/errors.md).
+ * Why a text was not added to a journal: a failure any call can have, the campaign
+ * does not have the entity, the session, an entity that the text mentions or the list
+ * of one to add with it (any more), an earlier request with this `request_id` and
+ * other content was saved after all, about the entity `saved`, this one was, into an
+ * entry that was removed since, or nobody can tell which session its start means, or
+ * a new entry asks about that one (docs/design/errors.md).
  */
 export type AddTextFailure =
 	| StartSessionFailure
@@ -134,15 +129,13 @@ export type AddTextFailure =
 	| { reason: 'saved-and-removed' };
 
 /**
- * Why an entity was not corrected: a failure any call can have, the user has no
- * member in the campaign (any more), the campaign does not have the entity (any
- * more), or some of the fields were changed after `based_on`: those are in `now`, as
- * they were at `position`, and nothing of the correction is saved
- * (docs/design/errors.md, changed-since).
+ * Why an entity was not corrected: a failure any call can have, the campaign does not
+ * have the entity (any more), or some of the fields were changed after `based_on`:
+ * those are in `now`, as they were at `position`, and nothing of the correction is
+ * saved (docs/design/errors.md, changed-since).
  */
 export type CorrectEntityFailure =
 	| Failure
-	| { reason: 'not-a-member' }
 	| { reason: 'no-such-entity' }
 	| { reason: 'changed-since'; position: string; now: EntityFields };
 
@@ -155,7 +148,6 @@ export type CorrectEntityFailure =
  */
 export type CorrectEntryFailure =
 	| Failure
-	| { reason: 'not-a-member' }
 	| { reason: 'no-such-entry' }
 	| { reason: 'no-such-list' }
 	| { reason: 'no-such-mention' }
@@ -364,8 +356,6 @@ export function readTitleMatches(
 	);
 }
 
-const NOT_A_MEMBER: components['schemas']['NotAMember']['type'] =
-	'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#not-a-member';
 const REQUEST_ID_REUSED: components['schemas']['RequestIdReused_EntityWithJournal_']['type'] =
 	'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#request-id-reused';
 
@@ -464,7 +454,6 @@ const SESSION_MOVED_ON: components['schemas']['SessionMovedOn']['type'] =
 
 /** The refusals that starting a session has beside those of any call. */
 function refusalToStart(error: unknown): Exclude<StartSessionFailure, Failure> | undefined {
-	if (isProblem(error, NOT_A_MEMBER)) return { reason: 'not-a-member' };
 	if (isProblem<components['schemas']['SessionMovedOn']>(error, SESSION_MOVED_ON))
 		return { reason: 'session-moved-on', latest: error.data };
 	return undefined;
@@ -552,7 +541,6 @@ const CHANGED_SINCE: components['schemas']['ChangedSince_RefusedEntityFields_'][
 /** The refusals that correcting an entity has beside those of any call. */
 function refusalToCorrect(error: unknown): Exclude<CorrectEntityFailure, Failure> | undefined {
 	if (notThere(error) === NO_SUCH_ENTITY) return { reason: 'no-such-entity' };
-	if (isProblem(error, NOT_A_MEMBER)) return { reason: 'not-a-member' };
 	if (isProblem<components['schemas']['ChangedSince_RefusedEntityFields_']>(error, CHANGED_SINCE))
 		return { reason: 'changed-since', position: error.position, now: error.data };
 	return undefined;
@@ -589,7 +577,6 @@ function refusalToCorrectEntry(error: unknown): Exclude<CorrectEntryFailure, Fai
 	if (missing === NO_SUCH_ENTRY) return { reason: 'no-such-entry' };
 	if (missing === NO_SUCH_LIST) return { reason: 'no-such-list' };
 	if (missing === NO_SUCH_MENTION) return { reason: 'no-such-mention' };
-	if (isProblem(error, NOT_A_MEMBER)) return { reason: 'not-a-member' };
 	if (isProblem(error, SAVED_AND_REMOVED)) return { reason: 'saved-and-removed' };
 	if (isProblem<components['schemas']['ChangedSince_RefusedEntryFields_']>(error, CHANGED_SINCE))
 		return { reason: 'changed-since', position: error.position, now: error.data };

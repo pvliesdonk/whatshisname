@@ -39,7 +39,6 @@
 	"sheet_retry": "Retry",
 	"sheet_saving": "Saving…",
 	"sheet_not_saved": "Not saved.",
-	"not_saved_not_in_roster": "You are not in this campaign’s roster.",
 	"not_saved_no_list": "The list is no longer there. Choose another.",
 	"not_saved_before": "An earlier try did arrive: “{title}” is in the notebook. Add shows both, and you choose.",
 	"not_saved_elsewhere": "An earlier try did arrive, in a campaign you are no longer part of. Add puts it in this one.",

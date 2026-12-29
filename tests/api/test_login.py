@@ -175,6 +175,16 @@ async def test_a_route_the_description_lists_is_still_refused_without_a_login() 
     assert refused.status_code == 401
 
 
+async def test_an_address_that_is_not_there_is_refused_the_same_without_a_login() -> None:
+    # Whether an address is there is not told before a login: no 404.
+    transport = httpx2.ASGITransport(app=create_app(WITHOUT_A_LOGIN_SESSION))
+    async with httpx2.AsyncClient(transport=transport, base_url=NOTEBOOK_URL) as http:
+        there, missing = await http.get("/api/me"), await http.get("/api/nope")
+
+    assert missing.status_code == 401
+    assert missing.content == there.content
+
+
 async def test_logging_out_is_not_possible_with_a_login_that_has_no_logout() -> None:
     transport = httpx2.ASGITransport(app=create_app(AS_DEVELOPER))
     async with httpx2.AsyncClient(transport=transport, base_url="http://testserver") as http:

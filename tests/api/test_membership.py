@@ -1,27 +1,26 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""Tests of the check that only a member of a campaign changes something in it.
+"""Tests of the check that only whoever is part of a campaign reads or changes something in it.
 
 They ask routes made for the test, on a router that has what ``campaign_router``
-has. That every route that may change something has the check is in
-``test_conventions.py``.
+has. That the routes have the check is in ``test_conventions.py``.
 """
 
+import logging
 from typing import TYPE_CHECKING
+from uuid import uuid7
 
 import httpx2
 import pytest
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from scripts.developer_server import DEVELOPER_ISSUER
-from tests.support.campaigns import add_another_campaign, add_member
+from tests.support.campaigns import add_another_campaign, add_member, let_in, user_named
 from tests.support.login import AS_DEVELOPER
 from whatshisname.api.app import create_app
-from whatshisname.api.campaigns import campaign_router
+from whatshisname.api.campaigns import NO_SUCH_CAMPAIGN, campaign_router
 from whatshisname.api.forgery import REQUEST_HEADER
-from whatshisname.api.problems import NOT_A_MEMBER, PROBLEM_MEDIA_TYPE
-from whatshisname.storage.users import find_or_add_user
+from whatshisname.api.problems import ABOUT_BLANK, PROBLEM_MEDIA_TYPE
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -50,6 +49,10 @@ async def http(notebook: Database) -> AsyncIterator[httpx2.AsyncClient]:
     async def read_things() -> list[str]:
         return []
 
+    @router.get("/things/{name}")
+    async def read_thing(name: str) -> str:
+        return name
+
     @router.post("/things")
     async def add_thing(thing: _Thing) -> str:
         return thing.name
@@ -62,49 +65,65 @@ async def http(notebook: Database) -> AsyncIterator[httpx2.AsyncClient]:
         yield client
 
 
-def alice(database: Database) -> UUID:
-    """The user every request is from."""
-    return find_or_add_user(database, issuer=DEVELOPER_ISSUER, subject="alice")
+async def _asked(http: httpx2.AsyncClient, campaign_id: UUID) -> list[httpx2.Response]:
+    """The answers to a read and to a change in a campaign."""
+    address = f"/api/campaigns/{campaign_id}/things"
+    return [await http.get(address), await http.post(address, json={"name": "lamp"})]
 
 
-async def test_a_member_writes(
+async def test_a_member_reads_and_writes(
     notebook: Database, http: httpx2.AsyncClient, campaign_id: UUID
 ) -> None:
-    add_member(notebook, campaign_id, name="Alice", user_id=alice(notebook), archived=0)
+    let_in(notebook, campaign_id)
 
-    response = await http.post(f"/api/campaigns/{campaign_id}/things", json={"name": "lamp"})
+    read, written = await _asked(http, campaign_id)
 
-    assert (response.status_code, response.json()) == (200, "lamp")
+    assert (read.status_code, read.json()) == (200, [])
+    assert (written.status_code, written.json()) == (200, "lamp")
 
 
-async def test_a_user_with_a_member_in_another_campaign_only_reads(
-    notebook: Database, http: httpx2.AsyncClient, campaign_id: UUID
+@pytest.mark.parametrize("was_there", [False, True], ids=["never in it", "archived"])
+async def test_whoever_is_not_part_of_a_campaign_is_answered_as_if_it_were_not_there(
+    notebook: Database, http: httpx2.AsyncClient, campaign_id: UUID, *, was_there: bool
 ) -> None:
-    another = add_another_campaign(notebook)
-    add_member(notebook, another, name="Alice", user_id=alice(notebook), archived=0)
+    let_in(notebook, add_another_campaign(notebook))
     add_member(notebook, campaign_id, name="Anna", user_id=None, archived=0)
+    if was_there:
+        let_in(notebook, campaign_id, archived=1)
 
-    refused = await http.post(f"/api/campaigns/{campaign_id}/things", json={"name": "lamp"})
-    read = await http.get(f"/api/campaigns/{campaign_id}/things")
+    refused = await _asked(http, campaign_id)
+    unknown = await _asked(http, uuid7())
 
-    assert refused.status_code == 403
-    assert refused.headers["content-type"] == PROBLEM_MEDIA_TYPE
-    assert refused.json() == {
-        "type": NOT_A_MEMBER,
-        "title": "Only a member of the campaign can change something in it",
-        "status": 403,
-    }
-    assert read.status_code == 200
+    for response in refused:
+        assert response.status_code == 404
+        assert response.headers["content-type"] == PROBLEM_MEDIA_TYPE
+        assert response.json() == {
+            "type": ABOUT_BLANK,
+            "title": "Not Found",
+            "status": 404,
+            "detail": NO_SUCH_CAMPAIGN,
+        }
+    assert [(each.status_code, each.headers, each.content) for each in refused] == [
+        (each.status_code, each.headers, each.content) for each in unknown
+    ]
 
 
-async def test_an_archived_member_does_not_write(
-    notebook: Database, http: httpx2.AsyncClient, campaign_id: UUID
+async def test_a_refused_request_is_logged_by_its_user_and_address_only(
+    notebook: Database,
+    http: httpx2.AsyncClient,
+    campaign_id: UUID,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    add_member(notebook, campaign_id, name="Alice", user_id=alice(notebook), archived=1)
+    caplog.set_level(logging.INFO, logger="whatshisname")
+    address = f"/api/campaigns/{campaign_id}/things"
 
-    response = await http.post(f"/api/campaigns/{campaign_id}/things", json={"name": "lamp"})
+    # What follows the campaign can be anything, a line break included.
+    await http.get(f"{address}/%0Aforged?typed=secret")
 
-    assert response.json()["type"] == NOT_A_MEMBER
+    alice = user_named(notebook, "alice")
+    assert [(each.levelname, each.getMessage()) for each in caplog.records] == [
+        ("WARNING", f"Refused user {alice}, not part of the campaign: GET {address}/%0Aforged")
+    ]
 
 
 async def test_only_a_body_that_is_no_json_is_refused_before_the_user_is(
@@ -116,4 +135,4 @@ async def test_only_a_body_that_is_no_json_is_refused_before_the_user_is(
     of_another_shape = await http.post(address, json={"title": 1})
     no_json = await http.post(address, content="{", headers={"content-type": "application/json"})
 
-    assert (of_another_shape.status_code, no_json.status_code) == (403, 422)
+    assert (of_another_shape.status_code, no_json.status_code) == (404, 422)

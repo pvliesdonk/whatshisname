@@ -30,7 +30,6 @@ from whatshisname.api.schemas import (
     ForgedRequest,
     InvalidRequest,
     Mistake,
-    NotAMember,
     NotLoggedIn,
     PlainProblem,
     Problem,
@@ -63,11 +62,6 @@ FORGED_REQUEST: Final = (
     "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#forged-request"
 )
 """The type of a request another site may have made a browser send. It never changes."""
-
-NOT_A_MEMBER: Final = (
-    "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#not-a-member"
-)
-"""The type of a write by a user without a member in the campaign. It never changes."""
 
 REQUEST_ID_REUSED: Final = (
     "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#request-id-reused"
@@ -223,7 +217,6 @@ def describe_problems(
     *,
     open_paths: frozenset[str],
     safe_methods: frozenset[str],
-    campaign_path: str,
 ) -> dict[str, Any]:
     """Name the problems in the API's description, in place of FastAPI's error schemas.
 
@@ -231,18 +224,16 @@ def describe_problems(
     it does not name by status says no more than that status. An operation that
     takes input, for which FastAPI describes a 422, gets ``InvalidRequest``
     there. Any other error a route lists is a ``PlainProblem``, or the problem
-    the route gives as its ``model``. The refusals are given in front of the
-    routes or by a dependency, where FastAPI does not see them:
-    ``NotLoggedIn`` on every path that needs a login, ``ForgedRequest`` on
-    every method that may change something, and beside it ``NotAMember`` where
-    that is in a campaign.
+    the route gives as its ``model``. Two refusals are given in front of the
+    routes, where FastAPI does not see them: ``NotLoggedIn`` on every path that
+    needs a login, and ``ForgedRequest`` on every method that may change
+    something.
     Describing a description again changes nothing.
 
     Args:
         description: The OpenAPI description FastAPI made, changed in place.
         open_paths: The paths answered without a login.
         safe_methods: The methods that change nothing, in capitals.
-        campaign_path: The path of a campaign, with everything in it below.
 
     Returns:
         The same description.
@@ -257,12 +248,7 @@ def describe_problems(
             if path not in open_paths:
                 responses["401"] = _described("Not logged in", schemas, NotLoggedIn)
             if method.upper() not in safe_methods:
-                in_a_campaign = f"{path}/".startswith(f"{campaign_path}/")
-                responses["403"] = (
-                    _described("Forged request, or no member", schemas, ForgedRequest, NotAMember)
-                    if in_a_campaign
-                    else _described("Forged request", schemas, ForgedRequest)
-                )
+                responses["403"] = _described("Forged request", schemas, ForgedRequest)
             responses["default"] = _described("Any other error", schemas, PlainProblem)
     return description
 
@@ -281,17 +267,10 @@ def _describe_listed_errors(responses: dict[str, Any], schemas: dict[str, Any]) 
             answer["content"][PROBLEM_MEDIA_TYPE] = answer["content"].pop(_JSON_MEDIA_TYPE)
 
 
-def _described(
-    description: str, schemas: dict[str, Any], *problems: type[Problem]
-) -> dict[str, Any]:
-    """One answer of an operation, with the schemas it refers to added to ``schemas``.
-
-    Of several problems it is any one; the fixed ``type`` of each says which.
-    """
-    for problem in problems:
-        schema = problem.model_json_schema(ref_template=_SCHEMA_REF + "{model}")
-        schemas.update(schema.pop("$defs", {}))
-        schemas[problem.__name__] = schema
-    references = [{"$ref": _SCHEMA_REF + problem.__name__} for problem in problems]
-    schema = references[0] if len(references) == 1 else {"oneOf": references}
-    return {"description": description, "content": {PROBLEM_MEDIA_TYPE: {"schema": schema}}}
+def _described(description: str, schemas: dict[str, Any], problem: type[Problem]) -> dict[str, Any]:
+    """One answer of an operation, with the schemas it refers to added to ``schemas``."""
+    schema = problem.model_json_schema(ref_template=_SCHEMA_REF + "{model}")
+    schemas.update(schema.pop("$defs", {}))
+    schemas[problem.__name__] = schema
+    reference = {"$ref": _SCHEMA_REF + problem.__name__}
+    return {"description": description, "content": {PROBLEM_MEDIA_TYPE: {"schema": reference}}}

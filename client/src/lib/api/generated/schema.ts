@@ -100,7 +100,7 @@ export interface paths {
         };
         /**
          * Read Campaigns
-         * @description Give every campaign, the oldest first.
+         * @description Give the campaigns the user is part of, the oldest first; none is an empty list.
          */
         get: operations["read_campaigns"];
         put?: never;
@@ -1393,23 +1393,6 @@ export interface components {
             /** Detail */
             detail?: string;
         };
-        /**
-         * NotAMember
-         * @description A write in a campaign by a user who has no member there, or an archived one.
-         */
-        NotAMember: {
-            /**
-             * Type
-             * @constant
-             */
-            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#not-a-member";
-            /** Title */
-            title: string;
-            /** Status */
-            status: number;
-            /** Detail */
-            detail?: string;
-        };
     };
     responses: never;
     parameters: never;
@@ -1944,13 +1927,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["NotLoggedIn"];
                 };
             };
-            /** @description Forged request, or no member */
+            /** @description Forged request */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ForgedRequest"] | components["schemas"]["NotAMember"];
+                    "application/problem+json": components["schemas"]["ForgedRequest"];
                 };
             };
             /** @description There is no such campaign, no such list, no such session, or no such entity as the text of the first entry mentions */
@@ -2093,13 +2076,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["NotLoggedIn"];
                 };
             };
-            /** @description Forged request, or no member */
+            /** @description Forged request */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ForgedRequest"] | components["schemas"]["NotAMember"];
+                    "application/problem+json": components["schemas"]["ForgedRequest"];
                 };
             };
             /** @description There is no such campaign, no such entity, or no such list */
@@ -2192,13 +2175,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["NotLoggedIn"];
                 };
             };
-            /** @description Forged request, or no member */
+            /** @description Forged request */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ForgedRequest"] | components["schemas"]["NotAMember"];
+                    "application/problem+json": components["schemas"]["ForgedRequest"];
                 };
             };
             /** @description There is no such campaign, no such entity, no such session, no such list for a new entity, or no such entity as the text mentions */
@@ -2291,13 +2274,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["NotLoggedIn"];
                 };
             };
-            /** @description Forged request, or no member */
+            /** @description Forged request */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ForgedRequest"] | components["schemas"]["NotAMember"];
+                    "application/problem+json": components["schemas"]["ForgedRequest"];
                 };
             };
             /** @description There is no such campaign, no such entry, no such list for a new entity, or no such entity as the text mentions */
@@ -2662,13 +2645,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["NotLoggedIn"];
                 };
             };
-            /** @description Forged request, or no member */
+            /** @description Forged request */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ForgedRequest"] | components["schemas"]["NotAMember"];
+                    "application/problem+json": components["schemas"]["ForgedRequest"];
                 };
             };
             /** @description There is no such campaign */

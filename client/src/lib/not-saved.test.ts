@@ -30,7 +30,6 @@ describe('what is said of anything that is not saved', { tags: ['small'] }, () =
 	it.each([
 		['the login has ended', { reason: 'login-ended' }, m.login_ended()],
 		['someone else is logged in', { reason: 'another-user' }, m.not_saved_another_user()],
-		['the user has no member', { reason: 'not-a-member' }, m.not_saved_not_in_roster()],
 		['the entity is gone', { reason: 'no-such-entity' }, m.not_saved_no_entity()],
 		['that list is gone', { reason: 'no-such-list' }, m.not_saved_no_list()],
 		['it mentions what is not there', { reason: 'no-such-mention' }, m.not_saved_no_mention()],
@@ -55,8 +54,8 @@ describe('what is said of a text that is not added', { tags: ['small'] }, () => 
 		],
 		[
 			'the reason has the same words anywhere',
-			{ reason: 'not-a-member' },
-			m.not_saved_not_in_roster()
+			{ reason: 'another-user' },
+			m.not_saved_another_user()
 		]
 	] as const)('names the reason when %s', (_, problem, words) => {
 		expect(whyNotAdded(problem, 3)).toBe(words);

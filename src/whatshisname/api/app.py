@@ -17,7 +17,7 @@ from starlette.status import (
 )
 
 from whatshisname import __version__
-from whatshisname.api.campaigns import CAMPAIGN_PATH, campaign_router, campaigns_router
+from whatshisname.api.campaigns import campaign_router, campaigns_router
 from whatshisname.api.changes import changes_router
 from whatshisname.api.client_files import CLIENT_DIR_VARIABLE, ClientCacheControl, client_router
 from whatshisname.api.entities import entities_router
@@ -75,7 +75,6 @@ class _Application(FastAPI):
             super().openapi(),
             open_paths=OPEN_PATHS,
             safe_methods=SAFE_METHODS,
-            campaign_path=_API_PATH + CAMPAIGN_PATH,
         )
 
 

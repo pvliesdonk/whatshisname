@@ -5,9 +5,11 @@
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid7
 
+from scripts.developer_server import DEVELOPER_ISSUER
 from tests.support.database import rows
 from whatshisname.storage.changes import record_change, wall_clock
 from whatshisname.storage.tables import CAMPAIGN, ENTITY, ENTRY, LIST, MEMBER, SESSION
+from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -45,6 +47,17 @@ def add_member(database: Database, campaign_id: UUID, **fields: object) -> str:
     with record_change(database, user_id=None, campaign_id=campaign_id) as write:
         write.add(MEMBER, {"id": member_id, "campaign_id": campaign_id, **fields})
     return str(member_id)
+
+
+def user_named(database: Database, name: str) -> UUID:
+    """The user that a developer's login of this name gives."""
+    return find_or_add_user(database, issuer=DEVELOPER_ISSUER, subject=name)
+
+
+def let_in(database: Database, campaign_id: UUID, *, archived: int = 0) -> str:
+    """Add alice, who asks in most tests of the API, to a campaign; gives the member's id."""
+    alice = user_named(database, "alice")
+    return add_member(database, campaign_id, name="Alice", user_id=alice, archived=archived)
 
 
 def add_session(

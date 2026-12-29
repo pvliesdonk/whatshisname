@@ -14,7 +14,7 @@ from uuid import UUID, uuid7
 import pytest
 
 from tests.fakes.clock import FakeWallClock
-from tests.support.campaigns import add_another_campaign, add_entry, add_member, add_session
+from tests.support.campaigns import add_another_campaign, add_entry, add_member, add_session, let_in
 from tests.support.database import rows
 from whatshisname.api.changes import CHANGES_ON_A_PAGE
 from whatshisname.api.entities import NO_SUCH_ENTITY
@@ -107,18 +107,18 @@ def test_the_history_shows_every_kind_of_thing_with_all_that_is_recorded_of_it()
 @pytest.mark.anyio
 async def test_a_change_says_who_made_it_when_and_what_it_left(
     notebook: Database,
-    notebook_client: httpx2.AsyncClient,
+    reader: httpx2.AsyncClient,
     campaign_id: UUID,
     anna: UUID,
     stranger: UUID,
 ) -> None:
-    response = await notebook_client.get(f"/api/campaigns/{campaign_id}/changes")
+    response = await reader.get(f"/api/campaigns/{campaign_id}/changes")
 
     assert response.status_code == 200
     now, recorded = position_now(notebook), rows(notebook, CHANGE)
     assert set(response.json()) == {"position", "data", "next"}
     assert (response.json()["position"], response.json()["next"]) == (position_text(now), None)
-    added, _member, making = response.json()["data"]
+    added, _anna, _alice, making = response.json()["data"]
     [entity] = rows(notebook, ENTITY)
     # Nothing of the request that added it, whatever a client may expect.
     assert added == {
@@ -156,11 +156,11 @@ async def test_a_change_says_who_made_it_when_and_what_it_left(
 @pytest.mark.medium
 @pytest.mark.anyio
 async def test_a_session_has_its_date_and_no_number(
-    notebook: Database, notebook_client: httpx2.AsyncClient, campaign_id: UUID
+    notebook: Database, reader: httpx2.AsyncClient, campaign_id: UUID
 ) -> None:
     session_id = add_session(notebook, campaign_id, on=date(2026, 12, 3))
 
-    response = await notebook_client.get(f"/api/campaigns/{campaign_id}/changes")
+    response = await reader.get(f"/api/campaigns/{campaign_id}/changes")
 
     # A session added before it later would make a number untrue.
     assert response.json()["data"][0]["things"] == [
@@ -177,14 +177,14 @@ async def test_a_session_has_its_date_and_no_number(
 @pytest.mark.medium
 @pytest.mark.anyio
 async def test_an_entry_has_its_entity_its_session_and_its_whole_text(
-    notebook: Database, notebook_client: httpx2.AsyncClient, campaign_id: UUID, stranger: UUID
+    notebook: Database, reader: httpx2.AsyncClient, campaign_id: UUID, stranger: UUID
 ) -> None:
     session_id = add_session(notebook, campaign_id, on=date(2026, 12, 3))
     entry_id = add_entry(
         notebook, campaign_id, entity_id=stranger, session_id=session_id, text="Asked for Aldric."
     )
 
-    response = await notebook_client.get(f"/api/campaigns/{campaign_id}/changes")
+    response = await reader.get(f"/api/campaigns/{campaign_id}/changes")
 
     assert response.json()["data"][0]["things"] == [
         {
@@ -204,13 +204,13 @@ async def test_an_entry_has_its_entity_its_session_and_its_whole_text(
 @pytest.mark.medium
 @pytest.mark.anyio
 async def test_a_moment_has_one_form_on_a_whole_second_too(
-    notebook: Database, notebook_client: httpx2.AsyncClient, campaign_id: UUID, stranger: UUID
+    notebook: Database, reader: httpx2.AsyncClient, campaign_id: UUID, stranger: UUID
 ) -> None:
     clock = FakeWallClock()
     with record_change(notebook, user_id=None, campaign_id=campaign_id, clock=clock) as write:
         write.change(ENTITY, {"id": stranger, "title": "Aldric"})
 
-    response = await notebook_client.get(f"/api/campaigns/{campaign_id}/changes")
+    response = await reader.get(f"/api/campaigns/{campaign_id}/changes")
 
     assert response.json()["data"][0]["moment"] == "2026-12-23T20:14:07.000Z"
 
@@ -218,15 +218,15 @@ async def test_a_moment_has_one_form_on_a_whole_second_too(
 @pytest.mark.medium
 @pytest.mark.anyio
 async def test_the_pages_go_back_to_the_first_change(
-    notebook: Database, notebook_client: httpx2.AsyncClient, campaign_id: UUID, stranger: UUID
+    notebook: Database, reader: httpx2.AsyncClient, campaign_id: UUID, stranger: UUID
 ) -> None:
     address = f"/api/campaigns/{campaign_id}/entities/{stranger}/changes"
     names = [str(number) for number in range(CHANGES_ON_A_PAGE)]
     rename(notebook, campaign_id, stranger, *names)
 
-    first = (await notebook_client.get(address)).json()
+    first = (await reader.get(address)).json()
     rename(notebook, campaign_id, stranger, "Meanwhile")
-    last = (await notebook_client.get(address, params={"cursor": first["next"]})).json()
+    last = (await reader.get(address, params={"cursor": first["next"]})).json()
 
     assert titles(first) == names[::-1]
     assert (titles(last), last["next"]) == (["The hooded stranger"], None)
@@ -236,19 +236,19 @@ async def test_the_pages_go_back_to_the_first_change(
 @pytest.mark.medium
 @pytest.mark.anyio
 async def test_what_came_after_a_read_is_given_oldest_first_and_only_that(
-    notebook: Database, notebook_client: httpx2.AsyncClient, campaign_id: UUID, stranger: UUID
+    notebook: Database, reader: httpx2.AsyncClient, campaign_id: UUID, stranger: UUID
 ) -> None:
     address = f"/api/campaigns/{campaign_id}/changes"
     # The position of a read of something else.
-    read = (await notebook_client.get(f"/api/campaigns/{campaign_id}/lists")).json()
+    read = (await reader.get(f"/api/campaigns/{campaign_id}/lists")).json()
     names = [str(number) for number in range(CHANGES_ON_A_PAGE + 1)]
     rename(notebook, campaign_id, stranger, *names)
     add_another_campaign(notebook, 1)
     find_or_add_user(notebook, issuer=ISSUER, subject="bram")
 
-    first = (await notebook_client.get(address, params={"after": read["position"]})).json()
-    last = (await notebook_client.get(address, params={"cursor": first["next"]})).json()
-    nothing = (await notebook_client.get(address, params={"after": last["position"]})).json()
+    first = (await reader.get(address, params={"after": read["position"]})).json()
+    last = (await reader.get(address, params={"cursor": first["next"]})).json()
+    nothing = (await reader.get(address, params={"after": last["position"]})).json()
 
     assert titles(first) + titles(last) == names
     assert last["next"] is None
@@ -261,7 +261,7 @@ async def test_what_came_after_a_read_is_given_oldest_first_and_only_that(
 @pytest.mark.parametrize("unknown", ["another generation", "never handed out", "no position"])
 async def test_an_unknown_position_is_gone(
     notebook: Database,
-    notebook_client: httpx2.AsyncClient,
+    reader: httpx2.AsyncClient,
     campaign_id: UUID,
     asked: str,
     unknown: str,
@@ -275,9 +275,7 @@ async def test_an_unknown_position_is_gone(
     }[unknown]
     way = {"after": "", "cursor": "a"}[asked]
 
-    response = await notebook_client.get(
-        f"/api/campaigns/{campaign_id}/changes", params={asked: way + text}
-    )
+    response = await reader.get(f"/api/campaigns/{campaign_id}/changes", params={asked: way + text})
 
     assert response.status_code == 410
     assert response.headers["content-type"] == PROBLEM_MEDIA_TYPE
@@ -290,12 +288,10 @@ async def test_an_unknown_position_is_gone(
 
 @pytest.mark.medium
 @pytest.mark.anyio
-async def test_a_position_is_no_cursor(
-    notebook_client: httpx2.AsyncClient, campaign_id: UUID
-) -> None:
+async def test_a_position_is_no_cursor(reader: httpx2.AsyncClient, campaign_id: UUID) -> None:
     # A generation that makes its text begin with neither letter of a cursor.
     position = position_text(Position(bytes(16), 1))
-    response = await notebook_client.get(
+    response = await reader.get(
         f"/api/campaigns/{campaign_id}/changes", params={"cursor": position}
     )
     assert response.json()["type"] == POSITION_UNKNOWN
@@ -313,9 +309,9 @@ async def test_a_position_is_no_cursor(
     ids=["both", "a space", "nothing"],
 )
 async def test_what_is_no_question_is_refused(
-    notebook_client: httpx2.AsyncClient, campaign_id: UUID, asked: dict[str, str], place: str
+    reader: httpx2.AsyncClient, campaign_id: UUID, asked: dict[str, str], place: str
 ) -> None:
-    response = await notebook_client.get(f"/api/campaigns/{campaign_id}/changes", params=asked)
+    response = await reader.get(f"/api/campaigns/{campaign_id}/changes", params=asked)
     assert response.json()["type"] == INVALID_REQUEST
     assert [mistake["place"] for mistake in response.json()["errors"]] == [["query", place]]
 
@@ -326,5 +322,6 @@ async def test_an_entity_has_its_history_in_its_own_campaign_only(
     notebook: Database, notebook_client: httpx2.AsyncClient, stranger: UUID
 ) -> None:
     another = add_another_campaign(notebook)
+    let_in(notebook, another)
     response = await notebook_client.get(f"/api/campaigns/{another}/entities/{stranger}/changes")
     assert (response.status_code, response.json()["detail"]) == (404, NO_SUCH_ENTITY)

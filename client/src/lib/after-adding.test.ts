@@ -84,19 +84,16 @@ describe('what an answer to something that was added tells the page', { tags: ['
 		expect(told).toEqual([['reads', number]]);
 	});
 
-	it.each([
-		'saved-and-removed',
-		'not-a-member',
-		'no-such-list',
-		'no-such-session',
-		'no-such-mention'
-	] as const)('is that what it shows is out of date, by %s', async (reason) => {
-		const { after, told } = await answersOver();
+	it.each(['saved-and-removed', 'no-such-list', 'no-such-session', 'no-such-mention'] as const)(
+		'is that what it shows is out of date, by %s',
+		async (reason) => {
+			const { after, told } = await answersOver();
 
-		await after.learnFrom({ reason });
+			await after.learnFrom({ reason });
 
-		expect(told).toEqual([['reads', 2]]);
-	});
+			expect(told).toEqual([['reads', 2]]);
+		}
+	);
 
 	it.each(['another-user', 'no-such-entity', 'which-session', 'unreachable'] as const)(
 		'is nothing by %s',

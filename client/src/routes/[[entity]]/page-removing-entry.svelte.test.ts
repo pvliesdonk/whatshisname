@@ -35,7 +35,6 @@ import {
 	textOf,
 	typeEntry
 } from '../../../tests/support/page-correcting-entry.ts';
-import { notAMember } from '../../../tests/support/problems.ts';
 
 vi.mock(
 	'$app/navigation',
@@ -354,8 +353,8 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 			await vi.waitFor(() => {
 				expect(sent).toHaveLength(1);
 			});
-			removing.resolve(notAMember());
-			expect(await refused()).toBe(`${m.sheet_not_saved()} ${m.not_saved_not_in_roster()}`);
+			removing.resolve(new Response(null, { status: 503 }));
+			expect(await refused()).toBe(`${m.sheet_not_saved()} ${m.server_error({ status: 503 })}`);
 			expect(sent).toHaveLength(1);
 		});
 

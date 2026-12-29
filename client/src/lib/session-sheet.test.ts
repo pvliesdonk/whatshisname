@@ -14,7 +14,6 @@ import {
 	serving,
 	type Notebook
 } from '../../tests/support/campaign.ts';
-import { notAMember } from '../../tests/support/problems.ts';
 import { readCampaign } from '../../tests/support/read-campaign.ts';
 import { m } from './paraglide/messages.js';
 import { SessionSheetState } from './session-sheet.svelte.ts';
@@ -193,19 +192,10 @@ describe("what the bar's session button leads to", { tags: ['small'] }, () => {
 		expect(sheet.start).toBe(start);
 	});
 
-	it('has the campaign read when the user turns out to have no member', async () => {
-		const { sheet, page, start } = await askingForThird(notAMember);
-
-		await sheet.send(start, 'salt-road');
-
-		expect(page.read).toHaveBeenCalledOnce();
-		expect(sheet.start).toBe(start);
-	});
-
 	it('says why a start failed, and nothing when the campaign has moved on', async () => {
 		const { sheet, start } = await askingForThird();
-		start.problem = { reason: 'not-a-member' };
-		expect(sheet.notStarted).toBe(m.not_saved_not_in_roster());
+		start.problem = { reason: 'unreachable' };
+		expect(sheet.notStarted).toBe(m.server_unreachable());
 
 		// The sheet shows the latest session instead.
 		start.problem = { reason: 'session-moved-on', latest: null };

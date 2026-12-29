@@ -29,7 +29,7 @@ import {
 	tearDown,
 	withJournal
 } from '../../../tests/support/page.ts';
-import { notAMember, notLoggedIn } from '../../../tests/support/problems.ts';
+import { notLoggedIn } from '../../../tests/support/problems.ts';
 
 vi.mock(
 	'$app/navigation',
@@ -352,8 +352,7 @@ describe('starting a session on the page', { tags: ['medium'] }, () => {
 			() => new Response(null, { status: 503 }),
 			m.server_error({ status: 503 })
 		],
-		['the login has ended', notLoggedIn, m.login_ended()],
-		['the user has no member any more', notAMember, m.not_saved_not_in_roster()]
+		['the login has ended', notLoggedIn, m.login_ended()]
 	])('says why it was not saved, and sends the same start on Retry: %s', async (_, refuse, why) => {
 		let refuses = true;
 		const sent = await ask(afterTwoSessions(), () => (refuses ? refuse() : undefined));
@@ -367,18 +366,6 @@ describe('starting a session on the page', { tags: ['medium'] }, () => {
 		await press(m.sheet_retry());
 		await inBar(m.session_name({ number: 3 }));
 		expect(sent[1]).toEqual(sent[0]);
-	});
-
-	it('reads the campaign again when the answer is that the user has no member, and tells them so', async () => {
-		const notebook = afterTwoSessions();
-		await ask(notebook, () => {
-			notebook.members = [];
-			return notAMember();
-		});
-
-		await press(m.session_start({ number: 3 }));
-
-		await screen.findByText(m.not_in_roster());
 	});
 
 	it('goes back to the session once a read finds that the user has no member', async () => {

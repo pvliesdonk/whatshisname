@@ -28,7 +28,6 @@ import {
 import {
 	noSuchEntity,
 	noSuchMention,
-	notAMember,
 	notLoggedIn,
 	savedAndRemoved
 } from '../../../tests/support/problems.ts';
@@ -174,20 +173,6 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 		expect((await field()).value).toBe('At @The Dam.');
 		// What is kept has the letters too: a mention would show the same.
 		expect(JSON.stringify(localStorage)).toContain('\\"At @The Dam.\\"');
-	});
-
-	it('keeps the text in sight of a user who turns out to have no member', async () => {
-		const notebook = withJournal();
-		open(notebook, () => {
-			notebook.members = [];
-			return notAMember();
-		});
-
-		await write('Dark by nine.');
-
-		expect(await screen.findByText(m.not_in_roster())).toBeTruthy();
-		expect(alert()).toBe(notSaved(m.not_saved_not_in_roster()));
-		expect((await field()).value).toBe('Dark by nine.');
 	});
 
 	it('says on the lists that a text left while it was saved is not, and brings it back', async () => {
