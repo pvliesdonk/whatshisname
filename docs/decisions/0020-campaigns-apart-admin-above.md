@@ -1,6 +1,6 @@
 # 0020. Campaigns are kept apart, an admin stands above them, and nothing is enforced inside a campaign
 
-- Status: Accepted; how a user is linked to a member (Q20) is superseded by [0021](0021-users-found-by-name.md)
+- Status: Accepted; how a user is linked to a member (Q12, Q20) is superseded by [0021](0021-users-found-by-name.md)
 - Date: 27 December 2026
 - Decided by: the owner, in the conversation that researched issue [#328](https://github.com/pvliesdonk/whatshisname/issues/328): answering its questions in five rounds on 27 December 2026 (the issue's Decisions section has the answers with the owner's words); then approving the model page the same day ("Approved.", [verdict](https://github.com/pvliesdonk/whatshisname/issues/328#issuecomment-8126468052)); recorded by the agent
 
