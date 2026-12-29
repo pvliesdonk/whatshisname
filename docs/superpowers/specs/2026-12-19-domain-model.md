@@ -76,7 +76,7 @@ A session is recorded as a fact in three places: it is part of what an entry is,
 
 ## 4. How a user enters the model
 
-- **A user is the login.** The login service's issuer and subject identify a user ([`login.md`](../../design/login.md)). The name it gives may change and is no part of who the user is.
+- **A login finds a user by their credential**, the login service's issuer and subject ([`login.md`](../../design/login.md)). The user is not the credential, and stays the same user when it is replaced (decision [0022](../../decisions/0022-user-and-credential.md), 29 December 2026; this line said "A user is the login"). The name that the login service gives may change and is no part of who the user is.
 - **A member is the human in a campaign's group.** A member need not ever log in.
 - **The two are linked.** A user has at most one member in a campaign, and has one before their first write there, so that every write has a member's name. A user is given one beforehand, never at the table: by the operator's temporary file in Capture at the table, and by a screen later ([flow page](2026-12-20-capture-flow.md), section 6).
 - **Membership gates writing and not reading, for now.** Reading needs no member, so every user reads every campaign; a write needs one, so a user writes in the campaigns they have a member in. The owner calls that a permission, the only one, and has postponed a fuller model of who may do what ([#328](https://github.com/pvliesdonk/rpg-tracker/issues/328)). Section 10 says what the owner means to change.
@@ -157,7 +157,7 @@ Each line is a proposal to change the spec, which this page leaves untouched.
 | A note can be deleted and restored (§6) | Emptying an entry removes it; its earlier versions stay in the history |
 | A session has its own notes (§4) | The campaign has a journal of its own, with an entry for a session |
 | A session has a number, unique in its campaign (§5) | The number is worked out from the order of dates, so a missed session can be added later |
-| A roster member has a login username (§5, §10) | A user is identified by issuer and subject, and is linked to a member |
+| A roster member has a login username (§5, §10) | A login finds a user by their credential, and the user is linked to a member |
 | A roster member has a character name (§5) | A character is an entity that a member plays; a member plays zero or more |
 | The session has a presence list, and the group has a DM (§2, §4, §5) | Marks, with session or campaign scope; Present is the one every campaign has, and a DM is a mark a campaign may define |
 | Whoever writes during a session is ticked present (§6) | Present is set by hand only |

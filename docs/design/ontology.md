@@ -21,9 +21,16 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 **User**: someone who has logged in to the notebook.
 
 - Belongs to: the notebook, not a campaign.
-- The same one: the same issuer and subject at the login service, whatever name it gives.
+- Has: one credential, by which a login finds them.
+- The same one: it stays itself when its credential is replaced, and whatever name the login service gives. Members and changes stay with the user (the owner, 29 December 2026, decision [0022](../decisions/0022-user-and-credential.md)). Replacing a credential is not built ([#746](https://github.com/pvliesdonk/whatshisname/issues/746)): until then a login with another credential makes another user.
 - Shown and found by: the claims `name` and `preferred_username` of the scope `profile`, which the login service may change. The notebook has no username of its own (the owner, 29 December 2026). Texts and code use the claims' own names; on a screen, the label of `preferred_username` is "username".
 - Avoid: person (a member who never logs in is a person too, and so is a person in the story), username (for the user), account.
+
+**Credential**: how a login service identifies a user: the claims `iss` (the login service, its issuer) and `sub` (its subject, the user there) of OpenID Connect.
+
+- Belongs to: one user.
+- The same one: the same issuer and subject.
+- Avoid: identity, which is the user's own; password, which the notebook never sees.
 
 **Admin**: a user whom the operator has named to manage the notebook's campaigns and their rosters.
 
@@ -198,7 +205,7 @@ Texts written before a term was decided use older words, and are read with this 
 | a campaign's title (the answers of 27 December 2026 and the pages written from them) | a campaign's name |
 | person, as `login.md` and the code (`LoggedInPerson`) used it until #318 | user |
 | session, as `login.md` and the code (`rpg_tracker.api.sessions`) used it until #318 | the login session, a development concept |
-| login username | user, identified by issuer and subject |
+| login username | credential, for what a login finds a user by; `preferred_username`, for the name |
 | a roster member's character name | character |
 | presence | the mark Present |
 | change set, change log | change, history |
