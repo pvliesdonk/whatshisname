@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 29 December 2026
-- Refines: [0005](0005-own-login.md), by which a user is identified by the issuer and subject; a login still finds them that way
+- Refines: [0005](0005-own-login.md) and [0019](0019-programs-and-permission.md), by which the issuer and subject identify a user; a login, and later a program, still finds them that way
 - Decided by: the owner, in the conversation about how a user is linked to a member (decision [0021](0021-users-found-by-name.md)), on 29 December 2026; recorded by the agent
 
 ## Context
@@ -22,7 +22,7 @@ The summaries are the record writer's.
 
 ## Decision
 
-- **A user is someone who has logged in to the notebook, as before, and has an identity of the notebook's own.** Members and changes point to the user.
+- **A user is someone who has logged in to the notebook, as before, and has an identifier of the notebook's own.** Members and changes point to the user.
 - **A credential is how a login service identifies a user**: the claims `iss` and `sub` of OpenID Connect. A login finds the user by it.
 - **A user whose credential is replaced is the same user**, with the same members and the same history.
 - **`name` and `preferred_username` are neither**: they describe a user, as of their last login (0021).

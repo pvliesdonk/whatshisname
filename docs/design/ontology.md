@@ -21,7 +21,7 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 **User**: someone who has logged in to the notebook.
 
 - Belongs to: the notebook, not a campaign.
-- Has: one credential, by which a login finds them.
+- Has: one credential for now, by which a login finds them; whether a user can have several is open ([#746](https://github.com/pvliesdonk/whatshisname/issues/746)).
 - The same one: it stays itself when its credential is replaced, and whatever name the login service gives. Members and changes stay with the user (the owner, 29 December 2026, decision [0022](../decisions/0022-user-and-credential.md)). Replacing a credential is not built ([#746](https://github.com/pvliesdonk/whatshisname/issues/746)): until then a login with another credential makes another user.
 - Shown and found by: the claims `name` and `preferred_username` of the scope `profile`, which the login service may change. The notebook has no username of its own (the owner, 29 December 2026). Texts and code use the claims' own names; on a screen, the label of `preferred_username` is "username".
 - Avoid: person (a member who never logs in is a person too, and so is a person in the story), username (for the user), account.
@@ -30,7 +30,7 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 
 - Belongs to: one user.
 - The same one: the same issuer and subject.
-- Avoid: identity, which is the user's own (the code still has `Identity` for a credential, until [#746](https://github.com/pvliesdonk/whatshisname/issues/746)); password, which the notebook never sees.
+- Avoid: identity, since who a user is does not hang on their credential (the code still has `Identity` for a credential, until [#746](https://github.com/pvliesdonk/whatshisname/issues/746)); password, which the notebook never sees.
 
 **Admin**: a user whom the operator has named to manage the notebook's campaigns and their rosters.
 
