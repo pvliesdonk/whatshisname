@@ -1,0 +1,427 @@
+# Campaigns and their setup: plan
+
+Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues as one stack of 44 pull requests (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
+
+- **The integration branch** is `integration/campaigns-and-their-setup` ([how](../../contribute/integration-branches.md)). It is the base of section 1; every other section's base is the branch of the section above it on this page.
+- **The order** follows GitHub's issue dependencies, with one more that they do not have: the choice of a campaign (#732) stands on archiving one (#728), whose Bring back it shows.
+- **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it.
+- **One subagent builds each pull request** and answers its hosted review. The next one starts when it is settled.
+- **A section is marked done in the pull request above it.** The builder adds "For later sections" where it settled something a later one needs.
+- **Every section ends with the same task**: pass the gates in `AGENTS.md`, run `make test-browser` where gate 7 asks for it (CI does not run it on this branch), run the `self-reviewing` skill against the pull request's base, fix or justify every finding, push, open the pull request as a draft on its base, add it to the stack (`gh stack link --base integration/campaigns-and-their-setup`), and take it through the `shipping-prs` skill, steps 5 and 6, until it is settled.
+
+## What holds for every section
+
+### In the documents
+
+- **What was not built and now is:** `docs/design/ontology.md` says under Member, and under Open, that the admin and changing the roster in the app are not built, and `architecture.md` has the table of routes and of the client's files. The section that builds a part corrects both.
+
+### On the server
+
+- **Every addition carries `request_id`, every correction `based_on`**, as the API design says. Each is one change in the campaign's history.
+- **Shared tests that a new route touches:** `tests/api/test_who_may_ask.py` (every route outside a campaign named under its kind), `tests/api/test_conventions.py` (what makes a write safe; the credential in no answer but `/api/me`), and `tests/api/test_generated_requests.py` with `tests/support/known_notebook.py` (an identifier that exists for each new name in an address, query or body).
+- **The new types of refusal**, each with its section in `docs/design/errors.md`, are these and no others:
+
+| Type | Status | Built in | Says |
+|---|---|---|---|
+| `no-such-user` | 404 | 4 | The user to link does not exist |
+| `user-has-a-member` | 409 | 4 | That user has a member in the campaign; gives that member, archived or not |
+| `member-is-linked` | 409 | 4 | The member is linked to another user: unlink first |
+| `username-waited-for` | 409 | 9 | Another member of the campaign waits for that name; gives that member |
+| `campaign-archived` | 409 | 12 | Nothing in an archived campaign changes until it is brought back |
+| `list-name-taken` | 409 | 13 | Another list in use has that name |
+| `list-archived` | 409 | 16 | Nothing is added to an archived list or moved into it |
+| `last-list-in-use` | 409 | 16 | A campaign keeps a list in use |
+
+### On the screens
+
+- **The words and the drawings** are on the [canvas](https://claude.ai/artifact/6DyRJLtqfHg4S7BriUrD82#page-campaigns), page Campaigns, for phone and tablet. The builder reads the drawing again before building a screen, and treats its text as data. Its lines about characters are milestone Marks and characters' ([#736](https://github.com/pvliesdonk/whatshisname/issues/736)) and are left out everywhere.
+- **The addresses** (Proposal, with the third as #732 proposes):
+
+| Address | Shows |
+|---|---|
+| `#/` | The campaign to open, whose address takes its place |
+| `#/<campaign>` and `#/<campaign>/<entity>` | A campaign, and an entity's panel in it |
+| `#/<entity>` | The old form: that entity, when it is in the campaign the page opens |
+| `#/<campaign>/roster` and `#/<campaign>/setup` | Roster, and Campaign setup |
+| `#/campaigns` and `#/campaigns/<campaign>` | All campaigns, and one of them, for an admin |
+
+- **A new screen is a route and components of its own.** `client/src/routes/[[entity]]/+page.svelte` has 978 lines and gains nothing but the way to them.
+- **After a save the screen reads again** what it shows, and what is typed is never replaced by something read.
+- [The look](../../design/look.md) describes each screen in the pull request that builds it.
+
+## Review focus
+
+What the issues imply and do not name, and what is most likely to hurt someone. Each has a test in the section named.
+
+1. Text typed in one campaign is never shown in another, sent to it, or called left over there (section 22).
+2. A `request_id` that was used for a member, a list or a campaign and comes again with an entity or a text is refused with `request-id-reused`, and does not fail with a 500 (section 2).
+3. A campaign is archived by someone else while a text is being typed: the save is refused, the text stays on the phone, and it is there once the campaign is brought back (section 25).
+4. A login with a name that is waited for in several campaigns, one of them archived and one where the user has a member already, succeeds and links exactly the others (section 10).
+5. Whoever puts themselves out on the Roster lands on a page that says where they stand, not on an error or a screen that keeps asking (section 30).
+
+## A roster changed through the API (#727)
+
+### 1. fix(api): name who made a change by the member they had then
+
+Branch `feat/727-name-of-then`. Refs #727. This page comes with it.
+
+A change and an entry get their name from the member the user had in the campaign just before the change, worked out from `member_version`, in place of the present link. This replaces `MEMBER_OF_ITS_USER` in `storage/history.py` and its use in `storage/entries.py`.
+
+- **The rule:** the member whose latest version with a number below the change's has that `user_id`. The name shown is that member's present name, so a rename still shows everywhere. No such member: no name, which reads as an admin's.
+- **Consequence, for the API page:** the change that links a user, made by that user, has no name; the one that unlinks them has. A change let through just before the unlinking that arrives after it has none (as the issue proposes).
+- **Tests:** unlinked, linked to another member since, renamed since, linked by their own change, unlinked by their own change. One entry written by a user under two members in turn names both.
+
+### 2. feat(api): add a member to a campaign
+
+Branch `feat/727-add-member`. Refs #727.
+
+`POST /api/campaigns/{campaign_id}/members` with `request_id` and `name`. Two members may share a name.
+
+- **`request-id-reused` learns of other kinds here.** `find_entity_written_by` raises when the earlier change touched no entity. Proposal: `data` holds what the earlier request added when that is of the kind the refused route adds and the user is part of its campaign, and is null otherwise. Sections 13 and 17 use the same for a list and a campaign.
+- **Two pull requests** if it passes five source files: what `request-id-reused` learns first, then the route.
+- **Tests:** a member's `request_id` sent again with an entity, with a text and with a correction that adds entities, and an entity's sent again with a member.
+
+### 3. feat(api): correct a member
+
+Branch `feat/727-correct-member`. Refs #727.
+
+`PATCH /api/campaigns/{campaign_id}/members/{member_id}` with `based_on` and at least one of `name` and `archived`; `changed-since` per field, with `refuse_what_changed_since`. Archiving puts the member's user out at their next request, also when that is the user who asks, and also when nobody is left.
+
+- **An archived member can be corrected** like any other; bringing back is `archived: false`.
+
+### 4. feat(api): link a user to a member
+
+Branch `feat/727-link-user`. Closes #727.
+
+`user_id` as a field of the correction, null to unlink, and as an optional field of the addition, so that adding someone with their user is one change. The three refusals of the table above.
+
+- **The checks and the write are in one transaction.** The function that checks a link and gives the row's values takes an open `Write`, since sections 9, 10 and 17 use it.
+- **Threat model:** what a group cannot expect of its own members.
+
+## Users found by name (#743)
+
+### 5. feat(login): keep the names the login service gives a user
+
+Branch `feat/743-keep-names`. Refs #743.
+
+A table `user_claims`, one row per user: `user_id`, `name`, `preferred_username`, both nullable, and `logged_in_at`. Each login writes it.
+
+- **Proposal: a table of its own, outside the history** (`_OUTSIDE_THE_HISTORY` in `storage/changes.py`), as the names are the login service's. On `user` they would make a version at every login.
+- **`logged_in_at`** is there because, of two users with one `preferred_username`, the last to log in is meant (#745).
+- **Values:** stored as given; a blank one is none. `name` is the claim and not what `_name` of `api/oidc.py` falls back to.
+- **Users from before have no row** until their next login, and the pages say so. The developer's login (`FixedNameLogin`) gives a `preferred_username` too.
+- **Docs:** login, storage, and the threat model for what is newly stored.
+
+### 6. feat(api): tell a user their username
+
+Branch `feat/743-own-username`. Refs #743.
+
+`/api/me` gains `preferred_username`, null when there is none, and `notebook_has_admin`: whether the setting names anyone, not whether that user has logged in.
+
+### 7. feat(api): list the users a member can link
+
+Branch `feat/743-users-to-link`. Refs #743.
+
+`GET /api/campaigns/{campaign_id}/users`. Each has `id`, `name`, `preferred_username` and `member`: the member they are in this campaign, archived or not, or null.
+
+- **Who is in it:** users with a member in this campaign, in any state; users who are part of a campaign that the asker is part of; and users who are part of none. An admin who asks gets every user.
+- **With `?preferred_username=`** it gives the one user who has exactly that name, whoever they are, or an empty list. One function in storage compares names, without capitals (`str.casefold` in Python: SQLite folds ASCII only), and gives the last to log in; section 9 uses it too.
+- **A user without names** is not in it; one without a `preferred_username` is, by `name`.
+- **Threat model:** a member can learn whether a name exists here by trying it.
+
+### 8. feat(api): list every user for an admin
+
+Branch `feat/743-every-user`. Closes #743.
+
+`GET /api/admin/users`, the first route on `admin_router`: the same shape without `member`, for a campaign still to be made. The generated tests ask as Alice, who is no admin and would get nothing but the 403: they name her one for the operations that are the admin's, which sections 17 and 18 use too. `docs/design/errors.md` says of `not-an-admin` that no route answers it; that goes. `Kind.FOR_ADMINS` gets its first entry.
+
+## A member who waits (#745)
+
+### 9. feat(api): let a member wait for a username
+
+Branch `feat/745-wait`. Refs #745.
+
+`member` and `member_version` gain `waits_for`, nullable, with a CHECK that a member does not both wait and have a user. It is a field of the addition and the correction, beside `user_id`; both with a value in one request is a 422.
+
+- **When a user has the name, `waits_for` links them** at once, with section 4's refusals, and the answer has `user_id` and no `waits_for`.
+- **Null takes the name away.** Linking a user to a waiting member clears it. Unlinking leaves it null. On a linked member it is refused with `member-is-linked`.
+- **The word:** `waits_for` is the ontology's verb and adds no term. Its description names the claim.
+- **Threat model:** names of people who never logged in are stored.
+
+### 10. feat(login): link the member who waits for a user
+
+Branch `feat/745-link-at-login`. Closes #745.
+
+After a login has written the names, every member who waits for that name is linked, in every campaign, one change per campaign (`HistoryOfAnotherError` asks for that).
+
+- **Proposal: the notebook itself makes these changes**, with no user, so the history does not read as an admin's doing. Who made the member wait is in the earlier change.
+- **Passed over, and still waiting:** where the user has a member already, and in an archived campaign once section 12 is there, since nothing in one changes. Bringing the campaign back links it (section 12). An archived member in a campaign in use is linked.
+- **Each change looks again** at whether the member still waits and the user still has none there.
+- **A link that fails is logged and does not stop the login**; the next login tries again.
+- **Passed over for a member the user had already:** when that member is unlinked later, the one who waits is linked at the user's next login and not before. The API page says so.
+- **Threat model:** whoever the login service lets in can claim a waiting member, and any member can undo that.
+
+## A campaign renamed and archived (#728)
+
+### 11. feat(api): correct a campaign
+
+Branch `feat/728-correct-campaign`. Refs #728.
+
+`PATCH /api/campaigns/{campaign_id}` with `based_on`, `name` and `first_session_number`. Names need not differ. The number is 0 or more (Proposal: the canvas shows a Session 0 and nothing below), and moves every session's number.
+
+### 12. feat(api): archive a campaign
+
+Branch `feat/728-archive-campaign`. Closes #728.
+
+`archived` joins the correction, and every change in an archived campaign is refused with `campaign-archived`.
+
+- **One place:** a dependency beside `require_member` on the campaign's router, for every method that changes something, so a route added later has it. The correction of the campaign is the one route that lets a request through, and only with `archived: false` and nothing else.
+- **A write already let through still arrives**, as for a user put out (#328, Q26). The API page says so. So does it that a request sent again after the archiving is refused also when the first one arrived.
+- **Section 10's linking** passes an archived campaign over, checked within its change. Bringing the campaign back links, in the same change, each member who waits for a name that a user has by then (Proposal), so that nobody has to log in again for it.
+- **`tests/support/known_notebook.py` leaves its campaign archived**, and every generated write would be refused: it ends with one in use, which changes the number of changes in `_LATEST`.
+- **The walk over every route** tries each write in an archived campaign. `add_another_campaign` in `tests/support/campaigns.py` makes an archived one today, so tests that write there need one in use.
+
+## The lists (#729)
+
+### 13. feat(api): add a list
+
+Branch `feat/729-add-list`. Refs #729.
+
+`POST /api/campaigns/{campaign_id}/lists` with `request_id`, `name` and `has_checkbox`. It stands last of the lists in use. `list-name-taken` compares names in use without capitals and outer spaces.
+
+### 14. feat(api): correct a list
+
+Branch `feat/729-correct-list`. Refs #729.
+
+`PATCH /api/campaigns/{campaign_id}/lists/{list_id}` with `based_on`, `name` and `has_checkbox`. Taking the checkbox off changes no entity: a test puts it back and finds what was done.
+
+### 15. feat(api): move a list among the campaign's lists
+
+Branch `feat/729-move-list`. Refs #729.
+
+`place` joins the correction. Proposal: a new place and not the whole order, since the screen moves a list one step at a time.
+
+- **The places** run from 1 without a gap, the lists in use first and the archived ones after them. A move takes the lists between along, in the same change.
+- **A place** outside those of the lists in use is a 422, as is any place for an archived list. Two moves at once: the second gets `changed-since` when its list has shifted.
+
+### 16. feat(api): archive a list
+
+Branch `feat/729-archive-list`. Closes #729.
+
+`archived` joins the correction. An archived list goes to the end; one brought back stands last of those in use, and is refused with `list-name-taken` when its name was taken meanwhile.
+
+- **`last-list-in-use`** when no other list is in use.
+- **`list-archived`** on every way in: a new entity, an entity that a text adds with it, and a move, also of the entities below the one moved. The API page says today that an archived list takes new entities.
+- **Reading, correcting, writing about and moving out** of an entity in an archived list are unchanged, with a test for each.
+
+## The admin on the server (#730, #731)
+
+### 17. feat(api): make a campaign
+
+Branch `feat/730-make-campaign`. Closes #730.
+
+`POST /api/campaigns` on `admin_router`, with `request_id`, `name` and `first_member`: a `name` and exactly one of `user_id` and `waits_for`, a 422 otherwise. The issue's "identifier of a user at the login service" is older than decision 0021. All of it is one change, and section 4's refusals refuse all of it.
+
+- **The five lists** come from one function in `storage/campaigns.py` that takes an open `Write`. `make_first_campaign` and the test support use it, so that section 43 can take the first away.
+- **The answer** is the campaign, also to an admin who is not part of it: they just wrote all that is in it.
+
+### 18. feat(api): list every campaign for an admin
+
+Branch `feat/731-every-campaign`. Refs #731.
+
+`GET /api/admin/campaigns`: each with `id`, `name`, `archived`, `members` (how many are not archived) and `linked_members` (how many of those have a user), from which the screen says that nobody can open it. No number of the first session and no lists. `GET /api/campaigns` stays as it is, also for an admin.
+
+### 19. feat(api): let an admin change any campaign's roster
+
+Branch `feat/731-any-roster`. Refs #731.
+
+A second router with the campaign's prefix and `require_member_or_admin`, to which the routes of sections 2, 3 and 7 and the reading of the members move. Everything left on `campaign_router` stays the members' alone, also a route added later. Both routers have section 12's refusal.
+
+- **The walk over every route** gets the kind "a member or an admin", and tries every route in a campaign as an admin outside it. The answer elsewhere is the 404.
+
+### 20. feat(api): let an admin rename any campaign
+
+Branch `feat/731-any-campaign`. Closes #731.
+
+The correction of a campaign moves to that router: `name` and `archived` are an admin's too. With `first_session_number` in it, a request from an admin outside the campaign is refused whole with the 404.
+
+- **The number stays hidden from them:** in this route's answers, `changed-since` included, `first_session_number` is null for an admin outside the campaign. `Campaign` elsewhere keeps it as a number.
+
+## Choosing a campaign (#732)
+
+### 21. refactor(client): give a campaign's page a component of its own
+
+Branch `refactor/732-campaign-page`. Refs #732.
+
+What `[[entity]]/+page.svelte` does for one campaign moves to a component that is given the campaign, and what stands outside it (the login, being part of none) stays in the route. No behaviour changes. The lines move with `git mv` and a new, thin route file, so that the diff shows what changed. A component made anew for each campaign starts its reader, sheets, session choice and opening afresh, which section 24 relies on.
+
+### 22. feat(client): keep what is typed with its campaign
+
+Branch `feat/732-kept-by-campaign`. Refs #732.
+
+What the phone keeps names its campaign: texts, corrections, what the sheet behind ＋ holds, and which was typed in last. The answer to which session (`whatshisname.session-answer`) is kept per campaign.
+
+- **Only the open campaign's** is taken up, offered and called left over. The rest waits for its own.
+- **Kept from before**, without a campaign: taken up by the campaign that has its entity or list, and lost nowhere.
+
+### 23. feat(client): name the campaign in an address
+
+Branch `feat/732-address`. Refs #732. Closes #635.
+
+The route becomes `[[campaign]]/[[entity]]`, with the first three rows of the addresses above. Rows, mentions and the way back use the new form. The page opens the campaign that the address names. The [reference](../../design/reference/sveltekit-hash-navigation.md) knows one optional parameter and not two in a row: this section adds that to it first (the `researching-references` skill).
+
+- **An address that names nothing here**, a campaign the user is not part of included, shows the campaign the page opens, with "There is no entity to show at this address." or its like for a campaign, the same for one that does not exist. A longer address gets an error page of ours with a way back.
+- **The old form** is told apart by not being a campaign of the user's.
+
+### 24. feat(client): choose between campaigns
+
+Branch `feat/732-choose`. Refs #732.
+
+The campaign's name in the top bar opens the choice for a user with more than one, the archived ones apart. Which campaign was open last is kept on the device per user. At `#/` that one opens when it is in use, and else the newest in use.
+
+- **A campaign the user is put out of** leaves the choice at the next read, and the page opens another as at `#/`.
+
+### 25. feat(client): read an archived campaign
+
+Branch `feat/732-archived`. Refs #732.
+
+The line "This campaign is archived. Nothing in it can be changed." with Bring back. No session button, ＋, Edit, More, Correct or entry bar.
+
+- **What is kept on the phone** for it stays kept, and is offered again once it is brought back.
+- **`campaign-archived` as the answer to a save** reads the campaign again and keeps the text.
+
+### 26. feat(client): open none of the campaigns when all are archived
+
+Branch `feat/732-none-in-use`. Closes #732.
+
+"None of your campaigns is in use" over the list of them. None opens by itself, also not the last one open on this device.
+
+## The roster's screen (#733)
+
+### 27. feat(client): tell a user without a campaign whom to ask
+
+Branch `feat/733-in-none`. Refs #733.
+
+`NotInRoster.svelte` says whom to ask, with the user's username; their identifier with Copy only while the notebook has no admin. A user without a `preferred_username` gets no line for it.
+
+### 28. feat(client): show a campaign's roster
+
+Branch `feat/733-roster`. Refs #733.
+
+Roster in the menu, and its screen: the members, "You", "No user linked", "Not logged in yet", and the archived ones apart. On a tablet as drawn. In an archived campaign it is the same without what changes it.
+
+- **The roster is a component that is given its campaign** and what may be changed, since section 41 shows it to an admin who cannot read the campaign itself.
+
+### 29. feat(client): add a member
+
+Branch `feat/733-add-member`. Refs #733.
+
+The sheet with a name. Its line for the user comes with section 31. A failed save keeps what was typed and sends the same `request_id`.
+
+### 30. feat(client): correct a member
+
+Branch `feat/733-correct-member`. Refs #733.
+
+The sheet behind the pencil: the name, Archive, and Bring back in the list. Archiving yourself is asked once more; after it the page goes where section 24 leads, or to section 27's page.
+
+### 31. feat(client): link a user to a member
+
+Branch `feat/733-link-user`. Refs #733.
+
+The picker "Which user is Sanne?", in both sheets: the list, the search by name or username in it, and an exact username that is not in it. A user in the campaign already is shown with their member and cannot be chosen. Unlink is asked once more, with the drawing's words.
+
+- **`user-has-a-member` and `no-such-user`**, when someone else was first, say so in the sheet and read the list again.
+
+### 32. feat(client): let a member wait for a username
+
+Branch `feat/733-wait`. Closes #733.
+
+"Nobody with this username has logged in yet." with the button to wait for it, and the waiting member's sheet with the username and Remove. When the user logged in meanwhile, the answer is a linked member and the screen shows that.
+
+## The campaign's setup (#734)
+
+### 33. feat(client): change a campaign's name
+
+Branch `feat/734-name`. Refs #734.
+
+Campaign setup in the menu, and its screen with the sheet "Name and first session". Its line says what the numbers become, from the sessions there are. The top bar has the new name without a reload.
+
+### 34. feat(client): archive a campaign
+
+Branch `feat/734-archive-campaign`. Refs #734.
+
+Asked once more, with the drawing's words. The campaign stays open afterwards, as section 25 shows it.
+
+### 35. fix(client): draw the line under every list's tab
+
+Branch `fix/734-sixth-tab`. Refs #734.
+
+m3-svelte draws the indicator for the first five tabs only. First, since section 36 makes a sixth list possible. Whether ours adds the rule or takes the tabs' place is the builder's, after reading the library's present version.
+
+### 36. feat(client): add a list
+
+Branch `feat/734-add-list`. Refs #734.
+
+The setup screen's lists, and one sheet that adds a list and corrects its name and checkbox. `list-name-taken` is said at the name. The main screen follows without a reload.
+
+### 37. feat(client): move a list
+
+Branch `feat/734-move-list`. Refs #734.
+
+Two buttons, no dragging. The first has no way up and the last none down. Focus stays on the button of the list that moved, and the new place is announced.
+
+### 38. feat(client): archive a list
+
+Branch `feat/734-archive-list`. Refs #734.
+
+What becomes of its entities is said before it is done; the last list in use says why it cannot be. The archived lists stand apart with Bring back, and a name that was taken meanwhile is said there.
+
+### 39. feat(client): open an entity of an archived list
+
+Branch `feat/734-archived-panel`. Closes #734.
+
+A mention, or an address, opens its panel, which says that its list is archived, with Move. There it is read, corrected and written about. Today the reader drops archived lists and `MainAndPanel` then finds no entity: the panel gets all lists, and the tabs, the sheets and the offer after an @ those in use.
+
+- **A text kept for such an entity** is no longer left over.
+
+## The admin's screen (#735)
+
+### 40. feat(client): show an admin every campaign
+
+Branch `feat/735-every-campaign`. Refs #735.
+
+All campaigns in the menu and on the page of a user who is part of none, for an admin only; at its address anyone else sees what an unknown address shows. Each with its number of members, the archived ones apart, and "nobody can open it" where that is so. The empty notebook's text too. The developer's run names no admin today: it does from here on, or nobody can open this screen while it is built.
+
+### 41. feat(client): change any campaign as an admin
+
+Branch `feat/735-one-campaign`. Refs #735.
+
+One campaign, beside the list on a tablet: section 28's roster with its sheets, "Edit the name", archive and bring back. "You are not part of this campaign." where that holds, and nothing that opens it. An admin who adds themselves finds it in the choice at once.
+
+### 42. feat(client): make a campaign
+
+Branch `feat/735-make-campaign`. Closes #735.
+
+The sheet with the campaign's name and its first member, whose user comes from every user or is waited for. Make is possible once all three are there.
+
+## The end of the roster file (#488)
+
+### 43. feat!: start a notebook without a campaign
+
+Branch `feat/488-no-first-campaign`. Refs #488.
+
+`storage/temporary_roster.py`, `make_first_campaign`, both settings and what reads them go, with `scripts/developer_roster.toml` and what `compose.yaml`, the README, the storage and login pages and the threat model (T20) say of them. Nothing is built for a setting that is left over.
+
+- **A developer's run and the browser tests** name an admin and make their campaign and its first member through the API, at the start of the run (Proposal), since every browser test shares one database.
+- **`make image-check`** looks for a campaign's name in the backup: it looks for something else that the first start wrote.
+- **The tests' own campaigns** come from section 17's function. If the tests alone pass the size limit, they move in a pull request before this one.
+
+### 44. feat: say in the log how to name an admin
+
+Branch `feat/488-say-no-admin`. Closes #488.
+
+At each start with no campaign and no admin named, the log says so, with `WHATSHISNAME_ADMINS` to fill in. The README's installation steps follow: start, log in, copy the identifier, name it, restart, make the campaign.
+
+## After the stack
+
+The owner merges the stack into the integration branch at once. Then the final pull request to `main` lists `Closes` for all twelve issues and #635, `main` is merged in, `make test-browser` runs on the branch, and the owner merges with a merge commit. The roadmap's entry for the milestone changes there.
