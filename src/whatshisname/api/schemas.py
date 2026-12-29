@@ -361,6 +361,9 @@ server's is an unknown position, and no mistake in the request."""
 Title = Annotated[str, Field(pattern=r"\S")]
 """An entity's title as a user gives it: not blank, and otherwise anything."""
 
+MemberName = Annotated[str, Field(pattern=r"\S")]
+"""A member's name as a user gives it: not blank, and otherwise anything, as a title."""
+
 Summary = Annotated[str, Field(pattern=r"^[^\r\n]*$")]
 """An entity's summary as a user gives it: one line, or empty for none."""
 
@@ -548,6 +551,15 @@ class TextToAdd(Addition, TextForSession):
     """
 
 
+class MemberToAdd(Addition):
+    """A member to add to the campaign's roster, without a user.
+
+    ``name`` holds more than spaces. Another member may have the same name.
+    """
+
+    name: MemberName
+
+
 class EntityToAdd(Addition):
     """An entity to add to a list of the campaign's, with a first entry or without one.
 
@@ -614,8 +626,9 @@ class RequestIdReused[Data](Problem):
     """A write whose ``request_id`` the user sent before with another request, which was saved.
 
     ``data`` is what that one added or wrote about, as it is now, and
-    ``position`` up to which change that is true. It is null when that is in a
-    campaign the user is not part of.
+    ``position`` up to which change that is true. It is null when that is of
+    another kind than this request adds or writes about, or in a campaign the
+    user is not part of.
     """
 
     type: Literal[

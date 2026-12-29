@@ -164,7 +164,11 @@ export interface paths {
          */
         get: operations["read_members"];
         put?: never;
-        post?: never;
+        /**
+         * Add Member
+         * @description Add a member without a user to the campaign, once however often the request arrives.
+         */
+        post: operations["add_member"];
         delete?: never;
         options?: never;
         head?: never;
@@ -432,6 +436,15 @@ export interface components {
              */
             position: string;
             data: components["schemas"]["EntityWithJournal"];
+        };
+        /** Answer[Member] */
+        Answer_Member_: {
+            /**
+             * Position
+             * @description Up to which change the data is true: a text to keep and hand back, not to read
+             */
+            position: string;
+            data: components["schemas"]["Member"];
         };
         /** Answer[Session] */
         Answer_Session_: {
@@ -872,6 +885,22 @@ export interface components {
             archived: boolean;
         };
         /**
+         * MemberToAdd
+         * @description A member to add to the campaign's roster, without a user.
+         *
+         *     ``name`` holds more than spaces. Another member may have the same name.
+         */
+        MemberToAdd: {
+            /**
+             * Request Id
+             * Format: uuid
+             * @description A random UUID the client makes for the text it has not saved yet, and keeps with it, also when the text is edited, until a save is confirmed
+             */
+            request_id: string;
+            /** Name */
+            name: string;
+        };
+        /**
          * MemberValue
          * @description What was recorded of a member; ``user_id`` is null for one who never logs in.
          */
@@ -976,6 +1005,23 @@ export interface components {
             /** Position */
             position: string;
             data: components["schemas"]["EntityWithJournal"] | null;
+        };
+        /** RequestIdReused[Member] */
+        RequestIdReused_Member_: {
+            /**
+             * Type
+             * @constant
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#request-id-reused";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+            /** Position */
+            position: string;
+            data: components["schemas"]["Member"] | null;
         };
         /**
          * SavedAndRemoved
@@ -1831,6 +1877,104 @@ export interface operations {
             };
         };
     };
+    add_member: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberToAdd"];
+            };
+        };
+        responses: {
+            /** @description The same request added them before; this is the member as they are now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer_Member_"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer_Member_"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["NotLoggedIn"];
+                };
+            };
+            /** @description Forged request */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ForgedRequest"];
+                };
+            };
+            /** @description There is no such campaign */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+            /** @description Another request with this request_id was saved before, and this is the member it added, or null when it added none or one in a campaign the user is not part of; nothing is saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["RequestIdReused_Member_"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidRequest"];
+                };
+            };
+            /** @description The notebook cannot save this right now; send the same request again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+        };
+    };
     read_entities: {
         parameters: {
             query?: never;
@@ -1949,7 +2093,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
-            /** @description Another request with this request_id was saved before, and this is the entity it added or wrote about, or null when that is in a campaign the user is not part of; or nobody can tell which session the start means, or it means one about which a new entry asks, and nothing is saved */
+            /** @description Another request with this request_id was saved before, and this is the entity it added or wrote about, or null when there is none or it is in a campaign the user is not part of; or nobody can tell which session the start means, or it means one about which a new entry asks, and nothing is saved */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2197,7 +2341,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
-            /** @description Another request with this request_id was saved before, and this is the entity it added or wrote about, or null when that is in a campaign the user is not part of; or nobody can tell which session the start means, or it means one about which a new entry asks, and nothing is saved */
+            /** @description Another request with this request_id was saved before, and this is the entity it added or wrote about, or null when there is none or it is in a campaign the user is not part of; or nobody can tell which session the start means, or it means one about which a new entry asks, and nothing is saved */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2296,7 +2440,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
-            /** @description The text was changed after based_on; or another request with this request_id was saved before, and this is the entity it added or wrote about, or null when that is in a campaign the user is not part of. Nothing is saved */
+            /** @description The text was changed after based_on; or another request with this request_id was saved before, and this is the entity it added or wrote about, or null when there is none or it is in a campaign the user is not part of. Nothing is saved */
             409: {
                 headers: {
                     [name: string]: unknown;

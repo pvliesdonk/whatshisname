@@ -239,14 +239,14 @@ tests. How the tool behaves, and what it reports wrongly, is in its
 - **A check is left out only for the answer that needs it**, with the reason
   beside it: a 410 for an unknown position, in the history. Three kinds of
   request are not sent, since the description cannot say whether they fit:
-  `after` together with `cursor`, a title of nothing but characters that
+  `after` together with `cursor`, a title or a name of nothing but characters that
   JavaScript and the server do not agree are spaces, and one key for two of
   `new_entities`.
 - **A text is made to mention its `new_entities`** before it is sent, which the
   description asks in words only. Those requests then reach a success.
 - **They do not reach everything**: a made-up request never repeats an earlier
-  one whole, so the 200 for a repeated save is held by
-  `tests/api/test_entities.py` alone.
+  one whole, so the 200 for a repeated save is held by the tests of each route
+  alone, such as `tests/api/test_entities.py`.
 
 ## Coverage
 

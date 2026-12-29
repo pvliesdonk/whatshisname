@@ -379,6 +379,7 @@ def test_the_entity_another_request_wrote_about_can_be_found_from_the_refusal(
 
     with database.reader.connect() as connection:
         entity = find_entity_written_by(connection, refused.value.number)
+    assert entity is not None
     assert entity["id"] == creaking.entity_id
 
 

@@ -262,7 +262,7 @@ def add_text(
         RequestIdReusedError: Another request of the user's with the same
             identifier was saved;
             ``whatshisname.storage.entities.find_entity_written_by`` finds
-            the entity it added or wrote about.
+            the entity it added or wrote about, if any.
         SavedAndRemovedError: An earlier arrival of the request added the
             text, and its entry was emptied since and is still gone.
         sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
