@@ -1,6 +1,6 @@
 # 0019. A program logs in by the OAuth standards and acts as a person, and being a member is checked in one place
 
-- Status: Accepted
+- Status: Accepted; the issuer and subject that name the user are their credential ([0022](0022-user-and-credential.md))
 - Date: 23 December 2026
 - Decided by: the owner, in the conversation that researched issue [#391](https://github.com/pvliesdonk/whatshisname/issues/391): agreeing to Q11 to Q13 on 23 December 2026 ("9 to 17 accepted an 7 as well", [round 2](https://github.com/pvliesdonk/whatshisname/issues/391#issuecomment-7982528238)), and refusing Q20 the same day ("20 is a typical oauth flow that you should not be inventing yourself", [round 3](https://github.com/pvliesdonk/whatshisname/issues/391#issuecomment-7984399114)); then approving the design on 23 December 2026, after [#437](https://github.com/pvliesdonk/whatshisname/pull/437) merged ("Yes", [comment](https://github.com/pvliesdonk/whatshisname/issues/391#issuecomment-7986497948)); recorded by the agent
 

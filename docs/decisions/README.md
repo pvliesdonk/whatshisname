@@ -31,3 +31,4 @@ Each record has the same sections: status, context, the options that were consid
 | [0019](0019-programs-and-permission.md) | A program logs in by the OAuth standards and acts as a person, and being a member is checked in one place | Accepted |
 | [0020](0020-campaigns-apart-admin-above.md) | Campaigns are kept apart, an admin stands above them, and nothing is enforced inside a campaign | Accepted; how a user is linked is superseded by 0021 |
 | [0021](0021-users-found-by-name.md) | A user is linked by choosing them from a list or by `preferred_username`, and a member can wait for one who has not logged in | Accepted |
+| [0022](0022-user-and-credential.md) | A user has a credential, and is not the credential | Accepted |
