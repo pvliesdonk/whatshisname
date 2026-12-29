@@ -113,7 +113,7 @@ A user is the same issuer and subject at the login service, whatever name it giv
 
 ## Who is an admin
 
-The operator names the admins ([ontology](ontology.md), Admin) in `WHATSHISNAME_ADMINS`, each by their subject at the login service, with commas between them ([#683](https://github.com/pvliesdonk/whatshisname/issues/683)). `load_admins` in `whatshisname.api.admins` reads it when the server starts, and `create_app` takes what it gives. The owner chose a setting over a group at the login service (decision [0020](../decisions/0020-campaigns-apart-admin-above.md)).
+The operator names the admins ([ontology](ontology.md), Admin) in `WHATSHISNAME_ADMINS`, each by their subject at the login service, with commas between them ([#683](https://github.com/pvliesdonk/whatshisname/issues/683)). `load_admins` in `whatshisname.api.admins` reads it when the server starts, and `create_app` takes what it gives. The owner agreed to a setting on 27 December 2026, on the agent's proposal, and not a group at the login service (decision [0020](../decisions/0020-campaigns-apart-admin-above.md)); on 29 December they asked for the group after all, since looking up and copying a subject is inconvenient. That is still to be built ([#739](https://github.com/pvliesdonk/whatshisname/issues/739)).
 
 - **It only tells the user, for now**: `/api/me` says whether they are an admin (Telling the client, above). No route is the admin's yet.
 - **Without it nobody is an admin**, and the server starts all the same (owner, 29 December 2026, [#9, round 3](https://github.com/pvliesdonk/whatshisname/issues/9#issuecomment-8189304617), Q17).
