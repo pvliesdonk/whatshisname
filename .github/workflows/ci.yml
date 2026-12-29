@@ -595,7 +595,11 @@ jobs:
           retention-days: 1
 
   ci-success:
-    name: CI Success
+    # A manual run on a branch other than main reports under a name of its own.
+    # It runs on the same commit as the branch's pull request, but without
+    # sonar, pr-title and sign-off, so under the required name a green one
+    # could stand in for a pull request's red run (#636).
+    name: ${{ github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' && 'CI Success (by hand)' || 'CI Success' }}
     # The one check the branch rules require. It runs whatever happened
     # upstream and fails unless every gate succeeded: GitHub counts a skipped
     # required check as passed, so this job must never be skipped itself.
@@ -605,7 +609,7 @@ jobs:
     # merge-method, skipped on anything but a push; test-browser, skipped on a
     # pull request that is not Renovate's; and sonar, skipped on a manual run
     # on a branch other than main. tests/scripts/test_ci_success.py runs the
-    # script below.
+    # script below and holds the name above.
     needs:
       - lint-server
       - types-server

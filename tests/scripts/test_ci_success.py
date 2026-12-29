@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: MIT
 """Tests of CI Success, the job that says whether a CI run passed.
 
-They run the script of `.github/workflows/ci.yml` as the runner does. GitHub
-decides which jobs a run skips; the script decides which of those it accepts.
+They run the script of `.github/workflows/ci.yml` as the runner does, and read
+the job's name and SonarQube's condition as GitHub does.
 """
 
 import json
@@ -13,6 +13,8 @@ from pathlib import Path
 
 import pytest
 import yaml
+
+from tests.support.workflow_expressions import evaluated
 
 CI = Path(__file__).resolve().parents[2] / ".github/workflows/ci.yml"
 
@@ -50,6 +52,40 @@ def _ci_success(
         text=True,
         check=False,
     )
+
+
+RUNS = pytest.mark.parametrize(
+    ("event", "ref", "on_a_branch_by_hand"),
+    [
+        ("pull_request", "refs/pull/1/merge", False),
+        ("push", "refs/heads/main", False),
+        ("workflow_dispatch", "refs/heads/main", False),
+        ("workflow_dispatch", "refs/heads/fix/1", True),
+    ],
+    ids=["pull-request", "main-by-push", "main-by-hand", "branch-by-hand"],
+)
+
+
+@RUNS
+def test_only_a_run_by_hand_on_a_branch_has_a_name_that_no_ruleset_requires(
+    event: str, ref: str, *, on_a_branch_by_hand: bool
+) -> None:
+    # Such a run reports on the same commit as the pull request, without the
+    # gates it skips. test_check_protection.py holds the name that is required.
+    name = yaml.safe_load(CI.read_text(encoding="utf-8"))["jobs"]["ci-success"]["name"]
+
+    assert evaluated(name, event=event, ref=ref) == (
+        "CI Success (by hand)" if on_a_branch_by_hand else "CI Success"
+    )
+
+
+@RUNS
+def test_only_a_run_by_hand_on_a_branch_leaves_sonarqube_out(
+    event: str, ref: str, *, on_a_branch_by_hand: bool
+) -> None:
+    condition = yaml.safe_load(CI.read_text(encoding="utf-8"))["jobs"]["sonar"]["if"]
+
+    assert evaluated(condition, event=event, ref=ref) is not on_a_branch_by_hand
 
 
 # What a run by hand skips, on any branch.

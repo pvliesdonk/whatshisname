@@ -85,6 +85,13 @@ The reasoning:
   satisfied by a commit status or check run of that name from anyone allowed
   to post one; the Renovate app holds that right, so it could pass its own
   pull request without CI (#117).
+- **A run of CI started by hand does not report `CI Success`** on a branch
+  other than `main`. It runs on the same commit as the branch's pull request,
+  but without SonarQube, the title check and the sign-off check, so it
+  reports `CI Success (by hand)`, which no ruleset requires (#636). GitHub
+  documents that checks of such a run do not count for a ruleset anyway
+  ([reference](../design/reference/github-actions-ci-mechanics.md)); the name
+  makes the rule hold without relying on that.
 
 ## Who bypasses, and how
 

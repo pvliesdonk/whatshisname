@@ -254,7 +254,7 @@ TypeScript.
   artifacts, so that `SONAR_TOKEN` is never in the environment the tests
   ran in: design § 10.
 - A run started by hand on a branch other than `main` leaves the `sonar` job
-  out, and `CI Success` accepts that (#636).
+  out; `CI Success` accepts that and reports under another name there (#636).
   [pins: tests/scripts/test_ci_success.py::test_a_run_by_hand_on_a_branch_passes_without_sonarqube]
 - Fork pull requests are not analysed (no `workflow_run` set-up); the scan
   is skipped with a notice instead: design § 10.
