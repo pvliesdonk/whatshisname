@@ -8,8 +8,9 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { login } from '#lib/login.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
-import { addSession, serving, type Notebook } from '../../../tests/support/campaign.ts';
+import { addSession, type Notebook } from '../../../tests/support/campaign.ts';
 import { standInForDialogs } from '../../../tests/support/dialog.ts';
 import { leaveFor } from '../../../tests/support/navigation.ts';
 import { notSaved, returnToThePage, withJournal } from '../../../tests/support/page.ts';
@@ -151,26 +152,19 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			expect(sent[0]).not.toHaveProperty('start');
 		});
 
-		it('sends the text all the same when the campaign is not read again within five seconds', async () => {
+		it('starts the session without reading the campaign again once the login has ended', async () => {
 			const notebook = withJournal();
-			let silent = false;
-			const server = serving(notebook);
-			const { sent } = open(notebook, undefined, (request) =>
-				silent && request.method === 'GET' && request.url.includes('/api/campaigns')
-					? new Promise(() => undefined)
-					: server(request)
-			);
+			const { sent } = open(notebook);
 			await type('Dark by nine.');
 			await press(m.session_start({ number: 3 }));
-			silent = true;
-			vi.useFakeTimers({ now: new Date(), toFake: ['Date', 'setTimeout', 'setInterval'] });
+			addSession(notebook, '2026-12-30');
+			login.ended = true;
 
 			await press(m.bar_send());
-			await vi.advanceTimersByTimeAsync(4999);
-			expect(sent).toEqual([]);
-			await vi.advanceTimersByTimeAsync(1);
 
-			expect(sent).toMatchObject([{ start: { follows: 'second' } }]);
+			await vi.waitFor(() => {
+				expect(sent).toMatchObject([{ start: { follows: 'second' } }]);
+			});
 		});
 
 		it('says so when another user started that session while the text was on its way', async () => {

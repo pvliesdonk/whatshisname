@@ -11,12 +11,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { login } from '#lib/login.svelte.ts';
 import { newMention } from '#lib/new-mentions.ts';
 import { m } from '#lib/paraglide/messages.js';
-import { serving } from '../../../tests/support/campaign.ts';
+import { entry, serving } from '../../../tests/support/campaign.ts';
 import { leaveFor } from '../../../tests/support/navigation.ts';
 import { notSaved, renameInn, returnToThePage, withJournal } from '../../../tests/support/page.ts';
 import {
 	alert,
 	field,
+	journal,
 	open,
 	press,
 	setUpWriting,
@@ -275,7 +276,7 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			expect((await field()).value).toBe('Dark by nine.');
 		});
 
-		it('is not sent when another tab saved it first, and the campaign is read again', async () => {
+		it('is not sent when another tab saved it first, and the campaign and the journal are read again', async () => {
 			const notebook = withJournal();
 			const server = serving(notebook);
 			let saves = false;
@@ -283,6 +284,7 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 				if (saves && request.url.endsWith('/api/me')) {
 					saves = false;
 					renameInn(notebook, 'The Sweet Cup');
+					notebook.journals['inn'] = [entry(2, 'Dark by nine.')];
 					const key = localStorage.key(0) ?? '';
 					localStorage.removeItem(key);
 					window.dispatchEvent(new StorageEvent('storage', { key, newValue: null }));
@@ -296,8 +298,25 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			await press(m.bar_send());
 
 			expect(await screen.findByRole('heading', { name: 'The Sweet Cup' })).toBeTruthy();
+			expect(await journal().findByText('Dark by nine.')).toBeTruthy();
 			expect(sent).toEqual([]);
 			expect((await field()).value).toBe('');
+		});
+
+		it('leaves what the user types as it is when the campaign is read, whatever another tab types', async () => {
+			const notebook = withJournal();
+			open(notebook);
+			await type('Dark');
+			vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+			renameInn(notebook, 'The Sweet Cup');
+
+			returnToThePage();
+			const key = localStorage.key(0) ?? '';
+			const there = (localStorage.getItem(key) ?? '').replace('Dark', 'Dark by nine.');
+			localStorage.setItem(key, there);
+
+			expect(await screen.findByRole('heading', { name: 'The Sweet Cup' })).toBeTruthy();
+			expect((await field()).value).toBe('Dark');
 		});
 
 		it('follows what another tab types', async () => {

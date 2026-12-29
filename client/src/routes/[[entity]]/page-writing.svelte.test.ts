@@ -63,6 +63,18 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 		});
 	});
 
+	it('scrolls the journal to its end once a text is added', async () => {
+		open(withJournal());
+		await type('Dark by nine.');
+		const scrollTo = vi.spyOn(Element.prototype, 'scrollTo');
+
+		await press(m.bar_send());
+
+		await vi.waitFor(() => {
+			expect(scrollTo.mock.contexts).toContain(screen.getByRole('article'));
+		});
+	});
+
 	it('shows what was added, and the session it started, also when nothing can be read after it', async () => {
 		const notebook = saltRoad();
 		let down = false;

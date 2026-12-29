@@ -4,8 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sessionMovedOn } from '../../tests/support/problems.ts';
 import { createApi, type Session, type SessionToStart } from './api/client.ts';
-import type { CampaignContent } from './campaign.svelte.ts';
-import { SessionStart, sessionsNow } from './session-start.svelte.ts';
+import { SessionStart } from './session-start.svelte.ts';
 
 const third: Session = {
 	id: 'third',
@@ -115,51 +114,5 @@ describe('the start of a session', { tags: ['small'] }, () => {
 
 		expect(await first).toEqual({ latest: fourth });
 		expect(sent).toHaveLength(1);
-	});
-});
-
-describe('where a campaign is with its sessions', { tags: ['small'] }, () => {
-	/** A campaign as read, of which only its sessions count here. */
-	function read(latestSession: Session | undefined, next: number): CampaignContent {
-		return {
-			campaign: {
-				id: 'salt-road',
-				name: 'The Salt Road',
-				archived: false,
-				first_session_number: 1,
-				next_session_number: next
-			},
-			lists: { position: 'p', data: [] },
-			entities: { position: 'p', data: [] },
-			latestSession,
-			user: { id: 'zoe', name: 'Zoë', subject: 'z' },
-			member: undefined
-		};
-	}
-
-	it.each([
-		['the latest session and the number after it', third, 4, { latest: third, next: 4 }],
-		['the first number while there is no session', undefined, 1, { latest: undefined, next: 1 }],
-		// Started between the read of the campaign and that of its sessions.
-		['no number that the latest session has', fourth, 4, { latest: fourth, next: undefined }]
-	])('is as last read: %s', (_, latest, next, now) => {
-		expect(sessionsNow(read(latest, next))).toEqual(now);
-	});
-
-	it("is as a start's answer has it until the next read, with a number only when there is no session", () => {
-		const content = read(third, 4);
-
-		expect(sessionsNow(content, { content, latest: fourth })).toEqual({
-			latest: fourth,
-			next: undefined
-		});
-		expect(sessionsNow(content, { content, latest: undefined })).toEqual({
-			latest: undefined,
-			next: 1
-		});
-		expect(sessionsNow(read(fourth, 5), { content, latest: fourth })).toEqual({
-			latest: fourth,
-			next: 5
-		});
 	});
 });

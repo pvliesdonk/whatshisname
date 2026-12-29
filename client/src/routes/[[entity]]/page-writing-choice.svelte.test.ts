@@ -237,6 +237,7 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			await changeAfterLoss();
 			await bothTexts();
 			const [key = ''] = Object.keys(localStorage);
+			const kept = localStorage.getItem(key) ?? '';
 			vi.spyOn(document, 'hasFocus').mockReturnValue(false);
 
 			localStorage.removeItem(key);
@@ -247,6 +248,13 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			});
 			expect((await field()).value).toBe('');
 			expect(within(screen.getByRole('article')).queryByRole('alert')).toBeNull();
+			// That tab has something to choose about once more.
+			localStorage.setItem(key, kept);
+			window.dispatchEvent(new StorageEvent('storage', { key, newValue: kept }));
+			await vi.waitFor(() => {
+				expect(alert()).toBe(notSaved(m.not_saved_text_before()));
+			});
+			expect(noChoice()).toBeNull();
 		});
 
 		it('shows to nobody once the user has logged out', async () => {
@@ -278,6 +286,27 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			await rerender({ params: { entity: 'inn' } });
 			await field();
 			expect(alert()).toBe(notSaved(m.not_saved_text_before()));
+			expect(noChoice()).toBeNull();
+		});
+
+		it('does not open by itself for a save that the user left and came back to', async () => {
+			const held = Promise.withResolvers<Response>();
+			const notebook = withJournal();
+			const inn = notebook.entities[0];
+			if (!inn) throw new Error('the campaign has no inn');
+			const { rerender } = open(notebook, () => held.promise);
+			await write('Dark by ten.');
+			for (const entity of ['ferryman', 'inn']) {
+				leaveFor(entity);
+				await rerender({ params: { entity } });
+			}
+			expect((await field()).value).toBe('Dark by ten.');
+
+			held.resolve(savedBefore({ ...inn, journal: [entry(2, 'Dark.')] }));
+
+			await vi.waitFor(() => {
+				expect(alert()).toBe(notSaved(m.not_saved_text_before()));
+			});
 			expect(noChoice()).toBeNull();
 		});
 	});

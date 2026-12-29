@@ -12,9 +12,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { login } from '#lib/login.svelte.ts';
 import { newMention } from '#lib/new-mentions.ts';
 import { m } from '#lib/paraglide/messages.js';
-import { saltRoad, serving, type Notebook } from '../../../tests/support/campaign.ts';
+import { addSession, saltRoad, serving, type Notebook } from '../../../tests/support/campaign.ts';
 import { arrive, leaveFor, state } from '../../../tests/support/navigation.ts';
-import { answered, closeChoice, notSaved, renderWith } from '../../../tests/support/page.ts';
+import {
+	answered,
+	closeChoice,
+	notSaved,
+	renderAt,
+	renderWith,
+	withJournal
+} from '../../../tests/support/page.ts';
 import {
 	list,
 	matches,
@@ -220,6 +227,30 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 		flushSync();
 
 		expect(said.isConnected).toBe(false);
+	});
+
+	it('keeps saying that it was added when the user writes in the open panel, and after Back', async () => {
+		// A session that no entry asks about.
+		const notebook = withJournal();
+		addSession(notebook, '2026-12-30');
+		vi.stubGlobal('fetch', serving(notebook));
+		const { rerender } = renderAt('inn');
+		const panel = within(await screen.findByRole('article', { name: 'The Bitter Cup' }));
+		await tapPlus();
+		await fireEvent.input(title(), { target: { value: 'The Old Mill' } });
+		await press(m.sheet_add());
+		const said = await screen.findByText(m.entity_added({ title: 'The Old Mill', list: 'Places' }));
+		await fireEvent.input(panel.getByRole('textbox', { name: m.bar_label() }), {
+			target: { value: 'Dark by nine.' }
+		});
+
+		await press(m.bar_send());
+		await panel.findByText(/Dark by nine\./);
+		expect(said.isConnected).toBe(true);
+		leaveFor(undefined);
+		await rerender({ params: {} });
+
+		expect(said.isConnected).toBe(true);
 	});
 
 	it('keeps saying that it was added when the campaign cannot be read after it', async () => {

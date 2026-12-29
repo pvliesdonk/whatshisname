@@ -10,16 +10,24 @@ import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { login } from '#lib/login.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
-import { addSession, entry, serving, type Notebook } from '../../../tests/support/campaign.ts';
+import {
+	addSession,
+	entry,
+	saltRoad,
+	serving,
+	type Notebook
+} from '../../../tests/support/campaign.ts';
 import {
 	bothTexts,
 	closeChoice,
 	loadAt,
 	notSaved,
+	renameInn,
 	returnToThePage,
 	withJournal
 } from '../../../tests/support/page.ts';
 import {
+	goingDown,
 	press,
 	setUpAdding,
 	tapPlus,
@@ -74,16 +82,16 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 		 */
 		async function write(
 			notebook: Notebook,
-			answer: () => Response | undefined = () => undefined,
-			entity?: string
+			answer: () => Response | undefined | Promise<Response> = () => undefined,
+			entity?: string,
+			server = serving(notebook)
 		) {
 			const sent: { to: string | undefined; body: Record<string, unknown> }[] = [];
-			const server = serving(notebook);
 			vi.stubGlobal('fetch', async (request: Request) => {
 				if (request.method !== 'POST') return server(request);
 				const body = (await request.clone().json()) as Record<string, unknown>;
 				sent.push({ to: request.url.split('/salt-road/')[1], body });
-				return answer() ?? server(request);
+				return (await answer()) ?? server(request);
 			});
 			await typeCup(entity);
 			await pressMatch();
@@ -146,6 +154,41 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			expect(await panel.findByText(/Dark by nine\./)).toBeTruthy();
 			expect(bar().value).toBe('Its roof leaks.');
 			expect(sent).toHaveLength(1);
+		});
+
+		it('shows the text there, and the session it started, also when nothing can be read after it', async () => {
+			const notebook = saltRoad();
+			let isDown = false;
+			const answer = () => {
+				isDown = true;
+				return undefined;
+			};
+			await write(
+				notebook,
+				answer,
+				'inn',
+				goingDown(notebook, () => isDown)
+			);
+
+			await pressIn(m.sheet_add());
+
+			await screen.findByText(m.campaign_behind(), { exact: false });
+			const panel = within(screen.getByRole('article', { name: 'The Bitter Cup' }));
+			expect(panel.getByText('Dark by nine.')).toBeTruthy();
+			expect(screen.getByRole('button', { name: m.session_name({ number: 1 }) })).toBeTruthy();
+		});
+
+		it('adds to the session another user started since the campaign was read', async () => {
+			vi.setSystemTime(new Date(2026, 11, 30, 20, 0));
+			const notebook = withJournal();
+			const sent = await write(notebook);
+			await pressIn(m.session_start({ number: 3 }));
+			addSession(notebook, '2026-12-30');
+
+			await pressIn(m.sheet_add());
+
+			expect(await screen.findByText(wroteIn(3))).toBeTruthy();
+			expect(sent).toMatchObject([{ body: { session_id: 'started-3' } }]);
 		});
 
 		it('says so when another user started that session while the text was on its way', async () => {
@@ -214,6 +257,55 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			expect(await alert()).toBe(notSaved(m.login_ended()));
 		});
 
+		it('goes on saying it while a text in the panel is saved', async () => {
+			const answers = [unavailable, () => new Promise<Response>(() => undefined)];
+			await write(withJournal(), () => answers.shift()?.(), 'inn');
+			await pressIn(m.sheet_add());
+			const failed = await alert();
+			await closeSheet();
+			const panel = within(screen.getByRole('article', { name: 'The Bitter Cup' }));
+			await fireEvent.input(panel.getByRole('textbox', { name: m.bar_label() }), {
+				target: { value: 'Its roof leaks.' }
+			});
+			await fireEvent.click(panel.getByRole('button', { name: m.bar_send() }));
+			await panel.findByText(m.sheet_saving());
+
+			await tapPlus();
+
+			expect(await alert()).toBe(failed);
+		});
+
+		it('names the entity by the title that a read finds after the refusal', async () => {
+			const notebook = withJournal();
+			await write(notebook, () => {
+				renameInn(notebook, 'The Sweet Cup');
+				return savedAndRemoved();
+			});
+
+			await pressIn(m.sheet_add());
+
+			const renamed = notSaved(m.not_saved_match_removed({ title: 'The Sweet Cup' }));
+			await vi.waitFor(() => {
+				const said = screen.getByRole('alert').textContent.replace(/\s+/g, ' ').trim();
+				expect(said).toBe(renamed);
+			});
+		});
+
+		it('names the entity by that title where the user chooses between two texts too', async () => {
+			const notebook = withJournal();
+			const inn = notebook.entities.find(({ id }) => id === 'inn');
+			if (!inn) throw new Error('there is no inn');
+			await write(notebook, () => {
+				renameInn(notebook, 'The Sweet Cup');
+				return savedBefore({ ...inn, journal: [entry(2, 'Dark.')] });
+			});
+
+			await pressIn(m.sheet_add());
+
+			const about = m.both_about_text({ title: 'The Sweet Cup' });
+			expect(await screen.findByText(about)).toBeTruthy();
+		});
+
 		it('says that the entity is gone, and lets the text go into a new one', async () => {
 			const sent = await write(withJournal(), onlyFirst(noSuchEntity));
 			await pressIn(m.sheet_add());
@@ -260,6 +352,8 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			);
 			await pressIn(m.sheet_add());
 			expect((await bothTexts()).getByText(m.both_about_text({ title: inn.title }))).toBeTruthy();
+			// Said once: not in the sheet behind it too.
+			expect(screen.queryByRole('alert', { hidden: true })).toBeNull();
 
 			await press(choice);
 
@@ -287,6 +381,26 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			await pressIn(m.sheet_add());
 			expect(await screen.findByText(wroteIn(3))).toBeTruthy();
 			expect(sent[1]).toMatchObject({ body: { session_id: 'started-3' } });
+		});
+
+		it('names that session also when nothing can be read after the refusal', async () => {
+			const notebook = withJournal();
+			let isDown = false;
+			const refuse = () => {
+				isDown = true;
+				return sessionMovedOn(addSession(notebook, '2026-12-23'));
+			};
+			await write(
+				notebook,
+				refuse,
+				undefined,
+				goingDown(notebook, () => isDown)
+			);
+
+			await pressIn(m.sheet_add());
+
+			await screen.findByText(m.campaign_behind(), { exact: false });
+			expect(await alert()).toBe(notSaved(m.not_saved_match_moved_on({ number: 3 })));
 		});
 
 		it('keeps a text whose start finds a session that is over, and only asks until that is answered', async () => {
