@@ -69,6 +69,7 @@ from whatshisname.storage.entries import (
     find_journal,
     find_latest_sessions,
 )
+from whatshisname.storage.members import find_member
 from whatshisname.storage.reading import read_notebook
 from whatshisname.storage.sessions import SessionStart, find_sessions
 
@@ -120,7 +121,8 @@ _REFUSED_ADDITION: Final[dict[str, Any]] = {
         RequestIdReused[EntityWithJournal] | SessionMovedOn, Field(discriminator="type")
     ],
     "description": "Another request with this request_id was saved before, and this is "
-    "the entity it added or wrote about; or nobody can tell which session the start "
+    "the entity it added or wrote about, or null when that is in a campaign the user is not "
+    "part of; or nobody can tell which session the start "
     "means, or it means one about which a new entry asks, and nothing is saved",
 }
 """The 409 of a route that adds an entity or a text, in the API's description."""
@@ -180,7 +182,7 @@ def add_entity(
     entity = NewEntity(campaign_id, new.list_id, new.title, new.summary)
     sent = sent_request(f"/campaigns/{campaign_id}/entities", new)
     added: AddedEntity | entries.AddedText
-    with adding(database, campaign_id, text_at=("body", "first_entry", "text")):
+    with adding(database, campaign_id, user_id, text_at=("body", "first_entry", "text")):
         if "first_entry" in new.model_fields_set:
             first_entry = entries.FirstEntry(
                 _session_for(campaign_id, new.first_entry),
@@ -289,7 +291,8 @@ def add_text(
     The new entities that the text mentions are added with it, or nothing is saved.
     """
     campaign_id, entity_id = address.campaign_id, address.entity_id
-    with adding(database, campaign_id, text_at=("body", "text")):
+    user_id = request.user.user_id
+    with adding(database, campaign_id, user_id, text_at=("body", "text")):
         added = entries.add_text(
             database,
             entries.TextToAdd(
@@ -299,7 +302,7 @@ def add_text(
                 new.text,
                 new_entities_of(new),
             ),
-            user_id=request.user.user_id,
+            user_id=user_id,
             request=sent_request(
                 f"/campaigns/{campaign_id}/entities/{entity_id}/journal/append", new
             ),
@@ -318,12 +321,15 @@ def add_text(
 
 
 @contextmanager
-def adding(database: Database, campaign_id: UUID, *, text_at: tuple[str, ...]) -> Iterator[None]:
+def adding(
+    database: Database, campaign_id: UUID, user_id: UUID, *, text_at: tuple[str, ...]
+) -> Iterator[None]:
     """Answer each refusal of a write that adds an entity, a text or both, or may do so.
 
     Args:
         database: The open database.
         campaign_id: The campaign in the address.
+        user_id: The user asking.
         text_at: Where in the request the text for an entry is.
 
     Raises:
@@ -353,7 +359,7 @@ def adding(database: Database, campaign_id: UUID, *, text_at: tuple[str, ...]) -
             [{"type": "string_pattern_mismatch", "loc": text_at}]
         ) from error
     except RequestIdReusedError as earlier:
-        raise _refusal_of_another(database, earlier) from earlier
+        raise _refusal_of_another(database, earlier, user_id) from earlier
     except entries.SavedAndRemovedError as error:
         raise ProblemError(
             SavedAndRemoved(
@@ -465,19 +471,26 @@ def _with_journal(
     )
 
 
-def _refusal_of_another(database: Database, earlier: RequestIdReusedError) -> ProblemError:
-    """Refuse a request with the identifier of another, and show the entity that one was about."""
+def _refusal_of_another(
+    database: Database, earlier: RequestIdReusedError, user_id: UUID
+) -> ProblemError:
+    """Refuse a request with the identifier of another, and show the entity that one was about.
+
+    That one can have been in another campaign, which the user need not be part
+    of any more: then the entity is not shown.
+    """
     with read_notebook(database) as reading:
         entity = find_entity_written_by(reading.connection, earlier.number)
-        # The first request can have been in another campaign.
         campaign = existing_campaign(reading.connection, entity["campaign_id"])
+        member = find_member(reading.connection, campaign["id"], user_id)
+        is_part_of_it = member is not None and not member["archived"]
         return ProblemError(
             RequestIdReused[EntityWithJournal](
                 type=REQUEST_ID_REUSED,
                 title="Another request with this request_id was saved before",
                 status=HTTP_409_CONFLICT,
                 position=position_text(reading.position),
-                data=_with_journal(reading.connection, campaign, entity),
+                data=_with_journal(reading.connection, campaign, entity) if is_part_of_it else None,
             )
         )
 

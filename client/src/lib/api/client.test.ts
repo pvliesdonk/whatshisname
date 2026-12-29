@@ -443,6 +443,11 @@ describe('addEntity', { tags: ['small'] }, () => {
 			() => savedBefore(earlier),
 			{ reason: 'saved-before', position: 'a-position', saved: earlier }
 		],
+		[
+			'an earlier try was saved in a campaign that the user is not part of',
+			() => savedBefore(null),
+			{ reason: 'saved-elsewhere' }
+		],
 		['the login has ended', notLoggedIn, { reason: 'login-ended' }],
 		['the campaign itself is not there', noSuchCampaign, { reason: 'status', status: 404 }],
 		[
@@ -643,6 +648,11 @@ describe('addText', { tags: ['small'] }, () => {
 			() => savedBefore(mill),
 			{ reason: 'saved-before', position: 'a-position', saved: mill }
 		],
+		[
+			'its entity is in a campaign that the user is not part of',
+			() => savedBefore(null),
+			{ reason: 'no-such-entity' }
+		],
 		['the text was saved and removed since', savedAndRemoved, { reason: 'saved-and-removed' }],
 		['the login has ended', notLoggedIn, { reason: 'login-ended' }],
 		[
@@ -741,6 +751,11 @@ describe('correctEntry', { tags: ['small'] }, () => {
 			'someone removed the entry meanwhile',
 			() => changedSince('q', { text: '', mentioned_entities: [] }),
 			{ reason: 'changed-since', position: 'q', now: { text: '', mentioned_entities: [] } }
+		],
+		[
+			'the entry is in a campaign that the user is not part of',
+			() => savedBefore(null),
+			{ reason: 'no-such-entry' }
 		],
 		['the login has ended', notLoggedIn, { reason: 'login-ended' }],
 		[

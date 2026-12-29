@@ -46,6 +46,8 @@ function whyEntityRefused(problem: EntityProblem, session: number | undefined): 
 	switch (problem.reason) {
 		case 'saved-before':
 			return m.not_saved_before({ title: problem.saved.title });
+		case 'saved-elsewhere':
+			return m.not_saved_elsewhere();
 		case 'session-moved-on':
 		case 'no-such-session':
 		case 'which-session':

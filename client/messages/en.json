@@ -42,6 +42,7 @@
 	"not_saved_not_in_roster": "You are not in this campaign’s roster.",
 	"not_saved_no_list": "The list is no longer there. Choose another.",
 	"not_saved_before": "An earlier try did arrive: “{title}” is in the notebook. Add shows both, and you choose.",
+	"not_saved_elsewhere": "An earlier try did arrive, in a campaign you are no longer part of. Add puts it in this one.",
 	"not_saved_entry_moved_on": "The campaign has moved on. Add it again: the first entry then goes into Session {number}.",
 	"not_saved_text_before": "An earlier try did arrive. Send shows both texts, and you choose.",
 	"not_saved_text_removed": "An earlier try did arrive, but the entry it was in has been removed since. Send adds your text again.",

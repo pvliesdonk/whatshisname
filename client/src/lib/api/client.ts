@@ -102,7 +102,8 @@ export type StartSessionFailure =
  * member in the campaign (any more), the campaign does not have the list, the
  * session of the first entry or an entity that this entry mentions (any more),
  * an earlier request with this `request_id` and other content was saved after all,
- * about the entity `saved`, or nobody can tell which session the first entry's
+ * about the entity `saved`, or in a campaign that the user is not part of, which is
+ * all that is said of it, or nobody can tell which session the first entry's
  * start means, or a new entry asks about that one (docs/design/errors.md).
  */
 export type AddEntityFailure =
@@ -110,7 +111,8 @@ export type AddEntityFailure =
 	| { reason: 'no-such-list' }
 	| { reason: 'no-such-session' }
 	| { reason: 'no-such-mention' }
-	| { reason: 'saved-before'; saved: EntityWithJournal };
+	| { reason: 'saved-before'; saved: EntityWithJournal }
+	| { reason: 'saved-elsewhere' };
 
 /**
  * Why a text was not added to a journal: a failure any call can have, the user
@@ -367,14 +369,32 @@ const NOT_A_MEMBER: components['schemas']['NotAMember']['type'] =
 const REQUEST_ID_REUSED: components['schemas']['RequestIdReused_EntityWithJournal_']['type'] =
 	'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#request-id-reused';
 
-/** The refusal of a `request_id` that came before with other content, with what that request was about. */
-function refusalOfReuse(
+/** Whether a `request_id` came before with other content. */
+function isReused(
 	error: unknown
-): { reason: 'saved-before'; position: string; saved: EntityWithJournal } | undefined {
+): error is components['schemas']['RequestIdReused_EntityWithJournal_'] {
 	return isProblem<components['schemas']['RequestIdReused_EntityWithJournal_']>(
 		error,
 		REQUEST_ID_REUSED
-	)
+	);
+}
+
+/**
+ * Whether a `request_id` came before with other content for a campaign that the user is not
+ * part of. What is typed is kept for its user, whatever the campaign, so it can be sent so.
+ */
+function isSavedElsewhere(error: unknown): boolean {
+	return isReused(error) && error.data === null;
+}
+
+/**
+ * The refusal of a `request_id` that came before with other content, with what that request
+ * was about. None when that is in a campaign the user is not part of (`isSavedElsewhere`).
+ */
+function refusalOfReuse(
+	error: unknown
+): { reason: 'saved-before'; position: string; saved: EntityWithJournal } | undefined {
+	return isReused(error) && error.data
 		? { reason: 'saved-before', position: error.position, saved: error.data }
 		: undefined;
 }
@@ -403,6 +423,7 @@ function refusalToAdd(error: unknown): Exclude<AddEntityFailure, Failure> | unde
 	if (missing === NO_SUCH_MENTION) return { reason: 'no-such-mention' };
 	// A campaign that is not there is no refusal of this call's own: `onCampaignGone` tells of it.
 	if (missing !== undefined && missing !== NO_SUCH_CAMPAIGN) return { reason: 'no-such-list' };
+	if (isSavedElsewhere(error)) return { reason: 'saved-elsewhere' };
 	return refusalToStart(error) ?? refusalOfReuse(error);
 }
 
@@ -497,6 +518,8 @@ function refusalToAddText(error: unknown): Exclude<AddTextFailure, Failure> | un
 			return { reason: 'no-such-mention' };
 		default:
 			if (isProblem(error, SAVED_AND_REMOVED)) return { reason: 'saved-and-removed' };
+			// A text keeps its entity, so that one is in the other campaign too.
+			if (isSavedElsewhere(error)) return { reason: 'no-such-entity' };
 			return refusalToStart(error) ?? refusalOfReuse(error);
 	}
 }
@@ -570,6 +593,8 @@ function refusalToCorrectEntry(error: unknown): Exclude<CorrectEntryFailure, Fai
 	if (isProblem(error, SAVED_AND_REMOVED)) return { reason: 'saved-and-removed' };
 	if (isProblem<components['schemas']['ChangedSince_RefusedEntryFields_']>(error, CHANGED_SINCE))
 		return { reason: 'changed-since', position: error.position, now: error.data };
+	// As a text keeps its entity, a correction keeps its entry.
+	if (isSavedElsewhere(error)) return { reason: 'no-such-entry' };
 	return refusalOfReuse(error);
 }
 

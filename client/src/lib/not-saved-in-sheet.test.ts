@@ -70,6 +70,11 @@ describe('what the sheet says of a new entity that is not saved', { tags: ['smal
 			{ reason: 'no-such-session' },
 			m.not_saved_entry_moved_on({ number: 3 })
 		],
+		[
+			'an earlier try was saved in a campaign the user is not part of',
+			{ reason: 'saved-elsewhere' },
+			m.not_saved_elsewhere()
+		],
 		['its list is gone', { reason: 'no-such-list' }, m.not_saved_no_list()]
 	])('is the reason when %s', (_, problem, words) => {
 		const entity = newMill({ tried: true });
