@@ -119,7 +119,7 @@ The published models of permission, the one the guidance prefers, and what it as
 
 - Covers: the role-based, attribute-based and relation-tuple models; OWASP's preference; ASVS 5.0.0 chapter V8; where a check is enforced; tenants; 401, 403 and 404; the first administrator; a permission that changes; tests; logging.
 - Does not cover: what the login service, FastAPI and Python libraries offer for it ([mechanisms](authorization-mechanisms.md)); what the documentation of other applications says ([comparable applications](membership-in-comparable-apps.md)); how a user logs in ([browser login practice](browser-app-oauth-practice.md)); how FastAPI attaches a check ([shared checks](fastapi-shared-checks.md)).
-- Depended on by: the model of who may do what that research issue [#328](https://github.com/pvliesdonk/whatshisname/issues/328) decides; no code depends on it yet. Today's check, `require_member` in `src/whatshisname/api/campaigns.py`, and its test in `tests/api/test_conventions.py` are what it is held against (Where this project departs from the subject).
+- Depended on by: the model of who may do what that research issue [#328](https://github.com/pvliesdonk/whatshisname/issues/328) decides; no code depends on it yet. Today's check, `require_member` in `src/whatshisname/api/campaigns.py`, and the test of every route in `tests/api/test_who_may_ask.py` are what it is held against (Where this project departs from the subject).
 
 Each source was read on 27 December 2026; OWASP addresses name a tag or commit. Words in double quotes are the source's, as are role, tenant, administrator and account.
 
@@ -174,7 +174,7 @@ Each source was read on 27 December 2026; OWASP addresses name a tag or commit. 
 ### Where the check is enforced
 
 - "Except for public resources, deny by default." [source: top10-a01] (How to prevent)
-- One shared mechanism covers every function: it is configured for the whole application "rather than needing to be applied individually to every method or class" [source: cs-authz] (Validate the Permissions on Every Request), as one module "invoked from all your business functions". [source: api5] (How To Prevent) [pins: tests/api/test_conventions.py::test_every_write_asks_for_a_member_or_is_named_with_a_reason]
+- One shared mechanism covers every function: it is configured for the whole application "rather than needing to be applied individually to every method or class" [source: cs-authz] (Validate the Permissions on Every Request), as one module "invoked from all your business functions". [source: api5] (How To Prevent) [pins: tests/api/test_who_may_ask.py::test_every_route_answers_those_who_may_ask_it_and_nobody_else]
 - It works only "in trusted server-side code or serverless APIs, where the attacker cannot modify the access control check or metadata". [source: top10-a01] (How to prevent)
 - It is made "on *every* request for the *specific* object or functionality being accessed": access to a kind of object is not access to each one. [source: cs-authz] (Ensure Lookup IDs are Not Accessible Even When Guessed or Cannot Be Tampered With)
 - The address does not say what a function needs: "Don't assume that an API endpoint is regular or administrative only based on the URL path." [source: api5] (Is the API Vulnerable?)
@@ -222,7 +222,7 @@ Each source was read on 27 December 2026; OWASP addresses name a tag or commit. 
 - That table, of feature and logical role and sometimes data, is "called an **authorization matrix**". [source: cs-matrix] (Context)
 - "Store this matrix in a machine-readable format (e.g., JSON, YAML, or structured test fixtures) rather than a spreadsheet." [source: cs-regression] (Machine-Readable Rules) The tests "fully use the authorization matrix pivot file as an input source". [source: cs-matrix] (Preparing to automate the authorization matrix)
 - A second user of the same role tries "to read, update, and delete Resource X", and the tests go "through all non-administrative roles (including unauthenticated users)". [source: cs-regression] (Horizontal Escalation (IDOR) Validation; Vertical Escalation Validation)
-- "Run automated tests with two tenants against every new endpoint and feature." [source: wstg-tenant] (Remediation)
+- "Run automated tests with two tenants against every new endpoint and feature." [source: wstg-tenant] (Remediation) [pins: tests/api/test_who_may_ask.py::test_every_route_answers_those_who_may_ask_it_and_nobody_else]
 - The tests are to "test every protected entry point". [source: cs-patterns] (Policies in Application Code) What is kept by hand falls behind: "A hand-maintained table list can drift". [source: cs-tenant] (2., Verify Tenant Isolation)
 - "The authorization test suite must be a required check in the CI/CD pipeline". [source: cs-regression] (CI/CD Gating and SDLC Integration)
 
@@ -242,7 +242,6 @@ Each source was read on 27 December 2026; OWASP addresses name a tag or commit. 
 
 Read in the repository on 27 December 2026. As built, the notebook has one permission and no roles: a user who is part of a campaign may read and change everything in it, and nobody else anything ([ontology](../ontology.md), Member; [#681](https://github.com/pvliesdonk/whatshisname/issues/681), 29 December 2026). The owner answered the questions of research issue [#328](https://github.com/pvliesdonk/whatshisname/issues/328) on 27 December 2026 and approved the model that follows (the [model page](../../superpowers/specs/2026-12-27-who-may-do-what.md); decision [0020](../../decisions/0020-campaigns-apart-admin-above.md)); the admin of that model is not built.
 
-- The test that walks the routes for `require_member` covers only those that may change something, though the check itself is on every route in a campaign. The walk over reads is [#682](https://github.com/pvliesdonk/whatshisname/issues/682). This bears on Tests.
 - A 401 of the notebook carries no `WWW-Authenticate` header ([access tokens for programs](program-access-tokens.md), Where this project departs from the subject). This bears on 401, 403 and 404.
 - The check and the write are two database transactions ([API](../api.md), Who may read and change a campaign): `require_member` reads in a `read_notebook` of its own before the route writes. This bears on ASVS 15.4.2.
 - The notebook logs a request that `require_member` refuses, and none that is refused as forged or for want of a login: those are in uvicorn's access log alone, by their path and status, without the query ([threat model](../threat-model.md), T25). This bears on ASVS 16.3.2.
