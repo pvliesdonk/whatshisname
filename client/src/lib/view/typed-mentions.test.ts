@@ -180,14 +180,38 @@ describe('an entity chosen for an @', { tags: ['small'] }, () => {
 	it.each([
 		['at the end, with a space after it', 'Ask @the fe|', `Ask ${toFerry} `, 15],
 		['in the middle, with the space that is there', 'Ask @fe| now', `Ask ${toFerry} now`, 15],
-		['before other letters, with a space between', 'Ask @fe|, now', `Ask ${toFerry} , now`, 15],
-		['before a line break, which is no space', 'Ask @fe|\nNow', `Ask ${toFerry} \nNow`, 15],
+		['before other letters, with a space between', 'Ask @fe|now', `Ask ${toFerry} now`, 15],
+		['before an opening bracket, with a space between', '@fe|(now)', `${toFerry} (now)`, 11],
+		['before a hyphen, with a space between', '@fe|-now', `${toFerry} -now`, 11],
 		['for a bare @', '@|', `${toFerry} `, 11],
 		['behind a mention', `${toMill} @fe|`, `${toMill} ${toFerry} `, 21],
 		['right before a mention', `@fe|${toMill}!`, `${toFerry} ${toMill}!`, 11],
 		['between two', `${toMill} @fe| ${toMill}`, `${toMill} ${toFerry} ${toMill}`, 21]
 	])('is stored as its token %s', (_, marked, stored, caret) => {
 		expect(chosenFor(marked, FERRY)).toMatchObject({ stored, caret });
+	});
+
+	it.each([
+		// Those that end what is typed after an @ (mention-search.svelte.ts).
+		...Array.from('.,;:!?)]}"”“»', (mark) => [`a ${mark}`, mark]),
+		['an ellipsis of one sign', '…'],
+		['an apostrophe, as in a genitive', "'s"],
+		['a curly apostrophe', '’s'],
+		['a line break', '\n'],
+		['a no-break space, as before a mark in French', '\u00a0!'],
+		['a tab', '\t']
+	])('has no space between it and %s, and the caret in front of that', (_, behind) => {
+		expect(chosenFor(`Ask @fe|${behind} now`, FERRY)).toMatchObject({
+			stored: `Ask ${toFerry}${behind} now`,
+			caret: 14
+		});
+	});
+
+	it('stays as the user types on before the comma behind it, and ends once undo takes it', () => {
+		const { after, caret } = chosenFor('Ask @fe|, now', FERRY);
+
+		expect(storedText(replaced(after, caret, caret, ' too'))).toBe(`Ask ${toFerry} too, now`);
+		expect(replaced(after, 4, caret, '@fe')).toEqual({ shown: 'Ask @fe, now', mentions: [] });
 	});
 
 	it('is a mention of its title alone, and leaves the letters of the others', () => {
@@ -202,19 +226,19 @@ describe('an entity still to be made, put in for an @', { tags: ['small'] }, () 
 	const DAM = { list: 'places', title: 'The Dam' };
 	const toDam = newMention(DAM.list, DAM.title);
 
-	it('takes the place of what was typed, with one space behind it, and leaves the others', () => {
+	it('takes the place of what was typed, with no space before a comma, and leaves the others', () => {
 		const { after, caret, stored } = chosenFor(`${toMill} @da|, ${toFerry}`, DAM);
 
 		expect(after).toEqual({
-			shown: '@Old Mill @The Dam , @The ferry',
+			shown: '@Old Mill @The Dam, @The ferry',
 			mentions: [
 				{ token: toMill, start: 0, end: 9, isMade: true },
 				{ token: toDam, start: 10, end: 18, isMade: false },
-				{ token: toFerry, start: 21, end: 31, isMade: true }
+				{ token: toFerry, start: 20, end: 30, isMade: true }
 			]
 		});
-		expect(caret).toBe(19);
-		expect(stored).toBe(`${toMill} ${toDam} , ${toFerry}`);
+		expect(caret).toBe(18);
+		expect(stored).toBe(`${toMill} ${toDam}, ${toFerry}`);
 	});
 
 	it('stays as the user types on behind it, and ends once its letters change or undo takes it', () => {
@@ -350,7 +374,8 @@ describe('any text and any edits', { tags: ['small'] }, () => {
 
 					const { after } = withMention(text, entity, { at, typed: query });
 
-					const space = behind.shown.startsWith(' ') ? '' : ' ';
+					// Of the letters that a text can start with here, these need no space before them.
+					const space = /^[ \n:\]]/.test(behind.shown) ? '' : ' ';
 					expect(storedText(after)).toBe(storedText(before) + token + space + storedText(behind));
 				}
 			)

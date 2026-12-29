@@ -109,6 +109,11 @@ frontmatter of every page and of this bundle.
   how `X-Forwarded-For` overwrites `scope["client"]` by default, from
   loopback, and how the `whatshisname` command turns that off. Read it
   before changing how the server starts or which address the login trusts.
+- [What uvicorn's access log writes of a request's address](uvicorn-access-log.md):
+  that the address has its query, on which logger, that uvicorn's WebSocket
+  lines use another one, and that a filter on the logger outlives uvicorn's
+  own set-up. Read it before changing what the server logs, or adding a
+  WebSocket.
 - [A container's data folder](container-data-folder.md):
   what a program sees there with and without a volume, when Docker and
   compose create or refuse a missing source folder, how four self-hosted
@@ -196,8 +201,9 @@ frontmatter of every page and of this bundle.
   that saves.
 - [Copying text from a web page on a phone](copying-text.md): when
   `navigator.clipboard.writeText` is there and how it refuses, what headless
-  Chromium and WebKit allow a test, and selecting a whole text with one tap.
-  Read it before changing a button that copies.
+  Chromium and WebKit allow a test, selecting a whole text with one tap, and
+  keeping text that is there for a screen reader only out of a copy. Read it
+  before changing a button that copies, or adding text that nobody sees.
 - [How a browser keeps text that is not saved](kept-text.md): which storage
   outlives a reload, a closed tab, a login on another site and the end of
   the browser; when a write is on the disk; the last events of a page on a

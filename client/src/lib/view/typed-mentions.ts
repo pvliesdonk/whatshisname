@@ -162,7 +162,15 @@ export function afterInput(before: TypedText, shown: string, caret: number): Typ
 }
 
 /**
- * Puts a mention in a text, with one space after it, in place of what was typed for it.
+ * What can follow a mention without a space between: a blank, and a mark that closes the mention.
+ * Those marks are the ones that end what is typed after an @ (`END` in mention-search.svelte.ts),
+ * the ellipsis, and the apostrophe, which is a closing quotation mark too.
+ */
+const NEEDS_NO_SPACE = /[\s.,;:!?…)\]}"”“»'’]/;
+
+/**
+ * Puts a mention in a text in place of what was typed for it, with one space after it unless
+ * what follows closes it.
  *
  * Args:
  *     before: The text, with its mentions.
@@ -172,7 +180,8 @@ export function afterInput(before: TypedText, shown: string, caret: number): Typ
  *
  * Returns:
  *     The text with the mention, and what to replace in the field to have it show that. A space
- *     that follows already is replaced by the new one, so that the caret comes behind it.
+ *     that follows already is replaced by the new one, so that the caret comes behind it. Before
+ *     a closing mark, a line break or another blank than a space it comes right behind the mention.
  */
 export function withMention(
 	before: TypedText,
@@ -180,9 +189,11 @@ export function withMention(
 	{ at: start, typed }: MentionQuery
 ): { readonly after: TypedText; readonly replacement: Replacement } {
 	const behind = start + 1 + typed.length;
-	const end = before.shown[behind] === ' ' ? behind + 1 : behind;
+	const next = before.shown[behind] ?? '';
+	const hasSpace = next === ' ';
+	const end = hasSpace ? behind + 1 : behind;
 	const { token, label, isMade } = 'id' in entity ? madeMention(entity) : toMake(before, entity);
-	const text = `${label} `;
+	const text = !hasSpace && NEEDS_NO_SPACE.test(next) ? label : `${label} `;
 	const longer = text.length - (end - start);
 	const following = before.mentions
 		.filter((mention) => mention.start >= end)

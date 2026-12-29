@@ -204,6 +204,21 @@ describe('the list for an @ in a sheet', { tags: ['medium'] }, () => {
 		expect(screen.getAllByRole('option', { selected: true })).toEqual([making('fer', 'Places')]);
 	});
 
+	it('goes with the seventh word when no entity matches, and the field has the focus of its row', async () => {
+		const { field, type, pause } = sheetWith('');
+		await type('Ask @ferx of the old mill road');
+		await pause();
+		making('ferx of the old mill road', 'Places').focus();
+
+		await type('Ask @ferx of the old mill road a');
+		await pause();
+
+		expect(list()).toBeNull();
+		expect(said()).toBe('');
+		expect(field.hasAttribute('aria-controls')).toBe(false);
+		expect(document.activeElement).toBe(field);
+	});
+
 	it('has the new name follow each letter, in the same rows, while an answer is under way', async () => {
 		const { field, type, press, pause } = sheetWith('');
 		await type('Ask @fer');

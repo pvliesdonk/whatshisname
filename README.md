@@ -299,6 +299,8 @@ Addresses inside the notebook then look like `https://example.org/tracker/#/...`
 
 Who may log in to the notebook is the client's `authorization_policy`: Authelia's `access_control` rules do not apply to OpenID Connect, so the notebook needs no rule there, and its route no ForwardAuth middleware. Then check from outside: `https://notebook.example.org/` sends you to Authelia's login and back, logged in by name, and `https://notebook.example.org/api/me` without a login answers 401.
 
+The server's access log leaves out what follows the `?` in an address, since that can be a login's code or what a user is typing. If your proxy keeps an access log, it may still write it, so mind who can read that log.
+
 The container runs one server process as an unprivileged user. Never start more than one: the notebook will record every change in its database, but wake the open live-update streams from that process's memory ([decision 0003](docs/decisions/0003-single-server-process.md), [decision 0006](docs/decisions/0006-one-change-log.md)).
 
 ## Feedback and contributing

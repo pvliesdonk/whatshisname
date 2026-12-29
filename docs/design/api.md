@@ -84,7 +84,7 @@ An entity comes with its journal wherever it comes alone: at its own address, in
 - **A blank text matches nothing**, and so does one of accents alone, or none sent.
 - **An answer has at most 20**, `MOST_MATCHES` in `whatshisname.api.title_matches`, and does not say whether there are more. Typing on narrows them.
 - **`typed` has at most 200 characters** (Unicode code points), so that the address stays short; a longer one is a 422. A title itself has no longest length.
-- **It says `Cache-Control: no-store`**, since what was typed is in the address, which a cache would keep. The other reads of a campaign say nothing about caches. The address is also in the server's log ([threat model](threat-model.md), T25).
+- **It says `Cache-Control: no-store`**, since what was typed is in the address, which a cache would keep. The other reads of a campaign say nothing about caches. The server's access log leaves it out; a proxy's may not ([threat model](threat-model.md), T25).
 - **It is a `GET`**, so a user without a member can ask too, as for every read.
 
 ## The envelope

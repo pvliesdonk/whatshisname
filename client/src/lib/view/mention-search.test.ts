@@ -356,6 +356,47 @@ describe('the title that what is typed after an @ gives a new entity', { tags: [
 		expect(search.newTitle).toBeUndefined();
 	});
 
+	it.each([
+		['with a blank after the sixth', 'Bob the Miller of Old Town ', 'Bob the Miller of Old Town'],
+		[
+			'with runs of blanks, a no-break space too',
+			'Bob  the \u00a0 Miller of Old\u00a0Town',
+			'Bob the Miller of Old Town'
+		],
+		[
+			'with a hyphen or an apostrophe in some',
+			"Bob’s half-elf cousin from miller's row",
+			"Bob’s half-elf cousin from miller's row"
+		],
+		['with a sign by itself between two', 'Bob & Ann - of Old Town', 'Bob & Ann - of Old Town']
+	])('is there for six words %s', async (_, typed, title) => {
+		const { search } = await typing(`@${typed}|`);
+
+		expect(search.newTitle).toBe(title);
+	});
+
+	it.each([
+		['one letter', 'Bob the Miller of Old Town s'],
+		['a digit', 'Bob the Miller of Old Town 2'],
+		['a letter behind a sign', 'Bob the Miller of Old Town (s']
+	])('is none for a seventh word, of %s', async (_, typed) => {
+		const { search } = await typing(`@${typed}|`);
+
+		expect(search.newTitle).toBeUndefined();
+	});
+
+	it('goes at once with the seventh word, comes back at once without it, and asks nothing for that', async () => {
+		const { search, type, asked, pause } = await typing('@Bob|');
+
+		type('@Bob the Miller of Old Town s|');
+		expect(search.newTitle).toBeUndefined();
+		type('@Bob the Miller of Old Town |');
+		expect(search.newTitle).toBe('Bob the Miller of Old Town');
+
+		await pause();
+		expect(asked).toEqual(['Bob']);
+	});
+
 	it.each(['@Bob\n|', '@Bob.|', '@Bob @|'])('is none any more after %j', async (marked) => {
 		const { search } = await typing('@Bob|', marked);
 

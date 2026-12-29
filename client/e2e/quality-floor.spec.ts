@@ -627,7 +627,9 @@ const CHOICES: State[] = [
 				.fill(`Near ${newMention(list.id, 'The Dam')}.\n${LONG_TEXT}`);
 			await page.getByRole('button', { name: m.sheet_retry() }).click();
 			const choice = page.getByRole('dialog', { name: m.both_heading() });
-			await expect(choice.getByText('The Dam', { exact: true })).toBeVisible();
+			await expect(
+				choice.getByText(`The Dam${m.mention_not_made()}`, { exact: true })
+			).toBeVisible();
 			await atRest(page);
 		}
 	}

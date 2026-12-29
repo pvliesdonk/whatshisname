@@ -1,9 +1,9 @@
 ---
 type: Reference
 title: "Copying text from a web page on a phone"
-description: When navigator.clipboard.writeText works and how it refuses in Chromium and WebKit, what a headless test browser allows, and how one tap selects a whole text.
-subject_version: "Clipboard API and events, editor's draft read 2026-12-24; CSS Basic User Interface Module Level 4, editor's draft read 2026-12-24; Chromium headless 161.0.8219.4 and WebKit with Playwright 1.66.1"
-valid_for: "The asynchronous Clipboard API as Chromium and WebKit have it; read again when a browser changes who may write to the clipboard"
+description: When navigator.clipboard.writeText works and how it refuses in Chromium and WebKit, what a headless test browser allows, how one tap selects a whole text, and how text that nobody sees stays out of a copy.
+subject_version: "Clipboard API and events, editor's draft read 2026-12-24; CSS Basic User Interface Module Level 4, editor's draft read 2026-12-29; WAI-ARIA 1.2; Chromium headless 161.0.8219.4 and WebKit with Playwright 1.66.1"
+valid_for: "The asynchronous Clipboard API as Chromium and WebKit have it; read again when a browser changes who may write to the clipboard, or what `user-select` does to a copy"
 generated:
   by: process:researching-references
   at: 2026-12-24T22:38:00+00:00
@@ -25,16 +25,20 @@ sources:
   - id: css-ui
     title: "CSS Basic User Interface Module Level 4, editor's draft: user-select"
     resource: https://drafts.csswg.org/css-ui-4/#content-selection
-    accessed: 2026-12-24
+    accessed: 2026-12-29
+  - id: aria
+    title: "WAI-ARIA 1.2, W3C Recommendation: 5.2.8.6 Roles which cannot be named"
+    resource: https://www.w3.org/TR/wai-aria-1.2/#namefromprohibited
+    accessed: 2026-12-29
 ---
 
 # Copying text from a web page on a phone
 
 ## Scope
 
-- Covers: writing plain text to the clipboard from a button, the ways that fails, what the browser tests' engines allow, and selecting a whole text with one tap.
+- Covers: writing plain text to the clipboard from a button, the ways that fails, what the browser tests' engines allow, selecting a whole text with one tap, and keeping text that is there for a screen reader only out of a copy.
 - Does not cover: reading the clipboard, copying anything but text, the older `document.execCommand('copy')`.
-- Depended on by: the line for a user without a member, `client/src/lib/view/NotInRoster.svelte` ([The look](../look.md), Not in the roster), and the browser tests' `client/e2e/clipboard.ts`.
+- Depended on by: the line for a user without a member, `client/src/lib/view/NotInRoster.svelte` ([The look](../look.md), Not in the roster), the words behind a mention of an entity that is still to be made, `client/src/lib/view/MentionedText.svelte` (the same page, An entity that is still to be made), and the browser tests' `client/e2e/clipboard.ts`.
 
 ## Claims
 
@@ -55,6 +59,13 @@ sources:
 ### Selecting all of a text
 
 - With `user-select: all`, a selection that would contain part of an element contains all of it. [source: css-ui] One click on such a text selected the whole of it in Chromium and in WebKit, with `-webkit-user-select: all` written beside it. [observed: the same test] A finger's long press on a real phone was not tried.
+
+### Leaving text out of a copy
+
+- An element with the role `generic`, as a plain `<span>` has, or `paragraph` cannot be given a name, so no `aria-label`. [source: aria] (5.2.8.6) What a screen reader is to say more than is seen has to be text on the page, and a selection across it contains it.
+- Text that is on the page and not seen (an absolutely positioned box of 1 px, clipped) comes along in a copy of the text around it, in Chromium and in WebKit. [observed: `client/e2e/page.spec.ts`, "a copy of a text has nothing of the words that say that an entity is still to be made", run without the two `user-select` lines, headless Chromium 161 and Playwright's WebKit, 2026-12-29]
+- With `user-select: none` on it, and `-webkit-user-select: none` written beside it, it does not, in both. [observed: the same test, 2026-12-29] The draft promises that much of the selection only: it "makes no normative requirement about the behavior of the clipboard", and encourages browsers to copy what looks selected. [source: css-ui]
+- It stays in the accessibility tree, as text of its own between the text on either side. [observed: Playwright's `ariaSnapshot()` in both, and Chromium's own tree over the DevTools protocol, 2026-12-29] What a screen reader makes of it was not tried.
 
 ## Where this project departs from the subject
 
