@@ -126,7 +126,7 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 - Belongs to: one roster.
 - May be linked to one user; a user has at most one member in a campaign.
 - A user has a member in a campaign before they first write there what the group writes, so that every such write has a member's name. An admin's change to a roster, or to a campaign's name or archiving, may have none.
-- Whoever is part of the campaign, or an admin, adds a member and links a user to one, by the identifier that user passes on, once that user has logged in.
+- Whoever is part of the campaign, or an admin, adds a member and links a user to one, chosen from a list or found by their exact username, once that user has logged in (the owner, 29 December 2026, [#726, Verdict](https://github.com/pvliesdonk/whatshisname/issues/726#issuecomment-8193571608)).
 - The same one: it stays itself through a rename.
 - Avoid: player (a member may run the game), roster member.
 
