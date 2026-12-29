@@ -443,6 +443,11 @@ describe('addEntity', { tags: ['small'] }, () => {
 			() => savedBefore(earlier),
 			{ reason: 'saved-before', position: 'a-position', saved: earlier }
 		],
+		[
+			'an earlier try was saved in a campaign that the user is not part of',
+			() => savedBefore(null),
+			{ reason: 'saved-elsewhere' }
+		],
 		['the login has ended', notLoggedIn, { reason: 'login-ended' }],
 		['the campaign itself is not there', noSuchCampaign, { reason: 'status', status: 404 }],
 		[
@@ -642,6 +647,11 @@ describe('addText', { tags: ['small'] }, () => {
 			'an earlier try with other content was saved',
 			() => savedBefore(mill),
 			{ reason: 'saved-before', position: 'a-position', saved: mill }
+		],
+		[
+			'its request_id was used in a campaign that the user is not part of',
+			() => savedBefore(null),
+			{ reason: 'status', status: 409 }
 		],
 		['the text was saved and removed since', savedAndRemoved, { reason: 'saved-and-removed' }],
 		['the login has ended', notLoggedIn, { reason: 'login-ended' }],

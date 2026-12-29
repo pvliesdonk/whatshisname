@@ -40,7 +40,7 @@ from whatshisname.storage.changes import SentRequest, record_change
 from whatshisname.storage.entities import NewEntity, add_entity
 from whatshisname.storage.entries import TextToAdd, add_text
 from whatshisname.storage.reading import read_notebook
-from whatshisname.storage.tables import CHANGE, ENTITY, LIST
+from whatshisname.storage.tables import CHANGE, ENTITY, LIST, MEMBER
 from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
@@ -353,6 +353,36 @@ async def test_a_request_id_used_in_another_campaign_is_refused_too(
     [entry] = found["journal"]
     assert (entry["text"], entry["session_number"]) == ("Asked.", 1)
     assert found["latest_session_number"] == 1
+
+
+@pytest.mark.parametrize("left", [{"archived": 1}, {"user_id": None}], ids=["archived", "unlinked"])
+async def test_a_request_id_used_in_a_campaign_the_user_was_put_out_of_shows_nothing_of_it(
+    notebook: Database,
+    writer: httpx2.AsyncClient,
+    campaign_id: UUID,
+    stranger: dict[str, Any],
+    left: dict[str, Any],
+) -> None:
+    await writer.post(f"/api/campaigns/{campaign_id}/entities", json=stranger)
+    another = add_another_campaign(notebook, 1)
+    alice = find_or_add_user(notebook, issuer=DEVELOPER_ISSUER, subject="alice")
+    add_member(notebook, another, name="Alice", user_id=alice, archived=0)
+    [member] = [each for each in rows(notebook, MEMBER) if each["campaign_id"] == campaign_id]
+    with record_change(notebook, user_id=None, campaign_id=campaign_id) as write:
+        write.change(MEMBER, {"id": member["id"], **left})
+    position = (await writer.get("/api/campaigns")).json()["position"]
+
+    refused = await writer.post(f"/api/campaigns/{another}/entities", json=stranger)
+
+    assert refused.status_code == 409
+    assert refused.json() == {
+        "type": REQUEST_ID_REUSED,
+        "title": "Another request with this request_id was saved before",
+        "status": 409,
+        "position": position,
+        "data": None,
+    }
+    assert len(rows(notebook, ENTITY)) == 1
 
 
 async def test_a_list_the_campaign_does_not_have_is_not_found(

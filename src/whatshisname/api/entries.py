@@ -62,8 +62,8 @@ entries_router = APIRouter(prefix="/entries")
                 Field(discriminator="type"),
             ],
             "description": "The text was changed after based_on; or another request with this "
-            "request_id was saved before, and this is the entity it added or wrote about. "
-            "Nothing is saved",
+            "request_id was saved before, and this is the entity it added or wrote about, "
+            "or null when that is in a campaign the user is not part of. Nothing is saved",
         },
         HTTP_410_GONE: {
             "model": SavedAndRemoved,
@@ -93,15 +93,14 @@ def correct_entry(
         position_from_text(correction.based_on),
         new_entities_of(correction),
     )
+    user_id = request.user.user_id
     sent = None
     if "request_id" in correction.model_fields_set:
         address = f"/campaigns/{campaign_id}/entries/{entry_id}"
         sent = sent_request(address, correction, method="PATCH")
     try:
-        with adding(database, campaign_id, text_at=("body", "text")):
-            entity_id = save_correction(
-                database, corrected, user_id=request.user.user_id, request=sent
-            )
+        with adding(database, campaign_id, user_id, text_at=("body", "text")):
+            entity_id = save_correction(database, corrected, user_id=user_id, request=sent)
     except NoSuchEntryError as error:
         raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_ENTRY) from error
     except TextChangedSinceError as changed:

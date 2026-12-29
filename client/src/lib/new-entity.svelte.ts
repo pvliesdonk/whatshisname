@@ -123,6 +123,7 @@ export interface EntityKeeper {
 /** After these what was sent last is not saved, and is out of date, so it is not sent again as it was. */
 const NOT_AGAIN: ReadonlySet<EntityProblem['reason']> = new Set<EntityProblem['reason']>([
 	'saved-before',
+	'saved-elsewhere',
 	'session-moved-on',
 	'no-such-session',
 	'no-such-mention'
@@ -788,6 +789,11 @@ export class UnsavedEntity {
 			this.#startRequest();
 			this.#arrived = problem.saved.title;
 			this.#arrivedContent = arrived;
+			this.#tried = false;
+		}
+		// There is nothing to choose about: what was saved then cannot be shown.
+		if (problem.reason === 'saved-elsewhere') {
+			this.#startRequest();
 			this.#tried = false;
 		}
 		if (made) {

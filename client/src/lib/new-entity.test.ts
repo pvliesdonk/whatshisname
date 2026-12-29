@@ -110,6 +110,28 @@ describe('an entity that is not saved yet', { tags: ['small'] }, () => {
 		expect(another?.request_id).not.toBe(first?.request_id);
 	});
 
+	it('goes as another request once an earlier try was saved in a campaign the user is not part of', async () => {
+		const { api, sent } = answeringInTurn(
+			lost,
+			() => savedBefore(null),
+			() => added()
+		);
+		const entity = oldMill();
+		await entity.save(api, 'salt-road', inSession13);
+		entity.list = 'ruins';
+
+		expect(await entity.save(api, 'glass-coast', inSession13)).toBeUndefined();
+
+		expect(entity.problem).toMatchObject({ reason: 'saved-elsewhere' });
+		expect(entity.choice).toBeUndefined();
+		expect(entity.mayHaveArrived).toBe(false);
+		expect(await entity.save(api, 'glass-coast', inSession13)).toEqual(saved);
+		const [first, refused, another] = sent;
+		expect(refused?.request_id).toBe(first?.request_id);
+		expect(another).toEqual({ ...refused, request_id: another?.request_id });
+		expect(another?.request_id).not.toBe(first?.request_id);
+	});
+
 	describe('once an earlier try did add it', () => {
 		const journal = [
 			{

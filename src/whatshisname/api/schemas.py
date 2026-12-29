@@ -611,14 +611,15 @@ class RequestIdReused[Data](Problem):
     """A write whose ``request_id`` the user sent before with another request, which was saved.
 
     ``data`` is what that one added or wrote about, as it is now, and
-    ``position`` up to which change that is true.
+    ``position`` up to which change that is true. It is null when that is in a
+    campaign the user is not part of.
     """
 
     type: Literal[
         "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#request-id-reused"
     ]
     position: str
-    data: Data
+    data: Data | None
 
 
 class RefusedEntityFields(BaseModel):

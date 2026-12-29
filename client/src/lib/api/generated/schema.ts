@@ -974,7 +974,7 @@ export interface components {
             detail?: string;
             /** Position */
             position: string;
-            data: components["schemas"]["EntityWithJournal"];
+            data: components["schemas"]["EntityWithJournal"] | null;
         };
         /**
          * SavedAndRemoved
@@ -1962,7 +1962,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
-            /** @description Another request with this request_id was saved before, and this is the entity it added or wrote about; or nobody can tell which session the start means, or it means one about which a new entry asks, and nothing is saved */
+            /** @description Another request with this request_id was saved before, and this is the entity it added or wrote about, or null when that is in a campaign the user is not part of; or nobody can tell which session the start means, or it means one about which a new entry asks, and nothing is saved */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2210,7 +2210,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
-            /** @description Another request with this request_id was saved before, and this is the entity it added or wrote about; or nobody can tell which session the start means, or it means one about which a new entry asks, and nothing is saved */
+            /** @description Another request with this request_id was saved before, and this is the entity it added or wrote about, or null when that is in a campaign the user is not part of; or nobody can tell which session the start means, or it means one about which a new entry asks, and nothing is saved */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2309,7 +2309,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
-            /** @description The text was changed after based_on; or another request with this request_id was saved before, and this is the entity it added or wrote about. Nothing is saved */
+            /** @description The text was changed after based_on; or another request with this request_id was saved before, and this is the entity it added or wrote about, or null when that is in a campaign the user is not part of. Nothing is saved */
             409: {
                 headers: {
                     [name: string]: unknown;

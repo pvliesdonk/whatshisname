@@ -24,9 +24,9 @@ export const NOT_LOGGED_IN = {
 	body: JSON.stringify(notLoggedInProblem)
 };
 
-/** What the server answers to an entity, a text or a correction whose `request_id` came before with other content, which was about `saved`. */
+/** What the server answers to an entity, a text or a correction whose `request_id` came before with other content, which was about `saved`; null for one in a campaign that the user is not part of. */
 export function savedBefore(
-	saved: components['schemas']['EntityWithJournal'],
+	saved: components['schemas']['EntityWithJournal'] | null,
 	position = 'a-position'
 ): Response {
 	const problem: components['schemas']['RequestIdReused_EntityWithJournal_'] = {
