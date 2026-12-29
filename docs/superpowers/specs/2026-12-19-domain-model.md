@@ -29,7 +29,7 @@ A fact this page does not mention, such as a list's colour or a picture's sizes,
 | Concept | Recorded about it |
 |---|---|
 | Notebook | nothing of its own; it holds users, campaigns and its own history |
-| User | the issuer and the subject the login service gives |
+| User | the notebook's own identifier of them; their credential, the issuer and the subject the login service gives, finds them |
 | Campaign | its name, whether it is archived, and the number of its first session |
 | List | its campaign, its name, whether it has a checkbox, whether it is archived |
 | Session | its campaign, its date, an optional title, and its place among sessions of the same date |

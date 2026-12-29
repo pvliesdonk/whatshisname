@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 29 December 2026
+- Refines: [0005](0005-own-login.md), by which a user is identified by the issuer and subject; a login still finds them that way
 - Decided by: the owner, in the conversation about how a user is linked to a member (decision [0021](0021-users-found-by-name.md)), on 29 December 2026; recorded by the agent
 
 ## Context

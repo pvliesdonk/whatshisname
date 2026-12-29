@@ -30,7 +30,7 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 
 - Belongs to: one user.
 - The same one: the same issuer and subject.
-- Avoid: identity, which is the user's own; password, which the notebook never sees.
+- Avoid: identity, which is the user's own (the code still has `Identity` for a credential, until [#746](https://github.com/pvliesdonk/whatshisname/issues/746)); password, which the notebook never sees.
 
 **Admin**: a user whom the operator has named to manage the notebook's campaigns and their rosters.
 

@@ -219,7 +219,7 @@ docker compose logs notebook
 ```
 
 - **The file decides who may read the campaign and write in it**, so only you should be able to change it. User 10001 must be able to read it, and it is bound read-only.
-- **Another name for the same subject renames the member.** Another subject is another person to the notebook, and gives a second member.
+- **Another name for the same subject renames the member.** Another subject names another user, and gives a second member.
 - **Taking someone out of the file does not take them out of the campaign**, and nothing can yet. To keep someone out, refuse them at your login service. A login session they already have in the notebook ends after `WHATSHISNAME_SESSION_MAX_HOURS` at the latest.
 - **Someone who has not logged in yet is left out**, and the log says so: `member 2 of the temporary roster file is not in the campaign`. Have them log in, and restart. The log counts the members from the top of the file and repeats no name.
 - **With a mistake in the file the server does not start** and changes nothing. The log says where, such as `whatshisname: WHATSHISNAME_TEMPORARY_ROSTER_FILE: /roster.toml: member 2 has no name`.
@@ -254,7 +254,7 @@ identity_providers:
         consent_mode: pre-configured
 ```
 
-Authelia matches the redirect address exactly, letter case included. The notebook identifies users by Authelia's issuer and subject, a random identifier Authelia keeps in its database; the notebook stores both at a user's first login, and not their name. If Authelia's database is lost, everyone is a new user to the notebook, unless its identifiers were exported (`authelia storage user identifiers export`).
+Authelia matches the redirect address exactly, letter case included. A login finds its user by their credential: Authelia's issuer, and the subject, a random identifier Authelia keeps in its database. The notebook stores both at a user's first login, and not their name. A user's credential cannot be replaced yet ([#746](https://github.com/pvliesdonk/whatshisname/issues/746), decision [0022](docs/decisions/0022-user-and-credential.md)). So everyone is a new user to the notebook after a move to another login service, and also when Authelia's database is lost, unless its identifiers were exported (`authelia storage user identifiers export`).
 
 In the notebook's compose file, beside the data folder's part and the campaign's name, set the login and give the route no ForwardAuth middleware:
 
