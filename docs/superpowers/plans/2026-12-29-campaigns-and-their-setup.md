@@ -63,13 +63,17 @@ What the issues imply and do not name, and what is most likely to hurt someone. 
 
 ### 1. fix(api): name who made a change by the member they had then
 
-Branch `feat/727-name-of-then`. Refs #727. This page comes with it.
+Branch `feat/727-name-of-then`. Refs #727. Done: [#748](https://github.com/pvliesdonk/whatshisname/pull/748). This page comes with it.
 
 A change and an entry get their name from the member the user had in the campaign just before the change, worked out from `member_version`, in place of the present link. This replaces `MEMBER_OF_ITS_USER` in `storage/history.py` and its use in `storage/entries.py`.
 
 - **The rule:** the member whose latest version with a number below the change's has that `user_id`. The name shown is that member's present name, so a rename still shows everywhere. No such member: no name, which reads as an admin's.
 - **Consequence, for the API page:** the change that links a user, made by that user, has no name; the one that unlinks them has. A change let through just before the unlinking that arrives after it has none (as the issue proposes).
 - **Tests:** unlinked, linked to another member since, renamed since, linked by their own change, unlinked by their own change. One entry written by a user under two members in turn names both.
+- **For later sections:** a test that expects a name adds the linked member before the user's change; one linked afterwards gives none.
+- **For sections 3, 4, 9 and 10:** `MEMBER_ITS_USER_HAD` in `storage/history.py` finds at most one member, because nothing removes a member's row, and it reads `member_version`. So every write to `member` goes through `record_change`, and none removes one.
+- **For the screens:** `written_by` can have one user twice, once for each member they had. The client takes names from `entryView`, which drops a repeat of one user with one name.
+- **For sections 3 and 4:** [the API page](../../design/api.md) says which name the changes that link and unlink their own user have. Its "Who may read and change a campaign" says that the check and the write being two database transactions does no harm, because nothing archives or relinks a member while the server serves. These sections make that untrue, and correct it: a change that was let through still arrives (#328, Q26).
 
 ### 2. feat(api): add a member to a campaign
 
