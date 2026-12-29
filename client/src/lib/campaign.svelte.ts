@@ -91,7 +91,7 @@ export class CampaignReader {
 		this.reading = true;
 		this.#asked += 1;
 		const asked = this.#asked;
-		const answer = await readFound(this.#api);
+		const answer = await readContent(this.#api);
 		if (asked !== this.#asked) return;
 		this.reading = false;
 		this.failed = !answer.ok;
@@ -100,19 +100,19 @@ export class CampaignReader {
 	}
 }
 
-async function readFound(api: Api): Promise<Answer<Found>> {
+async function readContent(api: Api): Promise<Answer<Found>> {
 	const campaigns = await readCampaigns(api);
 	if (!campaigns.ok) return campaigns;
 	// The notebook has one campaign, which the server makes before it starts
 	// (docs/design/storage.md, The first campaign), so a list with none says that
 	// the user is not part of it.
 	const campaign = campaigns.value.data[0];
-	if (campaign) return readContent(api, campaign);
+	if (campaign) return readPartsOf(api, campaign);
 	const user = await readCurrentUser(api);
 	return user.ok ? { ok: true, value: { outsider: user.value } } : user;
 }
 
-async function readContent(api: Api, campaign: Campaign): Promise<Answer<Found>> {
+async function readPartsOf(api: Api, campaign: Campaign): Promise<Answer<Found>> {
 	// The user is read each time too: another tab can have logged in as someone
 	// else, and an answer that failed once comes with the next read.
 	const [lists, entities, sessions, user, members] = await Promise.all([
