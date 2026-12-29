@@ -101,15 +101,15 @@ def _refusal_of_another(
     """
     with read_notebook(database) as reading:
         member = find_member_added_by(reading.connection, earlier.number)
-        is_shown = member is not None and is_part_of(
-            reading.connection, member["campaign_id"], user_id
-        )
+        shown = None
+        if member is not None and is_part_of(reading.connection, member["campaign_id"], user_id):
+            shown = Member.model_validate(member)
         return ProblemError(
             RequestIdReused[Member](
                 type=REQUEST_ID_REUSED,
                 title="Another request with this request_id was saved before",
                 status=HTTP_409_CONFLICT,
                 position=position_text(reading.position),
-                data=Member.model_validate(member) if is_shown else None,
+                data=shown,
             )
         )
