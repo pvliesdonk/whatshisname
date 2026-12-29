@@ -659,6 +659,18 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 		expect(localStorage).toHaveLength(0);
 	});
 
+	it('does not open its sheet in a page loaded afresh at the address of its entity, once that is gone', async () => {
+		const notebook = withJournal();
+		await typeDark(notebook);
+		notebook.entities = notebook.entities.filter(({ id }) => id !== 'inn');
+
+		loadAt('inn');
+
+		expect(await screen.findByText(m.entry_correction_left_over(named))).toBeTruthy();
+		await tick();
+		expect(screen.queryByRole('dialog')).toBeNull();
+	});
+
 	it('is said not to be kept in a browser that refuses, and is saved all the same', async () => {
 		vi.stubGlobal('localStorage', undefined);
 		await typeDark(withJournal());

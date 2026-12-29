@@ -28,7 +28,7 @@ SPDX-License-Identifier: MIT
 	import { AddSheetState } from '#lib/add-sheet.svelte.ts';
 	import { AfterAdding } from '#lib/after-adding.ts';
 	import { versionsOfCorrection, versionsOfEntity, versionsOfText } from '#lib/both-versions.ts';
-	import { CampaignReader, type CampaignContent } from '#lib/campaign.svelte.ts';
+	import { CampaignReader } from '#lib/campaign.svelte.ts';
 	import { CampaignSessions } from '#lib/campaign-sessions.svelte.ts';
 	import { ChoiceState } from '#lib/choice.svelte.ts';
 	import { apiBaseUrl } from '#lib/config.ts';
@@ -38,7 +38,6 @@ SPDX-License-Identifier: MIT
 	import { endLogin, endLoginByLoggingOut, login, onShownAgain } from '#lib/login.svelte.ts';
 	import type { UnsavedEntity } from '#lib/new-entity.svelte.ts';
 	import { JournalReader } from '#lib/journal.svelte.ts';
-	import type { TypedIn } from '#lib/kept-texts.svelte.ts';
 	import { KeptTyped } from '#lib/kept-typed.ts';
 	import { LastDone } from '#lib/last-done.svelte.ts';
 	import { MoveSheetState } from '#lib/move-sheet.svelte.ts';
@@ -46,10 +45,11 @@ SPDX-License-Identifier: MIT
 	import { whyNotCorrected, type TypedCorrection } from '#lib/not-corrected.ts';
 	import { whyFailed } from '#lib/not-saved.ts';
 	import { whyNotSavedInSheet } from '#lib/not-saved-in-sheet.ts';
+	import { Opening } from '#lib/opening.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { SessionSheetState } from '#lib/session-sheet.svelte.ts';
 	import type { SessionStart } from '#lib/session-start.svelte.ts';
-	import { hasPanel, ShownCampaign, titleNow } from '#lib/shown-campaign.svelte.ts';
+	import { ShownCampaign, titleNow } from '#lib/shown-campaign.svelte.ts';
 	import { TitleMatches } from '#lib/title-matches.svelte.ts';
 	import { Waiting, type LeftOver } from '#lib/waiting.svelte.ts';
 	import { hasBar, whyNotSent, Writing } from '#lib/writing.ts';
@@ -63,10 +63,36 @@ SPDX-License-Identifier: MIT
 	// while it goes on showing what it has.
 	const api = createApi({ baseUrl: apiBaseUrl(), onLoginEnded: endLogin });
 	const reader = new CampaignReader(api);
-	/** Whether the page is where it opens, which it knows once it has read the campaign. */
-	let hasOpened = $state(false);
-	/** Whether it has begun to go there, which it does once. */
-	let opens = false;
+	/** What each user typed and has not saved, also in an earlier page. */
+	const kept = new KeptTyped(() => localStorage);
+	/** Where the page opens, and from when it is there. */
+	const opening: Opening = new Opening(
+		kept,
+		{
+			get entity() {
+				return params.entity;
+			},
+			get user() {
+				return user;
+			},
+			get loggedOut() {
+				return login.loggedOut;
+			}
+		},
+		{
+			goTo: (entity) => goto(addressOf(entity)),
+			shown: tick,
+			openSheet,
+			correctEntry: (typed) => {
+				correctSheet.openEntry(typed);
+			},
+			correctEntity: openCorrection,
+			focusField: () => openPanel?.focusField(),
+			choose: () => {
+				choosing.openIfAny(inFront);
+			}
+		}
+	);
 
 	/** Read the campaign and the open journal, unless the login has ended: then a read could only fail. */
 	function read(): void {
@@ -101,7 +127,7 @@ SPDX-License-Identifier: MIT
 		dropSheets(next === undefined);
 		if (next === undefined) return undefined;
 		// This page went there itself, on what it has just read.
-		if (reader.content && !hasOpened) return undefined;
+		if (reader.content && !opening.hasOpened) return undefined;
 		lastDone.forget();
 		choosing.drop();
 		// With the sheet open, only the browser's own Back and Forward lead there. What
@@ -118,7 +144,7 @@ SPDX-License-Identifier: MIT
 	// that ends on its own does: what was being read stays, under the layout's notice.
 	// Nor does any of it show before the page is where the user goes on, so that the
 	// lists do not flash past.
-	const asRead = $derived(login.loggedOut || !hasOpened ? undefined : reader.content);
+	const asRead = $derived(login.loggedOut || !opening.hasOpened ? undefined : reader.content);
 	/** The same with what was corrected and not read again yet. */
 	const shownCampaign = new ShownCampaign(() => asRead);
 	const content = $derived(shownCampaign.content);
@@ -174,52 +200,9 @@ SPDX-License-Identifier: MIT
 		if (read)
 			untrack(() => {
 				kept.refresh(read.user.id);
-				if (!opens) void goOn(read);
+				void opening.goOn(read);
 			});
 	});
-
-	/** The entity whose panel shows with what was typed: its own, or the one the sheet was opened beside. */
-	const panelOf = (typed: TypedIn) => ('sheet' in typed ? typed.sheet.beside : typed.entity);
-
-	/**
-	 * Where the user goes on as the page opens: where they typed last, if that can be shown.
-	 * An address that names an entity stays, so that a link leads where it says; what was
-	 * typed elsewhere then waits there. So does a text whose entity is gone: the lists show it.
-	 */
-	function whereToGoOn(read: CampaignContent): TypedIn | undefined {
-		const last = login.loggedOut ? undefined : kept.lastOf(read.user.id);
-		if (!last) return undefined;
-		if (params.entity !== undefined && params.entity !== panelOf(last)) return undefined;
-		return 'sheet' in last || hasPanel(read, last.entity) ? last : undefined;
-	}
-
-	/** Opens the page where the user goes on, with the text in its field, once it has read the campaign first. */
-	async function goOn(read: CampaignContent): Promise<void> {
-		opens = true;
-		const typed = whereToGoOn(read);
-		const entity = typed && panelOf(typed);
-		// In the history after the lists, so that Back leads to them. If it fails, the
-		// lists show, which name the text, or have the sheet over them.
-		if (entity !== undefined && params.entity === undefined && hasPanel(read, entity))
-			await goto(resolve('/[[entity]]', { entity })).catch(() => undefined);
-		// Asked again, since the browser's Back or Forward may have led elsewhere meanwhile.
-		const last = whereToGoOn(read);
-		hasOpened = true;
-		if (!last) return;
-		if ('sheet' in last) openSheet(last.sheet.list);
-		await tick();
-		if ('entity' in last && params.entity === last.entity) goOnAbout(last);
-		else choosing.openIfAny(inFront);
-	}
-
-	/** Goes on in the open panel: in its field, or in the sheet that corrects its entity or an entry. */
-	function goOnAbout({ corrects, entry }: Extract<TypedIn, { entity: string }>): void {
-		const corrected = keptEntries.find((each) => each.entry === entry);
-		if (corrected) correctSheet.openEntry(corrected);
-		else if (corrects) openCorrection();
-		else openPanel?.focusField();
-		choosing.openIfAny(inFront);
-	}
 
 	/** Keeps the answer to the question, for whatever is written next, and ends what waited for it. */
 	function answerSession(number: number): void {
@@ -227,11 +210,8 @@ SPDX-License-Identifier: MIT
 		for (const typed of [text, unsaved?.toSave]) typed?.settleSession();
 	}
 
-	/** What each user typed and has not saved, also in an earlier page. */
-	const kept = new KeptTyped(() => localStorage);
 	onMount(() => kept.followTabs(window));
 	const user = $derived(content?.user.id);
-	const keptEntries = $derived(user === undefined ? [] : kept.entries.waitingOf(user));
 	/** What this user typed in it, also while the sheet is closed: ＋ brings it back. */
 	const unsaved = $derived(user === undefined ? undefined : kept.sheets.waitingFor(user));
 	/** Shows and reads again what an answer to something that was to be added tells. */
