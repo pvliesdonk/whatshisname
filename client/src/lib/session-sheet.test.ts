@@ -55,12 +55,12 @@ describe("what the bar's session button leads to", { tags: ['small'] }, () => {
 		sessionStorage.clear();
 	});
 
-	it('is the latest session, or the first one to who can start it', async () => {
-		const withoutMember = { ...saltRoad(), members: [] };
+	it('is the latest session, or the first one, and nothing without a campaign', async () => {
+		const inNone = { ...saltRoad(), campaigns: [] };
 
 		expect((await sheetOver(afterTwoSessions())).sheet.inBar).toEqual({ number: 2 });
 		expect((await sheetOver(saltRoad())).sheet.inBar).toEqual({ number: 1, toStart: true });
-		expect((await sheetOver(withoutMember)).sheet.inBar).toBeUndefined();
+		expect((await sheetOver(inNone)).sheet.inBar).toBeUndefined();
 	});
 
 	it('is a sheet that opens by the clock as it is then, without a start', async () => {
@@ -85,13 +85,13 @@ describe("what the bar's session button leads to", { tags: ['small'] }, () => {
 
 	it('comes back closed and without a start once the bar had no button', async () => {
 		const notebook = saltRoad();
-		const { members } = notebook;
+		const { campaigns } = notebook;
 		const { sheet, reader } = await sheetOver(notebook);
 		sheet.open();
-		notebook.members = [];
+		notebook.campaigns = [];
 		await reader.read();
 		expect([sheet.inBar, sheet.isOpen, sheet.start]).toEqual([undefined, false, undefined]);
-		notebook.members = members;
+		notebook.campaigns = campaigns;
 
 		await reader.read();
 

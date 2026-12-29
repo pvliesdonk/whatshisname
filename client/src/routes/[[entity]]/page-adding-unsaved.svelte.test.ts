@@ -587,11 +587,13 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			await typeOldMill();
 			await press(m.sheet_add());
 			await screen.findByText(m.entity_added({ title: 'The Old Mill', list: 'Quests' }));
+			// Joost is not part of the campaign.
 			notebook.user = { id: 'user-joost', name: 'Joost', subject: 'subject-j' };
+			notebook.campaigns = [];
 
 			returnToThePage();
 
-			await screen.findByText(m.not_in_roster());
+			await screen.findByText(m.in_no_campaign());
 			expect(
 				screen.queryByText(m.entity_added({ title: 'The Old Mill', list: 'Quests' }))
 			).toBeNull();
@@ -659,21 +661,6 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 
 			await screen.findByText(m.entity_added({ title: 'cup', list: 'Quests' }), { exact: false });
 			expect(sent[1]).toMatchObject({ first_entry: { text: 'Dark by nine.' } });
-		});
-
-		it('stays in reach of a user who lost their member, until they throw it away', async () => {
-			const notebook = afterTwoSessions();
-			ask(notebook);
-			await typeAll();
-			notebook.members = [];
-
-			await loadAgain();
-
-			expect(value(m.sheet_first_entry())).toBe('Empty.');
-			await press(m.sheet_cancel());
-			await vi.waitFor(() => {
-				expect(screen.queryByRole('button', { name: m.add_entity() })).toBeNull();
-			});
 		});
 
 		it('is said not to be kept in a browser that refuses, and is saved all the same', async () => {

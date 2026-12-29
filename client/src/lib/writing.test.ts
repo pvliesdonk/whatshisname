@@ -9,7 +9,7 @@ import { AfterAdding, type AnsweredPage } from './after-adding.ts';
 import { ChoiceState } from './choice.svelte.ts';
 import { UnsavedText, type TextAsTyped } from './journal.svelte.ts';
 import { m } from './paraglide/messages.js';
-import { hasBar, whyNotSent, Writing, type WritingPage } from './writing.ts';
+import { whyNotSent, Writing, type WritingPage } from './writing.ts';
 
 const words = 'Dark by nine.';
 
@@ -22,22 +22,6 @@ const left = (text: string, typed: Partial<TextAsTyped> = {}) =>
 		typedAt: 0,
 		...typed
 	});
-
-describe('whether the panel has a bar', { tags: ['small'] }, () => {
-	it('has it for a member, also with nothing typed', () => {
-		expect(hasBar(left(''), true)).toBe(true);
-	});
-
-	it('has it without a member only while something is typed or on its way', () => {
-		const emptied = left(' \n');
-		expect(hasBar(left(words), false)).toBe(true);
-		expect(hasBar(emptied, false)).toBe(false);
-
-		emptied.saving = true;
-
-		expect(hasBar(emptied, false)).toBe(true);
-	});
-});
 
 describe('what the bar says of a text that is not saved', { tags: ['small'] }, () => {
 	it.each([

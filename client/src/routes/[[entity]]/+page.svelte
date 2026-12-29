@@ -52,7 +52,7 @@ SPDX-License-Identifier: MIT
 	import { ShownCampaign, titleNow } from '#lib/shown-campaign.svelte.ts';
 	import { TitleMatches } from '#lib/title-matches.svelte.ts';
 	import { Waiting, type LeftOver } from '#lib/waiting.svelte.ts';
-	import { hasBar, whyNotSent, Writing } from '#lib/writing.ts';
+	import { whyNotSent, Writing } from '#lib/writing.ts';
 	import type { PageProps } from './$types';
 
 	// The campaign's lists at #/, and at #/<an entity's id> that entity's panel
@@ -263,8 +263,6 @@ SPDX-License-Identifier: MIT
 	);
 	/** What it holds, while it is open. */
 	const inSheet = $derived(addSheet.inSheet);
-	/** Whether there is ＋: for a member, and for whoever typed something in the sheet before they lost theirs. */
-	const canAdd = $derived(!!content?.member || !!unsaved || !!inSheet);
 
 	/** What is typed in the open panel, by this user. */
 	const text = $derived.by(() => {
@@ -396,7 +394,6 @@ SPDX-License-Identifier: MIT
 		const entity = openEntity;
 		const typed = text;
 		if (campaign === undefined || entity === undefined || !typed) return {};
-		if (!hasBar(typed, !!content?.member)) return {};
 		return {
 			text: typed,
 			notSaved,
@@ -407,12 +404,6 @@ SPDX-License-Identifier: MIT
 		};
 	});
 
-	/** Whether there is Edit: for a member, and for whoever typed a correction before they lost theirs. */
-	const canCorrect = $derived(
-		!!content?.member ||
-			(correction !== undefined && !('entry' in correction)) ||
-			waiting.hasCorrection
-	);
 	/** The open one. */
 	let openCorrectSheet:
 		{ close: () => void; takeFocus: () => void; confirmRemoval?: () => void } | undefined =
@@ -423,8 +414,8 @@ SPDX-License-Identifier: MIT
 		if (openEntity !== undefined) correctSheet.openEntity(openEntity);
 	}
 
-	/** Whether there is Correct: for a member, once it is known up to which change the entries are true. */
-	const canCorrectEntries = $derived(!!content?.member && journal?.position !== undefined);
+	/** Whether there is Correct: once it is known up to which change the entries are true. */
+	const canCorrectEntries = $derived(journal?.position !== undefined);
 
 	/** Opens the sheet on the whole text of the open journal's entry for a session, as the server has it. */
 	function correctEntryOf(session: number): void {
@@ -515,13 +506,11 @@ SPDX-License-Identifier: MIT
 
 	// New content can take away what has keyboard focus (a row, the panel, Try
 	// again), or move it, which loses its focus too. So can a journal, and a
-	// failure of the campaign's read, which takes the journal's Try again away,
-	// and ＋ from a user without a member once nothing waits for it.
+	// failure of the campaign's read, which takes the journal's Try again away.
 	const shownNow = $derived({
 		content,
 		entries,
 		behind: reader.failed,
-		canAdd,
 		read: reader.content ?? reader.outsider
 	});
 	$effect.pre(() => {
@@ -584,11 +573,10 @@ SPDX-License-Identifier: MIT
 
 	/**
 	 * What the sheet gets for its text, a first entry or one for an entity that is
-	 * there: nothing for a user without a member, but for one that is typed already.
-	 * One that was sent before has its session, so nothing is asked.
+	 * there. One that was sent before has its session, so nothing is asked.
 	 */
 	const sheetText = $derived.by(() => {
-		if (!inSheet || (!content?.member && !inSheet.hasText)) return {};
+		if (!inSheet) return {};
 		const { sentFor } = inSheet.toSave;
 		return {
 			session: sentFor ? sessions.numberOf(sentFor) : entrySession,
@@ -770,7 +758,7 @@ SPDX-License-Identifier: MIT
 					href={addressOf}
 					current={shown?.id}
 					added={lastDone.added?.entity.id}
-					{...canAdd && { onadd: openSheet }}
+					onadd={openSheet}
 				/>
 			{:else if !login.ended && reader.failed}
 				<!-- A new alert for each failure, so that each is announced. -->
@@ -780,7 +768,7 @@ SPDX-License-Identifier: MIT
 				<div class="again">{@render tryAgain()}</div>
 			{/if}
 			{#if outsider && !login.ended}
-				<NotInRoster subject={outsider.subject} inNone />
+				<NotInRoster subject={outsider.subject} />
 			{/if}
 		</main>
 	{/snippet}
@@ -799,8 +787,8 @@ SPDX-License-Identifier: MIT
 			{listName}
 			entities={content?.entities.data ?? []}
 			{...bar}
-			{...canCorrect && { onedit: openCorrection }}
-			{...content?.member && { onmove: openMove }}
+			onedit={openCorrection}
+			onmove={openMove}
 			{...canCorrectEntries && { oncorrect: correctEntryOf }}
 			done={lastDone.inPanelOf(entity.id)}
 			{beside}
@@ -820,10 +808,9 @@ SPDX-License-Identifier: MIT
 		today={dateOn(sessions.now)}
 		takesEntries={latestSession !== undefined && entrySession === latestSession.number}
 		notStarted={sessionSheet.notStarted}
-		onstart={content.member &&
-			((start: SessionStart) => {
-				void sessionSheet.send(start, campaign);
-			})}
+		onstart={(start: SessionStart) => {
+			void sessionSheet.send(start, campaign);
+		}}
 		oncancel={() => {
 			sessionSheet.leaveStart();
 		}}
@@ -928,13 +915,6 @@ SPDX-License-Identifier: MIT
 			choosing.stop();
 		}}
 	/>
-{/if}
-
-<!-- Where ＋ and the panel's field would be: under the main screen and, on a
-     phone, under the panel that covers it. Whoever is logged out has no name
-     here, and no identifier either. -->
-{#if content && !content.member && !login.ended}
-	<NotInRoster subject={content.user.subject} />
 {/if}
 
 <style>

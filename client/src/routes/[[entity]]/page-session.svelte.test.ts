@@ -82,24 +82,6 @@ describe('the page', { tags: ['medium'] }, () => {
 			expect(screen.queryByRole('dialog')).toBeNull();
 		});
 
-		it('shows a user without a member no button while the campaign has no session', async () => {
-			vi.stubGlobal('fetch', serving({ ...saltRoad(), members: [] }));
-			renderWith(answered);
-
-			await screen.findByText('Find the ferryman');
-			expect(screen.queryByRole('button', { name: /session/i })).toBeNull();
-		});
-
-		it('shows the session to a user without a member too, and no Start', async () => {
-			vi.stubGlobal('fetch', serving({ ...afterTwoSessions(), members: [] }));
-			renderWith(answered);
-
-			await fireEvent.click(
-				await screen.findByRole('button', { name: m.session_name({ number: 2 }) })
-			);
-			expect(screen.queryByRole('button', { name: /^Start/ })).toBeNull();
-		});
-
 		it('no longer says in an open sheet what stopped being true while the user was away', async () => {
 			// Local time, as the phone's date is.
 			await openSession(new Date(2026, 11, 23, 20, 0));
@@ -153,14 +135,12 @@ describe('the page', { tags: ['medium'] }, () => {
 			expect(screen.getByRole('button', { name: m.session_name({ number: 3 }) })).toBeTruthy();
 		});
 
-		it('closes the sheet for good when a read finds no session, and gives its focus to the lists', async () => {
+		it('closes the sheet for good when the user is put out, and gives its focus to the page', async () => {
 			const notebook = afterTwoSessions();
-			notebook.members = [];
 			await openSession('2026-12-24T12:00:00.000Z', notebook);
-			const { sessions } = notebook;
+			const { campaigns } = notebook;
 			screen.getByRole('button', { name: m.session_close() }).focus();
-			// As after a backup was put back.
-			notebook.sessions = [];
+			notebook.campaigns = [];
 
 			returnToThePage();
 
@@ -170,7 +150,7 @@ describe('the page', { tags: ['medium'] }, () => {
 			await vi.waitFor(() => {
 				expect(document.activeElement).toBe(screen.getByRole('main'));
 			});
-			notebook.sessions = sessions;
+			notebook.campaigns = campaigns;
 			returnToThePage();
 			await screen.findByRole('button', { name: m.session_name({ number: 2 }) });
 			expect(screen.queryByRole('dialog')).toBeNull();
@@ -368,19 +348,6 @@ describe('starting a session on the page', { tags: ['medium'] }, () => {
 		expect(sent[1]).toEqual(sent[0]);
 	});
 
-	it('goes back to the session once a read finds that the user has no member', async () => {
-		const notebook = afterTwoSessions();
-		await ask(notebook);
-		notebook.members = [];
-
-		returnToThePage();
-
-		await vi.waitFor(() => {
-			expect(heading()).toBe(m.session_name({ number: 2 }));
-		});
-		expect(sheet().queryByRole('button', { name: /^Start/ })).toBeNull();
-	});
-
 	it('reads the open journal again too once a session was started', async () => {
 		const notebook = withJournal();
 		vi.stubGlobal('fetch', serving(notebook));
@@ -395,17 +362,18 @@ describe('starting a session on the page', { tags: ['medium'] }, () => {
 		expect(await screen.findByText('The cellar is dry.')).toBeTruthy();
 	});
 
-	it('takes the question away with the button when the user turns out to have no member', async () => {
+	it('takes the question away with the button when the user is put out', async () => {
 		const notebook = saltRoad();
+		const { campaigns } = notebook;
 		await ask(notebook);
-		notebook.members = [];
+		notebook.campaigns = [];
 
 		returnToThePage();
 
 		await vi.waitFor(() => {
 			expect(screen.queryByRole('dialog')).toBeNull();
 		});
-		notebook.members = saltRoad().members;
+		notebook.campaigns = campaigns;
 		returnToThePage();
 		await inBar(m.session_start({ number: 1 }));
 		expect(screen.queryByRole('dialog')).toBeNull();

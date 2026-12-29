@@ -114,6 +114,17 @@ export function saltRoad(): Notebook {
 	};
 }
 
+/**
+ * Has another tab log in as Joost, who is part of the campaign: his member is linked to his user.
+ * For someone who is not, change the user and take the campaigns away.
+ */
+export function logInAsJoost(notebook: Notebook): void {
+	notebook.user = { id: 'user-joost', name: 'Joost', subject: 'subject-j' };
+	notebook.members = notebook.members.map((each) =>
+		each.id === 'joost' ? { ...each, user_id: notebook.user.id } : each
+	);
+}
+
 /** What a journal says for a session: by default Joost wrote it. */
 export function entry(
 	session: number,

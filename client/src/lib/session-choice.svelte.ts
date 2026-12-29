@@ -92,7 +92,7 @@ export class SessionChoice {
 	refresh(): void {
 		const kept = this.#kept();
 		if (!kept) return;
-		// While the next session is not known, as for a user without a member, nobody
+		// While the next session is not known, as when one was started during the read, nobody
 		// can say whether the answer names it: it stays, and does not count.
 		const unknown = this.#known().next === undefined;
 		if (this.#applies(kept) && (unknown || this.#isChoice(kept.number))) this.#answer = kept;

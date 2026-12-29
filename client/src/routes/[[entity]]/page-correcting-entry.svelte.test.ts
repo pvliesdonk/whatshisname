@@ -485,9 +485,10 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 		const notebook = withJournal();
 		const answer = Promise.withResolvers<Response>();
 		await typeDark(notebook, ({ method }) => (method === 'PATCH' ? answer.promise : undefined));
-		notebook.members = [];
+		// Its entry was removed meanwhile, so it has no Correct.
+		notebook.journals = { inn: [] };
 		returnToThePage();
-		await screen.findByText(m.not_in_roster());
+		await screen.findByRole('button', goOnButton);
 
 		await pressThere(m.correct_save());
 
@@ -598,11 +599,13 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 		await pressThere(m.correct_save());
 		expect(await refused()).toBe(notSaved(m.not_saved_another_user()));
 		expect(sent).toEqual([]);
+		// Joost is not part of the campaign.
+		notebook.campaigns = [];
 
 		returnToThePage();
 
 		await noEntrySheet();
-		expect(screen.queryByText(m.entry_correction_not_saved(named))).toBeNull();
+		expect(screen.queryByText(m.entry_correction_left_over(named))).toBeNull();
 		expect(localStorage).toHaveLength(1);
 	});
 
@@ -617,14 +620,14 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 		expect(localStorage).toHaveLength(1);
 	});
 
-	it('stays in reach of a user who lost their member, without Correct or Edit', async () => {
+	it('goes on from above the journal once its entry is gone, and Cancel gives the focus to the panel', async () => {
 		const notebook = withJournal();
 		await typeDark(notebook);
-		notebook.members = [];
+		notebook.journals = { inn: [] };
 		returnToThePage();
-		await screen.findByText(m.not_in_roster());
-		expect(screen.queryByRole('button', ofSecond)).toBeNull();
-		expect(screen.queryByRole('button', { name: m.panel_edit() })).toBeNull();
+		await vi.waitFor(() => {
+			expect(screen.queryByRole('button', ofSecond)).toBeNull();
+		});
 		(await entrySheet()).close();
 		await noEntrySheet();
 
@@ -634,6 +637,20 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 		await noEntrySheet();
 		expect(screen.queryByRole('button', goOnButton)).toBeNull();
 		expect(document.activeElement).toBe(screen.getByRole('article'));
+	});
+
+	it('is left to read when the user is put out as they save it, without the sheet', async () => {
+		const notebook = withJournal();
+		await typeDark(notebook);
+		notebook.campaigns = [];
+
+		await pressThere(m.correct_save());
+
+		const left = await screen.findByRole<HTMLTextAreaElement>('textbox', {
+			name: m.entry_correction_left_over(named)
+		});
+		expect(left.value).toBe('Dark by nine.');
+		await noEntrySheet();
 	});
 
 	it('is shown over the lists once its entity is gone, until it is thrown away', async () => {

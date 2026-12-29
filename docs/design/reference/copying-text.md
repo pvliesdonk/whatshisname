@@ -38,7 +38,7 @@ sources:
 
 - Covers: writing plain text to the clipboard from a button, the ways that fails, what the browser tests' engines allow, selecting a whole text with one tap, and keeping text that is there for a screen reader only out of a copy.
 - Does not cover: reading the clipboard, copying anything but text, the older `document.execCommand('copy')`.
-- Depended on by: the line for a user without a member, `client/src/lib/view/NotInRoster.svelte` ([The look](../look.md), Not in the roster), the words behind a mention of an entity that is still to be made, `client/src/lib/view/MentionedText.svelte` (the same page, An entity that is still to be made), and the browser tests' `client/e2e/clipboard.ts`.
+- Depended on by: what a user reads who is part of no campaign, `client/src/lib/view/NotInRoster.svelte` ([The look](../look.md), Part of no campaign), the words behind a mention of an entity that is still to be made, `client/src/lib/view/MentionedText.svelte` (the same page, An entity that is still to be made), and the browser tests' `client/e2e/clipboard.ts`.
 
 ## Claims
 

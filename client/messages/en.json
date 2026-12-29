@@ -174,8 +174,6 @@
 	"session_question": "Session {number} was on {date}. Is this still session {number}?",
 	"session_add": "Add to session {number}",
 	"bar_placeholder_asking": "Add to the entry…",
-	"not_in_roster": "You are not in this campaign’s roster yet",
-	"not_in_roster_what_to_do": "You can read everything. To write, give this to whoever runs the notebook:",
 	"in_no_campaign": "You are not part of a campaign yet",
 	"in_no_campaign_what_to_do": "Give this identifier to whoever runs this notebook and ask them to add you.",
 	"not_in_roster_copy": "Copy",

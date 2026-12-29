@@ -88,9 +88,9 @@ export class CampaignSessions {
 		return this.#sessions?.latest;
 	}
 
-	/** The number of the session this user can start, if they can and it is known. */
+	/** The number of the session that can be started, if it is known. */
 	get next(): number | undefined {
-		return this.#shown?.member && this.#sessions?.next;
+		return this.#sessions?.next;
 	}
 
 	/** The number of the session a new entry goes into now; none while the user has yet to say which, or it is not known. */

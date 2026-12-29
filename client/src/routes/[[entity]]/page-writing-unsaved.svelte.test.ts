@@ -153,10 +153,11 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			expect(sent).toEqual([]);
 			expect((await field()).value).toBe('Dark by nine.');
 
+			// Joost is not part of the campaign.
+			notebook.campaigns = [];
 			returnToThePage();
 
-			// Joost has no member here.
-			expect(await screen.findByText(m.not_in_roster())).toBeTruthy();
+			expect(await screen.findByText(m.in_no_campaign())).toBeTruthy();
 			expect(screen.queryByText('Dark by nine.')).toBeNull();
 			expect(localStorage).toHaveLength(1);
 		});
@@ -209,18 +210,6 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			expect(screen.queryByText(m.text_left_over({ title: 'The Bitter Cup' }))).toBeNull();
 			expect(document.activeElement).toBe(screen.getByRole('main'));
 			expect(localStorage).toHaveLength(0);
-		});
-
-		it('stays in sight of a user who lost their member before sending it', async () => {
-			const notebook = withJournal();
-			open(notebook);
-			await type('Dark by nine.');
-			notebook.members = [];
-
-			returnToThePage();
-
-			expect(await screen.findByText(m.not_in_roster())).toBeTruthy();
-			expect((await field()).value).toBe('Dark by nine.');
 		});
 
 		it('is said not to be kept in a browser that refuses, and is saved all the same', async () => {

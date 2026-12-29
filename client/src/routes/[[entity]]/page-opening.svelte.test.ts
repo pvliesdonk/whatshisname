@@ -10,7 +10,7 @@ import { flushSync, tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { login } from '#lib/login.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
-import { serving, type Notebook } from '../../../tests/support/campaign.ts';
+import { logInAsJoost, serving, type Notebook } from '../../../tests/support/campaign.ts';
 import { leaveFor, navigation } from '../../../tests/support/navigation.ts';
 import {
 	countingReads,
@@ -143,8 +143,9 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 
 			it('on the lists for another user', async () => {
 				await typeAgain();
-				const user = { id: 'user-joost', name: 'Joost', subject: 'subject-j' };
-				vi.stubGlobal('fetch', serving({ ...withJournal(), user }));
+				const notebook = withJournal();
+				logInAsJoost(notebook);
+				vi.stubGlobal('fetch', serving(notebook));
 
 				loadAt();
 
@@ -152,13 +153,14 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 				expect(navigation.goto).not.toHaveBeenCalled();
 			});
 
-			it('there for a user who lost their member', async () => {
+			it('nowhere for a user who was put out, who reads the text where they are', async () => {
 				await typeAgain();
-				vi.stubGlobal('fetch', serving({ ...withJournal(), members: [] }));
+				vi.stubGlobal('fetch', serving({ ...withJournal(), campaigns: [] }));
 
 				loadAt();
 
-				expect((await field()).value).toBe('Dark by nine.');
+				await screen.findByText(m.text_left_over({ title: 'The Bitter Cup' }));
+				expect(navigation.goto).not.toHaveBeenCalled();
 			});
 
 			it('there once Try again has read the campaign, which could not be read at first', async () => {

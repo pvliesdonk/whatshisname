@@ -22,8 +22,7 @@ import {
 	renderWith,
 	returnToThePage,
 	setUp,
-	tearDown,
-	withJournal
+	tearDown
 } from '../../../tests/support/page.ts';
 
 vi.mock(
@@ -78,107 +77,6 @@ describe('the page', { tags: ['medium'] }, () => {
 		expect(document.querySelector('a[aria-current="page"]')?.getAttribute('href')).toBe('#/inn');
 	});
 
-	it('tells a user without a member that they are not in the roster, with their subject', async () => {
-		vi.stubGlobal('fetch', serving({ ...saltRoad(), members: [] }));
-		renderWith(answered);
-
-		const line = within(await screen.findByRole('complementary', { name: m.not_in_roster() }));
-		expect(line.getByText('subject-z')).toBeTruthy();
-		// In place of ＋, which would add nothing.
-		expect(screen.queryByRole('button', { name: m.add_entity() })).toBeNull();
-	});
-
-	it('says it beside an open panel too, out of the main screen a phone hides', async () => {
-		vi.stubGlobal('fetch', serving({ ...saltRoad(), members: [] }));
-		renderAt('inn');
-
-		await screen.findByRole('article');
-		const line = screen.getByRole('complementary', { name: m.not_in_roster() });
-		expect(line.closest('[inert]')).toBeNull();
-	});
-
-	it('says nothing of the roster to a member', async () => {
-		renderWith(answered);
-
-		await screen.findByText('Find the ferryman');
-		expect(screen.queryByText(m.not_in_roster())).toBeNull();
-	});
-
-	// What cannot be read, the user or the members, makes no difference here: campaign.test.ts has each.
-	it('does not call a user missing from the roster while the members are being read, or when that fails', async () => {
-		const members = '/api/campaigns/salt-road/members';
-		const held = Promise.withResolvers<undefined>();
-		const server = serving({ ...saltRoad(), members: [] }, (path) =>
-			path === members ? new Response(null, { status: 503 }) : undefined
-		);
-		const reached = vi.fn();
-		vi.stubGlobal('fetch', async (request: Request) => {
-			if (new URL(request.url).pathname === members) {
-				reached();
-				await held.promise;
-			}
-			return server(request);
-		});
-		renderWith(answered);
-
-		await vi.waitFor(() => {
-			expect(reached).toHaveBeenCalled();
-		});
-		expect(screen.queryByText(m.not_in_roster())).toBeNull();
-
-		held.resolve(undefined);
-		expect(await screen.findByRole('button', { name: m.campaign_try_again() })).toBeTruthy();
-		expect(screen.queryByText(m.not_in_roster())).toBeNull();
-	});
-
-	it('goes on saying it when the campaign cannot be read again, with what was last read', async () => {
-		const server = failingAtWill({ ...saltRoad(), members: [] });
-		renderWith(answered);
-		await screen.findByText('subject-z');
-		server.down = true;
-
-		returnToThePage();
-
-		await screen.findByText(`${m.campaign_behind()} ${m.server_error({ status: 503 })}`);
-		expect(screen.getByText('Find the ferryman')).toBeTruthy();
-		expect(screen.getByText('subject-z')).toBeTruthy();
-	});
-
-	it('stops saying it once a read finds the user added, and gives the focus of Copy to the lists', async () => {
-		const notebook = saltRoad();
-		const { members } = notebook;
-		notebook.members = [];
-		vi.stubGlobal('fetch', serving(notebook));
-		renderWith(answered);
-		(await screen.findByRole('button', { name: m.not_in_roster_copy_label() })).focus();
-		notebook.members = members;
-
-		returnToThePage();
-
-		await vi.waitFor(() => {
-			expect(screen.queryByText(m.not_in_roster())).toBeNull();
-		});
-		await vi.waitFor(() => {
-			expect(document.activeElement).toBe(screen.getByRole('main'));
-		});
-	});
-
-	it.each([
-		['ends on its own', false],
-		['is ended by logging out', true]
-	])("takes the user's subject off the screen when the login %s", async (_, loggedOut) => {
-		vi.stubGlobal('fetch', serving({ ...saltRoad(), members: [] }));
-		renderWith(answered);
-		await screen.findByText('subject-z');
-
-		login.ended = true;
-		login.loggedOut = loggedOut;
-		flushSync();
-
-		expect(screen.queryByText('subject-z')).toBeNull();
-		expect(screen.queryByText(m.not_in_roster())).toBeNull();
-	});
-
 	it('tells a user who is part of no campaign whom to ask, in place of the lists', async () => {
 		vi.stubGlobal('fetch', serving({ ...saltRoad(), campaigns: [] }));
 		renderWith(answered);
@@ -188,8 +86,7 @@ describe('the page', { tags: ['medium'] }, () => {
 		expect(told.getByText('subject-z')).toBeTruthy();
 		expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(m.app_title());
 		expect(screen.getByRole('button', { name: m.menu() })).toBeTruthy();
-		for (const absent of [m.campaign_reading(), m.not_in_roster()])
-			expect(screen.queryByText(absent)).toBeNull();
+		expect(screen.queryByText(m.campaign_reading())).toBeNull();
 		expect(screen.queryByRole('radio')).toBeNull();
 		expect(screen.queryByRole('button', { name: m.add_entity() })).toBeNull();
 		expect(screen.queryByRole('button', { name: m.campaign_try_again() })).toBeNull();
@@ -283,18 +180,6 @@ describe('the page', { tags: ['medium'] }, () => {
 			expect(screen.queryByText(m.in_no_campaign())).toBeNull();
 		}
 	);
-
-	it('offers nothing in the panel that it cannot do yet, nor Edit and writing to a user without a member', async () => {
-		vi.stubGlobal('fetch', serving({ ...withJournal(), members: [] }));
-		renderAt('inn');
-
-		const panel = within(await screen.findByRole('article'));
-		await panel.findByText('Closed for the flood.');
-		expect(panel.getAllByRole('button').map((each) => each.getAttribute('aria-label'))).toEqual([
-			m.panel_back({ list: 'Places' })
-		]);
-		expect(panel.queryByRole('textbox')).toBeNull();
-	});
 
 	it("goes from the panel's Back to the campaign's lists", async () => {
 		renderAt('inn');

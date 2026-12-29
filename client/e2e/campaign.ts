@@ -87,18 +87,6 @@ export async function giveLists(page: Page, lists: readonly Schemas['List'][]): 
 	await page.route('**/api/campaigns/*/lists', (route) => route.fulfill({ json }));
 }
 
-/**
- * Answers this page's read of the campaign's members with these: none makes the
- * user one without a member, whatever the tests' server has.
- */
-export async function giveMembers(
-	page: Page,
-	members: readonly Schemas['Member'][]
-): Promise<void> {
-	const json: Schemas['Answer_list_Member__'] = { position: 'a-position', data: [...members] };
-	await page.route('**/api/campaigns/*/members', (route) => route.fulfill({ json }));
-}
-
 /** Answers this page's read of the campaigns as it does a user who is part of none. */
 export async function giveNoCampaign(page: Page): Promise<void> {
 	const json: Schemas['Answer_list_Campaign__'] = { position: 'a-position', data: [] };

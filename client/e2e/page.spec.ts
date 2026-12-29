@@ -17,7 +17,6 @@ import {
 	giveJournal,
 	giveLists,
 	giveMatches,
-	giveMembers,
 	giveNoCampaign,
 	giveSessions,
 	haveSession,
@@ -2935,65 +2934,13 @@ async function withLongSubject(page: Page): Promise<void> {
 	);
 }
 
-/** Makes the page's user one without a member, known to the login service by `LONG_SUBJECT`. */
-async function withoutMember(page: Page): Promise<void> {
-	await giveMembers(page, []);
-	await withLongSubject(page);
-}
-
-test(
-	"what a user without a member reads stands at the window's foot, under the lists and under a panel, and a long identifier wraps",
-	{ tag: '@large' },
-	async ({ page }) => {
-		await giveOldMill(page);
-		await withoutMember(page);
-		await page.goto('/');
-		const line = page.getByRole('complementary', { name: m.not_in_roster() });
-		await expect(line).toBeVisible();
-		const height = page.viewportSize()?.height ?? 0;
-
-		const foot = await boxOf(line);
-		expect(foot.y + foot.height).toBeCloseTo(height, 0);
-		// The lists end where it starts, so it covers no row.
-		const lists = await boxOf(page.getByRole('main'));
-		expect(lists.y + lists.height).toBeCloseTo(foot.y, 0);
-		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-			page.viewportSize()?.width ?? 0
-		);
-		expect(
-			await page.getByText(LONG_SUBJECT).evaluate((code) => code.scrollWidth <= code.clientWidth)
-		).toBe(true);
-
-		await page.getByRole('link', { name: /^The Old Mill/ }).click();
-		const panel = page.getByRole('article', { name: 'The Old Mill' });
-		await expect(panel).toBeFocused();
-		const over = await boxOf(panel);
-		expect(over.y + over.height).toBeCloseTo((await boxOf(line)).y, 0);
-	}
-);
-
-test(
-	'in a low window it takes half at most, and the rest of it scrolls into view',
-	{ tag: '@large' },
-	async ({ page }) => {
-		await page.setViewportSize({ width: 320, height: 256 });
-		await withoutMember(page);
-		await page.goto('/');
-
-		const line = page.getByRole('complementary', { name: m.not_in_roster() });
-		expect((await line.boundingBox())?.height).toBeLessThanOrEqual(128);
-		const copy = line.getByRole('button', { name: m.not_in_roster_copy_label() });
-		await copy.scrollIntoViewIfNeeded();
-		await expect(copy).toBeInViewport();
-	}
-);
-
 test(
 	'one tap selects the whole identifier, and Copy copies it',
 	{ tag: '@large' },
 	async ({ page }) => {
 		await allowCopying(page);
-		await withoutMember(page);
+		await giveNoCampaign(page);
+		await withLongSubject(page);
 		await page.goto('/');
 
 		await page.getByText(LONG_SUBJECT).click();
@@ -3023,6 +2970,10 @@ for (const { where, size } of [
 			const [bar, block] = [await page.getByRole('banner').boundingBox(), await told.boundingBox()];
 			if (!bar || !block) throw new Error('the top bar or what it tells has no box');
 			expect(block.y).toBeCloseTo(bar.y + bar.height, 0);
+			// The identifier wraps, so that nothing has to be scrolled sideways for it.
+			expect(
+				await told.getByText(LONG_SUBJECT).evaluate((code) => code.scrollWidth <= code.clientWidth)
+			).toBe(true);
 			const copy = told.getByRole('button', { name: m.not_in_roster_copy_label() });
 			await copy.scrollIntoViewIfNeeded();
 			await expect(copy).toBeInViewport({ ratio: 1 });

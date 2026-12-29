@@ -169,7 +169,7 @@ describe('SessionChoice', { tags: ['small'] }, () => {
 		expect(loaded(unknown).number).toBeUndefined();
 	});
 
-	// As for a user who has no member for a while, and may not start a session then.
+	// As when another user started one while the campaign was read, until the next read.
 	it('keeps an answer to start the next session while that one is not known, and holds again after', () => {
 		const page = { ...known() };
 		const open = new SessionChoice(() => page, storage);
