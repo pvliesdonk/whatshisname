@@ -43,15 +43,9 @@ SPDX-License-Identifier: MIT
 	import {
 		type EntityChoice,
 		type EntityContent,
-		type UnsavedEntity,
-		type EntityProblem
+		type UnsavedEntity
 	} from '#lib/new-entity.svelte.ts';
-	import {
-		JournalReader,
-		type TextChoice,
-		type TextProblem,
-		type UnsavedText
-	} from '#lib/journal.svelte.ts';
+	import { JournalReader, type TextChoice, type UnsavedText } from '#lib/journal.svelte.ts';
 	import {
 		KeptCorrections,
 		KeptEntryCorrections,
@@ -64,13 +58,8 @@ SPDX-License-Identifier: MIT
 	import { MoveSheetState } from '#lib/move-sheet.svelte.ts';
 	import type { EntityMove } from '#lib/move.svelte.ts';
 	import { whyNotCorrected, type TypedCorrection } from '#lib/not-corrected.ts';
-	import {
-		whichSession,
-		whyFailed,
-		whyNotAdded,
-		whyRefused,
-		withUnlinked
-	} from '#lib/not-saved.ts';
+	import { whyFailed } from '#lib/not-saved.ts';
+	import { whyNotSavedInSheet } from '#lib/not-saved-in-sheet.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { SessionSheetState } from '#lib/session-sheet.svelte.ts';
 	import type { SessionStart } from '#lib/session-start.svelte.ts';
@@ -863,60 +852,10 @@ SPDX-License-Identifier: MIT
 		if (entity.toSave.problem || entity.toSave.mayHaveArrived) read();
 	}
 
-	/** What to say in the sheet of a save that failed. */
-	function whyNotSaved(problem: EntityProblem): string | undefined {
-		switch (problem.reason) {
-			case 'saved-before':
-				return m.not_saved_before({ title: problem.saved.title });
-			case 'session-moved-on':
-			case 'no-such-session':
-			case 'which-session':
-				return whichSession(entrySession, m.not_saved_entry_moved_on);
-			default:
-				return whyRefused(problem);
-		}
-	}
-
-	/** What to say in the sheet of a text for an entity that is there, when it is not saved. */
-	function whyNotWritten(problem: TextProblem, title: string): string | undefined {
-		switch (problem.reason) {
-			case 'no-such-entity':
-				return m.not_saved_match_gone({ title });
-			case 'saved-before':
-				return m.not_saved_match_before({ title });
-			case 'saved-and-removed':
-				return m.not_saved_match_removed({ title });
-			case 'session-moved-on':
-			case 'no-such-session':
-			case 'which-session':
-				return whichSession(entrySession, m.not_saved_match_moved_on);
-			default:
-				return whyNotAdded(problem, entrySession);
-		}
-	}
-
-	/** Why what the sheet holds is not saved, if a save failed, also in an earlier page, or an earlier try arrived. */
-	function whyNotInSheet({ problem, writingOn, choice, tried }: UnsavedEntity): string | undefined {
-		if (writingOn) {
-			const { text, entity } = writingOn;
-			const title = titleNow(content, entity);
-			if (text.problem) return whyNotWritten(text.problem, title);
-			if (text.isBlank) return undefined;
-			if (text.choice) return m.not_saved_match_before({ title });
-			if (text.removed) return m.not_saved_match_removed({ title });
-			return text.tried ? m.not_saved_unconfirmed() : undefined;
-		}
-		if (problem) return whyNotSaved(problem);
-		// Also of a try from an earlier page.
-		if (choice) return m.not_saved_before({ title: choice.title });
-		return tried ? m.not_saved_unconfirmed() : undefined;
-	}
-
-	/** The same as the sheet says it, and that the text is kept, for as long as the browser does. */
+	/** Why what the sheet holds is not saved, while the sheet with both versions is not there to say it. */
 	function notSavedInSheet(entity: UnsavedEntity): string | undefined {
-		const { toSave } = entity;
-		const why = toSave.saving || versions ? undefined : withUnlinked(whyNotInSheet(entity), toSave);
-		return why && entity.kept ? `${why} ${m.text_kept()}` : why;
+		if (versions) return undefined;
+		return whyNotSavedInSheet(entity, (match) => titleNow(content, match), entrySession);
 	}
 
 	/** What went wrong with logging out, said on the page once the menu has closed. */

@@ -4,13 +4,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { correct, correctText, entry, saltRoad, serving } from '../../tests/support/campaign.ts';
 import { noSuchEntity, notAMember } from '../../tests/support/problems.ts';
-import { createApi } from './api/client.ts';
-import { CampaignReader } from './campaign.svelte.ts';
+import { readCampaign } from '../../tests/support/read-campaign.ts';
 import { CorrectSheetState, type Correcting, type CorrectPage } from './correct-sheet.svelte.ts';
 import { KeptCorrections, KeptEntryCorrections } from './kept-texts.svelte.ts';
 import { LastDone } from './last-done.svelte.ts';
 import { m } from './paraglide/messages.js';
-import { ShownCampaign } from './shown-campaign.svelte.ts';
 
 const place = {
 	user: 'user-zoe',
@@ -31,17 +29,11 @@ async function sheetOver(refuse: () => Response | Promise<never> | undefined = (
 	notebook.journals['inn'] = [entry(2, start.text)];
 	const server = serving(notebook);
 	const sent: unknown[] = [];
-	const api = createApi({
-		baseUrl: 'http://api.test',
-		fetch: async (request) => {
-			if (request.method !== 'PATCH') return server(request);
-			sent.push(await request.clone().json());
-			return (await refuse()) ?? server(request);
-		}
+	const { api, reader, shown } = await readCampaign(async (request) => {
+		if (request.method !== 'PATCH') return server(request);
+		sent.push(await request.clone().json());
+		return (await refuse()) ?? server(request);
 	});
-	const reader = new CampaignReader(api);
-	await reader.read();
-	const shown = new ShownCampaign(() => reader.content);
 	const done = new LastDone(() => shown.content);
 	const kept = {
 		entities: new KeptCorrections(() => sessionStorage),

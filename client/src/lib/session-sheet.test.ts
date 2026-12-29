@@ -15,9 +15,7 @@ import {
 	type Notebook
 } from '../../tests/support/campaign.ts';
 import { notAMember } from '../../tests/support/problems.ts';
-import { createApi } from './api/client.ts';
-import { CampaignReader } from './campaign.svelte.ts';
-import { CampaignSessions } from './campaign-sessions.svelte.ts';
+import { readCampaign } from '../../tests/support/read-campaign.ts';
 import { m } from './paraglide/messages.js';
 import { SessionSheetState } from './session-sheet.svelte.ts';
 import { SessionStart } from './session-start.svelte.ts';
@@ -29,20 +27,11 @@ const down = () => new Response(null, { status: 503 });
  * `notebook`, and what it asked of its page. `refuse` answers a start instead.
  */
 async function sheetOver(notebook: Notebook, refuse: () => Response | undefined = () => undefined) {
-	const api = createApi({
-		baseUrl: 'http://api.test',
-		fetch: serving(notebook, (_, { method }) => (method === 'POST' ? refuse() : undefined))
-	});
-	const reader = new CampaignReader(api);
-	// jsdom's own in-memory sessionStorage; the page gives localStorage.
-	const sessions = new CampaignSessions(
-		reader,
-		() => ({ shows: true, loginEnded: false }),
-		() => sessionStorage
+	const { api, reader, sessions } = await readCampaign(
+		serving(notebook, (_, { method }) => (method === 'POST' ? refuse() : undefined))
 	);
 	const page = { read: vi.fn(), close: vi.fn() };
 	const sheet = new SessionSheetState(sessions, api, page);
-	await reader.read();
 	return { sheet, page, reader, sessions };
 }
 
