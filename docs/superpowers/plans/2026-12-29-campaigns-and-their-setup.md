@@ -107,12 +107,20 @@ Branch `feat/727-correct-member`. Refs #727. Done: [#752](https://github.com/pvl
 
 ### 4. feat(api): link a user to a member
 
-Branch `feat/727-link-user`. Closes #727.
+Branch `feat/727-link-user`. Closes #727. Done: [#753](https://github.com/pvliesdonk/whatshisname/pull/753).
 
 `user_id` as a field of the correction, null to unlink, and as an optional field of the addition, so that adding someone with their user is one change. The three refusals of the table above.
 
 - **The checks and the write are in one transaction.** The function that checks a link and gives the row's values takes an open `Write`, since sections 9, 10 and 17 use it.
 - **Threat model:** what a group cannot expect of its own members.
+- **For sections 9, 10 and 17:** `checked_link(write, campaign_id, user_id, *, instead_of=None)` in `storage/members.py` gives the columns of the member to write, or raises `NoSuchUserError`, `UserHasAMemberError` (with `member` and `position`) or `MemberIsLinkedError`, all of them a `LinkRefusedError`. The order of refusals is `changed-since`, `no-such-user`, `user-has-a-member`, `member-is-linked`.
+- **For section 9:** `username-waited-for` joins the unions of the 409s of both member routes, `_refusal_to_link` in `api/members.py`, and the parametrized list in `tests/api/test_problems.py`.
+- **For section 10:** a user with an archived member has one, so a login passes that campaign over.
+- **For sections 7 and 8:** [the API page](../../design/api.md) (Adding a member) says that no address gives the identifier of a user who is in none of your campaigns. Correct it there.
+- **For section 7:** the threat model says there that a member can also learn whether a user identifier they hold exists here, from `no-such-user`.
+- **For section 7 and every later section with a route:** a route with a typed 404 replaces the 404 of the campaign's router, so its model is a union with `PlainProblem`, as `_NOT_THERE` is. For the generated tests, `USER_IDS` in `known_notebook.py` has 20 users without a member.
+- **For section 19:** the API page and the threat model cover unlinking the last user too, with the roster file as the exception. Correct both there.
+- **For section 43:** until the roster file goes, a user who was unlinked and is still listed gets a new linked member at the next start.
 
 ## Users found by name (#743)
 
