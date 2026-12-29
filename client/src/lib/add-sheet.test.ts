@@ -13,6 +13,7 @@ import { noSuchMention, notLoggedIn } from '../../tests/support/problems.ts';
 import { readCampaign } from '../../tests/support/read-campaign.ts';
 import { AddSheetState, type AddPage } from './add-sheet.svelte.ts';
 import { AfterAdding, type AnsweredPage } from './after-adding.ts';
+import { ChoiceState } from './choice.svelte.ts';
 import { KeptSheets } from './kept-texts.svelte.ts';
 import { LastDone } from './last-done.svelte.ts';
 import type { UnsavedEntity } from './new-entity.svelte.ts';
@@ -49,9 +50,13 @@ async function sheetOver(
 	} = {}
 ) {
 	const sent: unknown[] = [];
+	const choice = new ChoiceState();
+	/** What a choice would be about, as each of them was sent. */
+	const choiceAbout: unknown[] = [];
 	const { api, reader, shown, sessions } = await readCampaign(async (request) => {
 		if (request.method !== 'POST') return server(request);
 		sent.push(await request.clone().json());
+		choiceAbout.push(choice.about);
 		return (await instead()) ?? server(request);
 	});
 	const lastDone = new LastDone(() => shown.content);
@@ -60,18 +65,10 @@ async function sheetOver(
 	const page = {
 		read: vi.fn<AddPage['read']>(),
 		close: vi.fn<AddPage['close']>(),
-		choose: vi.fn<AddPage['choose']>()
+		choice
 	};
-	/** What a choice about a save would be about. */
-	const chosenAbout: unknown[] = [];
 	const after = new AfterAdding(sessions, { showJournal, read: page.read });
-	const sheet = new AddSheetState(shown, kept, { sessions, after, lastDone }, api, {
-		...page,
-		orChoose: (typed, save) => {
-			chosenAbout.push(typed);
-			return save();
-		}
-	});
+	const sheet = new AddSheetState(shown, kept, { sessions, after, lastDone }, api, page);
 	/** Opens the sheet over the quests, with this title typed. */
 	const type = (title: string): UnsavedEntity => {
 		sheet.open('quests', undefined);
@@ -99,7 +96,7 @@ async function sheetOver(
 		kept,
 		showJournal,
 		page,
-		chosenAbout,
+		choiceAbout,
 		sheet,
 		type,
 		typeOnInn,
@@ -180,7 +177,7 @@ describe('the sheet of ＋', { tags: ['small'] }, () => {
 
 	describe('saving a new entity', () => {
 		it('says that it was added, closes the sheet and has the campaign read, in this order', async () => {
-			const { sent, lastDone, kept, page, chosenAbout, type, save } = await sheetOver(saltRoad());
+			const { sent, lastDone, kept, page, choiceAbout, type, save } = await sheetOver(saltRoad());
 			const typed = type('The Old Mill');
 			page.close.mockImplementation(() => {
 				expect(lastDone.added?.entity.title).toBe('The Old Mill');
@@ -192,7 +189,8 @@ describe('the sheet of ＋', { tags: ['small'] }, () => {
 			expect(sent).toMatchObject([{ title: 'The Old Mill', list_id: 'quests' }]);
 			expect(page.close).toHaveBeenCalledOnce();
 			expect(page.read).toHaveBeenCalledOnce();
-			expect(chosenAbout).toEqual([typed]);
+			expect(choiceAbout).toHaveLength(1);
+			expect(choiceAbout[0]).toBe(typed);
 			expect(kept.ofUser(zoe)).not.toBe(typed);
 			expect(keptHere().waitingFor(zoe)).toBeUndefined();
 		});
@@ -223,7 +221,7 @@ describe('the sheet of ＋', { tags: ['small'] }, () => {
 
 	describe('saving a text for an entity that is there', () => {
 		it('says where it went, closes the sheet, and shows its journal before a read', async () => {
-			const { sent, lastDone, kept, page, showJournal, chosenAbout, typeOnInn, save } =
+			const { sent, lastDone, kept, page, showJournal, choiceAbout, typeOnInn, save } =
 				await sheetOver(afterTwoSessions());
 			const typed = typeOnInn('Dark by nine.');
 			const text = typed.toSave;
@@ -241,7 +239,8 @@ describe('the sheet of ＋', { tags: ['small'] }, () => {
 				journal: [{ text: 'Dark by nine.' }]
 			});
 			expect(page.read).toHaveBeenCalledOnce();
-			expect(chosenAbout).toEqual([text]);
+			expect(choiceAbout).toHaveLength(1);
+			expect(choiceAbout[0]).toBe(text);
 			expect(kept.ofUser(zoe)).not.toBe(typed);
 			expect(keptHere().waitingFor(zoe)).toBeUndefined();
 		});
@@ -299,7 +298,8 @@ describe('the sheet of ＋', { tags: ['small'] }, () => {
 			expect(over.page.close).not.toHaveBeenCalled();
 		});
 
-		it('has the user choose first once an earlier try did arrive, and sends nothing', async () => {
+		/** The sheet with a text of which an earlier try did arrive, with another one. */
+		async function arrivedBefore() {
 			const notebook = afterTwoSessions();
 			const over = await sheetOver(notebook, { server: losingFirstAnswer(notebook) });
 			const typed = over[how]('Dark by nine.');
@@ -308,14 +308,51 @@ describe('the sheet of ＋', { tags: ['small'] }, () => {
 			else typed.title = 'Dark by ten.';
 			await over.save(typed);
 			expect(typed.toSave.choice).toBeDefined();
-			expect(over.page.choose).not.toHaveBeenCalled();
+			over.page.choice.stop();
+			over.page.read.mockClear();
 			over.sent.length = 0;
+			return { ...over, typed };
+		}
 
-			await over.save(typed);
+		it('has the user choose first once an earlier try did arrive, and sends nothing', async () => {
+			const { page, sent, typed, save } = await arrivedBefore();
 
-			expect(over.page.choose.mock.calls).toEqual([[typed.toSave]]);
-			expect(over.page.choose.mock.calls[0]?.[0]).toBe(typed.toSave);
-			expect(over.sent).toEqual([]);
+			await save(typed);
+
+			expect(page.choice.about).toBe(typed.toSave);
+			expect(sent).toEqual([]);
+		});
+
+		it('is let go of at what that try saved, and the sheet closes', async () => {
+			const { sheet, page, kept, sent, typed } = await arrivedBefore();
+
+			sheet.leaveIt(typed, zoe);
+
+			expect(kept.ofUser(zoe)).not.toBe(typed);
+			expect(keptHere().waitingFor(zoe)).toBeUndefined();
+			expect(page.close).toHaveBeenCalledOnce();
+			expect(page.read).not.toHaveBeenCalled();
+			expect(sent).toEqual([]);
+		});
+
+		it('is let go of there for who typed it, also with another user logged in by then', async () => {
+			const { sheet, kept, typed, logInAsJoost } = await arrivedBefore();
+			await logInAsJoost();
+
+			sheet.leaveIt(typed, zoe);
+
+			expect(kept.ofUser(zoe)).not.toBe(typed);
+		});
+
+		it('stays in the sheet when another tab made something else of it meanwhile', async () => {
+			const { sheet, page, kept, typed } = await arrivedBefore();
+			keptHere().ofUser(zoe).title = 'The Older Mill';
+
+			sheet.leaveIt(typed, zoe);
+
+			expect(typed.title).toBe('The Older Mill');
+			expect(kept.ofUser(zoe)).toBe(typed);
+			expect(page.close).not.toHaveBeenCalled();
 		});
 
 		it('is thrown away without a read when it was not tried', async () => {

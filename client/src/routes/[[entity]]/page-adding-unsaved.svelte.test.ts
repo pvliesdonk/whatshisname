@@ -23,6 +23,7 @@ import {
 	bothTexts,
 	closeChoice,
 	loadAt,
+	noChoice,
 	notSaved,
 	renameInn,
 	renderAt,
@@ -416,6 +417,45 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 				expect(Object.keys(localStorage)).toEqual([]);
 				await tapPlus();
 				expect(title()).toHaveProperty('value', '');
+			});
+
+			it('leaves what is typed in the panel beside it when the user throws theirs away', async () => {
+				const notebook = withJournal();
+				const server = losingFirstAnswer(notebook);
+				ask(notebook, (request) => (request.method === 'POST' ? server(request) : undefined));
+				renderAt('inn');
+				await screen.findByRole('textbox', { name: m.bar_label() });
+				await type(m.bar_label(), 'Dark by nine.');
+				await tapPlus();
+				await fireEvent.input(title(), { target: { value: 'The Old Mill' } });
+				await press(m.sheet_add());
+				await alert();
+				await fireEvent.input(title(), { target: { value: 'The Older Mill' } });
+				await press(m.sheet_retry());
+				await bothTexts();
+
+				await press(m.both_leave());
+
+				await vi.waitFor(() => {
+					expect(screen.queryByRole('dialog')).toBeNull();
+				});
+				expect(value(m.bar_label())).toBe('Dark by nine.');
+			});
+
+			it('does not open the choice by itself for what another tab learnt since the page was loaded', async () => {
+				ask(afterTwoSessions());
+				await typeAll();
+				await loadAgain();
+				vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+				const key = localStorage.key(0) ?? '';
+				const kept = JSON.parse(localStorage.getItem(key) ?? '') as Record<string, unknown>;
+				const newValue = JSON.stringify({ ...kept, arrived: 'The Old Mill' });
+				localStorage.setItem(key, newValue);
+
+				window.dispatchEvent(new StorageEvent('storage', { key, newValue }));
+
+				expect(await alert()).toBe(notSaved(m.not_saved_before({ title: 'The Old Mill' })));
+				expect(noChoice()).toBeNull();
 			});
 
 			it('adds no entity without a title, which only its own sheet can give it', async () => {

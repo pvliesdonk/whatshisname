@@ -7,6 +7,7 @@
 // correction.svelte.ts's and entry-correction.svelte.ts's.
 
 import type { Api, EntityWithJournal, Read } from '#lib/api/client.ts';
+import type { ChoiceState } from '#lib/choice.svelte.ts';
 import type { UnsavedCorrection } from '#lib/correction.svelte.ts';
 import type { UnsavedEntryCorrection } from '#lib/entry-correction.svelte.ts';
 import type { EntryPlace, KeptCorrections, KeptEntryCorrections } from '#lib/kept-texts.svelte.ts';
@@ -30,9 +31,7 @@ export interface CorrectPage {
 	/** Has the sheet on the screen take the choice for a removal as the answer to its question. */
 	readonly confirmRemoval: () => void;
 	/** Opens the sheet with both versions. */
-	readonly choose: (typed: TypedCorrection) => void;
-	/** Has a save open that sheet when it ends in a choice. */
-	readonly orChoose: <Saved>(typed: TypedCorrection, save: () => Promise<Saved>) => Promise<Saved>;
+	readonly choice: ChoiceState;
 }
 
 /** What is typed in the sheets and kept until it is saved. */
@@ -134,7 +133,8 @@ export class CorrectSheetState {
 	 * changed, the user chooses first, which is the question whether to remove it.
 	 */
 	async saveFromSheet(open: Correcting, campaign: string): Promise<void> {
-		if ('entry' in open && open.typed.removes && open.typed.choice) this.#page.choose(open.typed);
+		if ('entry' in open && open.typed.removes && open.typed.choice)
+			this.#page.choice.open(open.typed);
 		else await this.#save(open, campaign);
 	}
 
@@ -163,7 +163,7 @@ export class CorrectSheetState {
 			this.#page.close();
 			return;
 		}
-		const saved = await this.#page.orChoose(typed, () =>
+		const saved = await this.#page.choice.openAfter(typed, () =>
 			'entry' in open
 				? open.typed.save(this.#api, campaign, open.entry)
 				: open.typed.save(this.#api, campaign, open.entity)

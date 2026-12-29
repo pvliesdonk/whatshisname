@@ -378,6 +378,26 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 			expect(fieldNamed(m.correct_title()).value).toBe(mug.title);
 		});
 
+		it('does not open by itself on coming back to it while a text is being saved', async () => {
+			const notebook = withJournal();
+			await refuseMug(notebook, ({ method }) =>
+				method === 'POST' ? new Promise<undefined>(() => undefined) : undefined
+			);
+			(await versionsOf()).close();
+			await noVersions();
+			(await sheet()).close();
+			await noSheet();
+			await typeInto(m.bar_label(), 'Dark by nine.');
+			await fireEvent.click(screen.getByRole('button', { name: m.bar_send() }));
+
+			await edit();
+
+			expect(await alert()).toBe(
+				notSaved(`${m.correct_title_changed(better)} ${m.correct_choose()}`)
+			);
+			await noVersions();
+		});
+
 		it('takes the choice off the screen when another tab chose, with focus in the title', async () => {
 			await refuseMug(withJournal());
 			const key = localStorage.key(0) ?? '';
