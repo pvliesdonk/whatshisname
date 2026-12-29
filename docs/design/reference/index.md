@@ -109,6 +109,11 @@ frontmatter of every page and of this bundle.
   how `X-Forwarded-For` overwrites `scope["client"]` by default, from
   loopback, and how the `whatshisname` command turns that off. Read it
   before changing how the server starts or which address the login trusts.
+- [What uvicorn's access log writes of a request's address](uvicorn-access-log.md):
+  that the address has its query, on which logger, that uvicorn's WebSocket
+  lines use another one, and that a filter on the logger outlives uvicorn's
+  own set-up. Read it before changing what the server logs, or adding a
+  WebSocket.
 - [A container's data folder](container-data-folder.md):
   what a program sees there with and without a volume, when Docker and
   compose create or refuse a missing source folder, how four self-hosted

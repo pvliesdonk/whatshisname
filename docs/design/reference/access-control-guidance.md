@@ -246,7 +246,7 @@ Read in the repository on 27 December 2026. As built, the notebook has one permi
 - A campaign's existence is not hidden: the same function answers 404 for a campaign there is not and 403 for one in which the user has no member ([API](../api.md), Who may change something in a campaign).
 - A 401 of the notebook carries no `WWW-Authenticate` header ([access tokens for programs](program-access-tokens.md), Where this project departs from the subject). This bears on 401, 403 and 404.
 - The check and the write are two database transactions ([API](../api.md), Who may change something in a campaign): `require_member` reads in a `read_notebook` of its own before the route writes. This bears on ASVS 15.4.2.
-- The notebook does not log a refused write: `require_member` raises `ProblemError` without a log call, and the handler in `src/whatshisname/api/problems.py` only answers. uvicorn's access log has the address ([threat model](../threat-model.md), T25). This bears on ASVS 16.3.2.
+- The notebook does not log a refused write: `require_member` raises `ProblemError` without a log call, and the handler in `src/whatshisname/api/problems.py` only answers. uvicorn's access log has the path and the status, without the query ([threat model](../threat-model.md), T25). This bears on ASVS 16.3.2.
 
 ## Not covered
 

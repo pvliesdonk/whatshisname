@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Tests of the ``whatshisname`` command that starts the server."""
 
+import logging
 import re
 import sqlite3
 from contextlib import closing
@@ -80,6 +81,29 @@ def test_the_command_passes_the_root_path_to_uvicorn(monkeypatch: pytest.MonkeyP
     calls: list[dict[str, object]] = []
     main([], run=lambda _app, **kwargs: calls.append(kwargs))
     assert calls[0]["root_path"] == "/tracker"
+
+
+@pytest.mark.parametrize(
+    ("address", "logged"),
+    [
+        ("/api/login/callback?code=s3cret&state=abc", "/api/login/callback"),
+        ("/api/title_matches?typed=Who?", "/api/title_matches"),
+        ("/api/health", "/api/health"),
+    ],
+    ids=["query", "a question mark in the query", "no query"],
+)
+def test_the_command_cuts_the_query_off_a_line_of_the_access_log(address: str, logged: str) -> None:
+    # The line as uvicorn's own code makes it; that the filter is still there
+    # once uvicorn has set up its logging takes a real start
+    # (test_serve_process.py).
+    main([], run=lambda _app, **_kwargs: None)
+    log = logging.getLogger("uvicorn.access")
+    arguments = ("10.0.0.5:4711", "GET", address, "1.1", 200)
+    line = log.makeRecord(
+        log.name, logging.INFO, __file__, 1, '%s - "%s %s HTTP/%s" %d', arguments, None
+    )
+    assert log.filter(line)
+    assert line.getMessage() == f'10.0.0.5:4711 - "GET {logged} HTTP/1.1" 200'
 
 
 @pytest.mark.parametrize("value", ["tracker", "/tracker/", "/"])

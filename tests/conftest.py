@@ -18,11 +18,13 @@ if TYPE_CHECKING:
 
 
 @pytest.fixture(autouse=True)
-def _notebook_log_as_it_was() -> Iterator[None]:
-    """Undo what a test that starts the server in-process sets on the notebook's log."""
+def _logs_as_they_were() -> Iterator[None]:
+    """Undo what a test that starts the server in-process sets on its two logs."""
     log = logging.getLogger("whatshisname")
-    handlers, level = log.handlers[:], log.level
+    access_log = logging.getLogger("uvicorn.access")
+    handlers, level, filters = log.handlers[:], log.level, access_log.filters[:]
     yield
+    access_log.filters[:] = filters
     log.handlers[:] = handlers
     log.setLevel(level)
 
