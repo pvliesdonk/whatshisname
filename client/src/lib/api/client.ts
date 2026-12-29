@@ -174,6 +174,11 @@ export interface ApiOptions {
 	fetch?: (request: Request) => Promise<Response>;
 	/** Called whenever the server answers that nobody is logged in: the login has ended. */
 	onLoginEnded?: () => void;
+	/**
+	 * Called whenever the server answers that the campaign a call is about is not there: for this
+	 * user it is not any more. The call itself fails with the answer's status.
+	 */
+	onCampaignGone?: () => void;
 }
 
 /**
@@ -210,14 +215,17 @@ async function peekJson(response: Response): Promise<unknown> {
  */
 const FROM_PAGE = { 'X-Requested-With': 'whatshisname' };
 
-export function createApi({ onLoginEnded, ...options }: ApiOptions) {
+export function createApi({ onLoginEnded, onCampaignGone, ...options }: ApiOptions) {
 	const client = createClient<paths>({ ...options, headers: FROM_PAGE });
-	if (onLoginEnded) {
+	if (onLoginEnded || onCampaignGone) {
 		// openapi-fetch runs onResponse for every answer, whatever its status,
 		// so every call made through this client is watched in one place.
 		client.use({
 			async onResponse({ response }) {
-				if (!response.ok && saysLoginEnded(response, await peekJson(response))) onLoginEnded();
+				if (response.ok) return undefined;
+				const body = await peekJson(response);
+				if (saysLoginEnded(response, body)) onLoginEnded?.();
+				if (notThere(body) === NO_SUCH_CAMPAIGN) onCampaignGone?.();
 				return undefined;
 			}
 		});
@@ -379,7 +387,10 @@ function notThere(error: unknown): string | undefined {
 		: undefined;
 }
 
-/** The words of the 404 for a session the campaign does not have: only they tell it from another thing that is not there (docs/design/errors.md, Errors without a type of their own). */
+/** The words of the 404 for the campaign itself: only they tell it from another thing that is not there (docs/design/errors.md, Errors without a type of their own). */
+const NO_SUCH_CAMPAIGN = 'There is no such campaign';
+
+/** The words of the 404 for a session the campaign does not have, as for the campaign. */
 const NO_SUCH_SESSION = 'There is no such session in this campaign';
 
 /** The words of the 404 for a text that mentions an entity the campaign does not have, as for a session. */
@@ -390,8 +401,8 @@ function refusalToAdd(error: unknown): Exclude<AddEntityFailure, Failure> | unde
 	const missing = notThere(error);
 	if (missing === NO_SUCH_SESSION) return { reason: 'no-such-session' };
 	if (missing === NO_SUCH_MENTION) return { reason: 'no-such-mention' };
-	// The campaign in the address was read from the server, and none is ever removed.
-	if (missing !== undefined) return { reason: 'no-such-list' };
+	// A campaign that is not there is no refusal of this call's own: `onCampaignGone` tells of it.
+	if (missing !== undefined && missing !== NO_SUCH_CAMPAIGN) return { reason: 'no-such-list' };
 	return refusalToStart(error) ?? refusalOfReuse(error);
 }
 

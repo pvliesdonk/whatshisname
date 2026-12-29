@@ -61,8 +61,10 @@ SPDX-License-Identifier: MIT
 
 	// Read here and not in the load function, so that the page can read it again
 	// while it goes on showing what it has.
-	const api = createApi({ baseUrl: apiBaseUrl(), onLoginEnded: endLogin });
-	const reader = new CampaignReader(api);
+	const toServer = { baseUrl: apiBaseUrl(), onLoginEnded: endLogin };
+	// Without onCampaignGone: a read that is refused so would start the next one, without end.
+	const reader = new CampaignReader(createApi(toServer));
+	const api = createApi({ ...toServer, onCampaignGone: readCampaign });
 	/** What each user typed and has not saved, also in an earlier page. */
 	const kept = new KeptTyped(() => localStorage);
 	/** Where the page opens, and from when it is there. */
@@ -73,7 +75,7 @@ SPDX-License-Identifier: MIT
 				return params.entity;
 			},
 			get user() {
-				return user;
+				return content?.user.id;
 			},
 			get loggedOut() {
 				return login.loggedOut;
@@ -97,9 +99,16 @@ SPDX-License-Identifier: MIT
 	/** Read the campaign and the open journal, unless the login has ended: then a read could only fail. */
 	function read(): void {
 		sessions.lookAtClock();
-		if (login.ended) return;
-		void reader.read();
-		void journal?.read();
+		readCampaign();
+		if (!login.ended) void journal?.read();
+	}
+
+	/**
+	 * Read the campaign and not the journal. Enough once the server has answered that the
+	 * campaign is not there: whether the user is part of one is for the list of campaigns to say.
+	 */
+	function readCampaign(): void {
+		if (!login.ended) void reader.read();
 	}
 
 	// What others wrote shows when the notebook opens, when the user returns to
@@ -148,6 +157,8 @@ SPDX-License-Identifier: MIT
 	/** The same with what was corrected and not read again yet. */
 	const shownCampaign = new ShownCampaign(() => asRead);
 	const content = $derived(shownCampaign.content);
+	/** The user, while they are part of no campaign, so that there is none to show. */
+	const outsider = $derived(login.loggedOut ? undefined : reader.outsider);
 
 	/** What the page says was done last, until the user goes on. */
 	const lastDone = new LastDone(() => content);
@@ -203,6 +214,22 @@ SPDX-License-Identifier: MIT
 				void opening.goOn(read);
 			});
 	});
+	$effect(() => {
+		const inNone = reader.outsider;
+		if (inNone)
+			untrack(() => {
+				kept.refresh(inNone.id);
+				leaveCampaign();
+			});
+	});
+
+	/** Closes what was open in the campaign and says no more of it, so that none of it is back with the campaign. */
+	function leaveCampaign(): void {
+		dropSheets(false);
+		addSheet.closed();
+		choosing.drop();
+		lastDone.forget();
+	}
 
 	/** Keeps the answer to the question, for whatever is written next, and ends what waited for it. */
 	function answerSession(number: number): void {
@@ -211,7 +238,7 @@ SPDX-License-Identifier: MIT
 	}
 
 	onMount(() => kept.followTabs(window));
-	const user = $derived(content?.user.id);
+	const user = $derived(content?.user.id ?? outsider?.id);
 	/** What this user typed in it, also while the sheet is closed: ＋ brings it back. */
 	const unsaved = $derived(user === undefined ? undefined : kept.sheets.waitingFor(user));
 	/** Shows and reads again what an answer to something that was to be added tells. */
@@ -334,10 +361,18 @@ SPDX-License-Identifier: MIT
 			get correctsEntries() {
 				return canCorrectEntries;
 			}
+		},
+		{
+			get user() {
+				return outsider?.id;
+			},
+			get entities() {
+				return reader.lostEntities;
+			}
 		}
 	);
 
-	/** Throws away what was typed about an entity that is gone. */
+	/** Throws away something typed that has no place to come back in. */
 	async function throwAway({ empty }: LeftOver): Promise<void> {
 		empty();
 		await tick();
@@ -487,7 +522,7 @@ SPDX-License-Identifier: MIT
 		entries,
 		behind: reader.failed,
 		canAdd,
-		read: reader.content
+		read: reader.content ?? reader.outsider
 	});
 	$effect.pre(() => {
 		if (!shownNow.read || login.loggedOut) return;
@@ -597,6 +632,9 @@ SPDX-License-Identifier: MIT
 		return whyNotSavedInSheet(entity, (match) => titleNow(content, match), entrySession);
 	}
 
+	/** Whether the page has nothing to show, or a read that failed to make good, until the read under way ends. */
+	const saysReading = $derived(!content && !reader.failure && (!outsider || reader.failed));
+
 	/** What went wrong with logging out, said on the page once the menu has closed. */
 	let logOutProblem: string | undefined = $state();
 </script>
@@ -693,13 +731,13 @@ SPDX-License-Identifier: MIT
 	{#snippet main(shown: Entity | undefined)}
 		<!-- Takes focus when a read took away what had it, so a keyboard and a
 		     screen reader go on from there; it is no control, so it takes no ring. -->
-		<main bind:this={mainElement} tabindex="-1">
+		<main bind:this={mainElement} class={{ scrolls: outsider }} tabindex="-1">
 			{#if logOutProblem}
 				<p class="notice" role="alert">{logOutProblem}</p>
 			{/if}
 			<!-- Kept while it is empty, so that a read is announced when Try again starts one. -->
 			<div aria-live="polite">
-				{#if !content && !reader.failure && !login.ended}
+				{#if saysReading && !login.ended}
 					<p class="notice">{m.campaign_reading()}</p>
 				{:else if content && params.entity !== undefined && !shown && !reader.failed}
 					<!-- Another user can have added it a moment ago, so not before a read has
@@ -740,6 +778,9 @@ SPDX-License-Identifier: MIT
 					<p class="notice" role="alert">{m.campaign_not_read()} {whyFailed(reader.failure)}</p>
 				{/if}
 				<div class="again">{@render tryAgain()}</div>
+			{/if}
+			{#if outsider && !login.ended}
+				<NotInRoster subject={outsider.subject} inNone />
 			{/if}
 		</main>
 	{/snippet}
@@ -902,6 +943,11 @@ SPDX-License-Identifier: MIT
 		flex-direction: column;
 		flex: 1;
 		min-height: 0;
+	}
+
+	/* Without lists, which scroll on their own, all that it says scrolls as one. */
+	.scrolls {
+		overflow-y: auto;
 	}
 
 	main:focus {

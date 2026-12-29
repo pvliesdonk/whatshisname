@@ -21,6 +21,7 @@ import {
 	giveJournal,
 	giveMatches,
 	giveMembers,
+	giveNoCampaign,
 	giveSessions,
 	latestSession,
 	loseFirstAnswer,
@@ -1196,6 +1197,32 @@ const STATES: State[] = [
 			await giveMembers(page, []);
 			await openCampaign(page);
 			await expect(page.getByText(m.not_in_roster())).toBeVisible();
+		}
+	},
+	{
+		name: 'the page of a user who is part of no campaign, who copied their identifier',
+		reach: async (page) => {
+			await allowCopying(page);
+			await giveNoCampaign(page);
+			await page.goto('/');
+			await page.getByRole('button', { name: m.not_in_roster_copy_label() }).click();
+			await expect(page.getByText(m.not_in_roster_copied())).toBeVisible();
+			await expect(page.locator('.active-ripple')).toHaveCount(0);
+			await settled(page);
+		}
+	},
+	{
+		name: 'the page of a user who was put out of the campaign, with a text they had typed',
+		reach: async (page) => {
+			await openEntity(page);
+			await page
+				.getByRole('textbox', { name: m.bar_label() })
+				.fill('He left his cloak.\nIt is wet.');
+			await giveNoCampaign(page);
+			await returnToPage(page);
+			await expect(page.getByText(m.in_no_campaign())).toBeVisible();
+			await expect(page.getByRole('button', { name: m.text_throw_away() })).toBeVisible();
+			await atRest(page);
 		}
 	},
 	{

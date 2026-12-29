@@ -105,12 +105,91 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 		expect(reader.content).toBeUndefined();
 	});
 
-	it('takes an answer without a campaign for one it cannot read', async () => {
-		const reader = readerOf(serving({ ...saltRoad(), campaigns: [] }));
+	it('gives the user and no campaign when they are part of none', async () => {
+		const notebook = { ...saltRoad(), campaigns: [] };
+		const reader = readerOf(serving(notebook));
 
 		await reader.read();
 
-		expect(reader.failure).toMatchObject({ reason: 'unreadable' });
+		expect(reader.outsider).toEqual(notebook.user);
+		expect(reader.content).toBeUndefined();
+		expect(reader.failed).toBe(false);
+		expect(reader.failure).toBeUndefined();
+	});
+
+	it('says why when the user who is part of no campaign cannot be read', async () => {
+		const reader = readerOf(
+			serving({ ...saltRoad(), campaigns: [] }, (path) =>
+				path === '/api/me' ? new Response(null, { status: 503 }) : undefined
+			)
+		);
+
+		await reader.read();
+
+		expect(reader.failure).toMatchObject({ reason: 'status', status: 503 });
+		expect(reader.outsider).toBeUndefined();
+	});
+
+	it('lets go of the campaign once a read finds none, and of that once a read finds one', async () => {
+		const notebook = saltRoad();
+		const { campaigns } = notebook;
+		const reader = readerOf(serving(notebook));
+		await reader.read();
+		notebook.campaigns = [];
+
+		await reader.read();
+		expect(reader.content).toBeUndefined();
+		expect(reader.outsider).toEqual(notebook.user);
+		notebook.campaigns = campaigns;
+
+		await reader.read();
+		expect(reader.content?.campaign.name).toBe('The Salt Road');
+		expect(reader.outsider).toBeUndefined();
+	});
+
+	it('keeps what it knew of the entities of a campaign that it lets go of, until it has one again', async () => {
+		const notebook = saltRoad();
+		const { campaigns } = notebook;
+		const reader = readerOf(serving(notebook));
+		await reader.read();
+		expect(reader.lostEntities).toEqual([]);
+		notebook.campaigns = [];
+
+		await reader.read();
+		await reader.read();
+		expect(reader.lostEntities).toEqual(notebook.entities);
+		notebook.campaigns = campaigns;
+
+		await reader.read();
+		expect(reader.lostEntities).toEqual([]);
+	});
+
+	it('tells another user nothing of a campaign that it let go of', async () => {
+		const notebook = saltRoad();
+		const reader = readerOf(serving(notebook));
+		await reader.read();
+		notebook.campaigns = [];
+		notebook.user = { id: 'user-joost', name: 'Joost', subject: 'subject-j' };
+
+		await reader.read();
+
+		expect(reader.lostEntities).toEqual([]);
+	});
+
+	it('goes on giving the user who is part of no campaign when a later read fails', async () => {
+		let down = false;
+		const reader = readerOf(
+			serving({ ...saltRoad(), campaigns: [] }, () =>
+				down ? new Response(null, { status: 503 }) : undefined
+			)
+		);
+		await reader.read();
+		down = true;
+
+		await reader.read();
+
+		expect(reader.failure).toMatchObject({ reason: 'status', status: 503 });
+		expect(reader.outsider?.subject).toBe('subject-z');
 	});
 
 	it('forgets a failure when it reads again, and gives what is there by then', async () => {
