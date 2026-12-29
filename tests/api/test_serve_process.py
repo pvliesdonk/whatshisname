@@ -3,14 +3,16 @@
 """Tests of the ``whatshisname`` command as a running process.
 
 The in-process tests never pass through uvicorn, so only a real server can
-show what uvicorn itself adds to an answer. That proxy headers are off is
-pinned by ``test_serve.py``, from the arguments the command passes to
-uvicorn: nothing reads the client address a forwarding header could set
+show what uvicorn itself adds to an answer and writes in its access log.
+That proxy headers are off is pinned by ``test_serve.py``, from the
+arguments the command passes to uvicorn: nothing reads the client address a
+forwarding header could set
 (docs/design/reference/uvicorn-proxy-headers.md).
 """
 
 import os
 import queue
+import re
 import signal
 import socket
 import subprocess
@@ -97,15 +99,19 @@ def server(data_folder: Path) -> Iterator[tuple[subprocess.Popen[str], str]]:
 
 
 @contextmanager
-def _running(data_folder: Path) -> Iterator[tuple[subprocess.Popen[str], str]]:
+def _running(
+    data_folder: Path, *, stdout: IO[str] | None = None
+) -> Iterator[tuple[subprocess.Popen[str], str]]:
     """Run ``whatshisname`` on loopback, and give its address once it has started.
 
-    Starting does not reach the login service.
+    Starting does not reach the login service. ``stdout`` takes uvicorn's
+    access log; without it, the log goes where the test run's own output goes.
     """
     port = _free_port()
     with subprocess.Popen(  # noqa: S603 -- the project's own command, with fixed arguments
         [COMMAND, "--port", str(port)],
         env=_environment(data_folder),
+        stdout=stdout,
         stderr=subprocess.PIPE,
         text=True,
     ) as process:
@@ -142,6 +148,30 @@ def test_the_health_answer_does_not_name_the_server_software(
         health = http.get("/api/health")
     assert health.status_code == 200
     assert "server" not in health.headers
+
+
+def test_the_access_log_has_each_request_without_its_query(
+    data_folder: Path, tmp_path: Path
+) -> None:
+    # Only a real start shows it: uvicorn sets up its logging after serve has
+    # added the filter (docs/design/reference/uvicorn-access-log.md).
+    # The callback does not reach the login service: no login is in progress.
+    log = tmp_path / "access.log"
+    with (
+        log.open("w", encoding="utf-8") as stdout,
+        _running(data_folder, stdout=stdout) as (_, url),
+        httpx2.Client(base_url=url) as http,
+    ):
+        http.get("/api/login/callback", params={"code": "s3cret", "state": "abc"})
+        http.get("/api/campaigns/1/title_matches?typed=Mill")
+        http.get("/api/health")
+
+    lines = [re.sub(r"127\.0\.0\.1:\d+", "CLIENT", line) for line in log.read_text().splitlines()]
+    assert lines == [
+        'INFO:     CLIENT - "GET /api/login/callback HTTP/1.1" 400 Bad Request',
+        'INFO:     CLIENT - "GET /api/campaigns/1/title_matches HTTP/1.1" 401 Unauthorized',
+        'INFO:     CLIENT - "GET /api/health HTTP/1.1" 200 OK',
+    ]
 
 
 def test_a_login_session_outlives_a_restart(data_folder: Path) -> None:

@@ -1,5 +1,9 @@
 # Reference research log
 
+## 2026-12-29
+
+- For #295: added [what uvicorn's access log writes of a request's address](uvicorn-access-log.md), from the source of uvicorn 0.58.0 and of Python 3.15.3's `logging.config`, Python's documentation, and runs of the server with and without the filter. The WebSocket lines were read and not run. [Models of who may do what](access-control-guidance.md) now says that the access log has the path without the query; its other claims were not read again, so its `verified` date stays.
+
 ## 2026-12-28
 
 - For #665: added to [how GitHub stacks pull requests](github-stacks.md) which base `gh stack link` and `gh stack init` give a stack, from the source of `link` at the commit the page names and the CLI reference. Its other claims were not read again, so its `verified` date stays.

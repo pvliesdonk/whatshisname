@@ -14,6 +14,10 @@ would leave them on by default, trusting any request from loopback:
 Behind a proxy that strips a path prefix, the prefix is passed to uvicorn as
 the ASGI root path, the way FastAPI documents it:
 ``docs/design/reference/asgi-root-path.md``.
+
+uvicorn's access log keeps each request's path and loses its query, which can
+hold a login's code or what a user types:
+``docs/design/reference/uvicorn-access-log.md``.
 """
 
 import argparse
@@ -190,11 +194,11 @@ def serve(
 ) -> None:
     """Serve the notebook behind a login: one uvicorn process, until it is stopped.
 
-    Proxy headers and the Server header are off, and the root path is read
-    from the environment. The database is opened before uvicorn starts, and
-    given its first campaign when it has none and what a temporary roster
-    file says, so that a folder it cannot use or a name that is missing ends
-    the start with a message.
+    Proxy headers and the Server header are off, the access log leaves out
+    each address's query, and the root path is read from the environment. The
+    database is opened before uvicorn starts, and given its first campaign
+    when it has none and what a temporary roster file says, so that a folder
+    it cannot use or a name that is missing ends the start with a message.
 
     Args:
         login: How the server learns who is asking.
@@ -219,6 +223,7 @@ def serve(
         message = f"whatshisname: {error}"
         raise SystemExit(message) from error
     _log_to_standard_error()
+    logging.getLogger("uvicorn.access").addFilter(_leave_out_the_query)
     database = open_data_folder(notebook.data_folder)
     # The application closes the database when it stops, since a SIGTERM can
     # end the process inside run. This does so when the application never ran.
@@ -312,6 +317,19 @@ def _log_to_standard_error() -> None:
         handler = logging.StreamHandler()
         handler.setFormatter(logging.Formatter("whatshisname: %(message)s"))
         log.addHandler(handler)
+
+
+def _leave_out_the_query(record: logging.LogRecord) -> bool:
+    """Cut the query off the address in a line of uvicorn's access log, and keep the line.
+
+    A filter of the logger, which stays when uvicorn sets up its logging. The
+    address is one of the line's arguments, and the only one that can hold a
+    ``?``, so none is picked by its place.
+    """
+    record.args = tuple(
+        value.partition("?")[0] if isinstance(value, str) else value for value in record.args or ()
+    )
+    return True
 
 
 def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.run) -> None:
