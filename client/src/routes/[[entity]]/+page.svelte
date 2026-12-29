@@ -32,10 +32,10 @@ SPDX-License-Identifier: MIT
 		type EntityWithJournal,
 		type Read,
 		type Session,
-		type SessionOfText,
 		type StartSessionFailure
 	} from '#lib/api/client.ts';
 	import { CampaignReader, type CampaignContent } from '#lib/campaign.svelte.ts';
+	import { CampaignSessions } from '#lib/campaign-sessions.svelte.ts';
 	import { apiBaseUrl } from '#lib/config.ts';
 	import {
 		alsoCorrected,
@@ -79,8 +79,7 @@ SPDX-License-Identifier: MIT
 		withUnlinked
 	} from '#lib/not-saved.ts';
 	import { m } from '#lib/paraglide/messages.js';
-	import { SessionChoice } from '#lib/session-choice.svelte.ts';
-	import { SessionStart, sessionsNow, type LatestFromStart } from '#lib/session-start.svelte.ts';
+	import { SessionStart } from '#lib/session-start.svelte.ts';
 	import { TitleMatches } from '#lib/title-matches.svelte.ts';
 	import type { PageProps } from './$types';
 
@@ -97,15 +96,9 @@ SPDX-License-Identifier: MIT
 	/** Whether it has begun to go there, which it does once. */
 	let opens = false;
 
-	/**
-	 * The moment what the page says of the latest session is true at: at most a
-	 * minute ago, or when the user returned to it, which can be days later.
-	 */
-	let now = $state.raw(new Date());
-
 	/** Read the campaign and the open journal, unless the login has ended: then a read could only fail. */
 	function read(): void {
-		now = new Date();
+		sessions.lookAtClock();
 		if (login.ended) return;
 		void reader.read();
 		void journal?.read();
@@ -128,7 +121,7 @@ SPDX-License-Identifier: MIT
 	// A panel or a sheet can stay open past the moment from which a new entry asks.
 	onMount(() => {
 		const clock = setInterval(() => {
-			now = new Date();
+			sessions.lookAtClock();
 		}, 60_000);
 		return () => {
 			clearInterval(clock);
@@ -180,12 +173,17 @@ SPDX-License-Identifier: MIT
 		if (opened && !untrack(() => login.ended)) void opened.read();
 	});
 
-	/** What a start's answer said of the latest session, until the campaign is read again. */
-	let latestFromStart: LatestFromStart | undefined = $state.raw();
-	const sessions = $derived(asRead && sessionsNow(asRead, latestFromStart));
-	const latestSession = $derived(sessions?.latest);
-	/** The number of the session this user can start, if they can and it is known. */
-	const nextSession = $derived(content?.member && sessions?.next);
+	/** Where the campaign is with its sessions, and which one a text goes into. */
+	const sessions = new CampaignSessions(
+		reader,
+		() => ({ shows: asRead !== undefined, loginEnded: login.ended }),
+		() => localStorage
+	);
+	// Followed here, so that what shows them changes with them and not each time the clock is looked at.
+	const latestSession = $derived(sessions.latest);
+	const nextSession = $derived(sessions.next);
+	const entrySession = $derived(sessions.forEntry);
+	const asks = $derived(sessions.asks);
 	/** What the bar's session button names: the latest session or, to who can start it, the first one. */
 	const inBar = $derived.by(() => {
 		if (latestSession) return { number: latestSession.number };
@@ -206,20 +204,12 @@ SPDX-License-Identifier: MIT
 	});
 	let openSessionSheet: { close: () => void } | undefined = $state();
 
-	/** Which session a new entry goes into, by the user's answer if it has to be asked. */
-	const sessionChoice = new SessionChoice(
-		() => ({ user: content?.user.id, latest: latestSession, next: nextSession, now }),
-		() => localStorage
-	);
-	/** The number of the session a new entry goes into now; none while the user has yet to say which, or it is not known. */
-	const entrySession = $derived(sessionChoice.number);
-	const asks = $derived(sessionChoice.asks);
 	// Only when the campaign was read, not as the clock goes on: by what an old read
 	// says, an answer that another user gave since, in another tab, would be removed.
 	$effect(() => {
 		if (asRead)
 			untrack(() => {
-				sessionChoice.refresh();
+				sessions.refresh();
 			});
 	});
 	$effect(() => {
@@ -279,36 +269,13 @@ SPDX-License-Identifier: MIT
 		chooseIfAny();
 	}
 
+	/** Which session a text or a first entry saved now goes into, as its save asks it. */
+	const sessionOfText = () => sessions.ofText();
+
 	/** Keeps the answer to the question, for whatever is written next, and ends what waited for it. */
 	function answerSession(number: number): void {
-		sessionChoice.answer(number);
+		sessions.answer(number);
 		for (const waiting of [text, unsaved?.toSave]) waiting?.settleSession();
-	}
-
-	/** How long a text or a first entry waits for the read of the campaign before it starts a session, in milliseconds. A start sent without it still finds the session another user started. */
-	const READ_BEFORE_START = 5000;
-
-	/**
-	 * Which session a text or a first entry saved now goes into, if the user need not say. Before
-	 * one is started, the campaign is read again: another user may have started it.
-	 */
-	async function sessionOfText(): Promise<SessionOfText | undefined> {
-		now = new Date();
-		const starts = entrySession !== undefined && entrySession !== latestSession?.number;
-		if (starts && !login.ended) {
-			const waited = new Promise((resolve) => setTimeout(resolve, READ_BEFORE_START));
-			await Promise.race([reader.read(), waited]);
-		}
-		if (entrySession === undefined) return undefined;
-		if (latestSession?.number === entrySession) return { session_id: latestSession.id };
-		return { start: { follows: latestSession?.id ?? null, date: dateOn(new Date()) } };
-	}
-
-	/** The number of the session that text sent before goes into, unless the campaign has moved on since. */
-	function numberOf(sent: SessionOfText): number | undefined {
-		if ('start' in sent)
-			return sent.start.follows === (latestSession?.id ?? null) ? nextSession : undefined;
-		return sent.session_id === latestSession?.id ? latestSession.number : undefined;
 	}
 
 	/** What this user typed about each entity and has not saved, also in an earlier page. */
@@ -592,15 +559,9 @@ SPDX-License-Identifier: MIT
 
 	/** Shows what a text added to a journal, and reads the campaign again. */
 	async function showWritten({ data, session, position }: AddedText): Promise<void> {
-		showWrittenIn(session);
+		sessions.showWritten(session);
 		await showJournal(data, position);
 		read();
-	}
-
-	/** Shows the session a text or a first entry went into as the latest one, when it started that session or found it started. */
-	function showWrittenIn(session: Session): void {
-		// One that is over has no `asks_from`.
-		if (session.asks_from !== null && session.id !== latestSession?.id) showLatest(session);
 	}
 
 	/** Takes what a refusal of a text or an entity says that this page did not know. */
@@ -610,7 +571,7 @@ SPDX-License-Identifier: MIT
 				await showJournal(problem.saved);
 				break;
 			case 'session-moved-on':
-				showLatest(problem.latest ?? undefined);
+				sessions.showLatest(problem.latest ?? undefined);
 				break;
 			case 'saved-and-removed':
 			case 'not-a-member':
@@ -951,7 +912,7 @@ SPDX-License-Identifier: MIT
 	const addressOf = (entity: string) => resolve('/[[entity]]', { entity });
 
 	function openSession(): void {
-		now = new Date();
+		sessions.lookAtClock();
 		if (!sessionSheet) return;
 		// With no session yet there is only the question to show.
 		if (!latestSession && nextSession !== undefined)
@@ -985,17 +946,12 @@ SPDX-License-Identifier: MIT
 	 * started; of a start that settled otherwise it says what became of it.
 	 */
 	function takeLatest(start: SessionStart, latest: Session | undefined): void {
-		showLatest(latest);
+		sessions.showLatest(latest);
 		if (!start.settled && sessionSheet?.start === start) {
 			sessionSheet.start = undefined;
 			openSessionSheet?.close();
 		}
 		read();
-	}
-
-	/** Has the page show this as the campaign's latest session, or none, until it is read again. */
-	function showLatest(latest: Session | undefined): void {
-		if (reader.content) latestFromStart = { content: reader.content, latest };
 	}
 
 	/** What to say in the session sheet of a start that failed. */
@@ -1115,7 +1071,7 @@ SPDX-License-Identifier: MIT
 			if (by !== user) return;
 			added = saved;
 			sheet?.close();
-			if (saved.session) showWrittenIn(saved.session);
+			if (saved.session) sessions.showWritten(saved.session);
 			read();
 		} else if (entity.problem) await learnFrom(entity.problem);
 		else read(); // Another tab may have saved it.
@@ -1179,7 +1135,7 @@ SPDX-License-Identifier: MIT
 		if (!inSheet || (!content?.member && !inSheet.hasText)) return {};
 		const { sentFor } = inSheet.toSave;
 		return {
-			session: sentFor ? numberOf(sentFor) : entrySession,
+			session: sentFor ? sessions.numberOf(sentFor) : entrySession,
 			asks: sentFor ? undefined : asks,
 			onanswer: answerSession
 		};
@@ -1503,7 +1459,7 @@ SPDX-License-Identifier: MIT
 		next={nextSession}
 		follows={latestSession?.id ?? null}
 		bind:start={sessionSheet.start}
-		today={dateOn(now)}
+		today={dateOn(sessions.now)}
 		takesEntries={latestSession !== undefined && entrySession === latestSession.number}
 		notStarted={sessionSheet.start?.problem && whyNotStarted(sessionSheet.start.problem)}
 		onstart={content.member &&
