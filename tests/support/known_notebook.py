@@ -19,7 +19,7 @@ from whatshisname.api.reads import position_text
 from whatshisname.storage.changes import SentRequest, Write, record_change
 from whatshisname.storage.entities import EntityCorrection, correct_entity
 from whatshisname.storage.reading import Position, read_position
-from whatshisname.storage.tables import CAMPAIGN, CHANGE, ENTITY, ENTRY, LIST, MEMBER, SESSION
+from whatshisname.storage.tables import CAMPAIGN, CHANGE, ENTITY, ENTRY, LIST, MEMBER, SESSION, USER
 from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
@@ -77,9 +77,15 @@ Many, as of the entries. Alice's own member is not among them: whoever archives
 that one gets nothing but 404s from then on.
 """
 
+USER_IDS: Final = tuple(_known(8, number) for number in range(1, 21))
+"""Users without a member, to link to one: as many, since each can have one there.
+
+Alice is not among them, so no request that links one says anything of her member.
+"""
+
 _GENERATION: Final = bytes(range(16))
 
-_LATEST: Final = 79
+_LATEST: Final = 80
 """The number of the last change ``fill`` makes."""
 
 
@@ -115,6 +121,7 @@ def fill(database: Database, path: Path) -> UUID:
         connection.execute("UPDATE generation SET value = ?", (_GENERATION,))
     alice = find_or_add_user(database, issuer=ISSUER, subject="alice")
     guest = find_or_add_user(database, issuer=ISSUER, subject="guest")
+    _add_users(database)
     _add_campaigns(database, alice)
     _add_entities(database, alice)
     _correct_one(database, alice)
@@ -124,6 +131,13 @@ def fill(database: Database, path: Path) -> UUID:
     latest = rows(database, CHANGE)[-1]["number"]
     assert latest == _LATEST, "fill makes another number of changes than _LATEST says"
     return alice
+
+
+def _add_users(database: Database) -> None:
+    # Not by a login, which gives each an identifier of its own.
+    with record_change(database, user_id=None, campaign_id=None) as write:
+        for user_id in USER_IDS:
+            write.add(USER, {"id": user_id, "issuer": ISSUER, "subject": str(user_id)})
 
 
 def _add_campaigns(database: Database, alice: UUID) -> None:

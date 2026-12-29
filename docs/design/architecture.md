@@ -47,8 +47,8 @@ Only `whatshisname.api` may import `whatshisname.storage`. The import rule for `
 | `PATCH /api/campaigns/{campaign_id}/entities/{entity_id}` | Corrects an entity's title or summary, or moves it to another list: [API](api.md), Changing |
 | `PATCH /api/campaigns/{campaign_id}/entries/{entry_id}` | Replaces the text of an entry, or empties the entry: [API](api.md), Correcting an entry |
 | `POST /api/campaigns/{campaign_id}/sessions/start` | Starts a session: [API](api.md), Starting a session |
-| `POST /api/campaigns/{campaign_id}/members` | Adds a member without a user: [API](api.md), Adding a member |
-| `PATCH /api/campaigns/{campaign_id}/members/{member_id}` | Renames a member, archives them or brings them back: [API](api.md), Correcting a member |
+| `POST /api/campaigns/{campaign_id}/members` | Adds a member, with their user or without one: [API](api.md), Adding a member |
+| `PATCH /api/campaigns/{campaign_id}/members/{member_id}` | Renames a member, links or unlinks their user, archives them or brings them back: [API](api.md), Correcting a member |
 | `POST /api/logout` | Ends the login session: [Login](login.md), Logging out |
 | `GET /api/openapi.json` | The OpenAPI description FastAPI generates from the routes and schemas |
 | `GET /api/docs` | FastAPI's interactive page for the description, which loads its scripts and styles from outside hosts ([#42](https://github.com/pvliesdonk/whatshisname/issues/42)) and asks for the description under the root path (below) |

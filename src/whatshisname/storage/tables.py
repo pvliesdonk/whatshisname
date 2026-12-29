@@ -178,7 +178,7 @@ MEMBER: Final = Table(
     identifier_column("id"),
     identifier_column("campaign_id"),
     Column("name", Text, nullable=False),
-    # Null for a member who never logs in.
+    # Null for a member without a user.
     identifier_column("user_id", nullable=True),
     _yes_or_no("archived"),
     PrimaryKeyConstraint("id"),
