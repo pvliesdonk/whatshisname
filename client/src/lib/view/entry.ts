@@ -30,7 +30,7 @@ const IDENTIFIER = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
  *     entry: The entry, as the server gives it.
  *
  * Returns:
- *     Its session's number, its writers' names in their order, and its text.
+ *     Its session's number, its writers' names in their order (`namesOf`), and its text.
  */
 export function entryView({
 	session_number,
@@ -40,11 +40,24 @@ export function entryView({
 }: Entry): EntryView {
 	return {
 		session: session_number,
-		writtenBy: written_by.map(({ name }) => name ?? m.entry_writer_without_member()),
+		writtenBy: namesOf(written_by),
 		// The server names every entity it knows of, so what mentions anything else is text
 		// (docs/design/api.md, A journal).
 		parts: partsOf(text.trim(), titlesOf(mentioned_entities))
 	};
+}
+
+/**
+ * Names those who wrote an entry. The server gives a user once for each member they had, and
+ * those can have one name, which then shows once. Two users of one name show both.
+ */
+function namesOf(writers: Entry['written_by']): string[] {
+	const names = new Map<string, string>();
+	for (const { user_id, name } of writers) {
+		const shown = name ?? m.entry_writer_without_member();
+		names.set(`${user_id} ${shown}`, shown);
+	}
+	return [...names.values()];
 }
 
 /**
