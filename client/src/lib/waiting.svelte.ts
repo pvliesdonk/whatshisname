@@ -6,6 +6,7 @@
 // kept-texts.svelte.ts's.
 
 import type { AddSheetState } from '#lib/add-sheet.svelte.ts';
+import type { Entity } from '#lib/api/client.ts';
 import type { CorrectSheetState } from '#lib/correct-sheet.svelte.ts';
 import type { JournalReader } from '#lib/journal.svelte.ts';
 import type { KeptEntryCorrections } from '#lib/kept-texts.svelte.ts';
@@ -32,6 +33,14 @@ export interface OpenPanel {
 	readonly correctsEntries: boolean;
 }
 
+/** Who the user is while they are part of no campaign, so that there is none to show. */
+export interface InNoCampaign {
+	/** The user's id; none while they are in a campaign, or it is not known. */
+	readonly user: string | undefined;
+	/** The entities of the campaign they were part of, as far as the page knew them. */
+	readonly entities: readonly Entity[];
+}
+
 /** What to say of something that comes back where it was typed. */
 export interface NotSaved {
 	/** Its own among all that waits. */
@@ -39,7 +48,7 @@ export interface NotSaved {
 	readonly words: string;
 }
 
-/** Something typed about an entity that is gone, which no panel can show. */
+/** Something typed that no panel or sheet can show: its entity is gone, or the campaign is. */
 export interface LeftOver {
 	/** Its own among all that waits. */
 	readonly id: string;
@@ -57,18 +66,27 @@ export class Waiting {
 	readonly #kept: KeptStores;
 	readonly #sheets: TypingSheets;
 	readonly #panel: OpenPanel;
+	readonly #inNone: InNoCampaign;
 
 	/**
 	 * @param campaign - The campaign as the page shows it, which says who is logged in.
 	 * @param kept - Where what is typed is kept.
 	 * @param sheets - The sheets it is typed in.
 	 * @param panel - The panel that is open.
+	 * @param inNone - Who is logged in when there is no campaign to say so.
 	 */
-	constructor(campaign: ShownCampaign, kept: KeptStores, sheets: TypingSheets, panel: OpenPanel) {
+	constructor(
+		campaign: ShownCampaign,
+		kept: KeptStores,
+		sheets: TypingSheets,
+		panel: OpenPanel,
+		inNone: InNoCampaign
+	) {
 		this.#campaign = campaign;
 		this.#kept = kept;
 		this.#sheets = sheets;
 		this.#panel = panel;
+		this.#inNone = inNone;
 	}
 
 	/** What to say of each text, correction and corrected entry whose entity's panel has it. */
@@ -94,7 +112,7 @@ export class Waiting {
 		];
 	}
 
-	/** What was typed about each entity that is gone. */
+	/** What was typed about each entity that is gone; without a campaign, all that was typed. */
 	get leftOver(): readonly LeftOver[] {
 		const { content } = this.#campaign;
 		const isGone = ({ entity }: { readonly entity: string }) => !hasPanel(content, entity);
@@ -122,7 +140,32 @@ export class Waiting {
 				empty: () => {
 					text.discard();
 				}
-			}))
+			})),
+			...this.#leftOfSheet
+		];
+	}
+
+	/** What the sheet of ＋ holds, while there is no campaign and so no ＋ to bring it back. */
+	get #leftOfSheet(): readonly LeftOver[] {
+		const { user } = this.#inNone;
+		const typed = user === undefined ? undefined : this.#kept.sheets.waitingFor(user);
+		if (user === undefined || !typed || typed.toSave.saving) return [];
+		const { writingOn } = typed;
+		if (writingOn && !typed.hasText) return [];
+		return [
+			{
+				id: 'sheet',
+				about: writingOn
+					? m.text_left_over({ title: writingOn.entity.title })
+					: m.sheet_left_over(),
+				words: this.#withTitles(
+					writingOn ? writingOn.text.text : `${typed.title}\n${typed.entry}`.trim()
+				),
+				empty: () => {
+					typed.discard();
+					this.#kept.sheets.letGoOf(user);
+				}
+			}
 		];
 	}
 
@@ -159,7 +202,7 @@ export class Waiting {
 	}
 
 	get #user(): string | undefined {
-		return this.#campaign.content?.user.id;
+		return this.#campaign.content?.user.id ?? this.#inNone.user;
 	}
 
 	get #inCorrectSheet() {
@@ -169,8 +212,9 @@ export class Waiting {
 	/** The texts, apart from the one in the open panel. */
 	get #texts() {
 		const { content } = this.#campaign;
-		if (!content) return [];
-		return this.#kept.texts.waitingOf(content.user.id).filter(({ entity, text }) => {
+		const user = this.#user;
+		if (user === undefined) return [];
+		return this.#kept.texts.waitingOf(user).filter(({ entity, text }) => {
 			return !text.saving && !(entity === this.#panel.entity && hasPanel(content, entity));
 		});
 	}
@@ -196,6 +240,6 @@ export class Waiting {
 
 	/** A text with the titles of the entities it mentions, in place of how a mention is stored. */
 	#withTitles(stored: string): string {
-		return typedText(stored, this.#campaign.content?.entities.data ?? []).shown;
+		return typedText(stored, this.#campaign.content?.entities.data ?? this.#inNone.entities).shown;
 	}
 }

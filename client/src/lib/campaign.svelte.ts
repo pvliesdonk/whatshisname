@@ -66,6 +66,11 @@ export class CampaignReader {
 	content: CampaignContent | undefined = $state.raw();
 	/** The user, when the last read that did not fail found them part of no campaign. */
 	outsider: User | undefined = $state.raw();
+	/**
+	 * The entities of the campaign that `outsider` was part of, as this page last read them, for
+	 * the titles in what they typed. None of a campaign that another user saw here.
+	 */
+	lostEntities: readonly Entity[] = $state.raw([]);
 	/** Why the last read failed; none while one is under way or after one that did not. */
 	failure: Failure | undefined = $state.raw();
 	/** Whether the last read to end failed, which stays so while the next one is under way. */
@@ -99,8 +104,15 @@ export class CampaignReader {
 			this.failure = answer;
 			return;
 		}
-		this.content = answer.value.content;
-		this.outsider = answer.value.outsider;
+		this.#take(answer.value);
+	}
+
+	#take({ content, outsider }: Found): void {
+		const before = this.content?.user ?? this.outsider;
+		const known = this.content?.entities.data ?? this.lostEntities;
+		this.lostEntities = outsider && outsider.id === before?.id ? known : [];
+		this.content = content;
+		this.outsider = outsider;
 	}
 }
 

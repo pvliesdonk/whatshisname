@@ -13,6 +13,7 @@ import {
 	KeptTexts
 } from './kept-texts.svelte.ts';
 import { m } from './paraglide/messages.js';
+import { ShownCampaign } from './shown-campaign.svelte.ts';
 import { Waiting, type OpenPanel, type TypingSheets } from './waiting.svelte.ts';
 
 const user = 'user-zoe';
@@ -25,9 +26,16 @@ const well = { user, entity: 'well', title: 'The well' };
 /** What waits for Zoë while no panel and no sheet is open, unless a test opens one. */
 async function waitingFor({
 	panel = {},
-	sheets = {}
-}: { panel?: Partial<OpenPanel>; sheets?: Partial<TypingSheets> } = {}) {
-	const { shown } = await readCampaign(serving(saltRoad()));
+	sheets = {},
+	isPutOut = false
+}: {
+	panel?: Partial<OpenPanel>;
+	sheets?: Partial<TypingSheets>;
+	isPutOut?: boolean;
+} = {}) {
+	const read = await readCampaign(serving(saltRoad()));
+	const entities = read.shown.content?.entities.data ?? [];
+	const shown = isPutOut ? new ShownCampaign(() => undefined) : read.shown;
 	const kept = {
 		texts: new KeptTexts(() => sessionStorage),
 		sheets: new KeptSheets(() => sessionStorage),
@@ -38,7 +46,8 @@ async function waitingFor({
 		shown,
 		kept,
 		{ add: { inSheet: undefined }, correct: { inSheet: undefined }, ...sheets },
-		{ entity: undefined, journal: undefined, correctsEntries: true, ...panel }
+		{ entity: undefined, journal: undefined, correctsEntries: true, ...panel },
+		{ user: isPutOut ? user : undefined, entities: isPutOut ? entities : [] }
 	);
 
 	function writeOn(place: typeof inn) {
@@ -163,6 +172,67 @@ describe('what waits in the sheet of ＋', { tags: ['small'] }, () => {
 		add.inSheet = typed;
 
 		expect(waiting.leftInSheet).toBeUndefined();
+	});
+});
+
+describe('what a user typed who is part of no campaign any more', { tags: ['small'] }, () => {
+	it('is all left over, with the titles that were known, and nothing is to be gone on with', async () => {
+		const { waiting, writeOn, correct, correctEntry } = await waitingFor({ isPutOut: true });
+		writeOn(inn).text = 'Ask @[e:ferryman].';
+		correct(inn);
+		correctEntry(inn);
+
+		expect(waiting.notSaved).toEqual([]);
+		expect(waiting.leftOver.map(({ about, words }) => [about, words])).toEqual([
+			[m.text_left_over({ title: 'The Cup' }), 'Ask @Find the ferryman.'],
+			[m.correction_left_over({ title: 'The Cup' }), 'The Mug'],
+			[m.entry_correction_left_over({ title: 'The Cup', number: 2 }), 'Burned down.']
+		]);
+	});
+
+	it('is what the sheet holds too: a new entity with its first entry, until it is thrown away', async () => {
+		const { waiting, kept } = await waitingFor({ isPutOut: true });
+		const typed = kept.sheets.ofUser(user);
+		typed.title = 'The Old Mill';
+		typed.entry = 'Ask @[e:ferryman].';
+
+		const [left, ...others] = waiting.leftOver;
+		expect(others).toEqual([]);
+		expect(left).toMatchObject({
+			about: m.sheet_left_over(),
+			words: 'The Old Mill\nAsk @Find the ferryman.'
+		});
+		expect(waiting.leftInSheet).toBeUndefined();
+		left?.empty();
+
+		expect(waiting.leftOver).toEqual([]);
+		expect(kept.sheets.ofUser(user).isBlank).toBe(true);
+	});
+
+	it('is of a sheet that writes on an entity only the text, once there is one', async () => {
+		const { waiting, kept } = await waitingFor({ isPutOut: true });
+		const typed = kept.sheets.ofUser(user);
+		typed.title = 'Cup';
+		typed.writeOn({ id: 'inn', title: 'The Cup', list_id: 'places', latest_session_number: null });
+		expect(waiting.leftOver).toEqual([]);
+
+		if (typed.writingOn) typed.writingOn.text.text = 'Dark by nine.';
+
+		expect(waiting.leftOver.map(({ about, words }) => [about, words])).toEqual([
+			[m.text_left_over({ title: 'The Cup' }), 'Dark by nine.']
+		]);
+	});
+
+	it('is not left over from the sheet while it is on its way, nor while there is a campaign', async () => {
+		const out = await waitingFor({ isPutOut: true });
+		const onItsWay = out.kept.sheets.ofUser(user);
+		onItsWay.title = 'The Old Mill';
+		onItsWay.saving = true;
+		expect(out.waiting.leftOver).toEqual([]);
+
+		const { waiting, kept } = await waitingFor();
+		kept.sheets.ofUser(user).title = 'The Old Mill';
+		expect(waiting.leftOver).toEqual([]);
 	});
 });
 

@@ -1210,6 +1210,20 @@ const STATES: State[] = [
 		}
 	},
 	{
+		name: 'the page of a user who was put out of the campaign, with a text they had typed',
+		reach: async (page) => {
+			await openEntity(page);
+			await page
+				.getByRole('textbox', { name: m.bar_label() })
+				.fill('He left his cloak.\nIt is wet.');
+			await giveNoCampaign(page);
+			await returnToPage(page);
+			await expect(page.getByText(m.in_no_campaign())).toBeVisible();
+			await expect(page.getByRole('button', { name: m.text_throw_away() })).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
 		name: "an entity's panel, to a user without a member who copied their identifier",
 		reach: copyWithoutMember
 	},

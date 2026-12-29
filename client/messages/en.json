@@ -55,6 +55,7 @@
 	"text_kept": "Your text is kept on this phone.",
 	"text_not_kept": "This browser does not keep your text. Until it is saved, it is lost when this page closes or loads again.",
 	"text_left_over": "“{title}” is no longer there. What you wrote about it is not saved:",
+	"sheet_left_over": "What you typed for a new entity is not saved:",
 	"text_throw_away": "Throw it away",
 	"not_saved_moved_on": "The campaign has moved on. Send it again to add it to Session {number}.",
 	"not_saved_which_session": "Say first which session it goes into.",
