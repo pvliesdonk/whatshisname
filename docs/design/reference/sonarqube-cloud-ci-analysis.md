@@ -45,6 +45,10 @@ sources:
     title: JavaScript/TypeScript/CSS
     resource: https://docs.sonarsource.com/sonarqube-cloud/advanced-setup/languages/javascript-typescript-css
     accessed: 2026-12-13
+  - id: plans
+    title: Subscription plans
+    resource: https://docs.sonarsource.com/sonarqube-cloud/administering-sonarcloud/managing-subscription/subscription-plans
+    accessed: 2026-12-29
 ---
 
 # SonarQube Cloud analysis from CI for Python and TypeScript
@@ -62,15 +66,16 @@ TypeScript.
   report paths and the file names inside them are read; analysis scope
   (sources, tests, exclusions); pull-request detection and what a
   pull-request analysis reports; the quality gate, its default conditions
-  and how the scanner fails on it; runs without the token.
+  and how the scanner fails on it; runs without the token; what a run
+  outside a pull request on a branch other than `main` ends in.
 - Does not cover: automatic analysis, secretless analysis, the three-workflow
-  set-up for fork pull requests, branch analysis other than `main`, and the
+  set-up for fork pull requests, branch analysis on a paid plan, and the
   project's settings in the SonarQube Cloud interface.
 - Depended on by: the `sonar` job in `.github/workflows/ci.yml`,
   `sonar-project.properties`, the coverage reporters in
   `client/vite.config.ts`; `docs/superpowers/specs/2026-12-13-repo-foundation-design.md`
   § 10 (SonarQube Cloud).
-- No test pins these claims. The `sonar` job is what exercises them: a
+- No test pins how SonarQube Cloud behaves. The `sonar` job is what exercises them: a
   coverage report it cannot read, or a gate it cannot reach, shows in that
   job's log, and the observations below come from it.
 
@@ -179,6 +184,28 @@ TypeScript.
   checked out, the target branch fetched, the `.git` metadata present, and
   the local code equal to the remote. [source: pr-analysis]
 
+### A branch other than `main`, outside a pull request
+
+- In a `workflow_dispatch` run the scanner has no pull request to configure:
+  it logs "Auto-configuring branch 'fix/625-warnings-above-list'" and "Branch
+  name: fix/625-warnings-above-list, type: short", analyses, and uploads its
+  report. With `sonar.qualitygate.wait=true` it then ends in "Failed to get
+  Quality Gate status - Organization is not allowed to access data from non
+  main branches." and exit code 3. [observed: job
+  SonarQube of the CI runs 51919328348, 51945466691 and 52139701789, started
+  by hand on 26 and 27 December 2026; the first two name their own branches]
+- The Free plan has "Only main branch analysis". [source: plans] This
+  organisation is on it. [observed: `"subscription":"FREE"` in SonarQube
+  Cloud's `api/navigation/organization?organization=pvliesdonk`, 2026-12-29]
+- The same page gives the Free plan pull-request analysis "Only if the target
+  branch is the main branch". [source: plans] This organisation's pull
+  requests into other branches are analysed all the same, with a computed
+  gate. [observed: job SonarQube of CI run 52464995942 on pull request #703:
+  "Pull request 703 for merge into integration/586-main-page from
+  sync/586-main-page", then `QUALITY GATE STATUS: PASSED`] How long that
+  lasts is [unverified]; a refusal would show in that job on the first pull
+  request of a stack.
+
 ### Quality gate
 
 - `sonar.qualitygate.wait` "Forces the analysis step to poll the server
@@ -226,6 +253,9 @@ TypeScript.
   This project scans in a job of its own, fed both coverage reports as
   artifacts, so that `SONAR_TOKEN` is never in the environment the tests
   ran in: design § 10.
+- A run started by hand on a branch other than `main` leaves the `sonar` job
+  out, and `CI Success` accepts that (#636).
+  [pins: tests/scripts/test_ci_success.py::test_a_run_by_hand_on_a_branch_passes_without_sonarqube]
 - Fork pull requests are not analysed (no `workflow_run` set-up); the scan
   is skipped with a notice instead: design § 10.
 
