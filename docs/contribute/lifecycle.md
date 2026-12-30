@@ -61,7 +61,7 @@ nothing blocks them, also when their answer ships as a pull request. The
 |---|---|---|---|---|
 | Draft | GitHub's draft | The agent has finished: self-reviewed, pushed, CI green, title and body complete | Agent marks it ready for review | `shipping-prs` |
 | In review | Not a draft | It is settled | Agent | `shipping-prs` |
-| Settled | Every finding of the hosted review is fixed or answered, and CI is green on the latest commit | The owner merges | Owner | |
+| Settled | Every finding of the hosted review but the nits is fixed or answered, and CI is green on the latest commit | The owner merges | Owner | |
 
 - **A pull request from an `integration/` or `sync/` branch gets no hosted
   review.** It is settled on green CI and on the self-review that
