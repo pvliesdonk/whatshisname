@@ -9,14 +9,20 @@ import { fireEvent, screen, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KeptCorrections, KeptEntryCorrections, KeptTexts } from '#lib/kept-texts.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
-import { serving } from '../../../tests/support/campaign.ts';
-import { answered, renderWith, setUp, tearDown, withJournal } from '../../../tests/support/page.ts';
+import { serving } from '../../../../tests/support/campaign.ts';
+import {
+	answered,
+	renderWith,
+	setUp,
+	tearDown,
+	withJournal
+} from '../../../../tests/support/page.ts';
 
 vi.mock(
 	'$app/navigation',
-	async () => (await import('../../../tests/support/navigation.ts')).navigation
+	async () => (await import('../../../../tests/support/navigation.ts')).navigation
 );
-vi.mock('$app/state', async () => (await import('../../../tests/support/navigation.ts')).state);
+vi.mock('$app/state', async () => (await import('../../../../tests/support/navigation.ts')).state);
 
 const typed = 'Dark by nine.';
 

@@ -10,9 +10,9 @@ import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { login } from '#lib/login.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
-import { correct, entry, serving, type Notebook } from '../../../tests/support/campaign.ts';
-import { standInForDialogs } from '../../../tests/support/dialog.ts';
-import { leaveFor } from '../../../tests/support/navigation.ts';
+import { correct, entry, serving, type Notebook } from '../../../../tests/support/campaign.ts';
+import { standInForDialogs } from '../../../../tests/support/dialog.ts';
+import { inSaltRoad, leaveFor } from '../../../../tests/support/navigation.ts';
 import {
 	renameInn,
 	renderAt,
@@ -20,14 +20,14 @@ import {
 	setUp,
 	tearDown,
 	withJournal
-} from '../../../tests/support/page.ts';
-import { notLoggedIn } from '../../../tests/support/problems.ts';
+} from '../../../../tests/support/page.ts';
+import { notLoggedIn } from '../../../../tests/support/problems.ts';
 
 vi.mock(
 	'$app/navigation',
-	async () => (await import('../../../tests/support/navigation.ts')).navigation
+	async () => (await import('../../../../tests/support/navigation.ts')).navigation
 );
-vi.mock('$app/state', async () => (await import('../../../tests/support/navigation.ts')).state);
+vi.mock('$app/state', async () => (await import('../../../../tests/support/navigation.ts')).state);
 
 describe('moving an entity to another list on the page', { tags: ['medium'] }, () => {
 	let takeAway: () => void;
@@ -292,7 +292,7 @@ describe('moving an entity to another list on the page', { tags: ['medium'] }, (
 				expect(sent).toHaveLength(1);
 			});
 			leaveFor(undefined);
-			await rerender({ params: {} });
+			await rerender({ params: inSaltRoad() });
 			await noListsSheet();
 
 			answer.arrive();
@@ -317,7 +317,7 @@ describe('moving an entity to another list on the page', { tags: ['medium'] }, (
 			expect(sent).toHaveLength(1);
 		});
 		leaveFor(undefined);
-		await rerender({ params: {} });
+		await rerender({ params: inSaltRoad() });
 		await noListsSheet();
 		renameInn(notebook, 'The Bitter Mug');
 		isDown = true;
@@ -362,7 +362,7 @@ describe('moving an entity to another list on the page', { tags: ['medium'] }, (
 		expect(saidIn(await openPanel())).toBe(m.move_done({ list: 'Places' }));
 
 		leaveFor(undefined);
-		await rerender({ params: {} });
+		await rerender({ params: inSaltRoad() });
 
 		expect(screen.queryByText(m.move_done_title({ ...cup, list: 'Places' }))).toBeNull();
 	});
@@ -381,7 +381,7 @@ describe('moving an entity to another list on the page', { tags: ['medium'] }, (
 		expect(await refusal()).toContain(m.server_unreachable());
 
 		leaveFor(undefined);
-		await rerender({ params: {} });
+		await rerender({ params: inSaltRoad() });
 
 		await noListsSheet();
 		await within(screen.getByRole('list', { name: 'Quests' })).findByRole('link', { name: /Cup/ });

@@ -10,28 +10,28 @@ import { fireEvent, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KeptTexts } from '#lib/kept-texts.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
-import { addSession, leaveForLowTide, serving } from '../../../tests/support/campaign.ts';
+import { addSession, leaveForLowTide, serving } from '../../../../tests/support/campaign.ts';
 import {
 	answered,
 	renderAt,
 	renderWith,
 	returnToThePage,
 	withJournal
-} from '../../../tests/support/page.ts';
-import { tapPlus, title } from '../../../tests/support/page-adding.ts';
+} from '../../../../tests/support/page.ts';
+import { tapPlus, title } from '../../../../tests/support/page-adding.ts';
 import {
 	field,
 	press,
 	setUpWriting,
 	tearDownWriting,
 	type
-} from '../../../tests/support/page-writing.ts';
+} from '../../../../tests/support/page-writing.ts';
 
 vi.mock(
 	'$app/navigation',
-	async () => (await import('../../../tests/support/navigation.ts')).navigation
+	async () => (await import('../../../../tests/support/navigation.ts')).navigation
 );
-vi.mock('$app/state', async () => (await import('../../../tests/support/navigation.ts')).state);
+vi.mock('$app/state', async () => (await import('../../../../tests/support/navigation.ts')).state);
 
 /** Once the page is the other campaign's. */
 const lowTide = () => screen.findByRole('heading', { level: 1, name: 'Low Tide' });

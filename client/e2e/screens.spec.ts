@@ -9,6 +9,7 @@ import { m } from '#lib/paraglide/messages.js';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { entry } from '../tests/support/campaign.ts';
 import {
+	addressOf,
 	answerStart,
 	giveEntities,
 	giveJournal,
@@ -519,7 +520,6 @@ for (const [way, goBack] of [
 			await page.setViewportSize({ width: 412, height: 400 });
 			const { places } = await giveSaltRoad(page);
 			await page.goto('/');
-			const address = page.url();
 			await page
 				.locator('label')
 				.filter({ has: page.getByText(places.name, { exact: true }) })
@@ -540,7 +540,7 @@ for (const [way, goBack] of [
 			await goBack(page, places.name);
 
 			await expect(page.getByRole('article')).toBeHidden();
-			expect(page.url()).toBe(address);
+			expect(new URL(page.url()).hash).toBe(await addressOf(page));
 			await expect(page.getByRole('radio', { name: places.name })).toBeChecked();
 			expect(await inView.evaluate((element) => element.scrollTop)).toBe(scrolled);
 			await expect(row).toBeFocused();
@@ -569,7 +569,7 @@ test(
 		await panel.getByRole('button', { name: m.panel_back({ list: places.name }) }).click();
 
 		await expect(panel).toBeHidden();
-		expect(new URL(page.url()).hash).toBe('#/');
+		expect(new URL(page.url()).hash).toBe(await addressOf(page));
 		await expect(page.getByRole('button', { name: m.add_entity() })).toBeVisible();
 		expect(await page.evaluate(() => history.length)).toBe(entries);
 	}

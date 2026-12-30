@@ -50,9 +50,10 @@ test(
 				display: 'standalone'
 			});
 			// Both resolve against the manifest's address: the app opens on, and
-			// keeps to, the page it was installed from.
-			expect(new URL(manifest.start_url, href).href).toBe(page.url());
-			expect(new URL(manifest.scope, href).href).toBe(page.url());
+			// keeps to, the front page. The address in the bar gets the campaign's behind it.
+			const front = new URL(base, page.url()).href;
+			expect(new URL(manifest.start_url, href).href).toBe(front);
+			expect(new URL(manifest.scope, href).href).toBe(front);
 			const sizes = await Promise.all(
 				manifest.icons.map(async (icon) => {
 					expect(icon.purpose.split(' ')).toEqual(['any', 'maskable']);
@@ -92,6 +93,7 @@ test(
 			await page.goto(base);
 			const devtools = await page.context().newCDPSession(page);
 
+			const front = new URL(base, page.url()).href;
 			// The manifest as Chrome itself fetched and processed it.
 			const read = await devtools.send('Page.getAppManifest', {});
 
@@ -99,8 +101,8 @@ test(
 			expect(read.errors).toEqual([]);
 			expect(read.manifest).toMatchObject({
 				display: 'kStandalone',
-				startUrl: page.url(),
-				scope: page.url()
+				startUrl: front,
+				scope: front
 			});
 			await devtools.detach();
 		}

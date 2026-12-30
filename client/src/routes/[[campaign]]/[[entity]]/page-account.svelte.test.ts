@@ -12,15 +12,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Answer } from '#lib/api/client.ts';
 import { login } from '#lib/login.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
-import { saltRoad, serving } from '../../../tests/support/campaign.ts';
-import { answered, renderWith, setUp, tearDown } from '../../../tests/support/page.ts';
-import { notLoggedIn } from '../../../tests/support/problems.ts';
+import { saltRoad, serving } from '../../../../tests/support/campaign.ts';
+import { answered, renderWith, setUp, tearDown } from '../../../../tests/support/page.ts';
+import { notLoggedIn } from '../../../../tests/support/problems.ts';
 
 vi.mock(
 	'$app/navigation',
-	async () => (await import('../../../tests/support/navigation.ts')).navigation
+	async () => (await import('../../../../tests/support/navigation.ts')).navigation
 );
-vi.mock('$app/state', async () => (await import('../../../tests/support/navigation.ts')).state);
+vi.mock('$app/state', async () => (await import('../../../../tests/support/navigation.ts')).state);
 
 // The name, the version and Log out are in the top bar's menu, which is
 // closed: jsdom implements no popover, so it cannot open it, and a role query

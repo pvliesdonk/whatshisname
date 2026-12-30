@@ -8,9 +8,9 @@
 import { fireEvent, screen, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { m } from '#lib/paraglide/messages.js';
-import { correctText, type Notebook } from '../../../tests/support/campaign.ts';
-import { leaveFor } from '../../../tests/support/navigation.ts';
-import { loadAt, notSaved, returnToThePage, withJournal } from '../../../tests/support/page.ts';
+import { correctText, type Notebook } from '../../../../tests/support/campaign.ts';
+import { inSaltRoad, leaveFor } from '../../../../tests/support/navigation.ts';
+import { loadAt, notSaved, returnToThePage, withJournal } from '../../../../tests/support/page.ts';
 import {
 	bothOf,
 	chooseCorrect,
@@ -33,13 +33,13 @@ import {
 	textOf,
 	typeDark,
 	typeEntry
-} from '../../../tests/support/page-correcting-entry.ts';
+} from '../../../../tests/support/page-correcting-entry.ts';
 
 vi.mock(
 	'$app/navigation',
-	async () => (await import('../../../tests/support/navigation.ts')).navigation
+	async () => (await import('../../../../tests/support/navigation.ts')).navigation
 );
-vi.mock('$app/state', async () => (await import('../../../tests/support/navigation.ts')).state);
+vi.mock('$app/state', async () => (await import('../../../../tests/support/navigation.ts')).state);
 
 describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 	beforeEach(setUpCorrectingEntry);
@@ -230,11 +230,11 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 			const notebook = withJournal();
 			const page = await refuseDark(notebook);
 			leaveFor();
-			await page.rerender({ params: {} });
+			await page.rerender({ params: inSaltRoad() });
 			await noEntryVersions();
 			expect(screen.getByText(m.entry_correction_not_saved(named))).toBeTruthy();
 			leaveFor('inn');
-			await page.rerender({ params: { entity: 'inn' } });
+			await page.rerender({ params: inSaltRoad('inn') });
 			await chooseCorrect();
 			expect(await refused()).toContain(m.correct_choose());
 			expect(screen.queryByText(m.versions_now())).toBeNull();

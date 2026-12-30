@@ -1,8 +1,8 @@
 ---
 type: Reference
 title: "Moving between a screen and an entity's panel in SvelteKit's hash router"
-description: What SvelteKit 3.5's hash router does when one page serves two addresses through an optional parameter, how goto replaces a history entry, what afterNavigate reports on the first load, how shallow routing compares, and what an address changed from script does.
-subject_version: "SvelteKit 3.5.3 (types/index.d.ts and the docs it links, read in client/node_modules and through the Svelte MCP server); Chromium headless shell 161 with Playwright 1.66.1"
+description: What SvelteKit 3.5's hash router does when one page serves several addresses through optional parameters, one or two in a row, how goto replaces a history entry, what afterNavigate reports on the first load, how shallow routing compares, and what an address changed from script does.
+subject_version: "SvelteKit 3.5.3 (types/index.d.ts and the docs it links, read in client/node_modules and through the Svelte MCP server); Chromium headless shell 161 with Playwright 1.66.1. Two optional parameters in a row, and goto's reset: SvelteKit 3.7.0, in the same Chromium"
 valid_for: "SvelteKit 3.x with router.type 'hash'"
 generated:
   by: process:researching-references
@@ -33,6 +33,14 @@ sources:
     title: "SvelteKit 3.5.3, src/runtime/client/client.js (finish_navigation) and focus.js (reset_focus), read in client/node_modules"
     resource: https://github.com/sveltejs/kit/tree/main/packages/kit/src/runtime/client
     accessed: 2026-12-21
+  - id: kit-routing
+    title: "SvelteKit 3.7.0, src/utils/routing.js (parse_route_id, exec, resolve_route), read in client/node_modules"
+    resource: https://github.com/sveltejs/kit/blob/main/packages/kit/src/utils/routing.js
+    accessed: 2026-12-30
+  - id: kit-client-3-7
+    title: "SvelteKit 3.7.0, src/runtime/client/client.js (navigate, goto, the popstate listener) and focus.js (blur_active_element), read in client/node_modules"
+    resource: https://github.com/sveltejs/kit/tree/main/packages/kit/src/runtime/client
+    accessed: 2026-12-30
   - id: kit-types
     title: "SvelteKit 3.5.3, types/index.d.ts: GotoOptions and NavigationType (read in client/node_modules)"
     resource: https://github.com/sveltejs/kit/blob/main/packages/kit/types/index.d.ts
@@ -43,7 +51,7 @@ sources:
 
 ## Scope
 
-The main screen and an entity's panel are one page at two addresses: `#/` and `#/<id>` (`client/src/routes/[[entity]]/+page.svelte`, which shows `client/src/lib/CampaignPage.svelte` at both), which `client/src/lib/view/MainAndPanel.svelte` lays out ([The look](../look.md), The panel). This page records what SvelteKit's hash router does with that, as far as the panel depends on it: whether the main screen stays as it was, what a reload and the phone's back gesture do, how Back replaces the panel's place in the history, and what was weighed and not used. How the build serves a hash-routed client is [its own page](sveltekit-spa-served-by-python.md).
+A campaign's main screen and an entity's panel are one page at two addresses, `#/<campaign>` and `#/<campaign>/<entity>`, and at two more that give way to them, `#/` and `#/<entity>` (`client/src/routes/[[campaign]]/[[entity]]/+page.svelte`, which shows `client/src/lib/CampaignPage.svelte` at each), which `client/src/lib/view/MainAndPanel.svelte` lays out ([The look](../look.md), The panel). This page records what SvelteKit's hash router does with that, as far as the panel depends on it: whether the main screen stays as it was, what a reload and the phone's back gesture do, how Back replaces the panel's place in the history, and what was weighed and not used. How the build serves a hash-routed client is [its own page](sveltekit-spa-served-by-python.md).
 
 ## Claims
 
@@ -56,6 +64,18 @@ The main screen and an entity's panel are one page at two addresses: `#/` and `#
 
 - An optional parameter at the root, `src/routes/[[entity]]/`, left `#/sample` to the route `sample/[[entity]]`, and opening a row there did not run the page's `load` function again. [observed: `client/e2e/page.spec.ts`, and a spec on the page of a sample campaign at `#/sample`, that page and its spec removed since, Chromium and WebKit, 2026-12-24]
 
+### Two optional parameters in a row
+
+Observed on 30 December 2026 with SvelteKit 3.7.0 in Chromium ("the probe" below): throwaway routes `probe/[[campaign]]/[[entity]]`, `probe/[[campaign]]/roster` and `probe/campaigns`, built and served by Vite's preview.
+
+- `[[campaign]]/[[entity]]` matches no part, one and two. One part is always the first parameter: `#/c` gives `{ campaign: 'c' }`, and `#/c/e` gives both. A parameter that the address lacks is no key of `params`. [source: kit-routing] (`parse_route_id`, `exec`) [observed: the probe] So the router cannot tell `#/<entity>` from `#/<campaign>`: the page has to, and `client/src/lib/address.ts` does, by the campaigns the user is part of.
+- `resolve` leaves out an optional parameter it is not given: `{}` gives `#/`, a campaign `#/c`, both `#/c/e`. With the entity alone it gives `#/e`, without an error. [source: kit-routing] (`resolve_route`) [observed: the probe]
+- A static part wins over an optional one: `#/c/roster` and `#/campaigns` showed the routes of those names. [observed: the probe]
+- A third part matches nothing, and shows SvelteKit's "404 Not Found". [observed: the probe]
+- The page stays the same instance, mounted once, from no part to one and to two, to other values of both, and with the browser's Back and Forward. Its `load` function, which reads no parameter, ran once. A reload gave the same parameters. [observed: the probe]
+- In `onNavigate` `location.hash` is the new address already, while the page's `params` are still the old ones. They change after the callbacks have run, both in one update, and an `$effect.pre` that reads them runs once for it, before `afterNavigate`. [source: kit-client-3-7] (`navigate`) [observed: the probe]
+- Someone who edits the address in the browser's bar loads the document again. [source: kit-client-3-7] (the `popstate` listener, `location.reload()`) So inside one document an address changes only by a link, `goto`, Back and Forward.
+
 ### Before a navigation changes the page
 
 - `onNavigate` runs its callbacks right before a client-side navigation changes the page, and never for the first load. [source: kit-types] (`onNavigate`, `OnNavigate`, whose `type` excludes `enter`) So the page can start a read there, and knows of it when it first renders the new address.
@@ -65,6 +85,8 @@ The main screen and an entity's panel are one page at two addresses: `#/` and `#
 ### Replacing the history entry
 
 - `goto`'s `replace: true` replaces the current history entry instead of adding one; `replaceState` is its deprecated name. Its `reset`, true by default except for a shallow navigation, puts the scroll position back to the top and focus on `<body>` once the navigation completes. [source: kit-types] (`GotoOptions`)
+- `goto(url, { replace: true })` left `history.length` as it was, and ran `onNavigate` and `afterNavigate` with the type `goto`. With `reset: false` as well, a field kept the focus it had; without it the focus was on `<body>` afterwards. [source: kit-client-3-7] (`blur_active_element`, which does nothing without `reset`) [observed: the probe of two parameters, above]
+- A navigation that starts while another is under way ends that one, whose `goto` resolves all the same. [source: kit-client-3-7] (`navigation_token` in `navigate`) So a step that has to come after a replacement waits for it. Held by `client/e2e/page.spec.ts`, "the front page's address gives way to the campaign's without a step in the history, and Back and Forward follow the addresses" and "the notebook opens on the text typed last, never on the lists first, and Back leads to them".
 - Back on a panel opened at its own address left `history.length` as it was and showed the main screen's address. [observed: `client/e2e/screens.spec.ts`] Held by `client/e2e/screens.spec.ts`, "Back on a panel opened at its address shows the main screen, in the panel's place in the history".
 - A link to the address the page is already at replaces the current entry rather than add one. [source: kit-client] (the click listener: `replace: options.replace_state ?? !changed`) `afterNavigate` then reports `link`, from the same entity to the same entity, as if a step forward had been made. [observed: Chromium and WebKit, 2026-12-26] So `MainAndPanel.svelte` leaves what it knows of the entry behind the panel as it was. Held by `client/e2e/page.spec.ts`, "a mention of the entity whose panel is open gives the panel focus, and Back still leads to the lists as they were".
 
@@ -85,8 +107,8 @@ The main screen and an entity's panel are one page at two addresses: `#/` and `#
 
 ## Where this project departs from the subject
 
-- The panel is at an address of its own, `#/<id>`, not in `page.state` with shallow routing. A reload and the return from logging in again keep only the address (the layout keeps `location.hash`), so an entity's identity must be in it; the optional parameter keeps the main screen mounted under the panel, which shallow routing was the other way to get. Held by `client/e2e/screens.spec.ts`, "an entity's address shows its panel over the main screen, and a reload keeps it".
-- The panel's Back goes back in the history (`history.back()`) when the main screen is the entry behind it: `afterNavigate` reports one step forward from the same route without an entity, a navigation of type `link`, or of type `popstate` with `delta` 1 (the browser's forward) [source: kit-types] (`AfterNavigate`, `delta`); the main screen is then as it was left, and forward opens the panel again. Otherwise it replaces the panel's entry with the main screen's address (`replace: true`), so Back on a panel the app opened on does not leave the app, as `history.back()` would. After a reload on a panel a row opened, the page cannot tell, and Back replaces: the history then holds the main screen twice. Held by `client/e2e/screens.spec.ts`, "its Back on a panel a row opened shows the main screen as it was left, focus on the row".
+- The panel is at an address of its own, `#/<campaign>/<entity>`, not in `page.state` with shallow routing. A reload and the return from logging in again keep only the address (the layout keeps `location.hash`), so an entity's identity must be in it; the optional parameters keep the main screen mounted under the panel, which shallow routing was the other way to get. Held by `client/e2e/screens.spec.ts`, "an entity's address shows its panel over the main screen, and a reload keeps it".
+- The panel's Back goes back in the history (`history.back()`) when the main screen is the entry behind it: `afterNavigate` reports one step forward from the same route and campaign without an entity, a navigation of type `link`, or of type `popstate` with `delta` 1 (the browser's forward) [source: kit-types] (`AfterNavigate`, `delta`); the main screen is then as it was left, and forward opens the panel again. Otherwise it replaces the panel's entry with the main screen's address (`replace: true`), so Back on a panel the app opened on does not leave the app, as `history.back()` would. After a reload on a panel a row opened, the page cannot tell, and Back replaces: the history then holds the main screen twice. Held by `client/e2e/screens.spec.ts`, "its Back on a panel a row opened shows the main screen as it was left, focus on the row".
 
 ## Not covered
 

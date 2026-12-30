@@ -16,7 +16,7 @@ import {
 	saltRoad,
 	serving,
 	type Notebook
-} from '../../../tests/support/campaign.ts';
+} from '../../../../tests/support/campaign.ts';
 import {
 	bothTexts,
 	closeChoice,
@@ -25,7 +25,7 @@ import {
 	renameInn,
 	returnToThePage,
 	withJournal
-} from '../../../tests/support/page.ts';
+} from '../../../../tests/support/page.ts';
 import {
 	goingDown,
 	press,
@@ -34,20 +34,20 @@ import {
 	tearDownAdding,
 	title,
 	typeCup
-} from '../../../tests/support/page-adding.ts';
+} from '../../../../tests/support/page-adding.ts';
 import {
 	noSuchEntity,
 	notLoggedIn,
 	savedAndRemoved,
 	savedBefore,
 	sessionMovedOn
-} from '../../../tests/support/problems.ts';
+} from '../../../../tests/support/problems.ts';
 
 vi.mock(
 	'$app/navigation',
-	async () => (await import('../../../tests/support/navigation.ts')).navigation
+	async () => (await import('../../../../tests/support/navigation.ts')).navigation
 );
-vi.mock('$app/state', async () => (await import('../../../tests/support/navigation.ts')).state);
+vi.mock('$app/state', async () => (await import('../../../../tests/support/navigation.ts')).state);
 
 describe('adding an entity on the page', { tags: ['medium'] }, () => {
 	beforeEach(setUpAdding);

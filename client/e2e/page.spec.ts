@@ -9,6 +9,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { entry } from '../tests/support/campaign.ts';
 import { NOT_LOGGED_IN } from '../tests/support/problems.ts';
 import {
+	addressOf,
 	answerCorrection,
 	answerEntryCorrection,
 	answerStart,
@@ -16,6 +17,7 @@ import {
 	giveEntities,
 	giveJournal,
 	giveLists,
+	giveLowTide,
 	giveMatches,
 	giveNoCampaign,
 	giveSessions,
@@ -243,7 +245,8 @@ test(
 
 		await page.goto(PREFIXED_PAGE.slice(0, -1));
 
-		expect(page.url()).toBe(PREFIXED_PAGE);
+		// The campaign's address is under the prefix too.
+		await expect(page).toHaveURL(new RegExp(`^${PREFIXED_PAGE}#/[^/]+$`));
 		await openMenu(page);
 		await expect(page.getByRole('status')).toHaveText(m.server_version(answer));
 		await expect(page.getByText(m.me_logged_in({ name: TESTS_USER }))).toBeVisible();
@@ -658,7 +661,7 @@ test(
 	}
 );
 
-// On the real server, in one go. src/routes/[[entity]]/page-new-mention.svelte.test.ts checks each step by itself.
+// On the real server, in one go. src/routes/[[campaign]]/[[entity]]/page-new-mention.svelte.test.ts checks each step by itself.
 test(
 	'a name typed after an @ becomes an entity in the list tapped, once, though the page was loaded again and the first answer lost, and its mention opens it',
 	{ tag: '@large' },
@@ -799,7 +802,7 @@ async function watchForRows(page: Page): Promise<() => Promise<boolean>> {
 	return () => page.evaluate(() => 'rowsSeen' in document.documentElement.dataset);
 }
 
-// Where it opens in each case, and where not: src/routes/[[entity]]/page-opening.svelte.test.ts.
+// Where it opens in each case, and where not: src/routes/[[campaign]]/[[entity]]/page-opening.svelte.test.ts.
 test(
 	'the notebook opens on the text typed last, never on the lists first, and Back leads to them',
 	{ tag: '@large' },
@@ -818,7 +821,7 @@ test(
 		const field = barField(next);
 		await expect(field).toBeFocused();
 		await expect(field).toHaveValue(text);
-		expect(new URL(next.url()).hash).toBe('#/old-mill');
+		expect(new URL(next.url()).hash).toBe(await addressOf(next, 'old-mill'));
 		await expect(mill(next)).toBeInViewport();
 		// The end of the text is in sight, where typing goes on.
 		expect(
@@ -873,7 +876,7 @@ test(
 		await logInAgain();
 
 		await expect(panel).toBeFocused();
-		expect(new URL(page.url()).hash).toBe('#/ferry');
+		expect(new URL(page.url()).hash).toBe(await addressOf(page, 'ferry'));
 
 		await panel.getByRole('button', { name: m.panel_back({ list: list.name }) }).click();
 		await expect(page.getByText(m.text_not_saved({ title: 'The Old Mill' }))).toBeVisible();
@@ -922,6 +925,80 @@ test(
 	}
 );
 
+// What each address opens: src/routes/[[campaign]]/[[entity]]/page-address.svelte.test.ts.
+test(
+	"the front page's address gives way to the campaign's without a step in the history, and Back and Forward follow the addresses",
+	{ tag: '@large' },
+	async ({ page }) => {
+		await giveOldMill(page);
+		await page.goto('/#/');
+		const row = page.getByRole('link', { name: /^The Old Mill/ });
+		await expect(row).toBeVisible();
+		await expect(page).toHaveURL(new RegExp(`${await addressOf(page)}$`));
+		// A new tab's own entry, and the page's, which it still is.
+		expect(await page.evaluate(() => history.length)).toBe(2);
+
+		await row.click();
+		await expect(mill(page)).toBeFocused();
+		await page.goBack();
+		await expect(mill(page)).toHaveCount(0);
+		await expect(row).toBeFocused();
+		expect(new URL(page.url()).hash).toBe(await addressOf(page));
+		await page.goForward();
+		await expect(mill(page)).toBeVisible();
+		await page.goBack();
+		await expect(mill(page)).toHaveCount(0);
+		await page.goBack();
+
+		await expect(page).toHaveURL('about:blank');
+	}
+);
+
+test(
+	'an address of the old form opens its entity and becomes the one that names the campaign, in its place in the history',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await giveOldMill(page);
+		await page.goto('/#/old-mill');
+
+		await expect(mill(page)).toBeFocused();
+
+		expect(new URL(page.url()).hash).toBe(await addressOf(page, 'old-mill'));
+		expect(await page.evaluate(() => history.length)).toBe(2);
+	}
+);
+
+test(
+	"another campaign's address opens it, on a reload too, and Back and Forward go between the two, each with its own text",
+	{ tag: '@large' },
+	async ({ page }) => {
+		await giveOldMill(page);
+		const { address, title } = await giveLowTide(page);
+		await page.goto('/#/old-mill');
+		await barField(page).fill('Empty.');
+		const lighthouse = page.getByRole('article', { name: title });
+
+		// Nothing on the page links to another campaign yet (#732).
+		await page.evaluate((to) => {
+			const link = Object.assign(document.createElement('a'), { href: to, textContent: 'There' });
+			document.querySelector('.window')?.append(link);
+		}, address);
+		await page.getByRole('link', { name: 'There' }).click();
+
+		await expect(lighthouse).toBeFocused();
+		await expect(mill(page)).toHaveCount(0);
+		await expect(lighthouse.getByRole('textbox')).toHaveValue('');
+		await page.goBack();
+		await expect(mill(page)).toBeVisible();
+		await expect(barField(page)).toHaveValue('Empty.');
+		await page.goForward();
+		await expect(lighthouse).toBeVisible();
+		await page.reload();
+		await expect(lighthouse).toBeVisible();
+		expect(new URL(page.url()).hash).toBe(address);
+	}
+);
+
 // How Back and the browser's history go together is screens.spec.ts's.
 test(
 	"a row opens its entity's panel at an address of its own, which a reload keeps, and Back leads to the lists",
@@ -940,7 +1017,7 @@ test(
 
 		const panel = page.getByRole('article', { name: 'The Old Mill' });
 		await expect(panel).toBeFocused();
-		expect(new URL(page.url()).hash).toBe('#/old-mill');
+		expect(new URL(page.url()).hash).toBe(await addressOf(page, 'old-mill'));
 		await expect(page).toHaveTitle('The Old Mill · Whatshisname');
 		// The page stayed: its own load did not ask again.
 		expect(asked).toBe(1);
@@ -951,7 +1028,7 @@ test(
 
 		await panel.getByRole('button', { name: m.panel_back({ list: list.name }) }).click();
 		await expect(panel).toBeHidden();
-		expect(new URL(page.url()).hash).toBe('#/');
+		expect(new URL(page.url()).hash).toBe(await addressOf(page));
 		await expect(page).toHaveTitle('Whatshisname');
 		await expect(page.getByRole('link', { name: /^The Old Mill/ })).toBeFocused();
 	}
@@ -980,7 +1057,7 @@ test(
 		// A click a panel over the link would catch; the page then loads afresh at the front page.
 		await again.click();
 
-		await expect(page).toHaveURL(/#\/old-mill$/);
+		await expect(page).toHaveURL(new RegExp(`${await addressOf(page, 'old-mill')}$`));
 		await expect(panel).toBeVisible();
 		await expect(again).toHaveCount(0);
 		// Forgotten once used; SvelteKit keeps entries of its own beside it.
@@ -1387,7 +1464,7 @@ for (const width of [412, 1280])
 			await mill(page).getByRole('link', { name: 'The ferry' }).last().click();
 
 			await expect(ferryPanel(page)).toBeFocused();
-			expect(new URL(page.url()).hash).toBe('#/ferry');
+			expect(new URL(page.url()).hash).toBe(await addressOf(page, 'ferry'));
 			await expect(page).toHaveTitle('The ferry · Whatshisname');
 			await expect(ferryPanel(page).getByText(second.name, { exact: true })).toBeVisible();
 			// Each list slides into view under the panel, or beside it. The next step waits
@@ -2219,7 +2296,7 @@ async function chooseEdit(page: Page) {
 }
 
 // On the real server. What each refusal says: src/lib/not-saved.test.ts; that the page says it:
-// src/routes/[[entity]]/page-correcting-entity.svelte.test.ts.
+// src/routes/[[campaign]]/[[entity]]/page-correcting-entity.svelte.test.ts.
 test(
 	'a corrected title and summary show in the panel, its row and the window title at once, with focus back on Edit',
 	{ tag: '@large' },
@@ -2434,7 +2511,7 @@ async function openWithEntry(page: Page, text: string) {
 }
 
 // On the real server. What each refusal says: src/lib/not-saved.test.ts; that the page says it:
-// src/routes/[[entity]]/page-correcting-entry.svelte.test.ts.
+// src/routes/[[campaign]]/[[entity]]/page-correcting-entry.svelte.test.ts.
 test(
 	'a corrected entry shows in the journal at once, beside a text in the bar for the same entry, with focus back on its Correct',
 	{ tag: '@large' },
@@ -2793,7 +2870,7 @@ async function twoLists(page: Page) {
 }
 
 // On the real server. What each refusal says: src/lib/not-saved.test.ts; that the page says it:
-// src/routes/[[entity]]/page-moving.svelte.test.ts.
+// src/routes/[[campaign]]/[[entity]]/page-moving.svelte.test.ts.
 test(
 	'an entity moves to another list from the keyboard, and Back leads to its row in that list',
 	{ tag: '@large' },

@@ -16,8 +16,8 @@ import {
 	saltRoad,
 	serving,
 	type Notebook
-} from '../../../tests/support/campaign.ts';
-import { leaveFor, navigation } from '../../../tests/support/navigation.ts';
+} from '../../../../tests/support/campaign.ts';
+import { inSaltRoad, leaveFor, navigation } from '../../../../tests/support/navigation.ts';
 import {
 	answered,
 	bothTexts,
@@ -31,7 +31,7 @@ import {
 	returnToThePage,
 	savedVersion,
 	withJournal
-} from '../../../tests/support/page.ts';
+} from '../../../../tests/support/page.ts';
 import {
 	list,
 	press,
@@ -42,14 +42,14 @@ import {
 	title,
 	typeCup,
 	typeOldMill
-} from '../../../tests/support/page-adding.ts';
-import { notLoggedIn } from '../../../tests/support/problems.ts';
+} from '../../../../tests/support/page-adding.ts';
+import { notLoggedIn } from '../../../../tests/support/problems.ts';
 
 vi.mock(
 	'$app/navigation',
-	async () => (await import('../../../tests/support/navigation.ts')).navigation
+	async () => (await import('../../../../tests/support/navigation.ts')).navigation
 );
-vi.mock('$app/state', async () => (await import('../../../tests/support/navigation.ts')).state);
+vi.mock('$app/state', async () => (await import('../../../../tests/support/navigation.ts')).state);
 
 describe('adding an entity on the page', { tags: ['medium'] }, () => {
 	beforeEach(setUpAdding);
@@ -223,7 +223,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 				loadAt();
 
 				await screen.findByRole('dialog');
-				expect(navigation.goto).toHaveBeenCalledExactlyOnceWith('#/ferryman');
+				expect(navigation.goto).toHaveBeenCalledExactlyOnceWith('#/salt-road/ferryman');
 				await type(m.sheet_title(), typed);
 				closeSheet();
 				expect(await screen.findByRole('article', { name: 'Find the ferryman' })).toBeTruthy();
@@ -456,7 +456,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 				await bothTexts();
 
 				leaveFor();
-				await page.rerender({ params: {} });
+				await page.rerender({ params: inSaltRoad() });
 
 				expect(noChoice()).not.toBeNull();
 			});

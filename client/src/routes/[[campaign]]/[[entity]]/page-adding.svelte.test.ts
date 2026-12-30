@@ -12,8 +12,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { login } from '#lib/login.svelte.ts';
 import { newMention } from '#lib/new-mentions.ts';
 import { m } from '#lib/paraglide/messages.js';
-import { addSession, saltRoad, serving, type Notebook } from '../../../tests/support/campaign.ts';
-import { arrive, leaveFor, state } from '../../../tests/support/navigation.ts';
+import {
+	addSession,
+	saltRoad,
+	serving,
+	type Notebook
+} from '../../../../tests/support/campaign.ts';
+import { arrive, inSaltRoad, leaveFor, state } from '../../../../tests/support/navigation.ts';
 import {
 	answered,
 	closeChoice,
@@ -21,7 +26,7 @@ import {
 	renderAt,
 	renderWith,
 	withJournal
-} from '../../../tests/support/page.ts';
+} from '../../../../tests/support/page.ts';
 import {
 	list,
 	matches,
@@ -33,14 +38,14 @@ import {
 	title,
 	typeCup,
 	typeOldMill
-} from '../../../tests/support/page-adding.ts';
-import { noSuchList, notLoggedIn, savedBefore } from '../../../tests/support/problems.ts';
+} from '../../../../tests/support/page-adding.ts';
+import { noSuchList, notLoggedIn, savedBefore } from '../../../../tests/support/problems.ts';
 
 vi.mock(
 	'$app/navigation',
-	async () => (await import('../../../tests/support/navigation.ts')).navigation
+	async () => (await import('../../../../tests/support/navigation.ts')).navigation
 );
-vi.mock('$app/state', async () => (await import('../../../tests/support/navigation.ts')).state);
+vi.mock('$app/state', async () => (await import('../../../../tests/support/navigation.ts')).state);
 
 describe('adding an entity on the page', { tags: ['medium'] }, () => {
 	beforeEach(setUpAdding);
@@ -101,12 +106,12 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 		const { rerender } = await typeCup();
 
 		leaveFor('inn');
-		await rerender({ params: { entity: 'inn' } });
+		await rerender({ params: inSaltRoad('inn') });
 
 		expect(sheet()).toBeNull();
 		expect(await screen.findByRole('article', { name: 'The Bitter Cup' })).toBeTruthy();
 
-		await rerender({ params: {} });
+		await rerender({ params: inSaltRoad() });
 		await tapPlus();
 		expect(title()).toHaveProperty('value', 'cup');
 		await vi.waitFor(() => {
@@ -138,7 +143,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 		holds = true;
 
 		leaveFor('cupboard');
-		await rerender({ params: { entity: 'cupboard' } });
+		await rerender({ params: inSaltRoad('cupboard') });
 
 		expect(screen.queryByText(m.entity_not_there())).toBeNull();
 		expect(screen.getByText(m.campaign_reading())).toBeTruthy();
@@ -158,7 +163,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 		down = true;
 
 		leaveFor('cupboard');
-		await rerender({ params: { entity: 'cupboard' } });
+		await rerender({ params: inSaltRoad('cupboard') });
 
 		await screen.findByText(`${m.campaign_behind()} ${m.server_error({ status: 503 })}`);
 		expect(screen.queryByText(m.entity_not_there())).toBeNull();
@@ -217,7 +222,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 		await press(m.sheet_add());
 		const said = await screen.findByText(m.entity_added({ title: 'The Old Mill', list: 'Quests' }));
 		leaveFor('inn');
-		await rerender({ params: { entity: 'inn' } });
+		await rerender({ params: inSaltRoad('inn') });
 		arrive({ from: state.page, type: 'link' });
 		flushSync();
 
@@ -243,7 +248,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 		await panel.findByText(/Dark by nine\./);
 		expect(said.isConnected).toBe(true);
 		leaveFor(undefined);
-		await rerender({ params: {} });
+		await rerender({ params: inSaltRoad() });
 
 		expect(said.isConnected).toBe(true);
 	});

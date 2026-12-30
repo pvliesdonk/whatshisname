@@ -1,13 +1,14 @@
 # Campaigns and their setup: plan
 
-Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues as one stack of 49 pull requests (the `stacking-prs` skill), one of them the fix of #763 that section 33 begins with. What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
+Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues in 49 pull requests, one of them the fix of #763 that section 33 begins with. Sections 1 to 22b were one stack, merged into the integration branch on 30 December 2026; from section 23 on each issue has a stack of its own (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
 
-- **The integration branch** is `integration/campaigns-and-their-setup` ([how](../../contribute/integration-branches.md)). It is the base of section 1; every other section's base is the branch of the section above it on this page.
+- **The integration branch** is `integration/campaigns-and-their-setup` ([how](../../contribute/integration-branches.md)). It is the base of section 1 and of the first section of each later stack; every other section's base is the branch of the section above it on this page.
+- **The stacks from section 23 on:** 23 to 26 ([#732](https://github.com/pvliesdonk/whatshisname/issues/732), with 23b for [#635](https://github.com/pvliesdonk/whatshisname/issues/635)), 27 to 32 ([#733](https://github.com/pvliesdonk/whatshisname/issues/733)), the fix of [#763](https://github.com/pvliesdonk/whatshisname/issues/763), 33 to 39 ([#734](https://github.com/pvliesdonk/whatshisname/issues/734)), 40 to 42 ([#735](https://github.com/pvliesdonk/whatshisname/issues/735)), and 43 and 44 ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)). The agent merges each into the integration branch once every pull request in it is settled, and the next starts from there.
 - **The order** follows GitHub's issue dependencies, with one more that they do not have: the choice of a campaign (#732) stands on archiving one (#728), whose Bring back it shows.
 - **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it: section 16 became 16a and 16b, section 23 became 21b, 23 and 23b, the first of them before section 22, which needs to know the open campaign, and section 22 became 22 and 22b. The numbers after them stayed.
-- **One subagent builds each pull request** and answers its hosted review. The next one starts when it is settled.
-- **A section is marked done in the pull request above it.** The builder adds "For later sections" where it settled something a later one needs.
-- **Every section ends with the same task**: pass the gates in `AGENTS.md`, run `make test-browser` where gate 7 asks for it (CI does not run it on this branch), run the `self-reviewing` skill against the pull request's base, fix or justify every finding, push, open the pull request as a draft on its base, add it to the stack (`gh stack link --base integration/campaigns-and-their-setup`), and take it through the `shipping-prs` skill, steps 5 and 6, until it is settled.
+- **One subagent builds each pull request** and answers its hosted review. The next one starts once the one below is self-reviewed and pushed, and is pushed once that one is settled.
+- **A section is marked done in the pull request above it,** the last of a stack in the first of the next stack. The builder adds "For later sections" where it settled something a later one needs.
+- **Every section ends with the same task**: run the gates and the `self-reviewing` skill, against the pull request's base, as `AGENTS.md`, "Hard PR Acceptance Gates", says (gate 7 for the browser tests), fix or justify every finding, wait until the pull request below is settled, push, open the pull request as a draft on its base, add it to its stack from the second one on (`gh stack link --base integration/campaigns-and-their-setup`), and take it through the `shipping-prs` skill, steps 5 and 6, until it is settled.
 
 ## What holds for every section
 
@@ -424,7 +425,7 @@ What the phone keeps names its campaign: texts, corrections, what the sheet behi
 
 ### 22b. feat(client): keep the answer to which session with its campaign
 
-Branch `feat/732-answer-by-campaign`. Refs #732.
+Branch `feat/732-answer-by-campaign`. Refs #732. Done: [#803](https://github.com/pvliesdonk/whatshisname/pull/803).
 
 The answer to which session (`whatshisname.session-answer`) is kept per campaign. The way the answer itself is stored stays as it is: #763 changes that (section 33).
 
@@ -439,9 +440,16 @@ Branch `feat/732-address`. Refs #732.
 
 The route becomes `[[campaign]]/[[entity]]`, with the first three rows of the addresses above. Rows, mentions and the way back use the new form. The page opens the campaign that the address names. The [reference](../../design/reference/sveltekit-hash-navigation.md) knows one optional parameter and not two in a row: this section adds that to it first (the `researching-references` skill).
 
-- **An address that names nothing here**, a campaign the user is not part of included, shows the campaign the page opens, with "There is no entity to show at this address." or its like for a campaign, the same for one that does not exist.
-- **The old form** is told apart by not being a campaign of the user's.
-- **A step to another campaign's address** runs the `onNavigate` of the component that goes and not of the one that comes. The first must not read its campaign again for it.
+- **An address that names nothing here**, a campaign the user is not part of included, shows the campaign the page opens, with "There is no campaign or entity to show at this address.", the same for one that does not exist. The address stays, nothing opens by itself, and the server is not asked about it.
+- **The old form** is told apart by not being a campaign of the user's (`placeAt` in `src/lib/address.ts`). It gives way to the new one, as `#/` does, without a step in the history (Proposal).
+- **The campaign the page opens** is the first of the user's list, wherever the address names none of theirs.
+- **A step to another campaign's address** runs the `onNavigate` of the component that goes and not of the one that comes. The first must not read its campaign again for it. It goes from the page at once with its address, before the other was read (Proposal): "Reading the campaign…", or why it could not be read with "Try again", shows in its place. No sheet opens by itself, and each campaign keeps its own text.
+- **Put out of the campaign the address names** while part of another: the first of the others opens, under the same line.
+- **Until section 25 an archived campaign offers all that one in use does:** ＋, Edit, More, Correct, the session button and the entry bar. The server refuses each save with `campaign-archived`, of which the page says "The server answered with error 409.", and what is typed stays. At `#/` the first campaign opens even when it is archived, until section 24.
+- **For section 23b:** three parts match no route. One and two match this one, whatever they are.
+- **For section 24:** `placeAt` is where "the campaign the page opens" is decided; its last lines take the first of the list. A choice only has to be a link to `#/<campaign>`: the route's `$effect.pre` goes there. Until the other was read, the bar has the notebook's name. The page's `main` has focus then.
+- **For section 25:** `CampaignReader.campaigns` has the user's campaigns, archived ones too, also before the open one was read.
+- **For sections 28, 33 and 40:** a static part wins over an optional one, so `roster`, `setup` and `campaigns` can be routes beside this one.
 
 ### 23b. fix(client): answer an address that is too long with a page of ours
 
@@ -601,6 +609,6 @@ Branch `feat/488-say-no-admin`. Closes #488.
 
 At each start with no campaign and no admin named, the log says so, with `WHATSHISNAME_ADMINS` to fill in. The README's installation steps follow: start, log in, copy the identifier, name it, restart, make the campaign.
 
-## After the stack
+## After the last stack
 
-The owner merges the stack into the integration branch at once. Then the final pull request to `main` lists `Closes` for all twelve issues and #635, `main` is merged in, `make test-browser` runs on the branch, and the owner merges with a merge commit. The roadmap's entry for the milestone changes there.
+The final pull request to `main` lists `Closes` for all twelve issues and #635, `main` is merged in, `make test-browser` runs on the branch, and the owner merges with a merge commit. The roadmap's entry for the milestone changes there.

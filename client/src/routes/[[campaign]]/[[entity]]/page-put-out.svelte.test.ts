@@ -9,15 +9,16 @@
 import { fireEvent, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { m } from '#lib/paraglide/messages.js';
-import { serving, type Notebook } from '../../../tests/support/campaign.ts';
+import { serving, type Notebook } from '../../../../tests/support/campaign.ts';
+import { inSaltRoad } from '../../../../tests/support/navigation.ts';
 import {
 	answered,
 	loadAt,
 	renderWith,
 	returnToThePage,
 	withJournal
-} from '../../../tests/support/page.ts';
-import { tapPlus, title } from '../../../tests/support/page-adding.ts';
+} from '../../../../tests/support/page.ts';
+import { tapPlus, title } from '../../../../tests/support/page-adding.ts';
 import {
 	field,
 	open,
@@ -26,14 +27,14 @@ import {
 	tearDownWriting,
 	type,
 	write
-} from '../../../tests/support/page-writing.ts';
-import { noSuchCampaign } from '../../../tests/support/problems.ts';
+} from '../../../../tests/support/page-writing.ts';
+import { noSuchCampaign } from '../../../../tests/support/problems.ts';
 
 vi.mock(
 	'$app/navigation',
-	async () => (await import('../../../tests/support/navigation.ts')).navigation
+	async () => (await import('../../../../tests/support/navigation.ts')).navigation
 );
-vi.mock('$app/state', async () => (await import('../../../tests/support/navigation.ts')).state);
+vi.mock('$app/state', async () => (await import('../../../../tests/support/navigation.ts')).state);
 
 /** What the page says once the campaign has gone. */
 const told = () => screen.findByRole('region', { name: m.in_no_campaign() });
@@ -79,7 +80,7 @@ describe('a user who is put out while the page is open', { tags: ['medium'] }, (
 		row.focus();
 		notebook.campaigns = [];
 
-		await rerender({ params: { entity: 'inn' } });
+		await rerender({ params: inSaltRoad('inn') });
 
 		await told();
 		await vi.waitFor(() => {

@@ -11,9 +11,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { login } from '#lib/login.svelte.ts';
 import { newMention } from '#lib/new-mentions.ts';
 import { m } from '#lib/paraglide/messages.js';
-import { entry, serving } from '../../../tests/support/campaign.ts';
-import { leaveFor } from '../../../tests/support/navigation.ts';
-import { notSaved, renameInn, returnToThePage, withJournal } from '../../../tests/support/page.ts';
+import { entry, serving } from '../../../../tests/support/campaign.ts';
+import { inSaltRoad, leaveFor } from '../../../../tests/support/navigation.ts';
+import {
+	notSaved,
+	renameInn,
+	returnToThePage,
+	withJournal
+} from '../../../../tests/support/page.ts';
 import {
 	alert,
 	field,
@@ -25,14 +30,14 @@ import {
 	tearDownWriting,
 	type,
 	write
-} from '../../../tests/support/page-writing.ts';
-import { notLoggedIn } from '../../../tests/support/problems.ts';
+} from '../../../../tests/support/page-writing.ts';
+import { notLoggedIn } from '../../../../tests/support/problems.ts';
 
 vi.mock(
 	'$app/navigation',
-	async () => (await import('../../../tests/support/navigation.ts')).navigation
+	async () => (await import('../../../../tests/support/navigation.ts')).navigation
 );
-vi.mock('$app/state', async () => (await import('../../../tests/support/navigation.ts')).state);
+vi.mock('$app/state', async () => (await import('../../../../tests/support/navigation.ts')).state);
 
 describe("adding to an entity's journal on the page", { tags: ['medium'] }, () => {
 	beforeEach(setUpWriting);
@@ -104,16 +109,16 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			await type('Dark by nine.');
 
 			leaveFor('ferryman');
-			await rerender({ params: { entity: 'ferryman' } });
+			await rerender({ params: inSaltRoad('ferryman') });
 			expect((await field()).value).toBe('');
 			await type('Gone since spring.');
 			leaveFor();
-			await rerender({ params: {} });
+			await rerender({ params: inSaltRoad() });
 
 			expect(screen.getByText(m.text_not_saved({ title: 'The Bitter Cup' }))).toBeTruthy();
 			expect(screen.getByText(m.text_not_saved({ title: 'Find the ferryman' }))).toBeTruthy();
 			leaveFor('inn');
-			await rerender({ params: { entity: 'inn' } });
+			await rerender({ params: inSaltRoad('inn') });
 			expect((await field()).value).toBe('Dark by nine.');
 			expect(within(screen.getByRole('article')).queryByRole('alert')).toBeNull();
 		});

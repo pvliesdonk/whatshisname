@@ -5,17 +5,22 @@ import { describe, expect, it } from 'vitest';
 import {
 	afterTwoSessions,
 	leaveForLowTide,
+	withLowTide,
 	POSITIONS,
 	saltRoad,
 	serving,
 	type Notebook
 } from '../../tests/support/campaign.ts';
 import { noSuchCampaign } from '../../tests/support/problems.ts';
+import type { Address } from './address.ts';
 import { createApi, type Session } from './api/client.ts';
 import { CampaignReader, readIdsOf, takesEntries } from './campaign.svelte.ts';
 
-function readerOf(fetch: (request: Request) => Promise<Response>): CampaignReader {
-	return new CampaignReader(createApi({ baseUrl: 'http://api.test', fetch }));
+function readerOf(
+	fetch: (request: Request) => Promise<Response>,
+	address: Address = {}
+): CampaignReader {
+	return new CampaignReader(createApi({ baseUrl: 'http://api.test', fetch }), () => address);
 }
 
 /** Serves a notebook, and gives the addresses that are read, in order. */
@@ -440,6 +445,48 @@ describe('the campaign that a CampaignReader has open', { tags: ['small'] }, () 
 		expect(reader.open).not.toBe(open);
 		expect(reader.open.lostEntities).toEqual([]);
 		expect(open.content).toBeUndefined();
+	});
+
+	it('is the one the address names, also when that is archived and not the first', async () => {
+		const notebook = withLowTide({ archived: true });
+		const reader = readerOf(serving(notebook), { campaign: 'low-tide' });
+
+		await reader.read();
+
+		expect(reader.open.content?.campaign.id).toBe('low-tide');
+		expect(reader.open.isFirst).toBe(true);
+	});
+
+	it('is the first one when the address names one the user is not part of, which the server is not asked for', async () => {
+		const { paths, fetch } = watching(saltRoad());
+		const reader = readerOf(fetch, { campaign: 'low-tide', entity: 'lighthouse' });
+
+		await reader.read();
+
+		expect(reader.open.content?.campaign.id).toBe('salt-road');
+		expect(paths.filter((path) => path.includes('low-tide'))).toEqual([]);
+	});
+
+	it('is another one, still to be read, once the address leads to another', async () => {
+		const reader = readerOf(serving(withLowTide()));
+		await reader.read();
+		const { open } = reader;
+		expect(reader.leadsElsewhere({ campaign: 'salt-road', entity: 'inn' })).toBe(false);
+		expect(reader.leadsElsewhere({ campaign: 'low-tide' })).toBe(true);
+
+		reader.goTo({ campaign: 'low-tide' });
+
+		expect(reader.open).not.toBe(open);
+		expect(reader.open).toMatchObject({ id: 'low-tide', isFirst: false, content: undefined });
+		expect(open.content?.campaign.id).toBe('salt-road');
+		expect(reader.leadsElsewhere({ campaign: 'low-tide' })).toBe(false);
+		expect(reader.leadsElsewhere({})).toBe(true);
+	});
+
+	it('is the same one, whatever the address names, as long as no campaign of the user is known', () => {
+		const reader = readerOf(serving(saltRoad()));
+
+		expect(reader.leadsElsewhere({ campaign: 'low-tide' })).toBe(false);
 	});
 
 	it('stays when another campaign cannot be read', async () => {

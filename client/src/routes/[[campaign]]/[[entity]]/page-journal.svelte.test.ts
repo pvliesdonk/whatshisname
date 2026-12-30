@@ -10,8 +10,8 @@ import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { login } from '#lib/login.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
-import { entry, saltRoad, serving, type Notebook } from '../../../tests/support/campaign.ts';
-import { leaveFor } from '../../../tests/support/navigation.ts';
+import { entry, saltRoad, serving, type Notebook } from '../../../../tests/support/campaign.ts';
+import { inSaltRoad, leaveFor } from '../../../../tests/support/navigation.ts';
 import {
 	answered,
 	failingAtWill,
@@ -21,14 +21,14 @@ import {
 	setUp,
 	tearDown,
 	withJournal
-} from '../../../tests/support/page.ts';
-import { notLoggedIn } from '../../../tests/support/problems.ts';
+} from '../../../../tests/support/page.ts';
+import { notLoggedIn } from '../../../../tests/support/problems.ts';
 
 vi.mock(
 	'$app/navigation',
-	async () => (await import('../../../tests/support/navigation.ts')).navigation
+	async () => (await import('../../../../tests/support/navigation.ts')).navigation
 );
-vi.mock('$app/state', async () => (await import('../../../tests/support/navigation.ts')).state);
+vi.mock('$app/state', async () => (await import('../../../../tests/support/navigation.ts')).state);
 
 describe("an entity's journal on the page", { tags: ['medium'] }, () => {
 	beforeEach(() => {
@@ -75,14 +75,14 @@ describe("an entity's journal on the page", { tags: ['medium'] }, () => {
 			/** Goes where the mention leads. */
 			follow: async () => {
 				leaveFor('ferry');
-				await rerender({ params: { entity: 'ferry' } });
+				await rerender({ params: inSaltRoad('ferry') });
 			}
 		};
 	}
 
 	it('links a mention to the panel of its entity, one that the page has not read yet too', async () => {
 		const { mention, follow } = await mentioningTheFerry();
-		expect(mention.getAttribute('href')).toBe('#/ferry');
+		expect(mention.getAttribute('href')).toBe('#/salt-road/ferry');
 
 		await follow();
 
@@ -140,7 +140,7 @@ describe("an entity's journal on the page", { tags: ['medium'] }, () => {
 		await screen.findByText(m.journal_reading());
 
 		leaveFor('ferryman');
-		await rerender({ params: { entity: 'ferryman' } });
+		await rerender({ params: inSaltRoad('ferryman') });
 		await screen.findByText(m.panel_no_entries());
 		late.resolve(undefined);
 		// Asked for after the late answer came, so shown after it.
@@ -261,7 +261,7 @@ describe("an entity's journal on the page", { tags: ['medium'] }, () => {
 		login.ended = true;
 		flushSync();
 
-		await rerender({ params: { entity: 'inn' } });
+		await rerender({ params: inSaltRoad('inn') });
 
 		expect(screen.getByText(m.journal_not_read())).toBeTruthy();
 		expect(screen.queryByRole('button', { name: m.campaign_try_again() })).toBeNull();

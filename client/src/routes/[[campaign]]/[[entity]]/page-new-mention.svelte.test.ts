@@ -13,9 +13,9 @@ import {
 	losingFirstAnswer,
 	serving,
 	type Notebook
-} from '../../../tests/support/campaign.ts';
-import { standInForDialogs } from '../../../tests/support/dialog.ts';
-import { standInForInsertText } from '../../../tests/support/insert-text.ts';
+} from '../../../../tests/support/campaign.ts';
+import { standInForDialogs } from '../../../../tests/support/dialog.ts';
+import { standInForInsertText } from '../../../../tests/support/insert-text.ts';
 import {
 	answered,
 	loadAt,
@@ -24,13 +24,13 @@ import {
 	setUp,
 	tearDown,
 	withJournal
-} from '../../../tests/support/page.ts';
+} from '../../../../tests/support/page.ts';
 
 vi.mock(
 	'$app/navigation',
-	async () => (await import('../../../tests/support/navigation.ts')).navigation
+	async () => (await import('../../../../tests/support/navigation.ts')).navigation
 );
-vi.mock('$app/state', async () => (await import('../../../tests/support/navigation.ts')).state);
+vi.mock('$app/state', async () => (await import('../../../../tests/support/navigation.ts')).state);
 
 describe('making an entity from a mention on the page', { tags: ['medium'] }, () => {
 	let takeAway: (() => void)[];

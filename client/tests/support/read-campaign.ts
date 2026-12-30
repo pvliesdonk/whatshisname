@@ -19,7 +19,7 @@ import { ShownCampaign } from '#lib/shown-campaign.svelte.ts';
  */
 export async function readCampaign(fetch: (request: Request) => Promise<Response>) {
 	const api = createApi({ baseUrl: 'http://api.test', fetch });
-	const reader = new CampaignReader(api);
+	const reader = new CampaignReader(api, () => ({}));
 	await reader.read();
 	const shown = new ShownCampaign(() => reader.open.content);
 	const sessions = new CampaignSessions(

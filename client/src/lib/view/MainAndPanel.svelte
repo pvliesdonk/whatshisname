@@ -17,9 +17,9 @@ SPDX-License-Identifier: MIT
 	 * to do before an entity is chosen. It fills what the layout leaves of the
 	 * window, and names the entity in the document's title.
 	 *
-	 * The page that shows it has one route for both, with an optional parameter
-	 * named `entity`, so the main screen stays as it was left while the panel
-	 * covers it (docs/design/reference/sveltekit-hash-navigation.md).
+	 * The page that shows it has one route for both, with optional parameters
+	 * named `campaign` and `entity`, so the main screen stays as it was left while
+	 * the panel covers it (docs/design/reference/sveltekit-hash-navigation.md).
 	 */
 	let {
 		lists,
@@ -69,14 +69,20 @@ SPDX-License-Identifier: MIT
 	let screenBehind = $state(false);
 
 	afterNavigate((navigation) => {
-		// Where this page was, if it came from itself: the main screen, or a panel.
-		const { from } = navigation;
-		const left = from?.route.id === page.route.id ? from.params : null;
+		const left = placeLeft(navigation);
 		if (page.params.entity !== undefined) {
 			if (leadsHere(navigation, left?.entity)) return;
 			screenBehind = stepForward(navigation) && left !== null && left.entity === undefined;
 		} else if (left?.entity !== undefined) onleft(left.entity);
 	});
+
+	// Where this page was, if it came from itself: the main screen, or a panel, of this
+	// campaign. Those of another are no way back to this one's lists.
+	function placeLeft({ from }: Parameters<Parameters<typeof afterNavigate>[0]>[0]) {
+		const isSame =
+			from?.route.id === page.route.id && from.params?.campaign === page.params.campaign;
+		return isSame ? from.params : null;
+	}
 
 	// Whether a link led to the panel that was open already, as a mention of its own
 	// entity does. That changes nothing in the history.

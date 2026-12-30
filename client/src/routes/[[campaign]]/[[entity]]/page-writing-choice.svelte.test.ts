@@ -10,8 +10,8 @@ import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { login } from '#lib/login.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
-import { entry, losingFirstAnswer, type Notebook } from '../../../tests/support/campaign.ts';
-import { leaveFor } from '../../../tests/support/navigation.ts';
+import { entry, losingFirstAnswer, type Notebook } from '../../../../tests/support/campaign.ts';
+import { inSaltRoad, leaveFor } from '../../../../tests/support/navigation.ts';
 import {
 	bothTexts,
 	closeChoice,
@@ -19,7 +19,7 @@ import {
 	notSaved,
 	savedVersion,
 	withJournal
-} from '../../../tests/support/page.ts';
+} from '../../../../tests/support/page.ts';
 import {
 	alert,
 	field,
@@ -30,14 +30,14 @@ import {
 	state,
 	tearDownWriting,
 	write
-} from '../../../tests/support/page-writing.ts';
-import { savedBefore } from '../../../tests/support/problems.ts';
+} from '../../../../tests/support/page-writing.ts';
+import { savedBefore } from '../../../../tests/support/problems.ts';
 
 vi.mock(
 	'$app/navigation',
-	async () => (await import('../../../tests/support/navigation.ts')).navigation
+	async () => (await import('../../../../tests/support/navigation.ts')).navigation
 );
-vi.mock('$app/state', async () => (await import('../../../tests/support/navigation.ts')).state);
+vi.mock('$app/state', async () => (await import('../../../../tests/support/navigation.ts')).state);
 
 describe("adding to an entity's journal on the page", { tags: ['medium'] }, () => {
 	beforeEach(setUpWriting);
@@ -276,14 +276,14 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			const { rerender } = open(notebook, () => held.promise);
 			await write('Dark by ten.');
 			leaveFor('ferryman');
-			await rerender({ params: { entity: 'ferryman' } });
+			await rerender({ params: inSaltRoad('ferryman') });
 
 			held.resolve(savedBefore({ ...inn, journal: [entry(2, 'Dark.')] }));
 
 			await screen.findByText(m.text_not_saved({ title: 'The Bitter Cup' }));
 			expect(noChoice()).toBeNull();
 			leaveFor('inn');
-			await rerender({ params: { entity: 'inn' } });
+			await rerender({ params: inSaltRoad('inn') });
 			await field();
 			expect(alert()).toBe(notSaved(m.not_saved_text_before()));
 			expect(noChoice()).toBeNull();
@@ -298,7 +298,7 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			await write('Dark by ten.');
 			for (const entity of ['ferryman', 'inn']) {
 				leaveFor(entity);
-				await rerender({ params: { entity } });
+				await rerender({ params: inSaltRoad(entity) });
 			}
 			expect((await field()).value).toBe('Dark by ten.');
 

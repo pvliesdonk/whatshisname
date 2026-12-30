@@ -11,8 +11,14 @@ import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { login } from '#lib/login.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
-import { saltRoad, serving, type Notebook } from '../../../tests/support/campaign.ts';
-import { arrive, leaveFor, navigation, state } from '../../../tests/support/navigation.ts';
+import { saltRoad, serving, type Notebook } from '../../../../tests/support/campaign.ts';
+import {
+	arrive,
+	inSaltRoad,
+	leaveFor,
+	navigation,
+	state
+} from '../../../../tests/support/navigation.ts';
 import {
 	answered,
 	countingReads,
@@ -23,13 +29,13 @@ import {
 	returnToThePage,
 	setUp,
 	tearDown
-} from '../../../tests/support/page.ts';
+} from '../../../../tests/support/page.ts';
 
 vi.mock(
 	'$app/navigation',
-	async () => (await import('../../../tests/support/navigation.ts')).navigation
+	async () => (await import('../../../../tests/support/navigation.ts')).navigation
 );
-vi.mock('$app/state', async () => (await import('../../../tests/support/navigation.ts')).state);
+vi.mock('$app/state', async () => (await import('../../../../tests/support/navigation.ts')).state);
 
 describe('the page', { tags: ['medium'] }, () => {
 	beforeEach(() => {
@@ -75,7 +81,7 @@ describe('the page', { tags: ['medium'] }, () => {
 		renderWith(answered);
 
 		const row = await screen.findByRole('link', { name: 'Find the ferryman' });
-		expect(row.getAttribute('href')).toBe('#/ferryman');
+		expect(row.getAttribute('href')).toBe('#/salt-road/ferryman');
 	});
 
 	it("shows the entity its address names in a panel: its list's name, title and summary", async () => {
@@ -85,7 +91,9 @@ describe('the page', { tags: ['medium'] }, () => {
 		expect(panel.getByText('Places')).toBeTruthy();
 		expect(panel.getByText('The only inn.')).toBeTruthy();
 		// Its row is marked, in the list that came into view with it.
-		expect(document.querySelector('a[aria-current="page"]')?.getAttribute('href')).toBe('#/inn');
+		expect(document.querySelector('a[aria-current="page"]')?.getAttribute('href')).toBe(
+			'#/salt-road/inn'
+		);
 	});
 
 	it('tells a user who is part of no campaign whom to ask, in place of the lists', async () => {
@@ -199,14 +207,18 @@ describe('the page', { tags: ['medium'] }, () => {
 			await screen.findByRole('button', { name: m.panel_back({ list: 'Places' }) })
 		);
 
-		expect(navigation.goto).toHaveBeenCalledExactlyOnceWith('#/', { replace: true });
+		expect(navigation.goto).toHaveBeenCalledExactlyOnceWith('#/salt-road', { replace: true });
 	});
 
 	it('gives focus back to the row of the panel it leaves', async () => {
 		renderWith(answered);
+		state.page.params = inSaltRoad();
 		const row = await screen.findByRole('link', { name: 'Find the ferryman' });
 
-		arrive({ from: { ...state.page, params: { entity: 'ferryman' } }, type: 'popstate' });
+		arrive({
+			from: { ...state.page, params: inSaltRoad('ferryman') },
+			type: 'popstate'
+		});
 
 		expect(document.activeElement).toBe(row);
 	});
@@ -301,12 +313,16 @@ describe('the page', { tags: ['medium'] }, () => {
 		expect(reads()).toBe(1);
 
 		leaveFor();
-		await rerender({ params: {} });
-		arrive({ from: { ...state.page, params: { entity: 'inn' } }, type: 'popstate', delta: -1 });
+		await rerender({ params: inSaltRoad() });
+		arrive({
+			from: { ...state.page, params: inSaltRoad('inn') },
+			type: 'popstate',
+			delta: -1
+		});
 		expect(reads()).toBe(1);
 
 		leaveFor('ferryman');
-		await rerender({ params: { entity: 'ferryman' } });
+		await rerender({ params: inSaltRoad('ferryman') });
 		arrive({ from: state.page, type: 'link' });
 		expect(reads()).toBe(2);
 	});
@@ -320,7 +336,7 @@ describe('the page', { tags: ['medium'] }, () => {
 
 		returnToThePage();
 		leaveFor('inn');
-		await rerender({ params: { entity: 'inn' } });
+		await rerender({ params: inSaltRoad('inn') });
 		arrive({ from: state.page, type: 'link' });
 
 		expect(reads()).toBe(1);
