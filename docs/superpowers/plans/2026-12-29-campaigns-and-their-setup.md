@@ -331,12 +331,18 @@ Branch `feat/729-archive-list`. Closes #729. Done: [#779](https://github.com/pvl
 
 ### 17. feat(api): make a campaign
 
-Branch `feat/730-make-campaign`. Closes #730.
+Branch `feat/730-make-campaign`. Closes #730. Done: [#783](https://github.com/pvliesdonk/whatshisname/pull/783).
 
 `POST /api/campaigns` on `admin_router`, with `request_id`, `name` and `first_member`: a `name` and exactly one of `user_id` and `waits_for`, a 422 otherwise. The issue's "identifier of a user at the login service" is older than decision 0021. All of it is one change, and section 4's refusals refuse all of it.
 
 - **The five lists** come from one function in `storage/campaigns.py` that takes an open `Write`. `make_first_campaign` and the test support use it, so that section 43 can take the first away.
 - **The answer** is the campaign, also to an admin who is not part of it: they just wrote all that is in it.
+- **For section 18:** follow `every_user_router`. The log test in `test_admin_routes.py` keeps its made-up read.
+- **For sections 19 and 20:** neither the answer to a repeat nor `request-id-reused` tells an admin who is not part of the campaign its present state. Keep it so.
+- **For section 42, the code:** only the client's types are generated, and there is no call in `client.ts`. Send `first_member` with exactly one of `user_id` and `waits_for`. An unknown user is a 404 `no-such-user`.
+- **For section 42, a 409 with null `data`** does not say what the earlier request added. If it made a campaign, #731's list shows it. The `position` in the answer is that of the change that made the campaign.
+- **For section 43, the tests:** `write_new_campaign`, and `add_campaign_with_lists` in `tests/support/campaigns.py`, are ready. The storage tests still use `make_first_campaign`.
+- **For section 43, the documents:** the warnings about the roster file and a second campaign in `README.md`, `storage.md` and `compose.yaml` go then.
 
 ### 18. feat(api): list every campaign for an admin
 
