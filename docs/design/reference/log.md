@@ -2,6 +2,7 @@
 
 ## 2026-12-30
 
+- For #732: [moving between a screen and an entity's panel](sveltekit-hash-navigation.md) names the component that shows the front page's campaign now. No claim about the subject was read again, so its `verified` date stays.
 - For #731: [models of who may do what](access-control-guidance.md), [what the standards, Authelia, FastAPI and Python libraries offer](authorization-mechanisms.md), [shared checks in FastAPI](fastapi-shared-checks.md) and [who may do what in comparable applications](membership-in-comparable-apps.md) say that an admin reads and changes the roster of any campaign, and renames, archives and brings back any. No claim about the subject was read again, so the `verified` dates stay.
 - For #731: [models of who may do what](access-control-guidance.md) and [what the standards, Authelia, FastAPI and Python libraries offer](authorization-mechanisms.md) say that there are routes only an admin may ask. No claim about the subject was read again, so the `verified` dates stay.
 - For #730: [who may do what in comparable applications](membership-in-comparable-apps.md) says what of this project's answers is built now: a member links a user, and an admin makes a campaign. No claim about the subject was read again, so its `verified` date stays.

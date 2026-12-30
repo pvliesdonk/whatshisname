@@ -45,7 +45,7 @@ Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](
 | `#/<campaign>/roster` and `#/<campaign>/setup` | Roster, and Campaign setup |
 | `#/campaigns` and `#/campaigns/<campaign>` | All campaigns, and one of them, for an admin |
 
-- **A new screen is a route and components of its own.** `client/src/routes/[[entity]]/+page.svelte` has 978 lines and gains nothing but the way to them.
+- **A new screen is a route and components of its own.** `client/src/lib/CampaignPage.svelte`, the front page's component (section 21), has almost a thousand lines and gains nothing but the way to them.
 - **After a save the screen reads again** what it shows, and what is typed is never replaced by something read.
 - [The look](../../design/look.md) describes each screen in the pull request that builds it.
 
@@ -382,7 +382,11 @@ The correction of a campaign moves to that router: `name` and `archived` are an 
 
 Branch `refactor/732-campaign-page`. Refs #732.
 
-What `[[entity]]/+page.svelte` does for one campaign moves to a component that is given the campaign, and what stands outside it (the login, being part of none) stays in the route. No behaviour changes. The lines move with `git mv` and a new, thin route file, so that the diff shows what changed. A component made anew for each campaign starts its reader, sheets, session choice and opening afresh, which section 24 relies on.
+What `[[entity]]/+page.svelte` does for one campaign moves to `src/lib/CampaignPage.svelte`. The route keeps what stands outside a campaign and gives it to the component: the menu with the login and logging out, what a user reads who is part of none, and what is typed and not saved (`KeptTyped`). No behaviour changes. `git diff -C` shows the component as a copy of the route with its few changes.
+
+- **The component is not given the campaign yet.** It reads it itself, the first of the user's list, and one instance lives as long as the page, also while the user is part of none: that is found by the same read. Section 23 gives it the campaign.
+- **Nothing at module level belongs to a campaign.** What outlasts a component is `KeptTyped`, which the route holds, so that a text in a browser that refuses to keep it is not lost with the component, and the answer to which session, in the browser: section 22 keeps both apart by campaign.
+- **The page's tests stay beside the route,** since each renders it at an address.
 
 ### 22. feat(client): keep what is typed with its campaign
 
@@ -401,6 +405,10 @@ The route becomes `[[campaign]]/[[entity]]`, with the first three rows of the ad
 
 - **An address that names nothing here**, a campaign the user is not part of included, shows the campaign the page opens, with "There is no entity to show at this address." or its like for a campaign, the same for one that does not exist. A longer address gets an error page of ours with a way back.
 - **The old form** is told apart by not being a campaign of the user's.
+- **The component gets the campaign as a prop** (left by section 21). The route reads the list of campaigns, and who the user is when it is empty, and `CampaignReader` reads the parts of the one it is given (Proposal). What one read does today stays: a part that is refused as not there has the list read once more and never a third time, Try again and each return read the list too, and a failure of either shows as one.
+- **The component is made anew when another campaign takes the place of the one it shows,** so that its reader, sheets, choice and opening start afresh. It is not when the first campaign becomes known, or an open menu and the focus would go with it.
+- **Being put out keeps the component,** as `page-put-out.svelte.test.ts` holds: while the user is part of none it stays on the campaign it had, so that the focus goes to its `main`, and, since it opens once, no sheet opens by itself when they are back in that campaign.
+- **A step to another campaign's address** runs the `onNavigate` of the component that goes and not of the one that comes. The first must not read its campaign again for it.
 
 ### 24. feat(client): choose between campaigns
 
@@ -408,7 +416,8 @@ Branch `feat/732-choose`. Refs #732.
 
 The campaign's name in the top bar opens the choice for a user with more than one, the archived ones apart. Which campaign was open last is kept on the device per user. At `#/` that one opens when it is in use, and else the newest in use.
 
-- **A campaign the user is put out of** leaves the choice at the next read, and the page opens another as at `#/`.
+- **A campaign the user is put out of** leaves the choice at the next read, and the page opens another as at `#/`. The component is then made anew, unlike when none is left (section 23). So the new one gives the focus to its `main` when what had it went with the old one, and no sheet opens by itself, in that campaign or when the user is back in the first (Proposal).
+- **A move under way** as the user chooses another campaign goes on, but what becomes of it is said by the component that went. Say it still, or decide that it goes unsaid.
 
 ### 25. feat(client): read an archived campaign
 
