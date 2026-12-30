@@ -2,6 +2,7 @@
 
 ## 2026-12-30
 
+- For #731: [models of who may do what](access-control-guidance.md) and [what the standards, Authelia, FastAPI and Python libraries offer](authorization-mechanisms.md) say that there are routes only an admin may ask. No claim about the subject was read again, so the `verified` dates stay.
 - For #730: [who may do what in comparable applications](membership-in-comparable-apps.md) says what of this project's answers is built now: a member links a user, and an admin makes a campaign. No claim about the subject was read again, so its `verified` date stays.
 
 ## 2026-12-29

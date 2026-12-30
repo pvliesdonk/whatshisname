@@ -6,7 +6,7 @@ No address of theirs has a parameter yet, so one that has is a route made for
 the test, on a router that has what ``admin_router`` has. Who is an admin is in
 ``test_admins.py``, that every route answers as the check has it in
 ``test_who_may_ask.py``, and what an admin gets in the tests of each route,
-``test_every_user.py`` and ``test_new_campaigns.py``.
+``test_every_campaign.py``, ``test_every_user.py`` and ``test_new_campaigns.py``.
 """
 
 import logging

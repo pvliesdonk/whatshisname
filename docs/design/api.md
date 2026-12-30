@@ -1,12 +1,12 @@
 # API
 
-What the routes under `/api` share, and the resources they serve. It is the built part of the [API design](../superpowers/specs/2026-12-23-api-design.md) (decisions [0015](../decisions/0015-api-resources.md), [0016](../decisions/0016-writes-that-meet-and-repeat.md) and [0018](../decisions/0018-shape-of-a-change.md)): reading, the history too, adding an entity, with a first entry or without one, and correcting one, its list included, adding text to its journal, correcting an entry there, starting a session, by itself or with a text, adding a member and correcting one, the users to link to one, adding a list and correcting one, archiving it and bringing it back included, making a campaign, and correcting, archiving and bringing one back. What fails is in [Errors](errors.md), who may ask in [Login](login.md). The shapes themselves are in the API's description (`/api/openapi.json`, or `/api/docs` for a person), which the client's types are made from ([Architecture](architecture.md), Contract between server and client).
+What the routes under `/api` share, and the resources they serve. It is the built part of the [API design](../superpowers/specs/2026-12-23-api-design.md) (decisions [0015](../decisions/0015-api-resources.md), [0016](../decisions/0016-writes-that-meet-and-repeat.md) and [0018](../decisions/0018-shape-of-a-change.md)): reading, the history too, adding an entity, with a first entry or without one, and correcting one, its list included, adding text to its journal, correcting an entry there, starting a session, by itself or with a text, adding a member and correcting one, the users to link to one, adding a list and correcting one, archiving it and bringing it back included, making a campaign, correcting, archiving and bringing one back, and every campaign and every user for an admin. What fails is in [Errors](errors.md), who may ask in [Login](login.md). The shapes themselves are in the API's description (`/api/openapi.json`, or `/api/docs` for a person), which the client's types are made from ([Architecture](architecture.md), Contract between server and client).
 
 ## Resources
 
 | `GET` | Answers |
 |---|---|
-| `/api/campaigns` | Every campaign, in the order they were made |
+| `/api/campaigns` | The campaigns the user is part of, in the order they were made: each as one campaign, below |
 | `/api/campaigns/{campaign_id}` | One campaign: `id`, `name`, `archived`, `first_session_number`, `next_session_number` |
 | `/api/campaigns/{campaign_id}/lists` | The campaign's lists in their order, the archived ones too: `id`, `name`, `place`, `has_checkbox`, `archived` |
 | `/api/campaigns/{campaign_id}/members` | The campaign's members in the order they were added, the archived ones too: `id`, `name`, `user_id`, `waits_for`, `archived` |
@@ -17,6 +17,8 @@ What the routes under `/api` share, and the resources they serve. It is the buil
 | `/api/campaigns/{campaign_id}/title_matches` | The entities whose title matches `typed`, the best first: at most 20 (Titles that match, below) |
 | `/api/campaigns/{campaign_id}/changes` | The campaign's history, in pages: every change (The history, below) |
 | `/api/campaigns/{campaign_id}/entities/{entity_id}/changes` | The changes of one entity, those of its entries among them, in pages |
+| `/api/admin/campaigns` | Every campaign, for an admin, in the order they were made: `id`, `name`, `archived`, `members`, `linked_members` (What only an admin may do, below) |
+| `/api/admin/users` | Every user who has a name, for an admin, by name: `id`, `name`, `preferred_username` (What only an admin may do, below) |
 
 | `POST` | Does |
 |---|---|
@@ -50,7 +52,7 @@ The client reads the campaigns, the lists, the entities, the members and the ses
 - **An entity's `latest_session_number` is the present number of the latest session its journal has an entry for**, or null when nobody wrote about it. The latest is the last in the campaign's order of sessions, whenever its entry was written: text added today for a session of last month does not make that one the latest. It is worked out as it is read ([Storage](storage.md), The latest session of each entity), and an entity has it wherever it is given, except in the history, which has nothing worked out. It is the number alone, which is what a row shows; an entity by itself has the session's identifier in its journal, and the campaign's sessions have the rest.
 - **A title needs something besides spaces**, which the sheet that adds an entity waits for too ([Look](look.md), The sheet). **A summary is one line** ([ontology](ontology.md), Entity): a line feed or a carriage return in it is refused. Neither has a longest length, and two entities may have the same title ([flow page](../superpowers/specs/2026-12-20-capture-flow.md), section 2).
 - **An entity's parent, and whether it is deleted, are on no resource yet.** Storage has a place for both ([Storage](storage.md), The tables of the history) and nothing sets them. They come with what does. A change does show them, as `parent_id` and `deleted`, since it has all that is recorded of a thing.
-- **A user reads the campaigns they are part of, and no other** (Who may read and change a campaign, below; [threat model](threat-model.md), What users can and cannot expect). `/api/campaigns` gives those alone, and an empty list to a user who is part of none. Every address in another campaign answers as if that campaign were not there. The entity that [`request-id-reused`](errors.md#request-id-reused) shows can be in another campaign than the address, and is shown only to a user who is part of that one: they may have been put out of it since the first request.
+- **A user reads the campaigns they are part of, and no other** (Who may read and change a campaign, below; [threat model](threat-model.md), What users can and cannot expect). `/api/campaigns` gives those alone, to an admin too, and an empty list to a user who is part of none. What an admin gets of the others is their name and little more, at an address of its own (What only an admin may do, below). Every address in another campaign answers as if that campaign were not there. The entity that [`request-id-reused`](errors.md#request-id-reused) shows can be in another campaign than the address, and is shown only to a user who is part of that one: they may have been put out of it since the first request.
 - **A member names their user by `user_id`**, the user's identifier in the database, or null for a member without a user. A user has at most one member in a campaign, so a `user_id` is there at most once. It is the `id` that `/api/me` gives that user, so a client finds the member of its own user in this list. Whoever reads the list has one there that is not archived (Who may read and change a campaign, below).
 - **A member who waits has `waits_for`**, the `preferred_username` of someone who has not logged in yet, and then no `user_id`; it is null for a member who waits for nobody (Waiting for a user, below).
 - **The login service's subject for a user is on one answer**, `/api/me`, to that user only ([Login](login.md), Telling the client). The issuer is on none. The user's own `preferred_username` is on that answer too, and others get it, with the claim `name`, from two lists alone: the users to link (Users to link, below), and every user, which is an admin's (What only an admin may do, below). Also on `/api/me` is whether any user of the notebook is an admin, which is the same answer to every user.
@@ -234,7 +236,13 @@ An archived campaign is kept and no longer in use ([ontology](ontology.md), Arch
 
 ### What only an admin may do
 
-Two things so far. `POST /api/campaigns` makes a campaign (Making a campaign, below), and `GET /api/admin/users` gives every user of the notebook ([#743](https://github.com/pvliesdonk/whatshisname/issues/743); decision [0021](../decisions/0021-users-found-by-name.md)), to choose its first member's user from. The admin need not be part of any campaign.
+Three things so far. `POST /api/campaigns` makes a campaign (Making a campaign, below), `GET /api/admin/campaigns` gives every campaign ([#731](https://github.com/pvliesdonk/whatshisname/issues/731)), and `GET /api/admin/users` gives every user of the notebook ([#743](https://github.com/pvliesdonk/whatshisname/issues/743); decision [0021](../decisions/0021-users-found-by-name.md)), to choose its first member's user from. The admin need not be part of any campaign.
+
+Of the list of campaigns:
+
+- **Each campaign has `id`, `name` and `archived`, and two counts**, a `CampaignForAdmin`: `members`, how many members it has that are not archived, and `linked_members`, how many of those have a user. With no linked member nobody can open the campaign, which is what an admin has to be able to see. A member who waits for a user has none.
+- **It has nothing else of a campaign**: not the number of its first session or of its next one, which would tell an admin that the group plays, nor its lists, nor who its members are. An admin who is not part of the campaign cannot read its members yet either (#731).
+- **It is apart from `/api/campaigns`**, which gives an admin the campaigns they are part of, as it gives anyone theirs. So a client opens only what it can read.
 
 Of the list of users:
 
@@ -316,7 +324,7 @@ An entity whose list is archived stays in it and is an entity like any other ([o
 - **`first_member` has a `name` and exactly one of `user_id` and `waits_for`**, as they are for a member who is added (Adding a member, above). Neither or both is a 422 with the place `["body", "first_member"]`, since a campaign whose one member has no user and waits for none is one that nobody can get into. The description says so by the number of its fields. With a name that no user has yet, the campaign is there and nobody can open it until whoever has the name logs in (Waiting for a user, below).
 - **A `user_id` of nobody is refused** as [`no-such-user`](errors.md#no-such-user), and nothing is made. The other refusals of a link need another member in the campaign, and here there is none.
 - **All of it is one change**, in the history of the new campaign.
-- **The admin is part of it only when they are its first member, or when a member lets them in later.** To anyone else, them included, the campaign is not there: it is not among their campaigns, and its addresses give the 404.
+- **The admin is part of it only when they are its first member, or when a member lets them in later.** To anyone else, them included, the campaign is not there: it is not among their campaigns, and its addresses give the 404. An admin does see it among all campaigns (What only an admin may do, above).
 - **Another campaign may have the same name**, as when one is renamed.
 - **The answer is the campaign as it was made**, 201 the first time and 200 for a repeat, with the `position` of the change that made it. A repeat does not say what became of it since: the admin who sends it need not be part of the campaign, and its `next_session_number` would tell them that the group plays.
 - **Another request with its `request_id`** is refused as [`request-id-reused`](errors.md#request-id-reused), and shows the campaign as it is now to a user who is part of it, and null to anyone else, the admin who made it included.

@@ -18,7 +18,7 @@ from starlette.status import (
 
 from whatshisname import __version__
 from whatshisname.api.admins import NO_ADMINS, admin_router
-from whatshisname.api.campaigns import campaign_router, campaigns_router
+from whatshisname.api.campaigns import campaign_router, campaigns_router, every_campaign_router
 from whatshisname.api.changes import changes_router
 from whatshisname.api.client_files import CLIENT_DIR_VARIABLE, ClientCacheControl, client_router
 from whatshisname.api.entities import entities_router
@@ -74,6 +74,7 @@ campaign_router.include_router(changes_router)
 campaign_router.include_router(title_matches_router)
 campaign_router.include_router(sessions_router)
 admin_router.include_router(every_user_router)
+admin_router.include_router(every_campaign_router)
 admin_router.include_router(new_campaigns_router)
 
 

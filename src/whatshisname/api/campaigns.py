@@ -17,6 +17,7 @@ from whatshisname.api.schemas import (
     Answer,
     Campaign,
     CampaignArchived,
+    CampaignForAdmin,
     CampaignToCorrect,
     ChangedSince,
     RefusedCampaignFields,
@@ -30,6 +31,7 @@ from whatshisname.storage.campaigns import (
     NoSuchCampaignError,
     find_campaign,
     find_campaigns_of,
+    find_campaigns_with_member_counts,
 )
 from whatshisname.storage.campaigns import correct_campaign as save_correction
 from whatshisname.storage.entities import ChangedSinceError
@@ -125,6 +127,9 @@ def _refusal_of_a_change() -> ProblemError:
 campaigns_router = APIRouter(prefix="/campaigns")
 """The campaigns themselves."""
 
+every_campaign_router = APIRouter(prefix="/admin/campaigns")
+"""Every campaign; ``admin_router`` includes it."""
+
 campaign_router = APIRouter(
     prefix="/campaigns/{campaign_id}",
     dependencies=[Depends(require_member), Depends(require_in_use)],
@@ -145,6 +150,19 @@ def read_campaigns(request: Request, database: DatabaseDep) -> Answer[list[Campa
             for campaign in find_campaigns_of(reading.connection, request.user.user_id)
         ]
         return answer(reading.position, campaigns)
+
+
+@every_campaign_router.get("")
+def read_every_campaign(database: DatabaseDep) -> Answer[list[CampaignForAdmin]]:
+    """Give every campaign of the notebook, the oldest first, with how many members it has.
+
+    The admin need not be part of any, and gets nothing else of them.
+    """
+    with read_notebook(database) as reading:
+        campaigns = find_campaigns_with_member_counts(reading.connection)
+        return answer(
+            reading.position, [CampaignForAdmin.model_validate(each) for each in campaigns]
+        )
 
 
 @campaign_router.get("")
