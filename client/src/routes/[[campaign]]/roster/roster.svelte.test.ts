@@ -107,13 +107,13 @@ function openAt(params: Place['params'] = inSaltRoad(), route = ROSTER) {
 }
 
 /** The roster's screen, once it is there. */
-const roster = () => screen.findByRole('main', { name: m.roster() });
+const rosterScreen = () => screen.findByRole('main', { name: m.roster() });
 const noRoster = () => {
 	expect(screen.queryByRole('main', { name: m.roster() })).toBeNull();
 	for (const name of ['Joost', 'Ruben']) expect(screen.queryByText(new RegExp(name))).toBeNull();
 };
 const back = async () =>
-	fireEvent.click(within(await roster()).getByRole('button', { name: m.screen_back() }));
+	fireEvent.click(within(await rosterScreen()).getByRole('button', { name: m.screen_back() }));
 
 describe("a campaign's roster", { tags: ['medium'] }, () => {
 	beforeEach(setUpWriting);
@@ -122,7 +122,7 @@ describe("a campaign's roster", { tags: ['medium'] }, () => {
 	it('has the members, and the archived ones apart, under the name of the campaign', async () => {
 		openAt();
 
-		const shown = within(await roster());
+		const shown = within(await rosterScreen());
 
 		expect(shown.getByText('The Salt Road')).toBeTruthy();
 		expect(shown.getByText(m.roster_about())).toBeTruthy();
@@ -142,7 +142,7 @@ describe("a campaign's roster", { tags: ['medium'] }, () => {
 		const { notebook } = openAt();
 		notebook.members.pop();
 
-		await roster();
+		await rosterScreen();
 
 		expect(screen.queryByRole('heading', { name: m.roster_archived() })).toBeNull();
 	});
@@ -167,7 +167,7 @@ describe("a campaign's roster", { tags: ['medium'] }, () => {
 
 		await fireEvent.click(again);
 
-		const main = await roster();
+		const main = await rosterScreen();
 		await vi.waitFor(() => {
 			expect(document.activeElement).toBe(main);
 		});
@@ -188,7 +188,7 @@ describe("a campaign's roster", { tags: ['medium'] }, () => {
 
 	it('goes at once when the user turns out to be put out of the campaign', async () => {
 		const { notebook } = openAt();
-		await roster();
+		await rosterScreen();
 		notebook.campaigns = [];
 
 		returnToThePage();
@@ -200,7 +200,7 @@ describe("a campaign's roster", { tags: ['medium'] }, () => {
 
 	it('goes for a user who is part of no campaign any more, and tells them so', async () => {
 		const { lowTide, notebook } = openAt();
-		await roster();
+		await rosterScreen();
 		notebook.campaigns = [];
 		lowTide.campaigns = [];
 
@@ -212,7 +212,7 @@ describe("a campaign's roster", { tags: ['medium'] }, () => {
 
 	it('stays when the login ends by itself, and goes when the user logged out', async () => {
 		openAt();
-		await roster();
+		await rosterScreen();
 
 		login.ended = true;
 		flushSync();
@@ -225,7 +225,7 @@ describe("a campaign's roster", { tags: ['medium'] }, () => {
 
 	it("says You at another user's member once another tab logged in as them", async () => {
 		const { notebook } = openAt();
-		await roster();
+		await rosterScreen();
 		logInAsJoost(notebook);
 
 		returnToThePage();
@@ -260,7 +260,7 @@ describe("a campaign's roster", { tags: ['medium'] }, () => {
 		const before = reads();
 
 		await stepTo({ route: ROSTER });
-		await roster();
+		await rosterScreen();
 		returnToThePage();
 		await settled();
 
@@ -269,7 +269,7 @@ describe("a campaign's roster", { tags: ['medium'] }, () => {
 
 	it('says that it may be behind when it could not be read again, until Try again reads it', async () => {
 		const { server } = openAt();
-		const main = await roster();
+		const main = await rosterScreen();
 		server.down = true;
 		returnToThePage();
 		await screen.findByText(new RegExp(m.campaign_behind()));
@@ -328,7 +328,7 @@ describe("a campaign's roster", { tags: ['medium'] }, () => {
 		await type('Dark by nine.');
 
 		await stepTo({ route: ROSTER });
-		await roster();
+		await rosterScreen();
 		returnToThePage();
 		await settled();
 		await stepTo({ route: PAGE, params: inSaltRoad('inn') }, { type: 'popstate', delta: -1 });
@@ -343,7 +343,7 @@ describe("a campaign's roster", { tags: ['medium'] }, () => {
 		server.held = held.promise;
 		await press(m.bar_send());
 		await stepTo({ route: ROSTER });
-		await roster();
+		await rosterScreen();
 
 		held.resolve(undefined);
 
@@ -363,7 +363,7 @@ describe("a campaign's roster", { tags: ['medium'] }, () => {
 
 		openAt();
 
-		await roster();
+		await rosterScreen();
 		await settled();
 		expect(keptKeys()).not.toEqual([]);
 		expect(navigation.goto).not.toHaveBeenCalled();
@@ -377,7 +377,7 @@ describe("an archived campaign's roster", { tags: ['medium'] }, () => {
 	/** Opens it, has a read find the campaign archived, and gives Bring back too. */
 	async function openArchived() {
 		const opened = openAt();
-		const main = await roster();
+		const main = await rosterScreen();
 		setArchived(opened.notebook, true);
 		returnToThePage();
 		const button = await within(main).findByRole('button', { name: m.campaign_bring_back() });
