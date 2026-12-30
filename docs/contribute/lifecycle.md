@@ -38,7 +38,9 @@ a feature, a bug or decay.
 
 - **Blocked is not a state.** GitHub's issue dependencies hold it. A `ready`
   issue can start when every blocker is closed, or is settled lower in the
-  same stack, or merged into the integration branch the work belongs to.
+  same stack, or merged into the integration branch the work belongs to. With
+  one subagent per pull request, the pull request directly below need only be
+  self-reviewed and pushed (the `stacking-prs` skill, step 2).
 - **On an integration branch an issue stays in progress** after the pull
   request that completes it merges there. The branch's final pull request
   lists it too, and the issue is done once that one merges into `main`.
