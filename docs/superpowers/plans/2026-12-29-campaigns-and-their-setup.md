@@ -464,7 +464,7 @@ An address with more parts than the route knows shows a bare 404 today. It gets 
 
 ### 24a. feat(client): open the campaign that was open last
 
-Branch `feat/732-last-open`. Refs #732.
+Branch `feat/732-last-open`. Refs #732. Done: [#811](https://github.com/pvliesdonk/whatshisname/pull/811).
 
 At `#/`, and wherever an address names none of the user's campaigns, the one that was open last on this device opens when it is in use, and else the newest in use. It is kept per user (`src/lib/last-campaign.ts`).
 
@@ -474,6 +474,7 @@ At `#/`, and wherever an address names none of the user's campaigns, the one tha
 - **Who the user is** is asked before that choice, only when it depends on it: the address names none of theirs, and more than one is in use. It is one request more.
 - **A page goes by what it opened itself** (Proposal), so that it does not change campaign when another tab opens one.
 - **A link of the old form**, `#/<entity>`, leads nowhere once another campaign than its own opens by itself: "There is no campaign or entity to show at this address." It follows from the decisions, since the old form opens in the campaign the page opens.
+- **A step to `#/` in an open page** reads nothing: the open campaign stays, and its address takes the place of `#/` only at the next read.
 - **For section 24:** a campaign that was chosen needs nothing more to be the one that opens next time. `placeAt` gives the campaign only by what was open last when it is told that, as `CampaignReader` does; `CampaignPage.svelte` uses the rest of its answer.
 - **For section 26:** `toOpen` in `src/lib/address.ts` is where the first of the list opens while all are archived.
 - **For the browser tests:** `giveLowTide` in `client/e2e/campaign.ts` gives a campaign that is the newest, so it opens at `#/`. In the page's tests `keptKeys` gives what the browser keeps without the campaign that was open last, which every page keeps.
