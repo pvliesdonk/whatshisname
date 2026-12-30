@@ -144,8 +144,9 @@ def _query_names(case: _Case) -> set[str]:
 
 _BLANK_TO_ONE_OF_THE_TWO: Final = {
     "title": "\u0085\ufeff",
-    "name": "\u0085\ufeff",
-    # The server also takes the last four for blank in these: it asks str.strip.
+    # The server also takes the last four for blank in these: it asks str.strip. Of a
+    # name only when it is a list's, and this does not know whose it is.
+    "name": "\u0085\ufeff\u001c\u001d\u001e\u001f",
     "preferred_username": "\u0085\ufeff\u001c\u001d\u001e\u001f",
     "waits_for": "\u0085\ufeff\u001c\u001d\u001e\u001f",
     "text": "\u0085\ufeff\u001c\u001d\u001e\u001f",

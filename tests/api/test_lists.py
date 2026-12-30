@@ -165,11 +165,18 @@ async def test_a_list_added_to_a_campaign_the_user_was_put_out_of_is_not_shown(
     ("said", "place"),
     [
         ({"name": " \u00a0\t"}, "name"),
+        ({"name": " \u001c\u001f"}, "name"),
         ({"has_checkbox": "true"}, "has_checkbox"),
         ({"has_checkbox": None}, "has_checkbox"),
         ({"place": 1}, "place"),
     ],
-    ids=["a blank name", "a checkbox as a text", "a checkbox null", "a place"],
+    ids=[
+        "a blank name",
+        "a name of control characters",
+        "a checkbox as a text",
+        "a checkbox null",
+        "a place",
+    ],
 )
 async def test_an_addition_that_does_not_fit_is_refused(
     writer: httpx2.AsyncClient,

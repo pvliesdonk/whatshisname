@@ -360,7 +360,7 @@ subject = "4f1c3f0e-…"  # her identifier at the login service, never a usernam
 
 `read_notebook(database)` in `whatshisname.storage.reading` is how a route reads what the notebook records. Its block is one database transaction of the reader, so all that is read in it is of one state: it waits for no write, and a change committed meanwhile is not seen. It gives the connection and the state's position, the generation with the number of the latest change in any history, 0 when there is none. That is the largest `number` in `change`, since no change is ever removed. What the API makes of it: [API](api.md).
 
-What is asked of the tables is in functions beside what writes them, such as `find_lists` in `whatshisname.storage.campaigns`; they take the connection, and so can be used together in one block. `tests/storage/test_reading.py` has a change made in the middle of one.
+What is asked of the tables is in functions beside what writes them, such as `find_lists` in `whatshisname.storage.lists`; they take the connection, and so can be used together in one block. `tests/storage/test_reading.py` has a change made in the middle of one.
 
 `find_entities` in `whatshisname.storage.entities` gives a campaign's entities with the number of each one's last change, and has the domain put them in order ([API](api.md), Resources). That number is worked out as it is read and stored nowhere else. It is one query, however many entities there are. What counts as a change is said below.
 

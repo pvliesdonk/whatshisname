@@ -189,7 +189,7 @@ An answer has the envelope with a third member, `next`: a text to go on with, or
 ## A route that reads
 
 ```python
-@campaign_router.get("/lists")
+@lists_router.get("")
 def read_lists(campaign_id: CampaignId, database: DatabaseDep) -> Answer[list[List]]:
     with read_notebook(database) as reading:
         existing_campaign(reading.connection, campaign_id)
@@ -200,7 +200,7 @@ def read_lists(campaign_id: CampaignId, database: DatabaseDep) -> Answer[list[Li
 - **`DatabaseDep`** (`whatshisname.api.reads`) gives the open database the application was made with, never a connection: FastAPI may run a dependency and its route on different threads ([reference](reference/python-sqlite-access.md), FastAPI: its tutorial and its threads), and a connection is one thread's at a time. In an application made without a database, as to export the description, the routes are there and fail when asked.
 - **The route is a `def`**, so FastAPI runs it in a thread and the event loop never waits for the disk.
 - **One `read_notebook` block** (`whatshisname.storage.reading`) holds everything the route reads: one database transaction, whose first read is the position.
-- **A route in a campaign hangs on `campaign_router`** (`whatshisname.api.campaigns`), itself or in a router that one includes, as `entities_router` (`whatshisname.api.entities`), `changes_router` (`whatshisname.api.changes`), `entries_router` (`whatshisname.api.entries`), `title_matches_router` (`whatshisname.api.title_matches`), `users_router` (`whatshisname.api.users`) and `sessions_router` (`whatshisname.api.sessions`) are, and takes `campaign_id` as `CampaignId`, from the address and nowhere else ([reference](reference/fastapi-shared-checks.md), A check that reads a path parameter). It has the check that the user is part of the campaign (Who may read and change a campaign, below).
+- **A route in a campaign hangs on `campaign_router`** (`whatshisname.api.campaigns`), itself or in a router that one includes, as `lists_router` (`whatshisname.api.lists`), `members_router` (`whatshisname.api.members`), `entities_router` (`whatshisname.api.entities`), `changes_router` (`whatshisname.api.changes`), `entries_router` (`whatshisname.api.entries`), `title_matches_router` (`whatshisname.api.title_matches`), `users_router` (`whatshisname.api.users`) and `sessions_router` (`whatshisname.api.sessions`) are, and takes `campaign_id` as `CampaignId`, from the address and nowhere else ([reference](reference/fastapi-shared-checks.md), A check that reads a path parameter). It has the check that the user is part of the campaign (Who may read and change a campaign, below).
 
 ## Who may read and change a campaign
 
@@ -301,7 +301,7 @@ def add_entity(campaign_id: CampaignId, new: EntityToAdd, request: Request, ...)
 
 - **It stands last of the lists in use.** The archived ones come after those, and each goes one place on in the same change. The request names no place; one that does is a 422.
 - **No two lists in use in a campaign have one name.** The second is refused as [`list-name-taken`](errors.md#list-name-taken), with the list that has the name. Capitals and the spaces around a name make no difference, and accents do: "loot" is taken by Loot. The name of an archived list is free, and so is one in another campaign.
-- **A name needs something besides spaces**, as a title does, and is otherwise stored and given as it was sent, with no longest length.
+- **A name needs something besides spaces**, as a title does, and is otherwise stored and given as it was sent, with no longest length. Since names are compared, one of only the control characters U+001C to U+001F is a 422 too, though the pattern in the description lets it through.
 - **`has_checkbox` has to be sent**, as true or false; null, a text and a number are a 422.
 - **A repeat is recognised by its `request_id` before the name is looked at**, so it is not refused for the list that its first arrival added. After a refusal the `request_id` is still free.
 - **The answer is the list** as the campaign's lists have it, 201 the first time and 200 for a repeat, whatever became of it since.
