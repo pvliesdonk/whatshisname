@@ -4,10 +4,12 @@
 
 ``MAY_ASK`` is the table of who may do what (``docs/design/api.md``, Who may
 read and change a campaign). The check walks every route of the server and
-asks each as everyone the table knows: a route in a campaign without being
-named, any other by its name in ``OUTSIDE_A_CAMPAIGN``. A route that is
-neither fails. It returns what departs, so that a second test can show that
-it finds a departure.
+asks each as everyone the table knows. A route in a campaign is for whoever is
+part of it, without being named, unless ``FOR_AN_ADMIN_TOO`` names it: so one
+that is added later and lets an admin in fails until it is named there. Any
+other route is known by its name in ``OUTSIDE_A_CAMPAIGN``, and one that is
+neither fails. The check returns what departs, so that a second test can show
+that it finds a departure.
 
 The client's files are no routes of the API, and are left out
 (``test_client_files.py``).
@@ -39,7 +41,13 @@ from tests.support.database import rows
 from tests.support.login import NOTEBOOK_URL
 from whatshisname.api.admins import Admins
 from whatshisname.api.app import CLIENT_DIR_VARIABLE, create_app
-from whatshisname.api.campaigns import NO_SUCH_CAMPAIGN, campaign_router, require_member
+from whatshisname.api.campaigns import (
+    NO_SUCH_CAMPAIGN,
+    campaign_router,
+    member_or_admin_router,
+    require_member,
+    require_member_or_admin,
+)
 from whatshisname.api.forgery import REQUEST_HEADER, SAFE_METHODS
 from whatshisname.api.login_sessions import DEFAULT_ABSOLUTE, DEFAULT_IDLE, LOGIN_SESSION_COOKIE
 from whatshisname.api.oidc import OidcLogin
@@ -67,6 +75,7 @@ class Asker(Enum):
     ELSEWHERE = "a user who is part of another campaign only"
     PUT_OUT = "a user whose member there is archived"
     ADMIN = "an admin who is part of no campaign"
+    ADMIN_PUT_OUT = "an admin whose member there is archived"
 
 
 class Kind(Enum):
@@ -75,14 +84,18 @@ class Kind(Enum):
     FOR_ANYONE = "for anyone"
     FOR_USERS = "for any user who is logged in"
     IN_A_CAMPAIGN = "for whoever is part of the campaign"
+    FOR_A_MEMBER_OR_AN_ADMIN = "for whoever is part of the campaign, and for admins"
     FOR_ADMINS = "for admins"
 
+
+_ADMINS: Final = frozenset({Asker.ADMIN, Asker.ADMIN_PUT_OUT})
 
 MAY_ASK: Final = {
     Kind.FOR_ANYONE: frozenset(Asker),
     Kind.FOR_USERS: frozenset(Asker) - {Asker.NOBODY},
     Kind.IN_A_CAMPAIGN: frozenset({Asker.PART_OF_IT}),
-    Kind.FOR_ADMINS: frozenset({Asker.ADMIN}),
+    Kind.FOR_A_MEMBER_OR_AN_ADMIN: _ADMINS | {Asker.PART_OF_IT},
+    Kind.FOR_ADMINS: _ADMINS,
 }
 """Who may ask a route of each kind."""
 
@@ -111,6 +124,14 @@ OUTSIDE_A_CAMPAIGN: Final[dict[Kind, dict[str, str]]] = {
 """The routes outside a campaign by their kind, each with the reason."""
 
 _A_CAMPAIGN: Final = "/api/campaigns/{campaign_id}"
+
+FOR_AN_ADMIN_TOO: Final = {
+    f"GET {_A_CAMPAIGN}/members": "an admin sees the roster of every campaign",
+    f"POST {_A_CAMPAIGN}/members": "an admin adds a member, themselves too",
+    f"PATCH {_A_CAMPAIGN}/members/{{member_id}}": "an admin corrects a roster as a member does",
+    f"GET {_A_CAMPAIGN}/users": "whom an admin can link to a member there",
+}
+"""The routes in a campaign that an admin need not be part of it for, each with the reason."""
 
 _WITH_A_BODY: Final = {
     f"PATCH {_A_CAMPAIGN}": {"based_on": "a", "name": "II"},
@@ -165,6 +186,7 @@ def filled(notebook: Database, campaign_id: UUID) -> _Notebook:
         (Asker.PART_OF_IT, campaign_id, 0),
         (Asker.ELSEWHERE, another, 0),
         (Asker.PUT_OUT, campaign_id, 1),
+        (Asker.ADMIN_PUT_OUT, campaign_id, 1),
     ):
         add_member(notebook, campaign, name=asker.name, user_id=users[asker], archived=archived)
     return _Notebook(
@@ -186,7 +208,7 @@ def app(notebook: Database, provider: FakeOidcProvider, monkeypatch: pytest.Monk
         public_url=NOTEBOOK_URL,
         transport=provider.transport,
     )
-    return create_app(login, notebook, Admins(ISSUER, frozenset({Asker.ADMIN.name})))
+    return create_app(login, notebook, Admins(ISSUER, frozenset(each.name for each in _ADMINS)))
 
 
 def _routes(app: FastAPI) -> Iterator[tuple[str, str]]:
@@ -201,7 +223,7 @@ def _kind_of(route: str, path: str, outside: Mapping[Kind, Mapping[str, str]]) -
     if route.startswith("WITHOUT A METHOD"):
         return None
     if path == _A_CAMPAIGN or path.startswith(f"{_A_CAMPAIGN}/"):
-        return Kind.IN_A_CAMPAIGN
+        return Kind.FOR_A_MEMBER_OR_AN_ADMIN if route in FOR_AN_ADMIN_TOO else Kind.IN_A_CAMPAIGN
     return next((kind for kind, named in outside.items() if route in named), None)
 
 
@@ -260,7 +282,7 @@ async def _what_departs(
 
 
 async def changes_in_an_archived_campaign(app: FastAPI, filled: _Notebook) -> list[str]:
-    """Name each route in a campaign that does not say to a member that it is archived.
+    """Name each route in a campaign that does not say to those it is for that it is archived.
 
     A read has to answer as it does in a campaign in use, and no route may
     tell anyone else more than that there is no such campaign.
@@ -270,19 +292,21 @@ async def changes_in_an_archived_campaign(app: FastAPI, filled: _Notebook) -> li
     async with httpx2.AsyncClient(transport=transport, base_url=NOTEBOOK_URL) as http:
         for method, path in _routes(app):
             route = f"{method} {path}"
-            if _kind_of(route, path, {}) is not Kind.IN_A_CAMPAIGN:
+            kind = _kind_of(route, path, {})
+            if kind not in {Kind.IN_A_CAMPAIGN, Kind.FOR_A_MEMBER_OR_AN_ADMIN}:
                 continue
-            answer = await http.request(
-                method,
-                filled.address(path),
-                json=_WITH_A_BODY.get(route),
-                headers=filled.headers(Asker.PART_OF_IT),
-            )
-            says_so = answer.status_code == 409 and answer.json()["type"] == CAMPAIGN_ARCHIVED
-            if says_so and method in SAFE_METHODS:
-                found.append(f"{route}: refuses a read")
-            if not says_so and method not in SAFE_METHODS:
-                found.append(f"{route}: takes a change")
+            for asker in sorted(MAY_ASK[kind], key=lambda each: each.name):
+                answer = await http.request(
+                    method,
+                    filled.address(path),
+                    json=_WITH_A_BODY.get(route),
+                    headers=filled.headers(asker),
+                )
+                says_so = answer.status_code == 409 and answer.json()["type"] == CAMPAIGN_ARCHIVED
+                if says_so and method in SAFE_METHODS:
+                    found.append(f"{route}: refuses a read to {asker.value}")
+                if not says_so and method not in SAFE_METHODS:
+                    found.append(f"{route}: takes a change from {asker.value}")
     return found
 
 
@@ -324,6 +348,7 @@ async def test_every_route_answers_those_who_may_ask_it_and_nobody_else(
     assert await departures(app, filled) == []
 
     named = {route for each in OUTSIDE_A_CAMPAIGN.values() for route in each}
+    named |= FOR_AN_ADMIN_TOO.keys()
     assert named <= set(routes)
     assert f"GET {_A_CAMPAIGN}/entities/{{entity_id}}" in routes
 
@@ -349,7 +374,7 @@ async def test_an_archived_campaign_is_read_as_before_and_takes_no_change(
 
 
 async def test_the_check_finds_the_routes_that_depart_in_an_archived_campaign(
-    app: FastAPI, archived: _Notebook
+    app: FastAPI, archived: _Notebook, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     part_of_it = Depends(require_member)
     in_a_campaign = APIRouter(prefix=_A_CAMPAIGN)
@@ -364,11 +389,20 @@ async def test_the_check_finds_the_routes_that_depart_in_an_archived_campaign(
     async def refuse_a_read() -> JSONResponse:
         return JSONResponse({"type": CAMPAIGN_ARCHIVED}, 409)
 
-    app.include_router(in_a_campaign)
+    @in_a_campaign.put("/unguarded", dependencies=[Depends(require_member_or_admin)])
+    async def change_unguarded_as_an_admin_too() -> None: ...
 
+    app.include_router(in_a_campaign)
+    monkeypatch.setitem(FOR_AN_ADMIN_TOO, f"PUT {_A_CAMPAIGN}/unguarded", "")
+
+    member = Asker.PART_OF_IT.value
     assert await changes_in_an_archived_campaign(app, archived) == [
-        f"DELETE {_A_CAMPAIGN}/unguarded: takes a change",
-        f"GET {_A_CAMPAIGN}/refused: refuses a read",
+        f"DELETE {_A_CAMPAIGN}/unguarded: takes a change from {member}",
+        f"GET {_A_CAMPAIGN}/refused: refuses a read to {member}",
+        *(
+            f"PUT {_A_CAMPAIGN}/unguarded: takes a change from {asker.value}"
+            for asker in (Asker.ADMIN, Asker.ADMIN_PUT_OUT, Asker.PART_OF_IT)
+        ),
     ]
 
 
@@ -389,6 +423,9 @@ async def test_the_check_finds_the_routes_that_depart(app: FastAPI, filled: _Not
     @in_a_campaign.get("/guarded/{thing_id}", dependencies=campaign_router.dependencies)
     async def read_guarded(thing_id: UUID) -> UUID:
         return thing_id
+
+    @in_a_campaign.get("/for-an-admin-too", dependencies=member_or_admin_router.dependencies)
+    async def read_as_an_admin_too() -> None: ...
 
     @in_a_campaign.get("/unguarded")
     async def read_unguarded() -> None: ...
@@ -429,7 +466,7 @@ async def test_the_check_finds_the_routes_that_depart(app: FastAPI, filled: _Not
     del outside[Kind.FOR_ANYONE]["GET /api/health"]
 
     telling = f"GET {_A_CAMPAIGN}/telling: tells"
-    not_part_of_it = (Asker.ELSEWHERE, Asker.PUT_OUT, Asker.ADMIN)
+    not_part_of_it = (Asker.ELSEWHERE, Asker.PUT_OUT, *_ADMINS)
     no_admin = (Asker.PART_OF_IT, Asker.ELSEWHERE, Asker.PUT_OUT)
     assert set(await departures(app, filled, outside)) == {
         "GET /api/health: answers someone who is not logged in",
@@ -446,7 +483,12 @@ async def test_the_check_finds_the_routes_that_depart(app: FastAPI, filled: _Not
             for method in ("GET", "POST")
             for asker in no_admin
         ),
-        f"GET {_A_CAMPAIGN}/for-the-archived-too: answers a user whose member there is archived",
+        *(
+            f"GET {_A_CAMPAIGN}/for-the-archived-too: answers {asker.value}"
+            for asker in (Asker.PUT_OUT, Asker.ADMIN_PUT_OUT)
+        ),
+        # Nobody named it as one that is an admin's too.
+        *(f"GET {_A_CAMPAIGN}/for-an-admin-too: answers {asker.value}" for asker in _ADMINS),
         f"GET {_A_CAMPAIGN}/telling: refuses a user who is part of the campaign",
         *(f"{telling} {asker.value} that there is such a campaign" for asker in not_part_of_it),
     }

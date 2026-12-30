@@ -77,7 +77,7 @@ MemberId = Annotated[UUID, Path()]
 """A member's identifier, from the address only, as ``CampaignId`` is."""
 
 members_router = APIRouter(prefix="/members")
-"""The members; ``campaign_router`` includes it."""
+"""The members; ``member_or_admin_router`` includes it."""
 
 
 @members_router.get("")

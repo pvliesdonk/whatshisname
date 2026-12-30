@@ -5,7 +5,8 @@
 What is stored, and that two members may have one name, is in
 ``tests/storage/test_members.py``; how the members are read, in
 ``test_campaigns.py``; that only whoever is part of the campaign may ask, in
-``test_who_may_ask.py``; when a correction or a link is refused, in the tests
+``test_who_may_ask.py``; what an admin does who is not, in
+``test_any_roster.py``; when a correction or a link is refused, in the tests
 of storage; and what an entity or a text gets with a ``request_id`` that added
 a member, in ``test_new_entities.py``.
 """
@@ -13,15 +14,11 @@ a member, in ``test_new_entities.py``.
 from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid7
 
-import httpx2
 import pytest
 
-from scripts.developer_server import FixedNameLogin
 from tests.support.campaigns import add_another_campaign, add_member, let_in, user_named
 from tests.support.database import rows
-from whatshisname.api.app import create_app
 from whatshisname.api.campaigns import NO_SUCH_CAMPAIGN
-from whatshisname.api.forgery import REQUEST_HEADER
 from whatshisname.api.members import NO_SUCH_MEMBER
 from whatshisname.api.problems import (
     CHANGED_SINCE,
@@ -38,7 +35,7 @@ from whatshisname.storage.tables import CHANGE, LIST, MEMBER
 from whatshisname.storage.users import UserClaims, keep_claims
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator
+    import httpx2
 
     from whatshisname.storage.engines import Database
 
@@ -186,16 +183,6 @@ async def added(writer: httpx2.AsyncClient, roster: str, joost: dict[str, Any]) 
     """Joost as alice's phone has him: the answer to adding him, and his address."""
     answer: dict[str, Any] = (await writer.post(roster, json=joost)).json()
     return {**answer, "address": f"{roster}/{answer['data']['id']}"}
-
-
-@pytest.fixture
-async def brams_phone(notebook: Database) -> AsyncIterator[httpx2.AsyncClient]:
-    """A client of the same notebook in which bram is logged in."""
-    transport = httpx2.ASGITransport(app=create_app(FixedNameLogin("bram"), notebook))
-    async with httpx2.AsyncClient(
-        transport=transport, base_url="http://testserver", headers={REQUEST_HEADER: "tests"}
-    ) as client:
-        yield client
 
 
 async def _own_member(client: httpx2.AsyncClient, roster: str) -> dict[str, Any]:

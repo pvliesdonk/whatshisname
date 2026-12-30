@@ -240,9 +240,10 @@ on 27 December 2026 on Python 3.15.3 with SQLite 3.55.0.
 
 None of the above decides who may read or write in the project today. `require_member`
 in `src/whatshisname/api/campaigns.py` is a FastAPI dependency on the router of
-everything in a campaign: it refuses every request of a user with no member, or
-an archived one, in the campaign of the address ([API](../api.md), Who may read
-and change a campaign). The
+everything in a campaign but its roster: it refuses every request of a user with
+no member, or an archived one, in the campaign of the address. On the router of
+the roster `require_member_or_admin` does, which lets an admin through as well
+([API](../api.md), Who may read and change a campaign). The
 authentication backend in `src/whatshisname/api/login_sessions.py` gives every
 logged-in user the one Starlette scope `authenticated`, which no code reads
 with `requires`; no claim of the login service and no OAuth scope takes part.

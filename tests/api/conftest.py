@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 import httpx2
 import pytest
 
-from scripts.developer_server import DEVELOPER_ISSUER
+from scripts.developer_server import DEVELOPER_ISSUER, FixedNameLogin
 from tests.fakes.clock import FakeClock, FakeWallClock
 from tests.fakes.oidc_provider import FakeOidcProvider
 from tests.support.campaigns import add_campaign_with_lists, let_in
@@ -86,6 +86,16 @@ def writer(reader: httpx2.AsyncClient) -> httpx2.AsyncClient:
     """As ``reader``, asking as the page does, so that it may write."""
     reader.headers[REQUEST_HEADER] = "tests"
     return reader
+
+
+@pytest.fixture
+async def brams_phone(notebook: Database) -> AsyncIterator[httpx2.AsyncClient]:
+    """A client of the same notebook in which bram is logged in."""
+    transport = httpx2.ASGITransport(app=create_app(FixedNameLogin("bram"), notebook))
+    async with httpx2.AsyncClient(
+        transport=transport, base_url="http://testserver", headers={REQUEST_HEADER: "tests"}
+    ) as client:
+        yield client
 
 
 @pytest.fixture

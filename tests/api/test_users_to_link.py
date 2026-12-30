@@ -4,7 +4,7 @@
 
 Which users a member is shown is in ``tests/storage/test_users_to_link.py``;
 how names are compared and sorted, in ``tests/storage/test_users.py``; and
-that only whoever is part of the campaign may ask, in ``test_who_may_ask.py``.
+who may ask, in ``test_who_may_ask.py``.
 """
 
 from typing import TYPE_CHECKING
@@ -89,16 +89,18 @@ async def test_a_member_is_not_shown_a_user_of_a_campaign_that_is_not_theirs(
 
 
 @pytest.mark.usefixtures("bram")
-async def test_an_admin_who_is_part_of_the_campaign_is_shown_every_user_with_a_name(
+async def test_an_admin_is_shown_every_user_with_a_name_part_of_the_campaign_or_not(
     notebook: Database, admin: httpx2.AsyncClient, address: str, campaign_id: UUID
 ) -> None:
-    let_in(notebook, campaign_id)
     add_carla(notebook)
     user_named(notebook, "nameless")
 
-    users = (await admin.get(address)).json()["data"]
+    from_outside = (await admin.get(address)).json()["data"]
+    let_in(notebook, campaign_id)
+    as_a_member = (await admin.get(address)).json()["data"]
 
-    assert [user["name"] for user in users] == ["alice", "Bram", "Carla"]
+    for users in (from_outside, as_a_member):
+        assert [user["name"] for user in users] == ["alice", "Bram", "Carla"]
 
 
 @pytest.mark.usefixtures("bram")

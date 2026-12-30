@@ -346,9 +346,13 @@ Branch `feat/730-make-campaign`. Closes #730. Done: [#783](https://github.com/pv
 
 ### 18. feat(api): list every campaign for an admin
 
-Branch `feat/731-every-campaign`. Refs #731.
+Branch `feat/731-every-campaign`. Refs #731. Done: [#786](https://github.com/pvliesdonk/whatshisname/pull/786).
 
 `GET /api/admin/campaigns`: each with `id`, `name`, `archived`, `members` (how many are not archived) and `linked_members` (how many of those have a user), from which the screen says that nobody can open it. No number of the first session and no lists. `GET /api/campaigns` stays as it is, also for an admin.
+
+- **For section 19, the documents:** these say that an admin cannot yet read or change the roster of a campaign they are not part of: [the API page](../../design/api.md) (Resources; Users to link; Who may read and change a campaign; What only an admin may do; Correcting a member), the ontology (introduction, Member, Open), the threat model (what users cannot expect; T29), and the reference pages `access-control-guidance.md` and `membership-in-comparable-apps.md`. The threat model's T21 and T28 describe the admin's routes; T28 counts three, as do `login.md` (Who is an admin) and the API page (What only an admin may do).
+- **For section 20:** the same places for renaming and archiving. The list of every campaign needs no change.
+- **For section 40:** `linked_members` 0 means that nobody can open the campaign. A member who waits counts in `members` only. The client has only the generated types, no call in `client.ts`.
 
 ### 19. feat(api): let an admin change any campaign's roster
 
