@@ -224,9 +224,16 @@ After a login has written the names, every member who waits for that name is lin
 
 ### 11. feat(api): correct a campaign
 
-Branch `feat/728-correct-campaign`. Refs #728.
+Branch `feat/728-correct-campaign`. Refs #728. Done: [#761](https://github.com/pvliesdonk/whatshisname/pull/761).
 
 `PATCH /api/campaigns/{campaign_id}` with `based_on`, `name` and `first_session_number`. Names need not differ. The number is 0 or more (Proposal: the canvas shows a Session 0 and nothing below), and moves every session's number.
+
+- **For section 12, the field:** `archived` goes into `CORRECTABLE` and `Correctable` in `storage/campaigns.py`, into `CampaignToCorrect` and `RefusedCampaignFields`, and into the validator's message. The `archived` case in `tests/api/test_correcting_a_campaign.py` turns around, and the last bullet of Correcting a campaign in [the API page](../../design/api.md) goes.
+- **For section 12, bringing back:** `correct_campaign` has its open `write`, where `checked_link` can be used.
+- **For section 12, the generated tests:** correcting a campaign succeeds in 11 of 151 requests, about 7% against a floor of 5%, because all of them share one campaign. `archived` will probably lower that, and may need more in `known_notebook.py`.
+- **For section 14:** `refusal_to_overwrite` is in `api/writes.py`.
+- **For section 20:** `correct_campaign` in storage does not look at who asks, so an admin's route can use it. `NoSuchCampaignError` can then be reached.
+- **For section 33:** the first number is 0 to 1,000,000. First a pull request of its own, `fix(client): keep the choice of a session apart from its number`, branch `fix/763-session-choice`, Closes [#763](https://github.com/pvliesdonk/whatshisname/issues/763).
 
 ### 12. feat(api): archive a campaign
 
@@ -402,6 +409,8 @@ Branch `feat/733-wait`. Closes #733.
 ### 33. feat(client): change a campaign's name
 
 Branch `feat/734-name`. Refs #734.
+
+First a pull request of its own, `fix(client): keep the choice of a session apart from its number`, branch `fix/763-session-choice`, Closes [#763](https://github.com/pvliesdonk/whatshisname/issues/763). The phone keeps the answer to "which session?" as a number, which means another session once the numbers move. As decided there, the choice ("this" or "next") decides where the text goes, and the user is told the new number.
 
 Campaign setup in the menu, and its screen with the sheet "Name and first session". Its line says what the numbers become, from the sessions there are. The top bar has the new name without a reload.
 
