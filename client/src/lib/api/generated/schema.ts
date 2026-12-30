@@ -130,10 +130,11 @@ export interface paths {
         head?: never;
         /**
          * Correct Campaign
-         * @description Rename a campaign, or give its first session another number, which every other one follows.
+         * @description Rename a campaign, give its first session another number, archive it or bring it back.
          *
-         *     Nothing is saved when someone else changed one of the fields since the
-         *     user read it.
+         *     Every other session's number follows the first one's. Bringing the campaign
+         *     back is the one change an archived campaign takes, and goes alone. Nothing
+         *     is saved when someone else changed one of the fields since the user read it.
          */
         patch: operations["correct_campaign"];
         trace?: never;
@@ -631,7 +632,9 @@ export interface components {
          * @description What to correct about a campaign: at least one of the fields beside ``based_on``.
          *
          *     ``first_session_number`` is the number of the campaign's first session,
-         *     from which every other session's number is counted. Neither can be null.
+         *     from which every other session's number is counted. ``archived`` true has
+         *     every later change in the campaign refused, and false, with no other field
+         *     beside it, brings the campaign back. None of the three can be null.
          */
         CampaignToCorrect: {
             /**
@@ -643,6 +646,8 @@ export interface components {
             name?: string;
             /** First Session Number */
             first_session_number?: number;
+            /** Archived */
+            archived?: boolean;
         };
         /**
          * CampaignValue
@@ -675,8 +680,8 @@ export interface components {
         /** ChangedSince[RefusedCampaignFields] */
         ChangedSince_RefusedCampaignFields_: {
             /**
-             * Type
-             * @constant
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
              */
             type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#changed-since";
             /** Title */
@@ -692,8 +697,8 @@ export interface components {
         /** ChangedSince[RefusedEntityFields] */
         ChangedSince_RefusedEntityFields_: {
             /**
-             * Type
-             * @constant
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
              */
             type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#changed-since";
             /** Title */
@@ -1246,6 +1251,8 @@ export interface components {
             name?: string;
             /** First Session Number */
             first_session_number?: number;
+            /** Archived */
+            archived?: boolean;
         };
         /**
          * RefusedEntityFields
@@ -1823,6 +1830,23 @@ export interface components {
             /** Detail */
             detail?: string;
         };
+        /**
+         * CampaignArchived
+         * @description A change in an archived campaign, other than bringing it back. Nothing is saved.
+         */
+        CampaignArchived: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#campaign-archived";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -2192,13 +2216,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
-            /** @description A field to correct was changed after based_on; nothing is saved */
+            /** @description The campaign is archived, or: A field to correct was changed after based_on; nothing is saved */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ChangedSince_RefusedCampaignFields_"];
+                    "application/problem+json": components["schemas"]["CampaignArchived"] | components["schemas"]["ChangedSince_RefusedCampaignFields_"];
                 };
             };
             /** @description Invalid request */
@@ -2406,13 +2430,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["PlainProblem"] | components["schemas"]["NoSuchUser"];
                 };
             };
-            /** @description Another request with this request_id was saved before, and this is the member it added, or null when it added none or one in a campaign the user is not part of; or the user to link has a member in the campaign, or another member waits for the same name, and this is that member; nothing is saved */
+            /** @description The campaign is archived, or: Another request with this request_id was saved before, and this is the member it added, or null when it added none or one in a campaign the user is not part of; or the user to link has a member in the campaign, or another member waits for the same name, and this is that member; nothing is saved */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["RequestIdReused_Member_"] | components["schemas"]["UserHasAMember"] | components["schemas"]["UsernameWaitedFor"];
+                    "application/problem+json": components["schemas"]["CampaignArchived"] | components["schemas"]["RequestIdReused_Member_"] | components["schemas"]["UserHasAMember"] | components["schemas"]["UsernameWaitedFor"];
                 };
             };
             /** @description Invalid request */
@@ -2496,13 +2520,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["PlainProblem"] | components["schemas"]["NoSuchUser"];
                 };
             };
-            /** @description A field to correct was changed after based_on; or the user to link has a member in the campaign, or another member waits for the same name, and this is that member; or the member is linked to another user, to unlink first; nothing is saved */
+            /** @description The campaign is archived, or: A field to correct was changed after based_on; or the user to link has a member in the campaign, or another member waits for the same name, and this is that member; or the member is linked to another user, to unlink first; nothing is saved */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ChangedSince_RefusedMemberFields_"] | components["schemas"]["UserHasAMember"] | components["schemas"]["UsernameWaitedFor"] | components["schemas"]["MemberIsLinked"];
+                    "application/problem+json": components["schemas"]["CampaignArchived"] | components["schemas"]["ChangedSince_RefusedMemberFields_"] | components["schemas"]["UserHasAMember"] | components["schemas"]["UsernameWaitedFor"] | components["schemas"]["MemberIsLinked"];
                 };
             };
             /** @description Invalid request */
@@ -2713,13 +2737,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
-            /** @description Another request with this request_id was saved before, and this is the entity it added or wrote about, or null when there is none or it is in a campaign the user is not part of; or nobody can tell which session the start means, or it means one about which a new entry asks, and nothing is saved */
+            /** @description The campaign is archived, or: Another request with this request_id was saved before, and this is the entity it added or wrote about, or null when there is none or it is in a campaign the user is not part of; or nobody can tell which session the start means, or it means one about which a new entry asks, and nothing is saved */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["RequestIdReused_EntityWithJournal_"] | components["schemas"]["SessionMovedOn"];
+                    "application/problem+json": components["schemas"]["CampaignArchived"] | components["schemas"]["RequestIdReused_EntityWithJournal_"] | components["schemas"]["SessionMovedOn"];
                 };
             };
             /** @description Invalid request */
@@ -2862,13 +2886,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
-            /** @description A field to correct was changed after based_on; nothing is saved */
+            /** @description The campaign is archived, or: A field to correct was changed after based_on; nothing is saved */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ChangedSince_RefusedEntityFields_"];
+                    "application/problem+json": components["schemas"]["CampaignArchived"] | components["schemas"]["ChangedSince_RefusedEntityFields_"];
                 };
             };
             /** @description Invalid request */
@@ -2961,13 +2985,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
-            /** @description Another request with this request_id was saved before, and this is the entity it added or wrote about, or null when there is none or it is in a campaign the user is not part of; or nobody can tell which session the start means, or it means one about which a new entry asks, and nothing is saved */
+            /** @description The campaign is archived, or: Another request with this request_id was saved before, and this is the entity it added or wrote about, or null when there is none or it is in a campaign the user is not part of; or nobody can tell which session the start means, or it means one about which a new entry asks, and nothing is saved */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["RequestIdReused_EntityWithJournal_"] | components["schemas"]["SessionMovedOn"];
+                    "application/problem+json": components["schemas"]["CampaignArchived"] | components["schemas"]["RequestIdReused_EntityWithJournal_"] | components["schemas"]["SessionMovedOn"];
                 };
             };
             /** @description The same request added it before, and its entry was emptied since */
@@ -3060,13 +3084,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
-            /** @description The text was changed after based_on; or another request with this request_id was saved before, and this is the entity it added or wrote about, or null when there is none or it is in a campaign the user is not part of. Nothing is saved */
+            /** @description The campaign is archived, or: The text was changed after based_on; or another request with this request_id was saved before, and this is the entity it added or wrote about, or null when there is none or it is in a campaign the user is not part of. Nothing is saved */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ChangedSince_RefusedEntryFields_"] | components["schemas"]["RequestIdReused_EntityWithJournal_"];
+                    "application/problem+json": components["schemas"]["CampaignArchived"] | components["schemas"]["ChangedSince_RefusedEntryFields_"] | components["schemas"]["RequestIdReused_EntityWithJournal_"];
                 };
             };
             /** @description The same request corrected it before, and the entry was emptied since */
@@ -3431,13 +3455,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
-            /** @description Nobody can tell which session it means; none is started */
+            /** @description The campaign is archived, or: Nobody can tell which session it means; none is started */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["SessionMovedOn"];
+                    "application/problem+json": components["schemas"]["CampaignArchived"] | components["schemas"]["SessionMovedOn"];
                 };
             };
             /** @description Invalid request */

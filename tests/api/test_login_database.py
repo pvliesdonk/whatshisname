@@ -205,7 +205,8 @@ async def test_a_login_links_who_waits_in_every_campaign_where_it_can(
         await browser.log_in()
         [user] = rows(database, USER)
         first, failing, passed_over, last = (add_another_campaign(database) for _ in range(4))
-        for campaign_id in (first, failing, passed_over, last):
+        archived = add_another_campaign(database, archived=1)
+        for campaign_id in (first, failing, passed_over, archived, last):
             add_member(database, campaign_id, name="Waits", waits_for="ALICE", archived=0)
         add_member(database, passed_over, name="Linked", user_id=user["id"], archived=0)
         with database.writer.begin() as connection:

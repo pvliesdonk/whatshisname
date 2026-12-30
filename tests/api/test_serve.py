@@ -7,12 +7,13 @@ import re
 import sqlite3
 from contextlib import closing
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from uuid import uuid7
 
 import httpx2
 import pytest
 
+from tests.support.campaigns import add_another_campaign
 from tests.support.database import read_generation, rows
 from whatshisname.api.admins import ADMINS_VARIABLE, Admins
 from whatshisname.api.app import CLIENT_DIR_VARIABLE
@@ -26,7 +27,7 @@ from whatshisname.api.serve import (
 from whatshisname.storage.changes import record_change
 from whatshisname.storage.engines import open_database
 from whatshisname.storage.revisions import make_database
-from whatshisname.storage.tables import CAMPAIGN, MEMBER
+from whatshisname.storage.tables import CAMPAIGN, CHANGE, MEMBER
 from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
@@ -190,6 +191,38 @@ def test_a_first_start_makes_the_campaign_before_it_serves(tmp_path: Path) -> No
     assert while_serving == ["The Salt Road"]
 
 
+def archive_the_campaign(folder: Path) -> None:
+    """Archive the first campaign in a folder's database."""
+    with closing(open_database(folder / "notebook.db")) as database:
+        campaign_id = rows(database, CAMPAIGN)[0]["id"]
+        with record_change(database, user_id=None, campaign_id=campaign_id) as write:
+            write.change(CAMPAIGN, {"id": campaign_id, "archived": 1})
+
+
+def changes(folder: Path) -> list[dict[str, Any]]:
+    """The changes in a folder's database."""
+    with closing(open_database(folder / "notebook.db")) as database:
+        return rows(database, CHANGE)
+
+
+@pytest.mark.parametrize("others", [0, 1], ids=["the only one", "beside one in use"])
+def test_a_start_changes_nothing_in_an_archived_campaign_and_makes_no_other(
+    tmp_path: Path, others: int
+) -> None:
+    main([], run=lambda _app, **_kwargs: None)
+    archive_the_campaign(tmp_path)
+    with closing(open_database(tmp_path / "notebook.db")) as database:
+        for _ in range(others):
+            add_another_campaign(database)
+    before = changes(tmp_path)
+
+    calls: list[object] = []
+    main([], run=lambda app, **_kwargs: calls.append(app))
+
+    assert len(calls) == 1
+    assert changes(tmp_path) == before
+
+
 @pytest.mark.parametrize("name", [None, "Another"])
 def test_once_there_is_a_campaign_the_setting_does_nothing(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, name: str | None
@@ -272,6 +305,22 @@ def test_a_start_after_their_first_login_makes_someone_a_member_before_it_serves
     main([], run=lambda _app, **_kwargs: while_serving.extend(member_names(tmp_path)))
 
     assert while_serving == ["Anna"]
+
+
+@pytest.mark.usefixtures("roster_file")
+def test_a_start_with_a_roster_file_changes_nothing_in_an_archived_campaign(
+    tmp_path: Path,
+) -> None:
+    main([], run=lambda _app, **_kwargs: None)
+    let_anna_log_in(tmp_path)
+    archive_the_campaign(tmp_path)
+    before = changes(tmp_path)
+
+    calls: list[object] = []
+    main([], run=lambda app, **_kwargs: calls.append(app))
+
+    assert len(calls) == 1
+    assert changes(tmp_path) == before
 
 
 @pytest.mark.usefixtures("roster_file")

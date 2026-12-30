@@ -11,7 +11,7 @@ from sqlalchemy import or_, select
 from whatshisname.storage.changes import RequestAlreadySavedError, record_change
 from whatshisname.storage.entities import refuse_what_changed_since
 from whatshisname.storage.reading import read_position
-from whatshisname.storage.tables import MEMBER, MEMBER_VERSION, USER
+from whatshisname.storage.tables import CAMPAIGN, MEMBER, MEMBER_VERSION, USER
 from whatshisname.storage.users import comparable_username, find_user_by_preferred_username
 
 if TYPE_CHECKING:
@@ -395,8 +395,10 @@ def link_who_waits(
     It is a change that the notebook itself makes. Whether there is anything
     to link is looked at in its own database transaction. There is not, and
     then no change is recorded, when nobody there waits for the name any
-    longer, and when the user has a member there already, archived or not: the
-    one who waits then goes on waiting.
+    longer, when the user has a member there already, archived or not, and
+    when the campaign is archived. In the last two cases the one who waits
+    goes on waiting. Bringing an archived campaign back looks for their user
+    again (``link_all_who_wait``).
 
     Args:
         database: The open database.
@@ -409,13 +411,41 @@ def link_who_waits(
         sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
     """
     with record_change(database, user_id=None, campaign_id=campaign_id) as write:
+        in_use = select(CAMPAIGN.c.id).where(CAMPAIGN.c.id == campaign_id, CAMPAIGN.c.archived == 0)
+        if write.connection.scalar(in_use) is None:
+            return
         for member in _who_wait_for(write.connection, preferred_username, campaign_id):
-            link = Link(user_id=user_id)
-            try:
-                linked = checked_link(write, campaign_id, link, member_id=member["id"])
-            except UserHasAMemberError:
-                return
-            write.change(MEMBER, {"id": member["id"], **linked})
+            _link_unless_the_user_has_a_member(write, member, user_id)
+
+
+def link_all_who_wait(write: Write, campaign_id: UUID) -> None:
+    """Link each member of a campaign who waits for a name that a user has by now.
+
+    It is part of the change that brings the campaign back: a login while it
+    was archived passed them over. A member is passed over, and goes on
+    waiting, when nobody has the name yet or its user has a member there.
+
+    Args:
+        write: The write that brings the campaign back.
+        campaign_id: The campaign.
+    """
+    waiting = select(MEMBER).where(
+        MEMBER.c.campaign_id == campaign_id, MEMBER.c.waits_for.is_not(None)
+    )
+    for member in write.connection.execute(waiting.order_by(MEMBER.c.id)).mappings().all():
+        user = find_user_by_preferred_username(write.connection, member["waits_for"])
+        if user is not None:
+            _link_unless_the_user_has_a_member(write, member, user.id)
+
+
+def _link_unless_the_user_has_a_member(write: Write, member: RowMapping, user_id: UUID) -> None:
+    """Link a member who waits, or leave them waiting when the user has a member there already."""
+    link = Link(user_id=user_id)
+    try:
+        linked = checked_link(write, member["campaign_id"], link, member_id=member["id"])
+    except UserHasAMemberError:
+        return
+    write.change(MEMBER, {"id": member["id"], **linked})
 
 
 def campaigns_of(user_id: UUID | ColumnElement[UUID]) -> Select[tuple[UUID]]:

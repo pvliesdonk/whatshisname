@@ -27,6 +27,8 @@ if TYPE_CHECKING:
     from pathlib import Path
     from uuid import UUID
 
+    from sqlalchemy import RowMapping
+
     from whatshisname.storage.engines import Database
 
 _log = logging.getLogger(__name__)
@@ -168,7 +170,8 @@ def fill_roster(database: Database, roster: TemporaryRoster) -> None:
     logged in is left out, and the log says so: the next start after their
     first login adds them. Nobody is removed or archived, and an archived
     member stays so. When the roster is already as the file says, no change is
-    recorded.
+    recorded. Nothing changes in an archived campaign either: the log says so,
+    and the start after it is brought back fills the roster.
 
     Args:
         database: The open database, with its one campaign.
@@ -179,7 +182,11 @@ def fill_roster(database: Database, roster: TemporaryRoster) -> None:
             does not say which it is for.
         sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
     """
-    campaign_id = _the_campaign(database)
+    campaign = _the_campaign(database)
+    if campaign["archived"]:
+        _log.warning("the temporary roster file is passed over: the campaign is archived")
+        return
+    campaign_id: UUID = campaign["id"]
     waiting = []
     with record_change(database, user_id=None, campaign_id=campaign_id) as write:
         for place, listed in enumerate(roster.members, start=1):
@@ -211,7 +218,7 @@ def fill_roster(database: Database, roster: TemporaryRoster) -> None:
         )
 
 
-def _the_campaign(database: Database) -> UUID:
+def _the_campaign(database: Database) -> RowMapping:
     """Find the one campaign, which the file is for without naming it.
 
     It is read before the write begins, since a change is begun with its
@@ -223,5 +230,4 @@ def _the_campaign(database: Database) -> UUID:
     if len(campaigns) != 1:
         message = f"it is for the one campaign of a notebook, and there are {len(campaigns)}"
         raise TemporaryRosterError(message)
-    campaign_id: UUID = campaigns[0]["id"]
-    return campaign_id
+    return campaigns[0]

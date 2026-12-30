@@ -10,10 +10,13 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Path, Request
 from starlette.status import HTTP_404_NOT_FOUND, HTTP_409_CONFLICT, HTTP_503_SERVICE_UNAVAILABLE
 
+from whatshisname.api.forgery import SAFE_METHODS
+from whatshisname.api.problems import CAMPAIGN_ARCHIVED, ProblemError
 from whatshisname.api.reads import DatabaseDep, answer, position_from_text
 from whatshisname.api.schemas import (
     Answer,
     Campaign,
+    CampaignArchived,
     CampaignToCorrect,
     ChangedSince,
     List,
@@ -23,6 +26,7 @@ from whatshisname.api.writes import CANNOT_SAVE, refusal_to_overwrite, saving
 from whatshisname.domain.sessions import next_session_number
 from whatshisname.storage.campaigns import (
     CORRECTABLE,
+    CampaignArchivedError,
     CampaignCorrection,
     NoSuchCampaignError,
     find_campaign,
@@ -82,15 +86,56 @@ def require_member(request: Request, campaign_id: CampaignId, database: Database
     raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_CAMPAIGN)
 
 
+def require_in_use(request: Request, campaign_id: CampaignId, database: DatabaseDep) -> None:
+    """Refuse a request that may change something in an archived campaign.
+
+    It comes after the check of who asks, so that nobody else learns that the
+    campaign is archived. One route is let through, the correction of the
+    campaign itself: whether that brings the campaign back, which is the one
+    change allowed, only its body says. ``correct_campaign`` in storage
+    decides it, once the body is known to fit.
+
+    Args:
+        request: The request, from a user who may make it.
+        campaign_id: The campaign in the address.
+        database: The open database.
+
+    Raises:
+        ProblemError: The campaign is archived.
+    """
+    # The route function's name is the operation id (_operation_id in app.py).
+    is_let_through = request.scope["route"].name == correct_campaign.__name__
+    if request.method in SAFE_METHODS or is_let_through:
+        return
+    with read_notebook(database) as reading:
+        campaign = find_campaign(reading.connection, campaign_id)
+    if campaign is not None and campaign["archived"]:
+        raise _refusal_of_a_change()
+
+
+def _refusal_of_a_change() -> ProblemError:
+    """Say that the campaign is archived."""
+    return ProblemError(
+        CampaignArchived(
+            type=CAMPAIGN_ARCHIVED,
+            title="The campaign is archived, and nothing in it changes until it is brought back",
+            status=HTTP_409_CONFLICT,
+        )
+    )
+
+
 campaigns_router = APIRouter(prefix="/campaigns")
 """The campaigns themselves."""
 
 campaign_router = APIRouter(
     prefix="/campaigns/{campaign_id}",
-    dependencies=[Depends(require_member)],
+    dependencies=[Depends(require_member), Depends(require_in_use)],
     responses={HTTP_404_NOT_FOUND: {"description": NO_SUCH_CAMPAIGN}},
 )
-"""Every route in a campaign, one campaign itself included, for those who are part of it only."""
+"""Every route in a campaign, one campaign itself included, for those who are part of it only.
+
+None changes anything while the campaign is archived.
+"""
 
 
 @campaigns_router.get("")
@@ -126,12 +171,13 @@ def correct_campaign(
     request: Request,
     database: DatabaseDep,
 ) -> Answer[Campaign]:
-    """Rename a campaign, or give its first session another number, which every other one follows.
+    """Rename a campaign, give its first session another number, archive it or bring it back.
 
-    Nothing is saved when someone else changed one of the fields since the
-    user read it.
+    Every other session's number follows the first one's. Bringing the campaign
+    back is the one change an archived campaign takes, and goes alone. Nothing
+    is saved when someone else changed one of the fields since the user read it.
     """
-    fields: dict[Correctable, str | int] = {
+    fields: dict[Correctable, str | int | bool] = {
         name: getattr(correction, name)
         for name in CORRECTABLE
         if name in correction.model_fields_set
@@ -146,6 +192,8 @@ def correct_campaign(
             )
     except NoSuchCampaignError as error:
         raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_CAMPAIGN) from error
+    except CampaignArchivedError as error:
+        raise _refusal_of_a_change() from error
     except ChangedSinceError as changed:
         refused = RefusedCampaignFields.model_validate(changed.present)
         raise refusal_to_overwrite(changed, refused) from changed

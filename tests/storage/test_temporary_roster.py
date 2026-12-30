@@ -199,6 +199,35 @@ def test_a_member_who_waits_is_left_at_that_beside_the_ones_of_the_file(
 
 
 @pytest.mark.medium
+def test_nothing_changes_in_an_archived_campaign_until_it_is_back(
+    notebook: Database, caplog: pytest.LogCaptureFixture
+) -> None:
+    anna = find_or_add_user(notebook, issuer=ISSUER, subject="a")
+    fill_roster(notebook, roster(a="Anna"))
+    find_or_add_user(notebook, issuer=ISSUER, subject="b")
+    listed = roster(a="Annabel", b="Bram")
+    campaign_id = rows(notebook, CAMPAIGN)[0]["id"]
+
+    def set_archived(archived: int) -> None:
+        with record_change(notebook, user_id=None, campaign_id=campaign_id) as write:
+            write.change(CAMPAIGN, {"id": campaign_id, "archived": archived})
+
+    set_archived(1)
+    before = rows(notebook, CHANGE)
+
+    with caplog.at_level(logging.WARNING, logger="whatshisname"):
+        fill_roster(notebook, listed)
+
+    assert names_by_user(notebook) == {anna: "Anna"}
+    assert rows(notebook, CHANGE) == before
+    assert caplog.messages == ["the temporary roster file is passed over: the campaign is archived"]
+
+    set_archived(0)
+    fill_roster(notebook, listed)
+    assert sorted(names_by_user(notebook).values()) == ["Annabel", "Bram"]
+
+
+@pytest.mark.medium
 def test_a_member_the_file_no_longer_lists_stays(notebook: Database) -> None:
     anna, bram = (find_or_add_user(notebook, issuer=ISSUER, subject=each) for each in "ab")
     fill_roster(notebook, roster(a="Anna", b="Bram"))

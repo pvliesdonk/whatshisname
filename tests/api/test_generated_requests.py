@@ -51,7 +51,7 @@ type _Case = schemathesis.Case[Any]
 
 _LOG: Final = logging.getLogger(__name__)
 
-_CONFIG: Final = {
+_CONFIG: Final[dict[str, Any]] = {
     # Each operation derives its own from it, so the order of the tests does not matter.
     "seed": 22,
     "base-url": "http://testserver",
@@ -62,6 +62,7 @@ _CONFIG: Final = {
     # A value that comes more often is drawn more often.
     "dictionaries": {
         "campaigns": {"values": [str(known.CAMPAIGN_ID)] * 9 + [str(known.OTHER_CAMPAIGN_ID)]},
+        "campaigns_to_correct": {"values": [str(each) for each in known.CAMPAIGN_IDS_TO_CORRECT]},
         "lists": {"values": [str(known.LIST_ID)] * 9 + [str(known.OTHER_LIST_ID)]},
         "entities": {
             "values": [str(known.CORRECTED_ENTITY_ID)] * 15
@@ -112,11 +113,22 @@ _CONFIG: Final = {
     },
 }
 
+_PARAMETERS_OF_ITS_OWN: Final = {
+    # Many campaigns, since a correction that is saved can archive one.
+    "correct_campaign": {
+        "path.campaign_id": {"dictionary": "campaigns_to_correct", "probability": 0.9}
+    },
+}
+"""What the ``parameters`` of ``_CONFIG`` are for one operation only, by its id.
+
+Not in its ``operations``: with an entry there, ``include`` below leaves out nothing.
+"""
+
 _LEAST_SHARE_OF_SUCCESSES: Final = 0.05
 """Below this the identifiers an operation needs are not known, or it never works.
 
-The lowest is correcting a campaign, at one in fourteen: there is one campaign for all of
-them, so most of what comes after a saved one is based on a read from before it.
+The lowest is correcting an entry, at one in eleven: a saved one makes the read it is based
+on too old for the next one of the same entry.
 """
 
 
@@ -216,11 +228,13 @@ def _operations() -> dict[str, Any]:
     run first would get those requests.
     """
     description = create_app(AS_DEVELOPER).openapi()
-    config = SchemathesisConfig.from_dict(_CONFIG)
     found = {}
     for operations in description["paths"].values():
         for operation in operations.values():
             name = operation["operationId"]
+            its_own = _PARAMETERS_OF_ITS_OWN.get(name, {})
+            parameters = {**_CONFIG["parameters"], **its_own}
+            config = SchemathesisConfig.from_dict({**_CONFIG, "parameters": parameters})
             one = schemathesis.openapi.from_dict(description, config=config)
             one.hooks.hook("filter_case")(_is_judged_by_the_description)
             one.hooks.hook("map_case")(_mention_the_new_entities)
