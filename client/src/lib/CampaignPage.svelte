@@ -88,7 +88,8 @@ SPDX-License-Identifier: MIT
 	const api = createApi({
 		baseUrl: apiBaseUrl(),
 		onLoginEnded: endLogin,
-		onCampaignGone: readCampaign
+		onCampaignGone: readCampaign,
+		onCampaignArchived: readCampaign
 	});
 	// Always the same ones, so nothing that is made with them below has to follow them. What goes
 	// on once this component has gone, as a save does, goes on with its own campaign.
@@ -154,7 +155,8 @@ SPDX-License-Identifier: MIT
 
 	/**
 	 * Read the campaign and not the journal. Enough once the server has answered that the
-	 * campaign is not there: whether the user is part of one is for the list of campaigns to say.
+	 * campaign is not there or is archived: which campaigns the user is part of, and whether each
+	 * is in use, is for the list of campaigns to say.
 	 */
 	function readCampaign(): void {
 		if (canRead()) void reader.read();

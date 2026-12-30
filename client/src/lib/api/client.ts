@@ -78,9 +78,14 @@ export interface Read<T> {
  * or a success came back empty or not as JSON (the client's own fallback
  * page, say, when /api is not passed on). The shape of a JSON answer is not
  * checked here; the contract check keeps the types and the server in step.
+ *
+ * A call that may change something in a campaign can also be refused since that is
+ * archived. It then saved nothing, which says nothing of an earlier one: the same request
+ * again is refused also when the first did arrive (docs/design/errors.md, campaign-archived).
  */
 export type Failure =
 	| { reason: 'login-ended' }
+	| { reason: 'campaign-archived' }
 	| { reason: 'status'; status: number }
 	| { reason: 'unreachable' }
 	| { reason: 'unreadable' };
@@ -173,6 +178,8 @@ export interface ApiOptions {
 	 * user it is not any more. The call itself fails with the answer's status.
 	 */
 	onCampaignGone?: () => void;
+	/** Called whenever the server refuses a change since its campaign is archived, as `campaign-archived` is told. */
+	onCampaignArchived?: () => void;
 }
 
 /**
@@ -187,6 +194,10 @@ const NOT_LOGGED_IN: components['schemas']['NotLoggedIn']['type'] =
 function isProblem<P extends { type: string }>(body: unknown, type: P['type']): body is P {
 	return typeof body === 'object' && body !== null && 'type' in body && body.type === type;
 }
+
+/** The type of the server's problem for a change in an archived campaign, declared as the one above. */
+const CAMPAIGN_ARCHIVED: components['schemas']['CampaignArchived']['type'] =
+	'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#campaign-archived';
 
 /** Whether an answer with this body, parsed if it was JSON, says the login has ended. */
 function saysLoginEnded(response: Response, body: unknown): boolean {
@@ -209,9 +220,14 @@ async function peekJson(response: Response): Promise<unknown> {
  */
 const FROM_PAGE = { 'X-Requested-With': 'whatshisname' };
 
-export function createApi({ onLoginEnded, onCampaignGone, ...options }: ApiOptions) {
+export function createApi({
+	onLoginEnded,
+	onCampaignGone,
+	onCampaignArchived,
+	...options
+}: ApiOptions) {
 	const client = createClient<paths>({ ...options, headers: FROM_PAGE });
-	if (onLoginEnded || onCampaignGone) {
+	if (onLoginEnded || onCampaignGone || onCampaignArchived) {
 		// openapi-fetch runs onResponse for every answer, whatever its status,
 		// so every call made through this client is watched in one place.
 		client.use({
@@ -220,6 +236,7 @@ export function createApi({ onLoginEnded, onCampaignGone, ...options }: ApiOptio
 				const body = await peekJson(response);
 				if (saysLoginEnded(response, body)) onLoginEnded?.();
 				if (notThere(body) === NO_SUCH_CAMPAIGN) onCampaignGone?.();
+				if (isProblem(body, CAMPAIGN_ARCHIVED)) onCampaignArchived?.();
 				return undefined;
 			}
 		});
@@ -235,6 +252,7 @@ export type Api = ReturnType<typeof createApi>;
  */
 function failureOf(response: Response, error: unknown): Failure | undefined {
 	if (saysLoginEnded(response, error)) return { reason: 'login-ended' };
+	if (isProblem(error, CAMPAIGN_ARCHIVED)) return { reason: 'campaign-archived' };
 	if (!response.ok) return { reason: 'status', status: response.status };
 	return undefined;
 }

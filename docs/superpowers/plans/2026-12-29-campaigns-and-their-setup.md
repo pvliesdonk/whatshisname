@@ -1,11 +1,11 @@
 # Campaigns and their setup: plan
 
-Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues in 50 pull requests, one of them the fix of #763 that section 33 begins with. Sections 1 to 22b were one stack, merged into the integration branch on 30 December 2026; from section 23 on each issue has a stack of its own (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
+Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues in 52 pull requests, one of them the fix of #763 that section 33 begins with. Sections 1 to 22b were one stack, merged into the integration branch on 30 December 2026; from section 23 on each issue has a stack of its own (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
 
 - **The integration branch** is `integration/campaigns-and-their-setup` ([how](../../contribute/integration-branches.md)). It is the base of section 1 and of the first section of each later stack; every other section's base is the branch of the section above it on this page.
-- **The stacks from section 23 on:** 23 to 26 ([#732](https://github.com/pvliesdonk/whatshisname/issues/732), with 24a, and with 23b for [#635](https://github.com/pvliesdonk/whatshisname/issues/635)), 27 to 32 ([#733](https://github.com/pvliesdonk/whatshisname/issues/733)), the fix of [#763](https://github.com/pvliesdonk/whatshisname/issues/763), 33 to 39 ([#734](https://github.com/pvliesdonk/whatshisname/issues/734)), 40 to 42 ([#735](https://github.com/pvliesdonk/whatshisname/issues/735)), and 43 and 44 ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)). The agent merges each into the integration branch once every pull request in it is settled, and the next starts from there.
+- **The stacks from section 23 on:** 23 to 26 ([#732](https://github.com/pvliesdonk/whatshisname/issues/732), with 24a, 25a and 25b, and with 23b for [#635](https://github.com/pvliesdonk/whatshisname/issues/635)), 27 to 32 ([#733](https://github.com/pvliesdonk/whatshisname/issues/733)), the fix of [#763](https://github.com/pvliesdonk/whatshisname/issues/763), 33 to 39 ([#734](https://github.com/pvliesdonk/whatshisname/issues/734)), 40 to 42 ([#735](https://github.com/pvliesdonk/whatshisname/issues/735)), and 43 and 44 ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)). The agent merges each into the integration branch once every pull request in it is settled, and the next starts from there.
 - **The order** follows GitHub's issue dependencies, with one more that they do not have: the choice of a campaign (#732) stands on archiving one (#728), whose Bring back it shows.
-- **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it: section 16 became 16a and 16b, section 23 became 21b, 23 and 23b, the first of them before section 22, which needs to know the open campaign, section 22 became 22 and 22b, and section 24 became 24a and 24. The numbers after them stayed.
+- **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it: section 16 became 16a and 16b, section 23 became 21b, 23 and 23b, the first of them before section 22, which needs to know the open campaign, section 22 became 22 and 22b, section 24 became 24a and 24, and section 25 became 25a, 25 and 25b. The numbers after them stayed.
 - **One subagent builds each pull request** and answers its hosted review. The next one starts once the one below is self-reviewed and pushed, and is pushed once that one is settled.
 - **A section is marked done in the pull request above it,** the last of a stack in the first of the next stack. The builder adds "For later sections" where it settled something a later one needs.
 - **Every section ends with the same task**: run the gates and the `self-reviewing` skill, against the pull request's base, as `AGENTS.md`, "Hard PR Acceptance Gates", says (gate 7 for the browser tests), fix or justify every finding, wait until the pull request below is settled, push, open the pull request as a draft on its base, add it to its stack from the second one on (`gh stack link --base integration/campaigns-and-their-setup`), and take it through the `shipping-prs` skill, steps 5 and 6, until it is settled.
@@ -56,7 +56,7 @@ What the issues imply and do not name, and what is most likely to hurt someone. 
 
 1. Text typed in one campaign is never shown in another, sent to it, or called left over there (section 22).
 2. A `request_id` that was used for a member, a list or a campaign and comes again with an entity or a text is refused with `request-id-reused`, and does not fail with a 500 (section 2).
-3. A campaign is archived by someone else while a text is being typed: the save is refused, the text stays on the phone, and it is there once the campaign is brought back (section 25).
+3. A campaign is archived by someone else while a text is being typed: the save is refused, the text stays on the phone, and it is there once the campaign is brought back (sections 25a and 25b).
 4. A login with a name that is waited for in several campaigns, one of them archived and one where the user has a member already, succeeds and links exactly the others (section 10).
 5. Whoever puts themselves out on the Roster lands on a page that says where they stand, not on an error or a screen that keeps asking (section 30).
 
@@ -445,7 +445,7 @@ The route becomes `[[campaign]]/[[entity]]`, with the first three rows of the ad
 - **The campaign the page opens** is the first of the user's list, wherever the address names none of theirs.
 - **A step to another campaign's address** runs the `onNavigate` of the component that goes and not of the one that comes. The first must not read its campaign again for it. It goes from the page at once with its address, before the other was read (Proposal): "Reading the campaign…", or why it could not be read with "Try again", shows in its place. No sheet opens by itself, and each campaign keeps its own text.
 - **Put out of the campaign the address names** while part of another: the first of the others opens, under the same line.
-- **Until section 25 an archived campaign offers all that one in use does:** ＋, Edit, More, Correct, the session button and the entry bar. The server refuses each save with `campaign-archived`, of which the page says "The server answered with error 409.", and what is typed stays. At `#/` the first campaign opens even when it is archived, until section 24.
+- **Until section 25 an archived campaign offers all that one in use does:** ＋, Edit, More, Correct, the session button and the entry bar. The server refuses each save with `campaign-archived`, of which the page says "The server answered with error 409.", and what is typed stays; section 25a gives it words of its own. At `#/` the first campaign opens even when it is archived, until section 24.
 - **For section 23b:** three parts match no route. One and two match this one, whatever they are.
 - **For section 24:** `placeAt` is where "the campaign the page opens" is decided; its last lines take the first of the list. A choice only has to be a link to `#/<campaign>`: the route's `$effect.pre` goes there. Until the other was read, the bar has the notebook's name. The page's `main` has focus then.
 - **For section 25:** `CampaignReader.campaigns` has the user's campaigns, archived ones too, also before the open one was read.
@@ -497,14 +497,44 @@ The campaign's name in the top bar opens the choice for a user with more than on
 - **For the browser tests:** `page.goto` to a campaign's lists, after typing in one of its panels, opens that panel again. The panel's Back button leads to the lists.
 - **For a sheet that leaves the page while it is open:** WebKit gives focus to what comes in its place only because `Sheet.svelte` has the browser work out the styles first, in one line.
 
+### 25a. feat(client): say that a campaign was archived when a save is refused
+
+Branch `feat/732-archived-refusal`. Refs #732.
+
+A save that the server refuses with `campaign-archived` says why, keeps the text and reads the campaign again ([the look](../../design/look.md), Part of no campaign). The archived campaign still offers all that one in use does.
+
+- **The words** are "The campaign was archived. Nothing in it can be changed until it is brought back." (Proposal). They are true right after the refusal, while the campaign is archived, and beside a kept text once it is back.
+- **Caught in one place,** `onCampaignArchived` of `createApi` beside `onCampaignGone`, so that a text, a new entity, a correction, a move and a start of a session all have the campaign read again.
+- **What was sent stays kept** with its `request_id`, and the next try sends the same: the refusal does not say that an earlier try did not arrive ([Errors](../../design/errors.md), campaign-archived).
+- **For the tests:** the fake server refuses a change in an archived campaign, and `setArchived` in `client/tests/support/campaign.ts` archives the campaigns of a notebook or brings them back.
+
 ### 25. feat(client): read an archived campaign
 
 Branch `feat/732-archived`. Refs #732.
 
-The line "This campaign is archived. Nothing in it can be changed." with Bring back. No session button, ＋, Edit, More, Correct or entry bar.
+The line "This campaign is archived. Nothing in it can be changed.", without Bring back until section 25b. No session button, ＋, Edit, More, Correct or entry bar. Files: a component for the line, `CampaignPage.svelte`, `EntityPanel.svelte`, `opening.svelte.ts`, `waiting.svelte.ts`, and `session-sheet.svelte.ts` or `campaign-sessions.svelte.ts`.
 
+- **Where the line stands,** as the canvas draws it (`CampArchived`, `TabletCampArchived`, `CampArchivedPanel`): under the top bar on `surface-container`, and in a phone's panel at its foot, where the entry bar was. Not in the tablet's pane, beside which the first is in sight. `EntityPanel` has no place at its foot for it yet.
+- **Something typed as a read finds the campaign archived** (Proposal): the open sheet, or the entry bar of the open panel, stays with its text and says why until the user leaves it. Its Save stays usable, since someone else may have brought the campaign back; refused again it says the same and loses nothing. Once left, the text shows nowhere until the campaign is back.
+- **Nothing typed** (Proposal): the sheet or the bar goes at once, and so do the sheets that move an entity and start a session.
+- **What goes too, which the issue does not name** (Proposal): "Go on" above a journal (`waiting.withoutCorrect`), the "not saved" lines over the lists (`notSaved` in `WhatWaits`, `leftInSheet`), what the page opens by itself after a reload (`Opening.goOn`), and both versions of a correction (`BothTexts`) unless its sheet is the one that stays.
+- **A text about an entity that is gone,** with its "Throw it away", is hidden while its campaign is archived. One that names no campaign still shows.
+- **At an address that names no campaign of the user's** an archived campaign still gives way to one in use, as the look says. The open sheet goes with it, and its text is kept.
+- **Focus:** the effect in `CampaignPage.svelte` that gives it back when what shows changes should do for what goes here.
 - **What is kept on the phone** for it stays kept, and is offered again once it is brought back.
-- **`campaign-archived` as the answer to a save** reads the campaign again and keeps the text.
+- **The quality floor** gets an archived campaign as a state.
+
+### 25b. feat(client): bring an archived campaign back
+
+Branch `feat/732-bring-back`. Refs #732.
+
+Bring back in the line of section 25. Files: `api/client.ts`, `campaign.svelte.ts`, a module for the state of the try, the line's component and `CampaignPage.svelte`.
+
+- **The request** is a PATCH of `/api/campaigns/{id}` with `archived: false` and `based_on`, the `position` of the read of the list of campaigns. The client throws that away: `readOnce` in `campaign.svelte.ts` keeps only the campaigns.
+- **Someone else brought it back already** (Proposal): the server answers 200 and changes nothing. That is a success: the page reads again and says nothing of it.
+- **`changed-since`** comes only when it was brought back and archived again since the read (Proposal): the page reads again, says so, and leaves it to the user to choose Bring back again.
+- **Any other refusal, or no answer,** is said as for a move, with the same care for a login that is someone else's by now (`notTheirs`).
+- **What was kept for the campaign** is offered again where it was typed. The test of Review focus 3 from end to end is here.
 
 ### 26. feat(client): open none of the campaigns when all are archived
 

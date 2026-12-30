@@ -78,6 +78,16 @@ export function changedSince(
 	return Response.json(problem, { status: problem.status });
 }
 
+/** What the server answers to any change in an archived campaign but bringing it back. */
+export function campaignArchived(): Response {
+	const problem: components['schemas']['CampaignArchived'] = {
+		type: 'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#campaign-archived',
+		title: 'The campaign is archived, and nothing in it changes until it is brought back',
+		status: 409
+	};
+	return Response.json(problem, { status: problem.status });
+}
+
 function notThere(detail: string): Response {
 	const problem: components['schemas']['PlainProblem'] = {
 		type: 'about:blank',

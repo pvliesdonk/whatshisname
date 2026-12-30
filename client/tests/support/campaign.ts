@@ -7,11 +7,14 @@
 // corrects an entity or an entry or refuses to, as the server does. It makes the entities that
 // any of these texts mentions as new ones. Of the requests that arrive again it knows only a
 // correction with those; `losingFirstAnswer` knows the first one that adds something.
+// It refuses every change in an archived campaign, but for a repeat that `losingFirstAnswer`
+// knows, which the real server refuses there too.
 // Its answers have the generated types, so one that no longer matches the API's
 // description fails the type check.
 
 import type { components } from '#lib/api/generated/schema.ts';
 import {
+	campaignArchived,
 	changedSince,
 	noSuchCampaign,
 	noSuchEntity,
@@ -670,10 +673,25 @@ async function correctAt(path: string, request: Request, notebook: Notebook): Pr
 	return what ? correctEntryOf(id, request, notebook) : new Response(null, { status: 404 });
 }
 
-/** Whether an address is in a campaign that the notebook does not give, as it is to a user who was put out. */
-function isInNoCampaign(path: string, { campaigns }: Notebook): boolean {
+/**
+ * The refusal of a request in a campaign that the notebook does not give, as it is to a user who
+ * was put out, or of a change in an archived one; `undefined` for any other request.
+ */
+function refusalIn(
+	path: string,
+	{ method }: Request,
+	{ campaigns }: Notebook
+): Response | undefined {
 	const about = /^\/api\/campaigns\/([^/]+)\//.exec(path)?.[1];
-	return about !== undefined && !campaigns.some(({ id }) => id === about);
+	if (about === undefined) return undefined;
+	const campaign = campaigns.find(({ id }) => id === about);
+	if (!campaign) return noSuchCampaign();
+	return campaign.archived && method !== 'GET' ? campaignArchived() : undefined;
+}
+
+/** Someone archives every campaign of the notebook, or brings them back. */
+export function setArchived(notebook: Notebook, archived: boolean): void {
+	notebook.campaigns = notebook.campaigns.map((each) => ({ ...each, archived }));
 }
 
 /**
@@ -693,7 +711,8 @@ export function serving(
 		const path = url.pathname;
 		const first = instead(path, request);
 		if (first) return first;
-		if (isInNoCampaign(path, notebook)) return noSuchCampaign();
+		const refusal = refusalIn(path, request, notebook);
+		if (refusal) return refusal;
 		if (request.method === 'PATCH') return correctAt(path, request, notebook);
 		const reads = request.method === 'GET' ? answerTo(url, notebook) : undefined;
 		const writes = request.method === 'POST' ? await write(path, request, notebook) : undefined;

@@ -20,6 +20,7 @@ describe('what is said of a call that failed', { tags: ['small'] }, () => {
 			m.server_error({ status: 503 })
 		],
 		['that its answer could not be read', { reason: 'unreadable' }, m.server_unreadable()],
+		['that the campaign was archived', { reason: 'campaign-archived' }, m.not_saved_archived()],
 		['nothing of an ended login, which the layout says', { reason: 'login-ended' }, undefined]
 	])('is %s', (_, failure, words) => {
 		expect(whyFailed(failure)).toBe(words);
