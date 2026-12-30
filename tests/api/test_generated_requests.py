@@ -122,7 +122,7 @@ _PARAMETERS_OF_ITS_OWN: Final = {
     },
     "correct_list": {
         "path.list_id": {"dictionary": "lists_to_correct", "probability": 0.9},
-        # Now and then a place no list in use has, for its 422.
+        # Now and then a place no list ever has, for its 422.
         "body.place": {"dictionary": "places", "probability": 0.9},
     },
 }
@@ -296,11 +296,11 @@ def _checks_that_do_not_know(case: _Case, status: int) -> list[CheckFunction]:
         # The position is unknown, which the description cannot tell of a text. It is
         # also refused before another mistake in the request is looked at.
         return [positive_data_acceptance, negative_data_rejection]
-    if status == 422 and case.operation.definition.raw["operationId"] == "correct_list":
-        place = case.body.get("place") if isinstance(case.body, dict) else None
-        if isinstance(place, int | float) and place > len(known.LIST_IDS_TO_CORRECT):
-            # How many lists are in use is not in the description.
-            return [positive_data_acceptance]
+    corrects_list = case.operation.definition.raw["operationId"] == "correct_list"
+    if status == 422 and corrects_list and isinstance(case.body, dict) and "place" in case.body:
+        # How many lists are in use is not in the description, nor whether this one is:
+        # earlier requests archive some.
+        return [positive_data_acceptance]
     return []
 
 

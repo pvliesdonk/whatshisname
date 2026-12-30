@@ -299,20 +299,21 @@ Branch `feat/729-move-list`. Refs #729. Done: [#769](https://github.com/pvliesdo
 
 ### 16a. feat(api): refuse an entity for an archived list
 
-Branch `feat/729-refuse-archived-list`. Refs #729.
+Branch `feat/729-refuse-archived-list`. Refs #729. Done: [#778](https://github.com/pvliesdonk/whatshisname/pull/778).
 
 `list-archived` on every way in, with the list and the `position` as `list-name-taken` has them: a new entity, an entity that a text adds with it, and a move. It is below 16b, so that no list can be archived while it still takes entities. What an earlier section says for section 16 about entities is for this one, and the rest for 16b.
 
 - **One place:** `_check_list` in `storage/entities.py`, which every way in passes. It stands where "no such list" does, before `changed-since` and after a repeat is recognised.
 - **Reading, correcting, writing about and moving out** of an entity in an archived list are unchanged, with a test for each. A correction may name the list the entity is in.
 - **The entities below a moved one:** nothing sets a parent yet, so a move takes the entity alone. Whoever builds setting a parent has a move take those below along, and checks the list for each of them. [Storage](../../design/storage.md) says so.
-- **For section 38:** the client treats `list-archived` as any other failure so far. It can meet one when someone else archives a list after the page read it. The refusal has the list, so the sheet can say which it was and ask for another.
+- **For section 16b:** `set_archived` in `tests/support/campaigns.py` archives a list past the API and leaves its place as it is.
+- **For section 38:** the client treats `list-archived` as any other failed save so far. It can meet one when someone else archives a list after the page read it. The refusal has the list, so the sheet can say which it was and ask for another.
 
 ### 16b. feat(api): archive a list
 
 Branch `feat/729-archive-list`. Closes #729.
 
-`archived` joins the correction. An archived list goes to the end; one brought back stands last of those in use, and is refused with `list-name-taken` when its name was taken meanwhile.
+`archived` joins the correction. An archived list goes to the end of those in use, before the ones archived earlier; one brought back stands last of those in use, and is refused with `list-name-taken` when its name was taken meanwhile.
 
 - **`last-list-in-use`** when no other list is in use.
 - **A repeated move:** a `place` equal to the one the list has is left as it is, also for an archived list, as any other field is. So a move to the last place whose answer was lost gets its 200 when the list was archived since. Any other place for an archived list stays refused. This changes what section 15 documents and tests ("its own too").
@@ -320,7 +321,6 @@ Branch `feat/729-archive-list`. Closes #729.
 - **A place that is gone** because another list was archived stays a 422. The API page says so, and that the client reads the lists again.
 - **The order of the refusals:** `changed-since`, the place, `last-list-in-use`, the name. A name beside `archived` true is not compared.
 - **In the documents:** `architecture.md` says after its first diagram "A user can write three things", which this stack made untrue. The API page, An entity and an archived list, says that no route archives a list.
-- **For the tests:** `set_archived` in `tests/support/campaigns.py` archives a list past the API and leaves its place.
 
 ## The admin on the server (#730, #731)
 

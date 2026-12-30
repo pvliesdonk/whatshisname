@@ -23,10 +23,10 @@ if TYPE_CHECKING:
     from whatshisname.storage.engines import Database
     from whatshisname.storage.reading import Position
 
-type Correctable = Literal["name", "place", "has_checkbox"]
+type Correctable = Literal["name", "place", "has_checkbox", "archived"]
 """The name of a field of a list that a correction may change."""
 
-CORRECTABLE: Final[tuple[Correctable, ...]] = ("name", "place", "has_checkbox")
+CORRECTABLE: Final[tuple[Correctable, ...]] = ("name", "place", "has_checkbox", "archived")
 """Each of those fields."""
 
 
@@ -51,7 +51,11 @@ class ListNameTakenError(Exception):
 
 
 class NoSuchPlaceError(Exception):
-    """The place asked for is none of those of the lists in use, or the list is archived."""
+    """The place asked for is none of those of the lists in use, or the list is not to be in use."""
+
+
+class LastListInUseError(Exception):
+    """The list is the only one in use, and a campaign keeps one."""
 
 
 @dataclass(frozen=True)
@@ -154,7 +158,7 @@ def add_list(database: Database, new: NewList, *, user_id: UUID, request: SentRe
 
 
 def correct_list(database: Database, correction: ListCorrection, *, user_id: UUID) -> None:
-    """Rename a list, move it among those in use, or set whether it has a checkbox.
+    """Rename a list, move it, set whether it has a checkbox, archive it or bring it back.
 
     All of it is done or none. What is refused is decided in the database
     transaction of the write, and a field that already has the value given is
@@ -163,8 +167,13 @@ def correct_list(database: Database, correction: ListCorrection, *, user_id: UUI
     A move takes the lists between along, in the same change, and leaves all
     of the campaign's with places from 1 without a gap.
 
+    An archived list goes right after those in use, so the last of them keeps
+    its place. One that is brought back stands at the place given, or else
+    last of those in use. The others make room, as for a move.
+
     An archived list can get any name, since only the names of lists in use
-    have to differ.
+    have to differ. So the name of one that is brought back is looked at,
+    also when it is not corrected.
 
     Args:
         database: The open database.
@@ -175,12 +184,13 @@ def correct_list(database: Database, correction: ListCorrection, *, user_id: UUI
         NoSuchListError: The campaign has no such list.
         ChangedSinceError: A field that would become different was changed
             since the user read it, or nobody can tell. Nothing is written, of
-            the other fields either. It goes before the two below.
+            the other fields either. It goes before the three below.
         NoSuchPlaceError: No list in use can stand at the place given, or the
-            list is archived, which has no place to choose. Nothing is written
-            then either. It goes before the refusal of a name.
-        ListNameTakenError: The list is in use, and another one in use has the
-            new name. Nothing is written then either.
+            list is archived afterwards, when it has no place to choose.
+            Nothing is written then either, nor for the two below.
+        LastListInUseError: No other list is in use, and this one is archived.
+        ListNameTakenError: The list is in use afterwards, and another one in
+            use has its name.
         sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
     """
     campaign_id, list_id = correction.campaign_id, correction.list_id
@@ -198,23 +208,44 @@ def correct_list(database: Database, correction: ListCorrection, *, user_id: UUI
         lists = find_lists(write.connection, campaign_id)
         others = [each for each in lists if each["id"] != list_id]
         others_in_use = [each for each in others if not each["archived"]]
-        if "place" in correction.fields:
-            # Of what was sent, since an archived list has no place to choose, not even its own.
-            last = 0 if present["archived"] else len(others_in_use) + 1
-            _refuse_a_place_beyond(last, correction.fields["place"])
-        if "name" in differing and not present["archived"]:
-            _refuse_a_name_in_use(write.connection, others_in_use, differing["name"])
-        if "place" in differing:
-            _make_room_at(write, differing["place"], others)
+        after = {**present, **differing}
+        comes_or_goes = "archived" in differing
+        moves = comes_or_goes or "place" in differing
+        if moves:
+            after["place"] = _place_among(others_in_use, correction, archived=after["archived"])
+        if comes_or_goes and after["archived"] and not others_in_use:
+            message = "no other list is in use"
+            raise LastListInUseError(message)
+        if not after["archived"] and (comes_or_goes or "name" in differing):
+            _refuse_a_name_in_use(write.connection, others_in_use, after["name"])
+        if moves:
+            _make_room_at(write, after["place"], others)
         if differing:
-            write.change(LIST, {"id": list_id, **differing})
+            write.change(LIST, {"id": list_id, **differing, "place": after["place"]})
 
 
-def _refuse_a_place_beyond(last: int, place: object) -> None:
-    """Raise when a place is not one from 1 to the last."""
-    if place not in range(1, last + 1):
+def _place_among(
+    others_in_use: Sequence[RowMapping], correction: ListCorrection, *, archived: bool
+) -> object:
+    """Find the place of a list that is moved, archived or brought back.
+
+    Args:
+        others_in_use: The other lists in use.
+        correction: What to correct about it.
+        archived: Whether it is archived afterwards.
+
+    Returns:
+        The place the correction gives, or else the first one after those lists.
+
+    Raises:
+        NoSuchPlaceError: The correction gives one that the list cannot have.
+    """
+    after_them = len(others_in_use) + 1
+    place = correction.fields.get("place", after_them)
+    if "place" in correction.fields and (archived or place not in range(1, after_them + 1)):
         message = "no list in use can stand at that place"
         raise NoSuchPlaceError(message)
+    return place
 
 
 def _make_room_at(write: Write, place: int, others: Sequence[RowMapping]) -> None:
@@ -222,7 +253,7 @@ def _make_room_at(write: Write, place: int, others: Sequence[RowMapping]) -> Non
 
     Args:
         write: The write that puts a list at that place.
-        place: The place, of those of the lists in use.
+        place: The place, of those of the lists in use or the first after them.
         others: The campaign's other lists, in their order.
     """
     in_order = sorted(others, key=lambda each: each["archived"])

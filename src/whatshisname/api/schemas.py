@@ -447,7 +447,7 @@ FirstSessionNumber = Annotated[
 """The number of a campaign's first session as a user gives it: 0 or more."""
 
 ListPlace = Annotated[int, Field(ge=1), BeforeValidator(_written_as_a_number)]
-"""A list's place among a campaign's as a user gives it, from 1 to as many as are in use."""
+"""A list's place among those in use as a user gives it, from 1 to as many as there then are."""
 
 
 PreferredUsername = Annotated[str, Field(pattern=r"\S"), AfterValidator(_not_blank)]
@@ -606,25 +606,46 @@ class ListToCorrect(Correction):
 
     No other list in use has the same ``name``, whatever its capitals and the
     spaces around it; an archived list can have any. ``place`` is one of those
-    of the lists in use, from 1 to as many as there are, and the lists between
-    move along; an archived list cannot be given one. ``has_checkbox`` false
-    changes nothing about the entities in the list. None of the three can be null.
+    of the lists in use, from 1 to as many as there are with this one, and the
+    lists between move along; an archived list cannot be given another than it
+    has.
+    ``has_checkbox`` false changes nothing about the entities in the list.
+    ``archived`` true puts the list after those in use, so it goes without a
+    ``place``, and false brings it back, at ``place`` or else last of those in
+    use. None of the four can be null.
     """
 
     # Something beside based_on, as for a member.
-    model_config = ConfigDict(json_schema_extra={"minProperties": 2})
+    model_config = ConfigDict(
+        json_schema_extra={
+            "minProperties": 2,
+            "not": {
+                "required": ["archived", "place"],
+                "properties": {"archived": {"const": True}},
+            },
+        }
+    )
 
     # The defaults are never read: only what was sent is corrected.
     name: ListName = Field(default="", json_schema_extra=_without_default)
     place: ListPlace = Field(default=1, json_schema_extra=_without_default)
     # Strict, as whether a member is archived.
     has_checkbox: bool = Field(default=False, strict=True, json_schema_extra=_without_default)
+    archived: bool = Field(default=False, strict=True, json_schema_extra=_without_default)
 
     @model_validator(mode="after")
     def _has_something_to_correct(self) -> Self:
         """Refuse a correction that names no field."""
         if self.model_fields_set <= {"based_on"}:
-            message = "none of name, place and has_checkbox"
+            message = "none of name, place, has_checkbox and archived"
+            raise ValueError(message)
+        return self
+
+    @model_validator(mode="after")
+    def _has_no_place_when_archived(self) -> Self:
+        """Refuse a correction that archives the list and gives it a place."""
+        if self.archived and "place" in self.model_fields_set:
+            message = "a place for a list to archive"
             raise ValueError(message)
         return self
 
@@ -920,6 +941,7 @@ class RefusedListFields(BaseModel):
     name: str = Field(default="", json_schema_extra=_without_default)
     place: int = Field(default=0, json_schema_extra=_without_default)
     has_checkbox: bool = Field(default=False, json_schema_extra=_without_default)
+    archived: bool = Field(default=False, json_schema_extra=_without_default)
 
 
 class RefusedEntryFields(BaseModel):
@@ -1030,6 +1052,14 @@ class ListArchived(Problem):
     ]
     position: str
     data: List
+
+
+class LastListInUse(Problem):
+    """Archiving the one list in use, of which a campaign keeps at least one. Nothing is saved."""
+
+    type: Literal[
+        "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#last-list-in-use"
+    ]
 
 
 class SavedAndRemoved(Problem):

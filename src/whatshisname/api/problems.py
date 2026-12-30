@@ -129,6 +129,11 @@ LIST_ARCHIVED: Final = (
 )
 """The type of an entity for an archived list. It never changes."""
 
+LAST_LIST_IN_USE: Final = (
+    "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#last-list-in-use"
+)
+"""The type of archiving the one list in use. It never changes."""
+
 _SCHEMA_REF: Final = "#/components/schemas/"
 _FASTAPI_ERROR_SCHEMAS: Final = ("HTTPValidationError", "ValidationError")
 

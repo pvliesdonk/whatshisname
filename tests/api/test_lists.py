@@ -15,11 +15,12 @@ from uuid import UUID, uuid7
 
 import pytest
 
-from tests.support.campaigns import add_another_campaign, let_in, user_named
+from tests.support.campaigns import add_another_campaign, let_in, set_archived, user_named
 from tests.support.database import rows
 from whatshisname.api.problems import (
     CHANGED_SINCE,
     INVALID_REQUEST,
+    LAST_LIST_IN_USE,
     LIST_NAME_TAKEN,
     PROBLEM_MEDIA_TYPE,
     REQUEST_ID_REUSED,
@@ -300,6 +301,58 @@ async def test_a_new_name_of_another_list_in_use_is_refused_with_that_list(
     assert (await writer.get(lists)).json() == read
 
 
+async def test_a_list_is_archived_and_brought_back(
+    writer: httpx2.AsyncClient, lists: str, read: dict[str, Any], quests: str
+) -> None:
+    first, *others = read["data"]
+
+    archived = await writer.patch(quests, json={"based_on": read["position"], "archived": True})
+
+    assert archived.status_code == 200
+    assert archived.json()["data"] == {**first, "place": 5, "archived": True}
+    assert (await writer.get(lists)).json()["data"] == [
+        *({**each, "place": each["place"] - 1} for each in others),
+        archived.json()["data"],
+    ]
+    based_on = archived.json()["position"]
+    back = await writer.patch(
+        quests, json={"based_on": based_on, "archived": False, "place": first["place"]}
+    )
+    assert (back.status_code, back.json()["data"]) == (200, first)
+    assert (await writer.get(lists)).json()["data"] == read["data"]
+
+
+async def test_archiving_the_last_list_in_use_is_refused(
+    notebook: Database, writer: httpx2.AsyncClient, lists: str, read: dict[str, Any], quests: str
+) -> None:
+    for each in read["data"][1:]:
+        set_archived(notebook, UUID(each["id"]))
+    before = (await writer.get(lists)).json()
+
+    refused = await writer.patch(quests, json={"based_on": before["position"], "archived": True})
+
+    assert refused.status_code == 409
+    assert refused.headers["content-type"] == PROBLEM_MEDIA_TYPE
+    assert refused.json() == {
+        "type": LAST_LIST_IN_USE,
+        "title": "A campaign keeps at least one list in use",
+        "status": 409,
+    }
+    assert (await writer.get(lists)).json() == before
+
+
+async def test_a_correction_of_whether_a_list_is_archived_can_be_changed_since(
+    writer: httpx2.AsyncClient, read: dict[str, Any], quests: str
+) -> None:
+    said = {"based_on": read["position"], "archived": True}
+    await writer.patch(quests, json=said)
+
+    refused = await writer.patch(quests, json={**said, "archived": False})
+
+    assert (refused.status_code, refused.json()["type"]) == (409, CHANGED_SINCE)
+    assert refused.json()["data"] == {"archived": True}
+
+
 async def test_a_list_that_is_not_there_is_a_404(
     writer: httpx2.AsyncClient, lists: str, read: dict[str, Any]
 ) -> None:
@@ -326,7 +379,9 @@ async def test_a_list_that_is_not_there_is_a_404(
         ({"place": 0}, ["place"]),
         ({"place": 6}, ["place"]),
         ({"place": 10**400}, ["place"]),
-        ({"archived": True}, ["archived"]),
+        ({"archived": None}, ["archived"]),
+        ({"archived": 1}, ["archived"]),
+        ({"archived": True, "place": 1}, []),
     ],
     ids=[
         "no field",
@@ -341,7 +396,9 @@ async def test_a_list_that_is_not_there_is_a_404(
         "a place below 1",
         "a place after the last",
         "a place SQLite cannot hold",
-        "archived",
+        "neither archived nor in use",
+        "archived as a number",
+        "archived with a place",
     ],
 )
 async def test_a_correction_that_does_not_fit_is_refused(

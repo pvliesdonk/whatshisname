@@ -60,7 +60,7 @@ _REMOVED_LIST_ID: Final = _known(2, 3)
 LIST_IDS_TO_CORRECT: Final = (LIST_ID, *(_known(2, number) for number in range(4, 23)))
 """The lists of ``CAMPAIGN_ID``, all in use, in their order.
 
-Many, as of the entries: a move of one changes the place of others too.
+Many, as of the entries: moving, archiving or bringing back one changes the place of others too.
 """
 
 ENTITY_IDS: Final = tuple(_known(3, number) for number in range(1, 61))

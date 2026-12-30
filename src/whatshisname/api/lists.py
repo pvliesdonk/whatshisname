@@ -18,11 +18,12 @@ from starlette.status import (
 
 from whatshisname.api.campaigns import CampaignId, existing_campaign
 from whatshisname.api.entities import NO_SUCH_LIST
-from whatshisname.api.problems import LIST_NAME_TAKEN, ProblemError
+from whatshisname.api.problems import LAST_LIST_IN_USE, LIST_NAME_TAKEN, ProblemError
 from whatshisname.api.reads import DatabaseDep, answer, position_from_text, position_text
 from whatshisname.api.schemas import (
     Answer,
     ChangedSince,
+    LastListInUse,
     List,
     ListNameTaken,
     ListToAdd,
@@ -41,6 +42,7 @@ from whatshisname.storage.changes import RequestIdReusedError
 from whatshisname.storage.entities import ChangedSinceError, NoSuchListError
 from whatshisname.storage.lists import (
     CORRECTABLE,
+    LastListInUseError,
     ListCorrection,
     ListNameTakenError,
     NewList,
@@ -132,10 +134,12 @@ def add_list(
         HTTP_404_NOT_FOUND: {"description": "There is no such campaign, or no such list"},
         HTTP_409_CONFLICT: {
             "model": Annotated[
-                ChangedSince[RefusedListFields] | ListNameTaken, Field(discriminator="type")
+                ChangedSince[RefusedListFields] | LastListInUse | ListNameTaken,
+                Field(discriminator="type"),
             ],
-            "description": "A field to correct was changed after based_on; or another list in "
-            "use has the name, and this is that list; nothing is saved",
+            "description": "A field to correct was changed after based_on; or the list to archive "
+            "is the only one in use; or another list in use has the name, and this is that list; "
+            "nothing is saved",
         },
         HTTP_503_SERVICE_UNAVAILABLE: {"description": CANNOT_SAVE},
     },
@@ -147,10 +151,11 @@ def correct_list(
     request: Request,
     database: DatabaseDep,
 ) -> Answer[List]:
-    """Rename a list of the campaign, move it among those in use, or set whether it has a checkbox.
+    """Rename a list, move it, set whether it has a checkbox, archive it or bring it back.
 
-    A move takes the lists between along. Nothing is saved when someone else
-    changed one of the fields since the user read it.
+    A move takes the lists between along. An archived list keeps its entities.
+    Nothing is saved when someone else changed one of the fields since the user
+    read it.
     """
     fields: dict[Correctable, str | int | bool] = {
         name: getattr(correction, name)
@@ -173,6 +178,14 @@ def correct_list(
     except NoSuchPlaceError as error:
         # Only the write knows how many lists are in use, so the shape cannot refuse it.
         raise RequestValidationError([{"type": "value_error", "loc": ("body", "place")}]) from error
+    except LastListInUseError as last:
+        raise ProblemError(
+            LastListInUse(
+                type=LAST_LIST_IN_USE,
+                title="A campaign keeps at least one list in use",
+                status=HTTP_409_CONFLICT,
+            )
+        ) from last
     except ListNameTakenError as taken:
         raise _refusal_of_a_name(taken) from taken
     return _read_list(database, campaign_id, list_id)
