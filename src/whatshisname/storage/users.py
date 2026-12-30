@@ -15,7 +15,7 @@ from whatshisname.storage.changes import record_change, wall_clock
 from whatshisname.storage.tables import USER, USER_CLAIMS
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Collection
     from datetime import datetime
     from uuid import UUID
 
@@ -131,3 +131,37 @@ def find_identity(connection: Connection, user_id: UUID) -> Identity:
         select(USER.c.issuer, USER.c.subject).where(USER.c.id == user_id)
     ).one()
     return Identity(issuer=found.issuer, subject=found.subject)
+
+
+def find_identities(connection: Connection, subjects: Collection[str]) -> list[Identity]:
+    """Find every user whom a login service knows by one of these subjects.
+
+    Args:
+        connection: What to read with.
+        subjects: The subjects, to the letter.
+
+    Returns:
+        Who they are, of whichever login service: two of them may use one
+        subject for two users. Empty when no user has any.
+    """
+    found = connection.execute(
+        select(USER.c.issuer, USER.c.subject).where(USER.c.subject.in_(subjects))
+    )
+    return [Identity(issuer=each.issuer, subject=each.subject) for each in found]
+
+
+def find_preferred_username(connection: Connection, user_id: UUID) -> str | None:
+    """Find the ``preferred_username`` the login service gave a user at their last login.
+
+    Args:
+        connection: What to read with.
+        user_id: The user's identifier.
+
+    Returns:
+        The claim exactly as it was given. None when that login gave none, or
+        when the user has not logged in since the names are kept.
+    """
+    found: str | None = connection.scalar(
+        select(USER_CLAIMS.c.preferred_username).where(USER_CLAIMS.c.user_id == user_id)
+    )
+    return found

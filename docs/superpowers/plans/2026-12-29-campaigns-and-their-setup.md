@@ -126,7 +126,7 @@ Branch `feat/727-link-user`. Closes #727. Done: [#753](https://github.com/pvlies
 
 ### 5. feat(login): keep the names the login service gives a user
 
-Branch `feat/743-keep-names`. Refs #743.
+Branch `feat/743-keep-names`. Refs #743. Done: [#754](https://github.com/pvliesdonk/whatshisname/pull/754).
 
 A table `user_claims`, one row per user: `user_id`, `name`, `preferred_username`, both nullable, and `logged_in_at`. Each login writes it.
 
@@ -135,12 +135,17 @@ A table `user_claims`, one row per user: `user_id`, `name`, `preferred_username`
 - **Values:** stored as given; a blank one is none. `name` is the claim and not what `_name` of `api/oidc.py` falls back to.
 - **Users from before have no row** until their next login, and the pages say so. The developer's login (`FixedNameLogin`) gives a `preferred_username` too.
 - **Docs:** login, storage, and the threat model for what is newly stored.
+- **For later sections:** `keep_claims` in `storage/users.py` writes the names at each login of the notebook's own. A user has no row until they log in again after this is deployed: read it with an outer join.
+- **For sections 6, 7 and 8:** `login.md`, `architecture.md` and the threat model (Who is in the group) say that no route gives the names yet. Correct that there.
+- **For sections 7 and 9:** names are compared without capitals and without the spaces around them; what is stored keeps both. `logged_in_at` is cut to the millisecond, so of two users with one name and one moment the user added last is meant.
+- **From section 7 on:** in tests `find_or_add_user` alone gives a user without names; call `keep_claims` too, also for the users of `known_notebook.py`.
+- **For section 10:** the place to link is `OidcRoutes._log_in` in `api/oidc.py`, between `keep_claims` and `login_sessions.begin`. A failed link is caught there, because an `SQLAlchemyError` that leaves `_log_in` becomes the 503.
 
 ### 6. feat(api): tell a user their username
 
 Branch `feat/743-own-username`. Refs #743.
 
-`/api/me` gains `preferred_username`, null when there is none, and `notebook_has_admin`: whether the setting names anyone, not whether that user has logged in.
+`/api/me` gains `preferred_username`, null when there is none, and `notebook_has_admin`: whether any user is an admin, not whether the setting names anyone. A named subject that no user has is no admin yet, and may be a typing mistake, which a user who is part of no campaign has to be able to help correct.
 
 ### 7. feat(api): list the users a member can link
 

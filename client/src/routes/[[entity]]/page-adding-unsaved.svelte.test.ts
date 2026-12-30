@@ -519,7 +519,14 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			const { user, members } = notebook;
 			ask(notebook);
 			await typeAll();
-			notebook.user = { id: 'user-joost', name: 'Joost', subject: 'subject-j', is_admin: false };
+			notebook.user = {
+				id: 'user-joost',
+				name: 'Joost',
+				subject: 'subject-j',
+				preferred_username: 'joost',
+				is_admin: false,
+				notebook_has_admin: false
+			};
 			notebook.members = [{ id: 'joost', name: 'Joost', user_id: 'user-joost', archived: false }];
 
 			returnToThePage();
@@ -542,7 +549,14 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			const notebook = afterTwoSessions();
 			const sent = ask(notebook);
 			await typeAll();
-			notebook.user = { id: 'user-joost', name: 'Joost', subject: 'subject-j', is_admin: false };
+			notebook.user = {
+				id: 'user-joost',
+				name: 'Joost',
+				subject: 'subject-j',
+				preferred_username: 'joost',
+				is_admin: false,
+				notebook_has_admin: false
+			};
 
 			await press(m.sheet_add());
 
@@ -588,7 +602,14 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			await press(m.sheet_add());
 			await screen.findByText(m.entity_added({ title: 'The Old Mill', list: 'Quests' }));
 			// Joost is not part of the campaign.
-			notebook.user = { id: 'user-joost', name: 'Joost', subject: 'subject-j', is_admin: false };
+			notebook.user = {
+				id: 'user-joost',
+				name: 'Joost',
+				subject: 'subject-j',
+				preferred_username: 'joost',
+				is_admin: false,
+				notebook_has_admin: false
+			};
 			notebook.campaigns = [];
 
 			returnToThePage();
@@ -615,7 +636,14 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 				await vi.waitFor(() => {
 					expect(sent).toHaveLength(1);
 				});
-				notebook.user = { id: 'user-joost', name: 'Joost', subject: 'subject-j', is_admin: false };
+				notebook.user = {
+					id: 'user-joost',
+					name: 'Joost',
+					subject: 'subject-j',
+					preferred_username: 'joost',
+					is_admin: false,
+					notebook_has_admin: false
+				};
 				notebook.members = [{ id: 'joost', name: 'Joost', user_id: 'user-joost', archived: false }];
 				returnToThePage();
 				await vi.waitFor(() => {

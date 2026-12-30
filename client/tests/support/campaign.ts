@@ -107,7 +107,14 @@ export function saltRoad(): Notebook {
 			{ id: 'joost', name: 'Joost', user_id: null, archived: false },
 			{ id: 'zoe', name: 'Zoë', user_id: 'user-zoe', archived: false }
 		],
-		user: { id: 'user-zoe', name: 'Zoë', subject: 'subject-z', is_admin: false },
+		user: {
+			id: 'user-zoe',
+			name: 'Zoë',
+			subject: 'subject-z',
+			preferred_username: 'zoe',
+			is_admin: false,
+			notebook_has_admin: false
+		},
 		corrections: [],
 		removed: {},
 		requests: {}
@@ -119,7 +126,14 @@ export function saltRoad(): Notebook {
  * For someone who is not, change the user and take the campaigns away.
  */
 export function logInAsJoost(notebook: Notebook): void {
-	notebook.user = { id: 'user-joost', name: 'Joost', subject: 'subject-j', is_admin: false };
+	notebook.user = {
+		id: 'user-joost',
+		name: 'Joost',
+		subject: 'subject-j',
+		preferred_username: 'joost',
+		is_admin: false,
+		notebook_has_admin: false
+	};
 	notebook.members = notebook.members.map((each) =>
 		each.id === 'joost' ? { ...each, user_id: notebook.user.id } : each
 	);

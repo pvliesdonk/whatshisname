@@ -21,8 +21,10 @@ from whatshisname.storage.tables import CHANGE, USER, USER_CLAIMS, USER_VERSION
 from whatshisname.storage.users import (
     Identity,
     UserClaims,
+    find_identities,
     find_identity,
     find_or_add_user,
+    find_preferred_username,
     keep_claims,
 )
 
@@ -93,6 +95,21 @@ def test_a_users_identity_is_given_exactly_as_the_login_service_wrote_it(
         assert find_identity(connection, anna) == Identity(ISSUER, "Anna|A1-b2")
 
 
+def test_users_are_found_by_their_subject_to_the_letter_at_every_login_service(
+    database: Database,
+) -> None:
+    elsewhere = "https://elsewhere.example"
+    for issuer, subject in ((ISSUER, "Anna"), (elsewhere, "Anna"), (ISSUER, "anna")):
+        find_or_add_user(database, issuer=issuer, subject=subject)
+
+    with database.reader.connect() as connection:
+        found = find_identities(connection, {"Anna", "nobody"})
+        none = find_identities(connection, frozenset())
+
+    assert sorted(found) == [Identity(elsewhere, "Anna"), Identity(ISSUER, "Anna")]
+    assert none == []
+
+
 def test_each_login_puts_its_names_and_its_moment_in_the_place_of_the_last(
     database: Database, anna: UUID
 ) -> None:
@@ -141,6 +158,21 @@ def test_the_names_of_one_user_leave_those_of_another(database: Database, anna: 
         anna: "Ann",
         bram: "Bram",
     }
+
+
+def test_a_users_preferred_username_is_found_as_the_login_service_gave_it(
+    database: Database, anna: UUID
+) -> None:
+    bram = find_or_add_user(database, issuer=ISSUER, subject="bram")
+    carla = find_or_add_user(database, issuer=ISSUER, subject="carla")
+    keep_claims(database, anna, UserClaims("Anna", " Anna|a "))
+    keep_claims(database, bram, UserClaims("Bram", None))
+
+    with database.reader.connect() as connection:
+        found = [find_preferred_username(connection, each) for each in (anna, bram, carla)]
+
+    # Bram's login service gave none, and Carla has not logged in since names are kept.
+    assert found == [" Anna|a ", None, None]
 
 
 def test_two_logins_at_once_leave_the_names_of_one_of_them_whole(

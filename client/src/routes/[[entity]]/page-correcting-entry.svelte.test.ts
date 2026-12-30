@@ -595,7 +595,14 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 	it('is hidden from another user who logs in, and is not sent as theirs', async () => {
 		const notebook = withJournal();
 		const { sent } = await typeDark(notebook);
-		notebook.user = { id: 'user-joost', name: 'Joost', subject: 'subject-j', is_admin: false };
+		notebook.user = {
+			id: 'user-joost',
+			name: 'Joost',
+			subject: 'subject-j',
+			preferred_username: 'joost',
+			is_admin: false,
+			notebook_has_admin: false
+		};
 		await pressThere(m.correct_save());
 		expect(await refused()).toBe(notSaved(m.not_saved_another_user()));
 		expect(sent).toEqual([]);

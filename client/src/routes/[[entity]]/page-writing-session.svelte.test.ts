@@ -104,7 +104,14 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			open(notebook);
 			await fireEvent.click(await asksFor(2));
 			expect(localStorage).toHaveLength(1);
-			notebook.user = { id: 'user-joost', name: 'Joost', subject: 'subject-j', is_admin: false };
+			notebook.user = {
+				id: 'user-joost',
+				name: 'Joost',
+				subject: 'subject-j',
+				preferred_username: 'joost',
+				is_admin: false,
+				notebook_has_admin: false
+			};
 			notebook.members = [{ id: 'joost', name: 'Joost', user_id: 'user-joost', archived: false }];
 
 			returnToThePage();

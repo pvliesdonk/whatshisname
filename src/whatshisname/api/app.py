@@ -43,7 +43,7 @@ from whatshisname.api.schemas import Health, User, VersionInfo
 from whatshisname.api.sessions import sessions_router
 from whatshisname.api.title_matches import title_matches_router
 from whatshisname.storage.reading import read_notebook
-from whatshisname.storage.users import find_identity
+from whatshisname.storage.users import find_identities, find_identity, find_preferred_username
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Callable
@@ -198,16 +198,21 @@ def _api_router(end_login_session: EndLoginSession) -> APIRouter:
 
     @router.get("/me")
     def read_current_user(request: Request, response: Response, database: DatabaseDep) -> User:
-        """Tell the user asking who they are and whether they are an admin, and nobody else."""
+        """Tell the user asking who they are, whether they are an admin, and whether any user is."""
         response.headers["cache-control"] = "no-store"
         user_id = request.user.user_id
+        admins = request.app.state.admins
         with read_notebook(database) as reading:
             identity = find_identity(reading.connection, user_id)
+            preferred_username = find_preferred_username(reading.connection, user_id)
+            may_be_admins = find_identities(reading.connection, admins.subjects)
         return User(
             id=user_id,
             name=request.user.display_name,
             subject=identity.subject,
-            is_admin=request.app.state.admins.include(identity),
+            preferred_username=preferred_username,
+            is_admin=admins.include(identity),
+            notebook_has_admin=any(admins.include(each) for each in may_be_admins),
         )
 
     @router.get("/version")

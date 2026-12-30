@@ -37,7 +37,14 @@ function read(
 		lists: { position: 'p', data: [] },
 		entities: { position: 'p', data: [] },
 		latestSession,
-		user: { id: 'user-zoe', name: 'Zoë', subject: 'z', is_admin: false }
+		user: {
+			id: 'user-zoe',
+			name: 'Zoë',
+			subject: 'z',
+			preferred_username: 'zoe',
+			is_admin: false,
+			notebook_has_admin: false
+		}
 	};
 }
 

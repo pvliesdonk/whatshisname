@@ -36,7 +36,7 @@ export interface paths {
         };
         /**
          * Read Current User
-         * @description Tell the user asking who they are and whether they are an admin, and nobody else.
+         * @description Tell the user asking who they are, whether they are an admin, and whether any user is.
          */
         get: operations["read_current_user"];
         put?: never;
@@ -1455,8 +1455,10 @@ export interface components {
          *     ``id`` is the user's own identifier, never a member's: a member who is
          *     linked to this user has it as their ``user_id``. ``name`` is what the login
          *     calls the user. ``subject`` is what the login service knows them by, and
-         *     is given to that user only. ``is_admin`` says whether the operator named
-         *     them as an admin.
+         *     is given to that user only. ``preferred_username`` is the claim of that
+         *     name at their last login, null when there is none. ``is_admin`` says
+         *     whether the operator named them as an admin, and ``notebook_has_admin``
+         *     whether any user is one: someone named who has not logged in yet is not.
          */
         User: {
             /**
@@ -1468,8 +1470,12 @@ export interface components {
             name: string;
             /** Subject */
             subject: string;
+            /** Preferred Username */
+            preferred_username: string | null;
             /** Is Admin */
             is_admin: boolean;
+            /** Notebook Has Admin */
+            notebook_has_admin: boolean;
         };
         /**
          * UserHasAMember

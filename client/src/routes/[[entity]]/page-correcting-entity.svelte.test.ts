@@ -619,7 +619,14 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 		const notebook = withJournal();
 		const { user } = notebook;
 		await typeMug(notebook);
-		notebook.user = { id: 'user-joost', name: 'Joost', subject: 'subject-j', is_admin: false };
+		notebook.user = {
+			id: 'user-joost',
+			name: 'Joost',
+			subject: 'subject-j',
+			preferred_username: 'joost',
+			is_admin: false,
+			notebook_has_admin: false
+		};
 		notebook.members = notebook.members.map((each) =>
 			each.id === 'joost' ? { ...each, user_id: 'user-joost' } : each
 		);
@@ -639,7 +646,14 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 	it('is not sent, and says why, when another tab logged in as someone else', async () => {
 		const notebook = withJournal();
 		const { sent } = await typeMug(notebook);
-		notebook.user = { id: 'user-joost', name: 'Joost', subject: 'subject-j', is_admin: false };
+		notebook.user = {
+			id: 'user-joost',
+			name: 'Joost',
+			subject: 'subject-j',
+			preferred_username: 'joost',
+			is_admin: false,
+			notebook_has_admin: false
+		};
 
 		await press(m.correct_save());
 
