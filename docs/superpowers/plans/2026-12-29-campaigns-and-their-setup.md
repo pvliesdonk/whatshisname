@@ -408,7 +408,7 @@ The route reads the list of campaigns, and the page still opens the first one, a
 
 ### 22. feat(client): keep what is typed with its campaign
 
-Branch `feat/732-kept-by-campaign`. Refs #732.
+Branch `feat/732-kept-by-campaign`. Refs #732. Done: [#797](https://github.com/pvliesdonk/whatshisname/pull/797).
 
 What the phone keeps names its campaign: texts, corrections, what the sheet behind ＋ holds, and which was typed in last. The answer to which session is section 22b's.
 
