@@ -1294,6 +1294,14 @@ const STATES: State[] = [
 		}
 	},
 	{
+		name: 'an address of three parts, which no route has',
+		reach: async (page) => {
+			await page.goto('/#/a/b/c');
+			await expect(page.getByRole('link', { name: m.open_notebook() })).toBeVisible();
+			await settled(page);
+		}
+	},
+	{
 		name: 'the campaign being read',
 		reach: async (page) => {
 			// Never answered.

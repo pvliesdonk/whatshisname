@@ -40,8 +40,9 @@ SPDX-License-Identifier: MIT
 		// service always returns the browser to the notebook's front page.
 		const place = inTab(takePlace);
 		if (place !== undefined && place !== location.hash) {
+			// goto refuses an address that no route has. Then the notebook stays on its front page.
 			// eslint-disable-next-line svelte/no-navigation-without-resolve -- a #/ address the page kept itself; resolve() takes a route id, not an address
-			void goto(place, { replace: true });
+			goto(place, { replace: true }).catch(() => undefined);
 		}
 		const api = createApi({ baseUrl: apiBaseUrl(), onLoginEnded: endLogin });
 		return onShownAgain(document, () => {

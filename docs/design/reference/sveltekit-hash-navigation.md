@@ -1,8 +1,8 @@
 ---
 type: Reference
 title: "Moving between a screen and an entity's panel in SvelteKit's hash router"
-description: What SvelteKit 3.5's hash router does when one page serves several addresses through optional parameters, one or two in a row, how goto replaces a history entry, what afterNavigate reports on the first load, how shallow routing compares, and what an address changed from script does.
-subject_version: "SvelteKit 3.5.3 (types/index.d.ts and the docs it links, read in client/node_modules and through the Svelte MCP server); Chromium headless shell 161 with Playwright 1.66.1. Two optional parameters in a row, and goto's reset: SvelteKit 3.7.0, in the same Chromium"
+description: What SvelteKit 3.5's hash router does when one page serves several addresses through optional parameters, one or two in a row, what it does with an address that no route has, how goto replaces a history entry, what afterNavigate reports on the first load, how shallow routing compares, and what an address changed from script does.
+subject_version: "SvelteKit 3.5.3 (types/index.d.ts and the docs it links, read in client/node_modules and through the Svelte MCP server); Chromium headless shell 161 with Playwright 1.66.1. Two optional parameters in a row, goto's reset, and an address that no route has: SvelteKit 3.7.0, in the same Chromium, the last in Playwright's WebKit too"
 valid_for: "SvelteKit 3.x with router.type 'hash'"
 generated:
   by: process:researching-references
@@ -41,6 +41,14 @@ sources:
     title: "SvelteKit 3.7.0, src/runtime/client/client.js (navigate, goto, the popstate listener) and focus.js (blur_active_element), read in client/node_modules"
     resource: https://github.com/sveltejs/kit/tree/main/packages/kit/src/runtime/client
     accessed: 2026-12-30
+  - id: kit-parse
+    title: "SvelteKit 3.7.0, src/runtime/client/parse.js (parse_routes), read in client/node_modules"
+    resource: https://github.com/sveltejs/kit/blob/main/packages/kit/src/runtime/client/parse.js
+    accessed: 2026-12-30
+  - id: kit-errors
+    title: "SvelteKit docs, Errors, read through the Svelte MCP server"
+    resource: https://svelte.dev/docs/kit/errors
+    accessed: 2026-12-30
   - id: kit-types
     title: "SvelteKit 3.5.3, types/index.d.ts: GotoOptions and NavigationType (read in client/node_modules)"
     resource: https://github.com/sveltejs/kit/blob/main/packages/kit/types/index.d.ts
@@ -71,10 +79,19 @@ Observed on 30 December 2026 with SvelteKit 3.7.0 in Chromium ("the probe" below
 - `[[campaign]]/[[entity]]` matches no part, one and two. One part is always the first parameter: `#/c` gives `{ campaign: 'c' }`, and `#/c/e` gives both. A parameter that the address lacks is no key of `params`. [source: kit-routing] (`parse_route_id`, `exec`) [observed: the probe] So the router cannot tell `#/<entity>` from `#/<campaign>`: the page has to, and `client/src/lib/address.ts` does, by the campaigns the user is part of.
 - `resolve` leaves out an optional parameter it is not given: `{}` gives `#/`, a campaign `#/c`, both `#/c/e`. With the entity alone it gives `#/e`, without an error. [source: kit-routing] (`resolve_route`) [observed: the probe]
 - A static part wins over an optional one: `#/c/roster` and `#/campaigns` showed the routes of those names. [observed: the probe]
-- A third part matches nothing, and shows SvelteKit's "404 Not Found". [observed: the probe]
+- A third part matches nothing ([An address that no route has](#an-address-that-no-route-has)). [observed: the probe]
 - The page stays the same instance, mounted once, from no part to one and to two, to other values of both, and with the browser's Back and Forward. Its `load` function, which reads no parameter, ran once. A reload gave the same parameters. [observed: the probe]
 - In `onNavigate` `location.hash` is the new address already, while the page's `params` are still the old ones. They change after the callbacks have run, both in one update, and an `$effect.pre` that reads them runs once for it, before `afterNavigate`. [source: kit-client-3-7] (`navigate`) [observed: the probe]
 - Someone who edits the address in the browser's bar loads the document again. [source: kit-client-3-7] (the `popstate` listener, `location.reload()`) So inside one document an address changes only by a link, `goto`, Back and Forward.
+
+### An address that no route has
+
+Observed on 30 December 2026 with SvelteKit 3.7.0 in Chromium and WebKit, on the built client.
+
+- At an address that matches no route SvelteKit shows the root layout with the root `+error.svelte` in it, or with a page of its own, "404" and "Not Found", where the project has none. No route's `load` runs. [source: kit-client-3-7] (`navigate`, `server_fallback`, `load_root_error_page`) [observed: `#/a/b/c`] A slash at the end does not count as a part: `#/a/b/` showed the page of `#/a/b`, and `#/a//` matched nothing. An encoded slash does: the browser's address became `#/a/b/c` for `#/a%2Fb%2Fc`, which matched nothing. [observed: a probe spec]
+- The root `+error.svelte` takes the place of a page that failed too: one whose `load` or code could not be loaded, or that threw as it rendered. Its `error` prop has the `status`: 404 for an address without a route, 500 for an exception of any other kind. [source: kit-errors] (Framework errors, Unknown errors, Error boundaries) [source: kit-parse] (`errors: [1, ...]`, which has the root error page guard every route)
+- `goto` rejects for an address that no route has, and leaves the page as it is. [source: kit-client-3-7] (`resolve_intent`) [observed: the layout's return to the place kept before logging in again] Held by `client/e2e/page.spec.ts`, "an address of three parts says when the login has ended, and logging in again leads to the campaign".
+- An address whose percent signs do not decode shows a blank page: SvelteKit throws a `URIError` as it starts, before it shows any layout or error page. It decodes the first address twice, with `decodeURIComponent` and then with `decodeURI`, so `#/%25` and `#/100%25`, which are well formed, go blank as `#/%` and `#/%E0%A4%A` do. [source: kit-client-3-7] (`decode_hash`, `get_url_path`) [observed: a probe spec at these four] No `+error.svelte` can answer that.
 
 ### Before a navigation changes the page
 
