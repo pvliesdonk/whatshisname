@@ -155,7 +155,7 @@ Branch `feat/743-own-username`. Refs #743. Done: [#755](https://github.com/pvlie
 
 ### 7. feat(api): list the users a member can link
 
-Branch `feat/743-users-to-link`. Refs #743.
+Branch `feat/743-users-to-link`. Refs #743. Done: [#757](https://github.com/pvliesdonk/whatshisname/pull/757).
 
 `GET /api/campaigns/{campaign_id}/users`. Each has `id`, `name`, `preferred_username` and `member`: the member they are in this campaign, archived or not, or null.
 
@@ -163,6 +163,13 @@ Branch `feat/743-users-to-link`. Refs #743.
 - **With `?preferred_username=`** it gives the one user who has exactly that name, whoever they are, or an empty list. One function in storage compares names, without capitals (`str.casefold` in Python: SQLite folds ASCII only), and gives the last to log in; section 9 uses it too.
 - **A user without names** is not in it; one without a `preferred_username` is, by `name`.
 - **Threat model:** a member can learn whether a name exists here by trying it.
+- **For section 8:** `find_named_users(connection)` in `storage/users.py` without `among` gives every user who has a name, sorted.
+- **For sections 9, 10 and 17:** `find_user_by_preferred_username(connection, preferred_username)` gives a `NamedUser` or None, and works inside a write with `write.connection`. The comparison is the private `_comparable`: share it to match a login against the members who wait.
+- **For section 9:** the type `PreferredUsername` in `schemas.py` refuses a blank name with `\S`. The characters U+001C to U+001F may pass it while `str.strip` removes them. As `waits_for` that would be a name nobody can have, so refuse it there.
+- **From section 9 on:** `known_notebook.py` has `PREFERRED_USERNAMES`, for Alice and each of `USER_IDS`. The generated tests leave out a query parameter that is blank to only one of the description and the server.
+- **For section 19:** `users_router` in `api/users.py` is included on `campaign_router` beside `members_router`. The admin check is inside the route (`_to_choose_from`). [The API page](../../design/api.md) (Users to link; Who may read and change a campaign) says that an admin who is not part of the campaign cannot ask: correct it there.
+- **For section 31:** a member can be linked to a user who is not in the list, because that one has no names yet.
+- **Open, for the owner:** someone who is found by exact name and is not in the list is part of a campaign the member does not know of. The threat model has it; section 6 of the model page and decision 0021 are left as they are.
 
 ### 8. feat(api): list every user for an admin
 
