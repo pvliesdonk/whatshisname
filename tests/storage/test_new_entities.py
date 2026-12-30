@@ -18,9 +18,16 @@ from uuid import UUID, uuid7
 
 import pytest
 
-from tests.support.campaigns import add_another_campaign, add_entity_in, add_entry, add_session
+from tests.support.campaigns import (
+    add_another_campaign,
+    add_entity_in,
+    add_entry,
+    add_session,
+    set_archived,
+)
 from tests.support.database import a_request, rows
 from whatshisname.storage.entities import (
+    ListArchivedError,
     NewEntity,
     NoSuchListError,
     find_entities,
@@ -58,14 +65,18 @@ TONIGHT = date(2026, 12, 23)
 
 @pytest.fixture
 def campaign_id(database: Database) -> UUID:
-    """A campaign with two lists."""
-    return add_another_campaign(database, 1, 2)
+    """A campaign with three lists."""
+    return add_another_campaign(database, 1, 2, 3)
 
 
 @pytest.fixture
 def lists(database: Database, campaign_id: UUID) -> list[UUID]:
-    """Both of its lists."""
-    return [each["id"] for each in rows(database, LIST) if each["campaign_id"] == campaign_id]
+    """The first two of its lists; the third is archived."""
+    first, second, third = (
+        each["id"] for each in rows(database, LIST) if each["campaign_id"] == campaign_id
+    )
+    set_archived(database, third)
+    return [first, second]
 
 
 @pytest.fixture
@@ -145,15 +156,20 @@ def test_the_new_entities_that_a_text_mentions_are_added_with_it_in_one_change(
     assert change["user_id"] == anna
 
 
-@pytest.mark.parametrize("wrong", ["the last list", "another mention"])
+@pytest.mark.parametrize("wrong", ["the last list", "an archived list", "another mention"])
 def test_nothing_is_left_when_any_part_is_refused_and_the_request_is_free(
     database: Database, asking: FirstEntry, save: Save, wrong: str
 ) -> None:
     first, last = asking.new_entities
+    [archived] = [each["id"] for each in rows(database, LIST) if each["archived"]]
     refused, refusal = {
         "the last list": (
             replace(asking, new_entities=[first, replace(last, list_id=uuid7())]),
             NoSuchListError,
+        ),
+        "an archived list": (
+            replace(asking, new_entities=[first, replace(last, list_id=archived)]),
+            ListArchivedError,
         ),
         "another mention": (
             replace(asking, text=f"{asking.text} @[e:{uuid7()}]"),
@@ -331,14 +347,20 @@ def test_a_correction_that_meets_another_adds_no_entity_and_can_be_sent_again(
     assert "Aldric" in by_title(database)
 
 
-def test_a_correction_with_a_list_there_is_not_leaves_nothing(
-    database: Database, naming: EntryCorrection, anna: UUID
+@pytest.mark.parametrize("wrong", ["not there", "archived"])
+def test_a_correction_with_a_list_that_takes_no_entity_leaves_nothing(
+    database: Database, naming: EntryCorrection, anna: UUID, wrong: str
 ) -> None:
     first, last = naming.new_entities
-    refused = replace(naming, new_entities=[first, replace(last, list_id=uuid7())])
+    [archived] = [each["id"] for each in rows(database, LIST) if each["archived"]]
+    list_id, refusal = {
+        "not there": (uuid7(), NoSuchListError),
+        "archived": (archived, ListArchivedError),
+    }[wrong]
+    refused = replace(naming, new_entities=[first, replace(last, list_id=list_id)])
     before = everything(database)
 
-    with pytest.raises(NoSuchListError):
+    with pytest.raises(refusal):
         correct_entry(database, refused, user_id=anna, request=a_request())
 
     assert everything(database) == before

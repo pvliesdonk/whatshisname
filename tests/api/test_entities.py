@@ -25,12 +25,14 @@ from tests.support.campaigns import (
     add_member,
     add_session,
     let_in,
+    set_archived,
 )
 from tests.support.database import a_request, another_writing, rows
 from whatshisname.api.entities import NO_SUCH_ENTITY, NO_SUCH_LIST
 from whatshisname.api.problems import (
     CHANGED_SINCE,
     INVALID_REQUEST,
+    LIST_ARCHIVED,
     PROBLEM_MEDIA_TYPE,
     REQUEST_ID_REUSED,
 )
@@ -395,6 +397,39 @@ async def test_a_list_the_campaign_does_not_have_is_not_found(
     assert (response.status_code, response.json()["detail"]) == (404, NO_SUCH_LIST)
 
 
+async def test_an_archived_list_refuses_an_entity_and_is_shown(
+    notebook: Database, writer: httpx2.AsyncClient, campaign_id: UUID, stranger: dict[str, Any]
+) -> None:
+    set_archived(notebook, UUID(stranger["list_id"]))
+    read = (await writer.get(f"/api/campaigns/{campaign_id}/lists")).json()
+
+    refused = await writer.post(f"/api/campaigns/{campaign_id}/entities", json=stranger)
+
+    assert refused.status_code == 409
+    assert refused.headers["content-type"] == PROBLEM_MEDIA_TYPE
+    assert refused.json() == {
+        "type": LIST_ARCHIVED,
+        "title": "Nothing is added to an archived list or moved into it",
+        "status": 409,
+        "position": read["position"],
+        "data": read["data"][0],
+    }
+    assert rows(notebook, ENTITY) == []
+
+
+async def test_an_addition_that_arrives_again_after_its_list_was_archived_was_saved(
+    notebook: Database, writer: httpx2.AsyncClient, campaign_id: UUID, stranger: dict[str, Any]
+) -> None:
+    address = f"/api/campaigns/{campaign_id}/entities"
+    first = await writer.post(address, json=stranger)
+    set_archived(notebook, UUID(stranger["list_id"]))
+
+    again = await writer.post(address, json=stranger)
+
+    assert (again.status_code, again.json()["data"]) == (200, first.json()["data"])
+    assert len(rows(notebook, ENTITY)) == 1
+
+
 @pytest.mark.parametrize(
     ("said", "place"),
     [
@@ -573,6 +608,55 @@ async def test_an_entity_is_not_moved_to_a_list_the_campaign_does_not_have(
         added["address"], json={"based_on": added["position"], "list_id": str(uuid7())}
     )
     assert (response.status_code, response.json()["detail"]) == (404, NO_SUCH_LIST)
+
+
+async def test_an_entity_is_not_moved_to_an_archived_list(
+    notebook: Database, writer: httpx2.AsyncClient, added: dict[str, Any]
+) -> None:
+    places = rows(notebook, LIST)[1]["id"]
+    set_archived(notebook, places)
+
+    refused = await writer.patch(
+        added["address"], json={"based_on": added["position"], "list_id": str(places)}
+    )
+
+    assert (refused.status_code, refused.json()["type"]) == (409, LIST_ARCHIVED)
+    assert (refused.json()["data"]["id"], refused.json()["data"]["archived"]) == (str(places), True)
+    assert (await writer.get(added["address"])).json()["data"] == added["data"]
+
+
+async def test_an_entity_in_an_archived_list_is_read_like_any_other(
+    notebook: Database, writer: httpx2.AsyncClient, campaign_id: UUID, added: dict[str, Any]
+) -> None:
+    campaign = f"/api/campaigns/{campaign_id}"
+    addresses = (added["address"], f"{campaign}/entities", f"{campaign}/title_matches?typed=hood")
+    before = [(await writer.get(address)).json()["data"] for address in addresses]
+    set_archived(notebook, UUID(added["data"]["list_id"]))
+
+    after = [(await writer.get(address)).json()["data"] for address in addresses]
+
+    assert after == before
+    whole, everyone, matching = after
+    assert [each["id"] for each in (*everyone, *matching)] == [whole["id"]] * 2
+
+
+async def test_an_entity_in_an_archived_list_is_written_about_like_any_other(
+    notebook: Database, writer: httpx2.AsyncClient, campaign_id: UUID, added: dict[str, Any]
+) -> None:
+    tonight = str(add_session(notebook, campaign_id, on=date(2026, 12, 23)))
+    set_archived(notebook, UUID(added["data"]["list_id"]))
+    said = {"request_id": str(uuid7()), "session_id": tonight, "text": "Asked."}
+
+    written = await writer.post(f"{added['address']}/journal/append", json=said)
+    [entry] = written.json()["data"]["journal"]
+    corrected = await writer.patch(
+        f"/api/campaigns/{campaign_id}/entries/{entry['id']}",
+        json={"based_on": written.json()["position"], "text": "Asked for Mira."},
+    )
+
+    assert (written.status_code, corrected.status_code) == (201, 200)
+    [entry] = corrected.json()["data"]["journal"]
+    assert entry["text"] == "Asked for Mira."
 
 
 @pytest.mark.parametrize(

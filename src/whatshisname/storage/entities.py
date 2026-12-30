@@ -64,6 +64,26 @@ class NoSuchListError(Exception):
     """The campaign has no list with this identifier."""
 
 
+class ListArchivedError(Exception):
+    """The list is archived, so nothing is added to it or moved into it.
+
+    Attributes:
+        archived_list: That list, as it is now.
+        position: Up to which change that is true.
+    """
+
+    def __init__(self, archived_list: RowMapping, position: Position) -> None:
+        """Keep which list it is.
+
+        Args:
+            archived_list: The list.
+            position: Up to which change it is as given.
+        """
+        super().__init__("the list is archived")
+        self.archived_list = archived_list
+        self.position = position
+
+
 @dataclass(frozen=True)
 class NewEntity:
     """What a user says of an entity they add.
@@ -132,6 +152,7 @@ def add_entity(
 
     Raises:
         NoSuchListError: The campaign has no such list.
+        ListArchivedError: The list is archived.
         RequestIdReusedError: Another request of the user's with the same
             identifier was saved; ``find_entity_written_by`` finds the entity
             it added or wrote about, if any.
@@ -162,6 +183,7 @@ def add_entity_within(write: Write, new: NewEntity) -> UUID:
 
     Raises:
         NoSuchListError: The campaign has no such list.
+        ListArchivedError: The list is archived.
         sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
     """
     _check_list(write.connection, new.campaign_id, new.list_id)
@@ -182,16 +204,22 @@ def add_entity_within(write: Write, new: NewEntity) -> UUID:
 
 
 def _check_list(connection: Connection, campaign_id: UUID, list_id: UUID) -> None:
-    """Raise when the list is not one of the campaign's.
+    """Raise when no entity can come into the list.
 
-    The table refuses it too, without saying which of its keys was broken.
+    The table refuses a list that is not one of the campaign's too, without
+    saying which of its keys was broken. It takes an archived one.
+
+    Raises:
+        NoSuchListError: The campaign has no such list.
+        ListArchivedError: The list is archived.
     """
-    found = connection.scalar(
-        select(LIST.c.id).where(LIST.c.campaign_id == campaign_id, LIST.c.id == list_id)
-    )
+    one = select(LIST).where(LIST.c.campaign_id == campaign_id, LIST.c.id == list_id)
+    found = connection.execute(one).mappings().one_or_none()
     if found is None:
         message = "the campaign has no such list"
         raise NoSuchListError(message)
+    if found["archived"]:
+        raise ListArchivedError(found, read_position(connection))
 
 
 def correct_entity(database: Database, correction: EntityCorrection, *, user_id: UUID) -> None:
@@ -200,6 +228,8 @@ def correct_entity(database: Database, correction: EntityCorrection, *, user_id:
     What is refused is decided in the database transaction of the write, so
     no other change comes between. A field that already has the value given is
     left at that, whoever gave it; when no other is left, no change is recorded.
+    So an entity in an archived list is corrected like any other, also with its
+    own list among the fields.
 
     Args:
         database: The open database.
@@ -209,6 +239,8 @@ def correct_entity(database: Database, correction: EntityCorrection, *, user_id:
     Raises:
         NoSuchEntityError: The campaign has no such entity.
         NoSuchListError: The campaign has no such list to move it to.
+        ListArchivedError: The list to move it to is archived. Like the one
+            above, whatever was changed since the user read the entity.
         ChangedSinceError: A field that would become different was changed
             since the user read it, or nobody can tell. Nothing is written, of
             the other fields either.

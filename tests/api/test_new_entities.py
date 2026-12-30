@@ -13,10 +13,15 @@ from uuid import UUID, uuid7
 
 import pytest
 
-from tests.support.campaigns import add_entity_in, add_entry, add_session
+from tests.support.campaigns import add_entity_in, add_entry, add_session, set_archived
 from tests.support.database import rows
 from whatshisname.api.entities import NO_SUCH_LIST
-from whatshisname.api.problems import INVALID_REQUEST, REQUEST_ID_REUSED, SAVED_AND_REMOVED
+from whatshisname.api.problems import (
+    INVALID_REQUEST,
+    LIST_ARCHIVED,
+    REQUEST_ID_REUSED,
+    SAVED_AND_REMOVED,
+)
 from whatshisname.api.reads import position_text
 from whatshisname.storage.reading import read_notebook
 from whatshisname.storage.tables import CHANGE, LIST
@@ -227,6 +232,27 @@ async def test_a_new_entity_for_a_list_there_is_not_is_not_found(
     refused = await write.send(writer, {**asking, "new_entities": [new]})
 
     assert (refused.status_code, refused.json()["detail"]) == (404, NO_SUCH_LIST)
+    assert rows(notebook, CHANGE) == before
+
+
+async def test_a_new_entity_for_an_archived_list_is_refused_with_that_list(
+    notebook: Database,
+    writer: httpx2.AsyncClient,
+    campaign_id: UUID,
+    asking: dict[str, Any],
+    write: Write,
+) -> None:
+    loot = rows(notebook, LIST)[-1]["id"]
+    set_archived(notebook, loot)
+    read = (await writer.get(f"/api/campaigns/{campaign_id}/lists")).json()
+    before = rows(notebook, CHANGE)
+    new = {**asking["new_entities"][0], "list_id": str(loot)}
+
+    refused = await write.send(writer, {**asking, "new_entities": [new]})
+
+    assert (refused.status_code, refused.json()["type"]) == (409, LIST_ARCHIVED)
+    assert refused.json()["position"] == read["position"]
+    assert refused.json()["data"] == read["data"][-1]
     assert rows(notebook, CHANGE) == before
 
 

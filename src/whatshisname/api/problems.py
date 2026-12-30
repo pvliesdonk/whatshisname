@@ -124,6 +124,11 @@ LIST_NAME_TAKEN: Final = (
 )
 """The type of a name for a list that another list in use has. It never changes."""
 
+LIST_ARCHIVED: Final = (
+    "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#list-archived"
+)
+"""The type of an entity for an archived list. It never changes."""
+
 _SCHEMA_REF: Final = "#/components/schemas/"
 _FASTAPI_ERROR_SCHEMAS: Final = ("HTTPValidationError", "ValidationError")
 

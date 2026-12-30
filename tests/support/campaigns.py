@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """What tests put in a campaign past the API."""
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid7
 
 from scripts.developer_server import DEVELOPER_ISSUER
@@ -18,8 +18,10 @@ if TYPE_CHECKING:
     from whatshisname.storage.engines import Database
 
 
-def add_another_campaign(database: Database, *places: int, archived: int = 0) -> UUID:
-    """Add a campaign, in use unless told otherwise, with a list at each place, named after it."""
+def add_another_campaign(
+    database: Database, *places: int, archived: int = 0, lists_archived: int = 0
+) -> UUID:
+    """Add a campaign with a list at each place, named after it; all in use by default."""
     campaign_id = uuid7()
     with record_change(database, user_id=None, campaign_id=campaign_id) as write:
         write.add(
@@ -40,10 +42,18 @@ def add_another_campaign(database: Database, *places: int, archived: int = 0) ->
                     "name": f"List {place}",
                     "place": place,
                     "has_checkbox": 0,
-                    "archived": 1,
+                    "archived": lists_archived,
                 },
             )
     return campaign_id
+
+
+def set_archived(database: Database, list_id: UUID, *, archived: int = 1) -> dict[str, Any]:
+    """Archive a list, or bring it back, and give it as it then is. Its place stays."""
+    [its_list] = [each for each in rows(database, LIST) if each["id"] == list_id]
+    with record_change(database, user_id=None, campaign_id=its_list["campaign_id"]) as write:
+        write.change(LIST, {"id": list_id, "archived": archived})
+    return {**its_list, "archived": archived}
 
 
 def add_member(database: Database, campaign_id: UUID, **fields: object) -> str:

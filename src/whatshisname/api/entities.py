@@ -20,7 +20,7 @@ from starlette.status import (
 )
 
 from whatshisname.api.campaigns import CampaignId, existing_campaign
-from whatshisname.api.problems import SAVED_AND_REMOVED, ProblemError
+from whatshisname.api.problems import LIST_ARCHIVED, SAVED_AND_REMOVED, ProblemError
 from whatshisname.api.reads import DatabaseDep, answer, position_from_text, position_text
 from whatshisname.api.schemas import (
     Answer,
@@ -31,6 +31,8 @@ from whatshisname.api.schemas import (
     EntityToAdd,
     EntityToCorrect,
     EntityWithJournal,
+    List,
+    ListArchived,
     RefusedEntityFields,
     RequestIdReused,
     SavedAndRemoved,
@@ -55,6 +57,7 @@ from whatshisname.storage.entities import (
     CORRECTABLE,
     ChangedSinceError,
     EntityCorrection,
+    ListArchivedError,
     NewEntity,
     NoSuchEntityError,
     NoSuchListError,
@@ -117,12 +120,14 @@ entities_router = APIRouter(prefix="/entities")
 
 _REFUSED_ADDITION: Final[dict[str, Any]] = {
     "model": Annotated[
-        RequestIdReused[EntityWithJournal] | SessionMovedOn, Field(discriminator="type")
+        RequestIdReused[EntityWithJournal] | SessionMovedOn | ListArchived,
+        Field(discriminator="type"),
     ],
     "description": "Another request with this request_id was saved before, and this is "
     "the entity it added or wrote about, or null when there is none or it is in a campaign "
     "the user is not part of; or nobody can tell which session the start "
-    "means, or it means one about which a new entry asks, and nothing is saved",
+    "means, or it means one about which a new entry asks; or a list to add an entity to is "
+    "archived, and this is that list; nothing is saved",
 }
 """The 409 of a route that adds an entity or a text, in the API's description."""
 
@@ -217,8 +222,11 @@ def add_entity(
             "description": "There is no such campaign, no such entity, or no such list"
         },
         HTTP_409_CONFLICT: {
-            "model": ChangedSince[RefusedEntityFields],
-            "description": "A field to correct was changed after based_on; nothing is saved",
+            "model": Annotated[
+                ChangedSince[RefusedEntityFields] | ListArchived, Field(discriminator="type")
+            ],
+            "description": "A field to correct was changed after based_on; or the list to move "
+            "to is archived, and this is that list; nothing is saved",
         },
         HTTP_503_SERVICE_UNAVAILABLE: {"description": CANNOT_SAVE},
     },
@@ -251,6 +259,8 @@ def correct_entity(
         raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_ENTITY) from error
     except NoSuchListError as error:
         raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_LIST) from error
+    except ListArchivedError as archived:
+        raise _refusal_of_a_list(archived) from archived
     except ChangedSinceError as changed:
         refused = RefusedEntityFields.model_validate(changed.present)
         raise refusal_to_overwrite(changed, refused) from changed
@@ -335,8 +345,9 @@ def adding(
         HTTPException: The campaign lacks what the request names, or the
             database could not be written.
         ProblemError: The ``request_id`` was used, nobody can tell which
-            session a start means or a new entry asks about that one, or the
-            text was saved before and its entry is gone.
+            session a start means or a new entry asks about that one, a list
+            to add an entity to is archived, or the text was saved before and
+            its entry is gone.
         RequestValidationError: The text is blank.
     """
     try:
@@ -344,6 +355,8 @@ def adding(
             yield
     except NoSuchListError as error:
         raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_LIST) from error
+    except ListArchivedError as archived:
+        raise _refusal_of_a_list(archived) from archived
     except NoSuchEntityError as error:
         raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_ENTITY) from error
     except NoSuchSessionError as error:
@@ -369,6 +382,19 @@ def adding(
                 status=HTTP_410_GONE,
             )
         ) from error
+
+
+def _refusal_of_a_list(refused: ListArchivedError) -> ProblemError:
+    """Say that no entity can come into a list, and show that list."""
+    return ProblemError(
+        ListArchived(
+            type=LIST_ARCHIVED,
+            title="Nothing is added to an archived list or moved into it",
+            status=HTTP_409_CONFLICT,
+            position=position_text(refused.position),
+            data=List.model_validate(refused.archived_list),
+        )
+    )
 
 
 def _session_for(campaign_id: UUID, text: TextForSession) -> UUID | SessionStart:

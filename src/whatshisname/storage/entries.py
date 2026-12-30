@@ -255,6 +255,7 @@ def add_text(
         whatshisname.storage.entities.NoSuchListError: The campaign has no such
             list to add a new entity to that the text mentions. Looked at once
             the entity and the session are there.
+        whatshisname.storage.entities.ListArchivedError: That list is archived.
         whatshisname.domain.entries.BlankTextError: There is no text in it.
             Only looked at once the entity and the session are there.
         NoSuchMentionedEntityError: The text mentions an entity the campaign
@@ -309,6 +310,8 @@ def add_entity_with_first_entry(
         whatshisname.storage.entities.NoSuchListError: The campaign has no such
             list. Looked at before the entry. Or none to add a new entity
             to that the entry mentions, looked at after its session.
+        whatshisname.storage.entities.ListArchivedError: One of these lists is
+            archived, looked at at the same moment.
         NoSuchSessionError: The campaign has no such session.
         whatshisname.domain.sessions.SessionMovedOnError: Nobody can tell
             which session the start means, or a new entry asks about that one.
@@ -365,6 +368,7 @@ def add_text_within(write: Write, addition: TextToAdd) -> None:
         whatshisname.storage.entities.NoSuchListError: The campaign has no such
             list to add a new entity to that the text mentions. Looked at once
             the entity and the session are there.
+        whatshisname.storage.entities.ListArchivedError: That list is archived.
         whatshisname.domain.entries.BlankTextError: There is no text in it.
             Only looked at once the entity and the session are there.
         NoSuchMentionedEntityError: The text mentions an entity the campaign
@@ -400,6 +404,7 @@ def _add_mentioned(write: Write, sent: TextToAdd | EntryCorrection) -> str:
     Raises:
         whatshisname.storage.entities.NoSuchListError: The campaign has no
             such list to add one of them to.
+        whatshisname.storage.entities.ListArchivedError: That list is archived.
         KeyError: The text mentions a new entity that is not among those sent.
     """
     campaign_id = sent.campaign_id
@@ -491,6 +496,8 @@ def correct_entry(
         whatshisname.storage.entities.NoSuchListError: The campaign has no such
             list to add a new entity to that the text mentions, whatever was
             changed since the user read it.
+        whatshisname.storage.entities.ListArchivedError: That list is archived,
+            whatever was changed since.
         NoSuchMentionedEntityError: The text would become different and
             mentions an entity the campaign does not have, whatever was
             changed since the user read it.

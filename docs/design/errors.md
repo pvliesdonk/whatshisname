@@ -18,7 +18,7 @@ This page is also where the address in a problem's `type` leads. **Neither this 
 | `detail` | Left out unless there is more to say about this one occurrence, in English |
 
 - `title` and `detail` are for whoever builds a client. Each client writes the text its user reads.
-- **No error repeats what was sent**: `request-id-reused` shows only the entity that an earlier request of the same user added, wrote about, or corrected an entry of, or the member or the list it added, as every read gives them, and only when that user is part of its campaign; `user-has-a-member` shows the member that the user has in the campaign of the address, whose members the user who asks can read, and `username-waited-for` the member there who waits; `list-name-taken` shows the list in use there that has the name; and `changed-since` and `session-moved-on` show what the notebook has now. And a failure of the server says nothing about itself: its traceback goes to the server's log only.
+- **No error repeats what was sent**: `request-id-reused` shows only the entity that an earlier request of the same user added, wrote about, or corrected an entry of, or the member or the list it added, as every read gives them, and only when that user is part of its campaign; `user-has-a-member` shows the member that the user has in the campaign of the address, whose members the user who asks can read, and `username-waited-for` the member there who waits; `list-name-taken` shows the list in use there that has the name, and `list-archived` the archived list there that the request names; and `changed-since` and `session-moved-on` show what the notebook has now. And a failure of the server says nothing about itself: its traceback goes to the server's log only.
 - A client ignores a member it does not know, and treats a `type` it does not know by its status.
 - Every problem carries `Cache-Control: no-store`, and keeps the header fields its error came with, such as the `Allow` of a 405. The answer to a `HEAD` request has the same status and header fields.
 
@@ -153,6 +153,24 @@ Two more fields show the list that has the name: `data`, as the campaign's lists
 ```
 
 It is shown because a client may not have it: someone can have added it since the client read the lists, and its name can be written with other capitals than the one sent. A client keeps what its user typed, and can offer that list or ask for another name. A request that adds a list can be sent with that and the same `request_id`.
+
+### list-archived
+
+`https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#list-archived`, status 409. The request adds an entity to an archived list of the campaign, or moves one into it ([API](api.md), An entity and an archived list). It is also the answer to a text, or a correction of an entry, when the list is that of a new entity it mentions. Nothing of the request is saved.
+
+Two more fields show the list: `data`, as the campaign's lists have it, and `position`, up to which change that is true.
+
+```json
+{
+  "type": "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#list-archived",
+  "title": "Nothing is added to an archived list or moved into it",
+  "status": 409,
+  "position": "AAECAwQFBgcICQoLDA0ODwAAAAAAAAAH",
+  "data": { "id": "…", "name": "Loot", "place": 5, "has_checkbox": true, "archived": true }
+}
+```
+
+It is shown because one request can name several lists, and `data` says which of them it is: the first archived one that the server came to, so that another can be refused next. A client keeps what its user typed and asks for another list. A request that adds something can be sent with that and the same `request_id`.
 
 ### saved-and-removed
 
