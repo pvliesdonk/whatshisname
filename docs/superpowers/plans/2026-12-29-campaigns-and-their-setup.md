@@ -596,7 +596,7 @@ The page of a campaign is made anew when the user comes back to it, from another
 
 ### 28. feat(client): show a campaign's roster
 
-Branch `feat/733-roster`. Refs #733.
+Branch `feat/733-roster`. Refs #733. Done: [#825](https://github.com/pvliesdonk/whatshisname/pull/825).
 
 Roster in the menu, and its screen: the members, "You", "No user linked", "Not logged in yet", and the archived ones apart. On a tablet as drawn. In an archived campaign it is the same without what changes it.
 
