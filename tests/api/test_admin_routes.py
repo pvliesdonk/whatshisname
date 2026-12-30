@@ -2,9 +2,11 @@
 # SPDX-License-Identifier: MIT
 """Tests of the check that only an admin gets an answer from a route that is the admin's.
 
-They ask routes made for the test, on a router that has what ``admin_router``
-has. Who is an admin is in ``test_admins.py``, and that every route answers as
-the check has it in ``test_who_may_ask.py``.
+No change is the admin's yet, and no address of theirs has a parameter, so
+those are routes made for the test, on a router that has what ``admin_router``
+has. Who is an admin is in ``test_admins.py``, that every route answers as the
+check has it in ``test_who_may_ask.py``, and what an admin reads in the tests
+of each route, such as ``test_every_user.py``.
 """
 
 import logging
@@ -40,7 +42,7 @@ class _Thing(BaseModel):
 
 
 def _asking(notebook: Database, admins: Admins) -> httpx2.AsyncClient:
-    """A client of alice's, of an application with a read and a write that are the admin's."""
+    """A client of alice's, of an application with two more routes that are the admin's."""
     app = create_app(AS_DEVELOPER, notebook, admins)
     router = APIRouter(prefix="/api", dependencies=admin_router.dependencies)
 
@@ -60,12 +62,10 @@ def _asking(notebook: Database, admins: Admins) -> httpx2.AsyncClient:
     )
 
 
-async def test_an_admin_reads_and_writes(notebook: Database) -> None:
+async def test_an_admin_writes(notebook: Database) -> None:
     async with _asking(notebook, ALICE) as http:
-        read = await http.get("/api/things/lamp")
         written = await http.post("/api/things", json={"name": "rope"})
 
-    assert (read.status_code, read.json()) == (200, "lamp")
     assert (written.status_code, written.json()) == (200, "rope")
 
 
@@ -76,7 +76,7 @@ async def test_whoever_is_no_admin_is_told_that_it_takes_one(
     let_in(notebook, campaign_id)
 
     async with _asking(notebook, NO_ADMINS) as http:
-        read = await http.get("/api/things/lamp")
+        read = await http.get("/api/admin/users")
         # A body of another shape: who asks is checked first.
         written = await http.post("/api/things", json={"title": 1})
 

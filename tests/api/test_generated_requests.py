@@ -30,10 +30,12 @@ from schemathesis.python.asgi import ASGIClient
 from tests.fakes.oidc_provider import CLIENT_ID, CLIENT_SECRET, ISSUER
 from tests.support import known_notebook as known
 from tests.support.login import AS_DEVELOPER, NOTEBOOK_URL
+from whatshisname.api.admins import NO_ADMINS, Admins
 from whatshisname.api.app import CLIENT_DIR_VARIABLE, create_app
 from whatshisname.api.forgery import REQUEST_HEADER
 from whatshisname.api.login_sessions import DEFAULT_ABSOLUTE, DEFAULT_IDLE, LOGIN_SESSION_COOKIE
 from whatshisname.api.oidc import OidcLogin
+from whatshisname.api.schemas import NotAnAdmin
 from whatshisname.storage.login_sessions import LoginSessions
 
 if TYPE_CHECKING:
@@ -276,11 +278,23 @@ def _check_successes(statuses: Counter[int]) -> None:
         raise AssertionError(message)
 
 
-class _Alice:
-    """Sends requests to the known notebook, as its page does while Alice is logged in."""
+def _is_the_admins(operation: dict[str, Any]) -> bool:
+    """Whether an operation, as the description has it, refuses whoever is no admin."""
+    return NotAnAdmin.__name__ in json.dumps(operation["responses"].get("403", {}))
 
-    def __init__(self, app: ASGIClient, login_sessions: LoginSessions, user_id: UUID) -> None:
+
+class _Alice:
+    """Sends requests to the known notebook, as its page does while Alice is logged in.
+
+    She is an admin for the operations that are the admin's, which would answer her
+    with nothing but the 403 otherwise, and for no other.
+    """
+
+    def __init__(
+        self, app: ASGIClient, admins_app: ASGIClient, login_sessions: LoginSessions, user_id: UUID
+    ) -> None:
         self._app = app
+        self._admins_app = admins_app
         self._login_sessions = login_sessions
         self._user_id = user_id
         self._session_id = ""
@@ -293,7 +307,9 @@ class _Alice:
         if self._login_sessions.find(self._session_id) is None:
             self._session_id = self._login_sessions.begin(user_id=self._user_id, name="Alice")
         self.last_one_fitted = False
-        response = case.call(session=self._app, cookies={LOGIN_SESSION_COOKIE: self._session_id})
+        its_admins = _is_the_admins(case.operation.definition.raw)
+        app = self._admins_app if its_admins else self._app
+        response = case.call(session=app, cookies={LOGIN_SESSION_COOKIE: self._session_id})
         self.statuses[response.status_code] += 1
         case.validate_response(
             response,
@@ -317,9 +333,12 @@ def alice(
         issuer=ISSUER, client_id=CLIENT_ID, client_secret=CLIENT_SECRET, public_url=NOTEBOOK_URL
     )
     # With an exception as the 500 a client gets, a failure shows the request that led to it.
-    app = ASGIClient(cast("ASGIApp", create_app(login, database)), raise_app_exceptions=False)
+    app, admins_app = (
+        ASGIClient(cast("ASGIApp", create_app(login, database, admins)), raise_app_exceptions=False)
+        for admins in (NO_ADMINS, Admins(ISSUER, frozenset({"alice"})))
+    )
     login_sessions = LoginSessions(database, idle=DEFAULT_IDLE, absolute=DEFAULT_ABSOLUTE)
-    asking = _Alice(app, login_sessions, user_id)
+    asking = _Alice(app, admins_app, login_sessions, user_id)
     yield asking
     _LOG.info("%s: %s", request.node.name, dict(sorted(asking.statuses.items())))
     # After an answer that does not fit, the requests stop early.
@@ -357,6 +376,23 @@ def test_a_status_the_operation_does_not_list_is_found() -> None:
     case.validate_response(response)
     with pytest.raises(FailureGroup, match="answered 418, and lists only 200, default"):
         case.validate_response(response, additional_checks=[_lists_its_status])
+
+
+@pytest.mark.small
+def test_the_operations_that_are_the_admins_are_told_by_their_refusal() -> None:
+    app = create_app(AS_DEVELOPER)
+
+    @app.post("/api/planted", responses={403: {"model": NotAnAdmin}})
+    async def planted() -> None: ...
+
+    paths = app.openapi()["paths"]
+
+    assert _is_the_admins(paths["/api/admin/users"]["get"])
+    # Its 403 is the forged request's too.
+    assert _is_the_admins(paths["/api/planted"]["post"])
+    # One that is refused as forged only, and a read that is never refused.
+    assert not _is_the_admins(paths["/api/campaigns/{campaign_id}/members"]["post"])
+    assert not _is_the_admins(paths["/api/campaigns/{campaign_id}/users"]["get"])
 
 
 @pytest.mark.small

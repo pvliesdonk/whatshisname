@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""The route with the users whom a member can be linked to (``docs/design/api.md``)."""
+"""The routes with the users: those to link to a member, and everyone (``docs/design/api.md``)."""
 
 from typing import TYPE_CHECKING, Annotated
 
@@ -8,7 +8,7 @@ from fastapi import APIRouter, Query, Request, Response
 
 from whatshisname.api.campaigns import CampaignId, existing_campaign
 from whatshisname.api.reads import DatabaseDep, answer
-from whatshisname.api.schemas import Answer, Member, PreferredUsername, UserToLink
+from whatshisname.api.schemas import Answer, Member, PreferredUsername, UserToLink, UserWithName
 from whatshisname.storage.members import find_members, users_to_link
 from whatshisname.storage.reading import read_notebook
 from whatshisname.storage.users import (
@@ -26,7 +26,10 @@ if TYPE_CHECKING:
     from whatshisname.storage.users import NamedUser
 
 users_router = APIRouter(prefix="/users")
-"""The users; ``campaign_router`` includes it."""
+"""The users to link in a campaign; ``campaign_router`` includes it."""
+
+every_user_router = APIRouter(prefix="/admin/users")
+"""Every user; ``admin_router`` includes it."""
 
 
 @users_router.get("")
@@ -71,6 +74,17 @@ def read_users_to_link(
                 for user in users
             ],
         )
+
+
+@every_user_router.get("")
+def read_every_user(database: DatabaseDep) -> Answer[list[UserWithName]]:
+    """Give every user of the notebook, by name.
+
+    A user whose names the notebook does not have is left out.
+    """
+    with read_notebook(database) as reading:
+        users = find_named_users(reading.connection)
+        return answer(reading.position, [UserWithName(**user._asdict()) for user in users])
 
 
 def _to_choose_from(

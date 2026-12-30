@@ -114,7 +114,20 @@ class Member(BaseModel):
     archived: bool
 
 
-class UserToLink(BaseModel):
+class UserWithName(BaseModel):
+    """A user as a person can tell them from others.
+
+    ``name`` and ``preferred_username`` are the claims of those names at the
+    user's last login, exactly as the login service gave them, each null when
+    it gave none; one of the two is there.
+    """
+
+    id: UUID
+    name: str | None
+    preferred_username: str | None
+
+
+class UserToLink(UserWithName):
     """A user whom a member of the campaign can be linked to.
 
     ``name`` and ``preferred_username`` are the claims of those names at the
@@ -124,9 +137,6 @@ class UserToLink(BaseModel):
     user with one cannot be linked to another.
     """
 
-    id: UUID
-    name: str | None
-    preferred_username: str | None
     member: Member | None
 
 

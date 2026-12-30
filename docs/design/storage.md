@@ -426,9 +426,9 @@ The table `user_claims` has at most one row for each user: `user_id`, `name` and
 - **A user from before the table has no row** until their next login. A login from outside the package that gives no names leaves its users without one too.
 - **It stays when the login session ends**, for as long as the user: a user with a row cannot be removed (a foreign key without a cascade), and nothing removes a user yet. A restore keeps the rows of the backup. It ends every login session, so each user's next visit is a login, which brings the present names.
 
-Two routes read it: `/api/me`, for the user's own `preferred_username` ([Login](login.md), Telling the client), and the users to link ([API](api.md), Users to link).
+Three routes read it: `/api/me`, for the user's own `preferred_username` ([Login](login.md), Telling the client), the users to link ([API](api.md), Users to link), and every user, for an admin (there, What only an admin may do).
 
-- **`find_named_users`** gives the users with at least one of the names, by name; `users_to_link` in `whatshisname.storage.members` selects those whom a member may choose from. That a user is part of a campaign is there what it is everywhere, `campaigns_of`.
+- **`find_named_users`** gives the users with at least one of the names, by name: everyone, or those among a selection; `users_to_link` in `whatshisname.storage.members` selects those whom a member may choose from. That a user is part of a campaign is there what it is everywhere, `campaigns_of`.
 - **`find_user_by_preferred_username`** is the one place that says whom a `preferred_username` means. It compares in Python, with `str.strip` and `str.casefold`, since SQLite knows the capitals of ASCII only, so it reads every user's name: a notebook has few users. It takes a connection, so that a write can ask it within its own database transaction.
 
 The login session has a `name` of its own, the one shown (Login sessions, above), which can be the `preferred_username`.
