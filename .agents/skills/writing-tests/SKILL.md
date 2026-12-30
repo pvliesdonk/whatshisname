@@ -143,9 +143,8 @@ Write a medium test only when the behaviour is the I/O itself: the
 the repository's own files, a localhost server. Tests that need a browser
 are large: the Playwright tests in `client/e2e/`; the server has no large
 test. CI runs large tests after merge, on `main` and on a manual run, and of
-pull requests only on Renovate's; before a push whose changes reach
-`client/`, `src/`, the lockfiles or `client/e2e/`, run them with
-`make test-browser` (`AGENTS.md`, Hard PR Acceptance Gates, 7).
+pull requests only on Renovate's; `AGENTS.md`, Hard PR Acceptance Gates, 7,
+says when to run them yourself, with `make test-browser`.
 
 ## 3. Test doubles
 

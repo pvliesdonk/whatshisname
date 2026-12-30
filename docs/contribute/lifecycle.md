@@ -38,7 +38,9 @@ a feature, a bug or decay.
 
 - **Blocked is not a state.** GitHub's issue dependencies hold it. A `ready`
   issue can start when every blocker is closed, or is settled lower in the
-  same stack, or merged into the integration branch the work belongs to.
+  same stack, or merged into the integration branch the work belongs to. With
+  one subagent per pull request, the pull request directly below need only be
+  self-reviewed and pushed (the `stacking-prs` skill, step 2).
 - **On an integration branch an issue stays in progress** after the pull
   request that completes it merges there. The branch's final pull request
   lists it too, and the issue is done once that one merges into `main`.
@@ -61,7 +63,7 @@ nothing blocks them, also when their answer ships as a pull request. The
 |---|---|---|---|---|
 | Draft | GitHub's draft | The agent has finished: self-reviewed, pushed, CI green, title and body complete | Agent marks it ready for review | `shipping-prs` |
 | In review | Not a draft | It is settled | Agent | `shipping-prs` |
-| Settled | Every finding of the hosted review is fixed or answered, and CI is green on the latest commit | The owner merges | Owner | |
+| Settled | Every finding of the hosted review but the nits is fixed or answered, and CI is green on the latest commit | The owner merges | Owner | |
 
 - **A pull request from an `integration/` or `sync/` branch gets no hosted
   review.** It is settled on green CI and on the self-review that

@@ -88,8 +88,8 @@ decision, recorded for them.
 
 ## Pull requests
 
-Follow `AGENTS.md` for issue linking ("PR Discipline") and the gates and
-the `self-reviewing` skill before every push ("Hard PR Acceptance Gates"), and fill every section of
+Follow `AGENTS.md` for issue linking ("PR Discipline") and for the gates and
+the self-review each push needs ("Hard PR Acceptance Gates"), and fill every section of
 `.github/PULL_REQUEST_TEMPLATE.md`. Squash-merge every PR, except an
 integration branch's final one, which takes a merge commit
 (`docs/contribute/integration-branches.md`). A pull request to `main`

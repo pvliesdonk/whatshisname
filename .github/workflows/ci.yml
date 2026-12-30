@@ -465,9 +465,9 @@ jobs:
     name: Browser tests (client)
     # Large tests run after merge (owner, #406): on a push to main and on a
     # manual run. A break they find on main fails CI Success there, which
-    # keeps the image from being published. Before a push that reaches what
-    # they exercise, AGENTS.md asks for them locally. Renovate's pull requests
-    # run them too: their non-major updates merge unread once CI Success
+    # keeps the image from being published. AGENTS.md (Hard PR Acceptance
+    # Gates, 7) says when to run them locally before the merge. Renovate's
+    # pull requests run them too: their non-major updates merge unread once CI Success
     # passes (threat model, T11), and nobody runs them locally. Renovate's is
     # recognised as Claude's review skip recognises it (claude-code-review.yml):
     # opened by renovate[bot] from a branch named renovate/..., which guards
