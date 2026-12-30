@@ -14,6 +14,7 @@ import {
 	answerEntryCorrection,
 	answerStart,
 	answerText,
+	giveCampaigns,
 	giveEntities,
 	giveJournal,
 	giveLists,
@@ -978,7 +979,7 @@ test(
 		await barField(page).fill('Empty.');
 		const lighthouse = page.getByRole('article', { name: title });
 
-		// Nothing on the page links to another campaign yet (#732).
+		// The choice in the top bar leads to a campaign's lists, and this link to an entity's panel.
 		await page.evaluate((to) => {
 			const link = Object.assign(document.createElement('a'), { href: to, textContent: 'There' });
 			document.querySelector('.window')?.append(link);
@@ -996,6 +997,62 @@ test(
 		await page.reload();
 		await expect(lighthouse).toBeVisible();
 		expect(new URL(page.url()).hash).toBe(address);
+	}
+);
+
+test(
+	"the campaign's name opens the choice, with focus on the open one, which gives way to the one that is chosen",
+	{ tag: '@large' },
+	async ({ page }) => {
+		const { name } = await servedCampaign(page.request);
+		await giveLowTide(page);
+		await page.goto(`/${await addressOf(page)}`);
+		const button = page.getByRole('button', { name: m.campaign_choose({ name }) });
+		const sheet = page.getByRole('dialog', { name: m.campaigns_heading() });
+		const open = sheet.getByRole('link', { name: m.campaigns_open_now() });
+
+		await button.focus();
+		await page.keyboard.press('Enter');
+		await expect(open).toBeFocused();
+		await page.keyboard.press('Enter');
+		await expect(sheet).toHaveCount(0);
+		await expect(button).toBeFocused();
+		await button.click();
+		await sheet.getByRole('button', { name: m.campaigns_close() }).click();
+		await expect(sheet).toHaveCount(0);
+		await expect(button).toBeFocused();
+		await button.click();
+		await sheet.getByRole('link', { name: 'Low Tide' }).click();
+
+		await expect(page.getByRole('heading', { level: 1, name: 'Low Tide' })).toBeVisible();
+		await expect(sheet).toHaveCount(0);
+		await expect(page.getByRole('main')).toBeFocused();
+		expect(new URL(page.url()).hash).toBe('#/low-tide');
+	}
+);
+
+test(
+	'the open choice keeps the focus when the campaign that had it leaves, and gives it to the page as it goes',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const { name } = await servedCampaign(page.request);
+		const other = { archived: false, first_session_number: 1, next_session_number: 1 };
+		const fog = { ...other, id: 'fog', name: 'Fog' };
+		await giveCampaigns(page, [{ ...other, id: 'low-tide', name: 'Low Tide' }, fog]);
+		await page.goto(`/${await addressOf(page)}`);
+		await page.getByRole('button', { name: m.campaign_choose({ name }) }).click();
+		const sheet = page.getByRole('dialog', { name: m.campaigns_heading() });
+		await sheet.getByRole('link', { name: 'Low Tide' }).focus();
+		await giveCampaigns(page, [fog]);
+
+		await returnToPage(page);
+
+		await expect(sheet.getByRole('link', { name: 'Low Tide' })).toHaveCount(0);
+		await expect(sheet.getByRole('link', { name: m.campaigns_open_now() })).toBeFocused();
+		await giveCampaigns(page, []);
+		await returnToPage(page);
+		await expect(sheet).toHaveCount(0);
+		await expect(page.getByRole('main')).toBeFocused();
 	}
 );
 

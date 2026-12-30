@@ -50,6 +50,18 @@ export async function addressOf(page: Page, entity?: string): Promise<string> {
 	return `#/${id}${entity === undefined ? '' : `/${entity}`}`;
 }
 
+/** Makes this page's user part of these campaigns too, which come after the server's. */
+export async function giveCampaigns(
+	page: Page,
+	others: readonly Schemas['Campaign'][]
+): Promise<void> {
+	const { position, data } = (await (
+		await page.request.get('/api/campaigns')
+	).json()) as Schemas['Answer_list_Campaign__'];
+	const json: Schemas['Answer_list_Campaign__'] = { position, data: [...data, ...others] };
+	await page.route('**/api/campaigns', (route) => route.fulfill({ json }));
+}
+
 /**
  * Makes this page's user part of a second campaign too, Low Tide, which comes after the server's
  * and has one list, one entity and no session. As the newest it opens where an address names no
@@ -63,9 +75,7 @@ export async function giveLowTide(page: Page): Promise<{ address: string; title:
 	const [entity] = lowTide.entities;
 	const [campaign] = lowTide.campaigns;
 	if (!entity || !campaign) throw new Error('Low Tide has no entity');
-	const read = async (path: string) => (await page.request.get(path)).json() as Promise<unknown>;
-	const { id } = (await read('/api/me')) as Schemas['User'];
-	const { position, data } = (await read('/api/campaigns')) as Schemas['Answer_list_Campaign__'];
+	const { id } = await servedUser(page.request);
 	const members = lowTide.members.map((each) => ({ ...each, user_id: each.user_id && id }));
 	const parts = {
 		lists: lowTide.lists,
@@ -74,9 +84,7 @@ export async function giveLowTide(page: Page): Promise<{ address: string; title:
 		members,
 		[`entities/${entity.id}`]: { ...entity, journal: [] }
 	};
-	await page.route('**/api/campaigns', (route) =>
-		route.fulfill({ json: { position, data: [...data, campaign] } })
-	);
+	await giveCampaigns(page, [campaign]);
 	for (const [part, json] of Object.entries(parts))
 		await page.route(`**/api/campaigns/${campaign.id}/${part}`, (route) =>
 			route.fulfill({ json: { position: 'a-position', data: json } })

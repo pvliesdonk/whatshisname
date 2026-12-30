@@ -17,6 +17,7 @@ import {
 	answerEntryCorrection,
 	answerStart,
 	answerText,
+	giveCampaigns,
 	giveEntities,
 	giveJournal,
 	giveMatches,
@@ -131,8 +132,39 @@ async function openEntity(
 	await atRest(page);
 }
 
+/** Opens the campaign for a user who is part of two more, one of them archived. Gives the button to choose. */
+async function openOneOfThree(page: Page): Promise<Locator> {
+	const { name } = await servedCampaign(page.request);
+	await openCampaign(page);
+	const other = { first_session_number: 1, next_session_number: 1 };
+	await giveCampaigns(page, [
+		{ ...other, id: 'winter', name: 'Winter at Karst', archived: true },
+		{ ...other, id: 'low-tide', name: 'Low Tide', archived: false }
+	]);
+	await returnToPage(page);
+	const button = page.getByRole('button', { name: m.campaign_choose({ name }) });
+	await expect(button).toBeVisible();
+	return button;
+}
+
 /** What someone sees who has only just opened something, on a phone and on a tablet. */
 const JUST_OPENED: State[] = [
+	{
+		name: "the campaign's name on a button, for a user who is part of more than one",
+		reach: async (page) => {
+			await openOneOfThree(page);
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet with the campaigns to choose from, one of them archived',
+		reach: async (page) => {
+			const button = await openOneOfThree(page);
+			await button.click();
+			await expect(page.getByRole('heading', { name: m.campaigns_archived() })).toBeVisible();
+			await atRest(page);
+		}
+	},
 	{
 		name: 'the sheet that adds an entity, with nothing typed yet',
 		reach: async (page) => {

@@ -9,6 +9,7 @@ SPDX-License-Identifier: MIT
 	import { resolve } from '$app/paths';
 	import { placeAt, type Address, type Place } from '#lib/address.ts';
 	import BothTexts from '#lib/view/BothTexts.svelte';
+	import CampaignsSheet from '#lib/view/CampaignsSheet.svelte';
 	import CorrectEntrySheet from '#lib/view/CorrectEntrySheet.svelte';
 	import EditEntitySheet from '#lib/view/EditEntitySheet.svelte';
 	import EntityPanel from '#lib/view/EntityPanel.svelte';
@@ -528,16 +529,17 @@ SPDX-License-Identifier: MIT
 	}
 
 	/**
-	 * Takes the sheets that correct an entity or an entry, or move an entity, off the page, as
-	 * the browser leads elsewhere. They do not close by themselves then, so on the way to the
-	 * lists, where nothing else reads the campaign, it is read here after a try that seemed to
-	 * fail.
+	 * Takes the sheets that correct an entity or an entry, move an entity, or have the campaigns
+	 * to choose from, off the page, as the browser leads elsewhere. They do not close by
+	 * themselves then, so on the way to the lists, where nothing else reads the campaign, it is
+	 * read here after a try that seemed to fail.
 	 */
 	function dropSheets(toLists: boolean): void {
 		const isBehind = correctSheet.isOpen ? correctSheet.mayBeBehind : moveSheet.mayBeBehind;
 		correctSheet.closed();
 		// A move that is under way goes on, and the page says what becomes of it.
 		moveSheet.closed();
+		leaveCampaigns();
 		lastDone.forgetMove();
 		if (toLists && isBehind) read();
 	}
@@ -584,6 +586,24 @@ SPDX-License-Identifier: MIT
 	/** The address of an entity's panel in this campaign, or of its lists. */
 	const addressOf = (entity?: string) =>
 		resolve('/[[campaign]]/[[entity]]', { campaign: own.id, entity });
+	const addressOfCampaign = (campaign: string) => resolve('/[[campaign]]/[[entity]]', { campaign });
+
+	/** Whether the user is part of another campaign too, archived or not, so that the name in the bar opens the choice. */
+	const hasOthers = $derived((content?.campaigns.length ?? 0) > 1);
+	/**
+	 * The sheet to choose between them. There only while the bar has its button, so that it does
+	 * not open by itself once the button is back.
+	 */
+	const campaignsSheet = $derived.by(() => {
+		const sheet = $state({ isOpen: false });
+		return hasOthers ? sheet : undefined;
+	});
+	let openCampaignsSheet: { takeFocus: () => void } | undefined = $state();
+
+	/** Takes note that the sheet to choose a campaign has closed, or takes it off the page. */
+	function leaveCampaigns(): void {
+		if (campaignsSheet) campaignsSheet.isOpen = false;
+	}
 
 	let mainElement: HTMLElement | undefined = $state();
 	/** The main screen, for giving a row focus again. */
@@ -630,7 +650,9 @@ SPDX-License-Identifier: MIT
 	}
 
 	function focusWhatShows(): void {
-		if (openPanel) openPanel.takeFocus();
+		// Behind that sheet nothing can take it.
+		if (openCampaignsSheet) openCampaignsSheet.takeFocus();
+		else if (openPanel) openPanel.takeFocus();
 		else mainElement?.focus({ preventScroll: true });
 	}
 
@@ -791,6 +813,10 @@ SPDX-License-Identifier: MIT
 	{#snippet top()}
 		<TopBar
 			title={content?.campaign.name ?? m.app_title()}
+			onchoose={campaignsSheet &&
+				(() => {
+					campaignsSheet.isOpen = true;
+				})}
 			session={sessionSheet.inBar && {
 				...sessionSheet.inBar,
 				onopen: () => {
@@ -888,6 +914,16 @@ SPDX-License-Identifier: MIT
 		/>
 	{/snippet}
 </MainAndPanel>
+
+{#if campaignsSheet?.isOpen && content}
+	<CampaignsSheet
+		bind:this={openCampaignsSheet}
+		campaigns={content.campaigns}
+		current={content.campaign.id}
+		href={addressOfCampaign}
+		onclose={leaveCampaigns}
+	/>
+{/if}
 
 {#if sessionSheet.isOpen && content}
 	{const campaign = $derived(content.campaign.id)}

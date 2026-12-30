@@ -3,7 +3,7 @@
 
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 import { m } from '#lib/paraglide/messages.js';
@@ -22,7 +22,21 @@ describe('the top bar', { tags: ['medium'] }, () => {
 	it("is headed by its title, as the page's one heading", () => {
 		renderBar();
 
-		expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Whatshisname');
+		const heading = screen.getByRole('heading', { level: 1 });
+		expect(heading.textContent).toBe('Whatshisname');
+		expect(within(heading).queryByRole('button')).toBeNull();
+	});
+
+	it('keeps its heading when that opens a dialog, on a button named after what it does', async () => {
+		const onchoose = vi.fn();
+		render(TopBar, { title: 'Low Tide', onchoose, menuLabel: 'Menu', menu });
+
+		const heading = screen.getByRole('heading', { level: 1, name: 'Low Tide' });
+		const name = m.campaign_choose({ name: 'Low Tide' });
+		const button = within(heading).getByRole('button', { name });
+		expect(button.getAttribute('aria-haspopup')).toBe('dialog');
+		await fireEvent.click(button);
+		expect(onchoose).toHaveBeenCalledOnce();
 	});
 
 	it('opens its menu, a popover that closes on Escape and a tap outside, from a named button', () => {
