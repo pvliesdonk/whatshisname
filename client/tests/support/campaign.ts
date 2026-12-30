@@ -3,12 +3,11 @@
 
 // A server that has a campaign, for tests that read one: a stand-in for the
 // routes under /api/campaigns and for /api/me (docs/design/api.md). It adds every
-// entity, with its first entry, and every text it is asked to; it starts a session, and
-// corrects an entity or an entry or refuses to, as the server does. It makes the entities that
-// any of these texts mentions as new ones. Of the requests that arrive again it knows only a
-// correction with those; `losingFirstAnswer` knows the first one that adds something.
-// It refuses every change in an archived campaign, but for a repeat that `losingFirstAnswer`
-// knows, which the real server refuses there too.
+// entity, with its first entry, and every text it is asked to; it starts a session, corrects an
+// entity or an entry, and brings a campaign back, or refuses to, as the server does. It makes the
+// entities that any of these texts mentions as new ones. Of the requests that arrive again it knows
+// only a correction with those; `losingFirstAnswer` knows the first one that adds something.
+// It refuses every change in an archived campaign but the one that brings it back.
 // Its answers have the generated types, so one that no longer matches the API's
 // description fails the type check.
 
@@ -41,6 +40,8 @@ export interface Notebook {
 	sessions: Schemas['Session'][];
 	members: Schemas['Member'][];
 	user: Schemas['User'];
+	/** How many times all campaigns were archived or brought back, which the position of the list of campaigns says too. */
+	archivings: number;
 	/** Every correction so far, the oldest first: which entity and which of its fields, or which entry, a text added to it too. */
 	corrections: ({ entity: string; fields: Fields } | { entry: string })[];
 	/** By its id, each entry that was removed, with its entity's id. */
@@ -118,6 +119,7 @@ export function saltRoad(): Notebook {
 			is_admin: false,
 			notebook_has_admin: false
 		},
+		archivings: 0,
 		corrections: [],
 		removed: {},
 		requests: {}
@@ -188,11 +190,13 @@ export function servingBoth(
 ): (request: Request) => Promise<Response> {
 	const [one] = second.campaigns;
 	return (request) => {
-		const isSecond = one && request.url.includes(`/campaigns/${one.id}/`);
+		const isSecond = one && `${request.url}/`.includes(`/campaigns/${one.id}/`);
 		if (isSecond) return serving(second, instead)(request);
 		const isList = request.url.endsWith('/campaigns');
 		const campaigns = [...first.campaigns, ...second.campaigns];
-		return serving(isList ? { ...first, campaigns } : first, instead)(request);
+		// To a test that archives one of the two, the position of the list is that one's too.
+		const archivings = first.archivings + second.archivings;
+		return serving(isList ? { ...first, campaigns, archivings } : first, instead)(request);
 	};
 }
 
@@ -641,7 +645,7 @@ function entityOf(id: string, notebook: Notebook): Response | undefined {
 function answerTo({ pathname: path, searchParams }: URL, notebook: Notebook): Response | undefined {
 	if (path === '/api/campaigns') {
 		const body: Schemas['Answer_list_Campaign__'] = {
-			position: POSITIONS.campaigns,
+			position: afterArchivings(POSITIONS.campaigns, notebook),
 			data: notebook.campaigns
 		};
 		return Response.json(body);
@@ -666,8 +670,32 @@ async function write(
 	return path.endsWith('/sessions/start') ? start(request, notebook) : undefined;
 }
 
-/** Corrects the entity or the entry at an address, or refuses. */
+/**
+ * Brings the campaigns back as they are asked to, or refuses since they were archived again after
+ * `based_on`. One in use stays as it is, whatever that says (docs/design/api.md, Correcting a campaign).
+ */
+async function bringBack(id: string, request: Request, notebook: Notebook): Promise<Response> {
+	const campaign = notebook.campaigns.find((each) => each.id === id);
+	if (!campaign) return noSuchCampaign();
+	const { based_on, ...fields } = (await request.json()) as Schemas['CampaignToCorrect'];
+	if (JSON.stringify(fields) !== '{"archived":false}')
+		throw new Error('of a campaign this server only knows how to bring it back');
+	if (campaign.archived) {
+		if (based_on !== afterArchivings(POSITIONS.campaigns, notebook))
+			return changedSince(afterArchivings('position-14', notebook), { archived: true });
+		setArchived(notebook, false);
+	}
+	const body: Schemas['Answer_CorrectedCampaign_'] = {
+		position: afterArchivings('position-13', notebook),
+		data: { ...campaign, archived: false }
+	};
+	return Response.json(body);
+}
+
+/** Corrects the campaign, the entity or the entry at an address, or refuses. */
 async function correctAt(path: string, request: Request, notebook: Notebook): Promise<Response> {
+	const campaign = /^\/api\/campaigns\/([^/]+)$/.exec(path)?.[1];
+	if (campaign !== undefined) return bringBack(campaign, request, notebook);
 	const [, what, id = ''] = /\/(entities|entries)\/([^/]+)$/.exec(path) ?? [];
 	if (what === 'entities') return correctOne(id, request, notebook);
 	return what ? correctEntryOf(id, request, notebook) : new Response(null, { status: 404 });
@@ -689,8 +717,14 @@ function refusalIn(
 	return campaign.archived && method !== 'GET' ? campaignArchived() : undefined;
 }
 
+/** The position of an answer about campaigns, which says too how many times they were archived or brought back before it. */
+function afterArchivings(position: string, { archivings }: Notebook): string {
+	return archivings === 0 ? position : `${position}-after-${String(archivings)}`;
+}
+
 /** Someone archives every campaign of the notebook, or brings them back. */
 export function setArchived(notebook: Notebook, archived: boolean): void {
+	notebook.archivings += 1;
 	notebook.campaigns = notebook.campaigns.map((each) => ({ ...each, archived }));
 }
 
@@ -738,6 +772,8 @@ export function losingFirstAnswer(notebook: Notebook): (request: Request) => Pro
 			first = { id, sent, answer };
 			throw new TypeError('connection lost');
 		}
+		const refusal = refusalIn(new URL(request.url).pathname, request, notebook);
+		if (refusal) return refusal;
 		if (id !== first.id) return server(request);
 		if (sent === first.sent) return Response.json(first.answer);
 		const about = first.answer.data.id;

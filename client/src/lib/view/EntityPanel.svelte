@@ -62,7 +62,7 @@ SPDX-License-Identifier: MIT
 		onedit?: () => void;
 		/** Called when "Move to another list" is chosen under More; without it there is no More. */
 		onmove?: (() => void) | undefined;
-		/** What became of the last move of this entity, or that an entry of its journal was removed, if there is something to say of it. */
+		/** What became of the last move of this entity, that an entry of its journal was removed, or that the campaign is in use again, if there is something to say of it. */
 		done?: string | undefined;
 		/** Called with the number of its session when an entry's Correct is chosen; without it there is no Correct. */
 		oncorrect?: ((session: number) => void) | undefined;

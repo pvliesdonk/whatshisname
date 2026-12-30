@@ -96,7 +96,7 @@ For a campaign `data` has those of `name`, `first_session_number` and `archived`
 
 A client shows its user both texts and sends what they choose, with every field that is still to change, based on the `position` of the refusal: if someone changed a refused field once more in between, that is refused again. A field that was not refused can go with it: nobody had changed it up to that position, or it already had the value sent.
 
-The notebook's own page does so in one sheet for all refused fields ([The look](look.md), The panel, When a correction meets another). By itself it sends a correction once more, based on the `position` of the refusal, when its user knows each value in `data`: they began from it, chose to replace it, or sent it themselves in a try whose answer was lost.
+The notebook's own page does so in one sheet for all refused fields ([The look](look.md), The panel, When a correction meets another). By itself it sends a correction once more, based on the `position` of the refusal, when its user knows each value in `data`: they began from it, chose to replace it, or sent it themselves in a try whose answer was lost. When bringing a campaign back is refused so, it shows no sheet: it reads the campaign again, says why, and leaves another try to its user (there, Part of no campaign).
 
 ### no-such-user
 

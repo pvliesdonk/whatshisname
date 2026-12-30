@@ -534,11 +534,13 @@ Branch `feat/732-bring-back`. Refs #732.
 Bring back in the line of section 25. Files: `api/client.ts`, `campaign.svelte.ts`, a module for the state of the try, the line's component and `CampaignPage.svelte`.
 
 - **The request** is a PATCH of `/api/campaigns/{id}` with `archived: false` and `based_on`, the `position` of the read of the list of campaigns. The client throws that away: `readOnce` in `campaign.svelte.ts` keeps only the campaigns.
-- **Someone else brought it back already** (Proposal): the server answers 200 and changes nothing. That is a success: the page reads again and says nothing of it.
+- **Someone else brought it back already** (Proposal): the server answers 200 and changes nothing. That is a success: the page reads again and says nothing of the other user.
 - **`changed-since`** comes only when it was brought back and archived again since the read (Proposal): the page reads again, says so, and leaves it to the user to choose Bring back again.
 - **Any other refusal, or no answer,** is said as for a move, with the same care for a login that is someone else's by now (`notTheirs`).
 - **What was kept for the campaign** is offered again where it was typed. The test of Review focus 3 from end to end is here.
-- **For the tests:** `losingFirstAnswer` in `client/tests/support/campaign.ts` still answers a repeat in an archived campaign, where the real server refuses it.
+- **What it says** (Proposal): "The campaign is in use again." after every 200, since the answer does not tell who brought it back, by way of `LastDone`, so `last-done.svelte.ts` and `view/WhatWasDone.svelte` change too. A failure gives only its reason, in the line itself; after one that leaves open whether the try arrived, a read tells.
+- **For section 26:** `CampaignReader.broughtBack` shows a campaign in use by its id before the next read, also one that is not open. `BringBack` in `client/src/lib/bring-back.svelte.ts` brings back only the open one.
+- **For the browser tests** of sections 26 to 41: `answerBringBack` and `bringBack` in `client/e2e/campaign.ts` answer the request, because `giveArchived` archives nothing in the database that all tests share.
 
 ### 26. feat(client): open none of the campaigns when all are archived
 

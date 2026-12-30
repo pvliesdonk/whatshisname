@@ -105,6 +105,17 @@ describe('what the page says above the lists', { tags: ['medium'] }, () => {
 		expect(renderDone(elsewhere, { leftInSheet: 'waits' }).lines()[0]).toBe('waits');
 	});
 
+	it('says that the campaign is in use again, beside what waits for ＋', () => {
+		const { lines } = renderDone(
+			(done) => {
+				done.sayBroughtBack();
+			},
+			{ leftInSheet: 'waits' }
+		);
+
+		expect(lines()).toEqual(['waits', m.campaign_brought_back()]);
+	});
+
 	it('leaves what became of a move to the open panel of that entity', () => {
 		expect(renderDone(moving, { openPanel: 'inn' }).lines()[1]).toBe('');
 	});

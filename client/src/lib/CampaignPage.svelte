@@ -31,6 +31,7 @@ SPDX-License-Identifier: MIT
 	import { versionsOfCorrection, versionsOfEntity, versionsOfText } from '#lib/both-versions.ts';
 	import type { CampaignContent, CampaignReader, OpenCampaign } from '#lib/campaign.svelte.ts';
 	import { CampaignSessions } from '#lib/campaign-sessions.svelte.ts';
+	import { BringBack } from '#lib/bring-back.svelte.ts';
 	import { ChoiceState } from '#lib/choice.svelte.ts';
 	import { apiBaseUrl } from '#lib/config.ts';
 	import { CorrectSheetState } from '#lib/correct-sheet.svelte.ts';
@@ -228,7 +229,7 @@ SPDX-License-Identifier: MIT
 	const content = $derived(shownCampaign.content);
 	/**
 	 * Whether it is archived, so that the page offers nothing that changes it. All that asks this
-	 * follows the last read, so a campaign that was brought back has all of it again.
+	 * follows what is known of it, so a campaign that was brought back has all of it again.
 	 */
 	const isArchived = $derived(content?.campaign.archived ?? false);
 	/** The user, while they are part of no campaign, so that there is none to show. */
@@ -236,6 +237,22 @@ SPDX-License-Identifier: MIT
 
 	/** What the page says was done last, until the user goes on. */
 	const lastDone = new LastDone(() => content);
+
+	/** Brings the campaign back from being archived, from any of the lines that say that it is. */
+	const bringBack = new BringBack(api, lastDone, {
+		get content() {
+			return own.content;
+		},
+		showInUse: (campaign) => {
+			reader.broughtBack(campaign);
+		},
+		read: async () => {
+			sessions.lookAtClock();
+			if (!canRead()) return;
+			void journal?.read();
+			await reader.read();
+		}
+	});
 
 	const campaignId = $derived(content?.campaign.id);
 	/** The entity the address names, once the campaign as it was read has it. */
@@ -387,7 +404,10 @@ SPDX-License-Identifier: MIT
 		const archives = asRead?.campaign.archived ?? false;
 		untrack(() => {
 			staysOpen.look(typed, archives);
-			if (archives) closeUntyped();
+			if (archives) {
+				closeUntyped();
+				lastDone.forgetBroughtBack();
+			} else bringBack.forget();
 		});
 	});
 
@@ -577,6 +597,8 @@ SPDX-License-Identifier: MIT
 		moveSheet.closed();
 		leaveCampaigns();
 		lastDone.forgetMove();
+		lastDone.forgetBroughtBack();
+		bringBack.forget();
 		if (toLists && isBehind) read();
 	}
 
@@ -704,6 +726,7 @@ SPDX-License-Identifier: MIT
 			? undefined
 			: () => {
 					lastDone.forget();
+					bringBack.forget();
 				}
 	);
 
@@ -796,7 +819,13 @@ SPDX-License-Identifier: MIT
 	<Button variant={content ? 'text' : 'filled'} onclick={read}>{m.campaign_try_again()}</Button>
 {/snippet}
 
-{#snippet archivedLine()}<ArchivedLine />{/snippet}
+{#snippet archivedLine()}
+	<ArchivedLine
+		saving={bringBack.saving}
+		whyNot={bringBack.whyNot}
+		onbringback={() => void bringBack.send()}
+	/>
+{/snippet}
 
 {#snippet aboutJournal()}
 	{#if login.ended}
@@ -874,7 +903,7 @@ SPDX-License-Identifier: MIT
 		/>
 		<!-- Kept while it is empty, so that what it says is announced. -->
 		<div class={{ archived: isArchived }} aria-live="polite">
-			{#if isArchived}<ArchivedLine />{/if}
+			{#if isArchived}{@render archivedLine()}{/if}
 		</div>
 	{/snippet}
 
@@ -958,7 +987,7 @@ SPDX-License-Identifier: MIT
 			{...!isArchived && { onedit: openCorrection, onmove: openMove }}
 			{...canCorrectEntries && !isArchived && { oncorrect: correctEntryOf }}
 			foot={isArchived ? archivedLine : undefined}
-			done={lastDone.inPanelOf(entity.id)}
+			done={lastDone.inPanelOf(entity.id) ?? (beside ? undefined : lastDone.broughtBack)}
 			{beside}
 			{onback}
 		/>

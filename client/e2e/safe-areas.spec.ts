@@ -215,7 +215,8 @@ test(
 		await giveArchived(page);
 		await page.goto('/#/ferryman');
 		await withSafeAreas(page, PORTRAIT);
-		const line = page.getByRole('article').getByText(m.campaign_archived());
+		// The words, their column, and the line across the panel.
+		const line = page.getByRole('article').getByText(m.campaign_archived()).locator('../..');
 		const height = page.viewportSize()?.height ?? 0;
 
 		await expect

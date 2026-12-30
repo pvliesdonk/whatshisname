@@ -145,6 +145,35 @@ describe('what was done last', { tags: ['small'] }, () => {
 		expect(done.added).toBeUndefined();
 	});
 
+	it('says that the campaign is in use again in place of all else, until the user goes on', () => {
+		const { done, page } = doneIn();
+		const ways = [
+			() => {
+				done.forgetBroughtBack();
+			},
+			() => {
+				done.forgetInPanel();
+			},
+			() => {
+				done.forget();
+			}
+		];
+		for (const goOn of ways) {
+			done.sayAdded(saved(inn));
+			done.sayMoved(moveTo('quests'), noReason);
+
+			done.sayBroughtBack();
+
+			expect(done.broughtBack).toBe(m.campaign_brought_back());
+			expect(said(done)).toEqual([undefined, undefined, undefined, undefined]);
+			page.shows = false;
+			expect(done.broughtBack).toBeUndefined();
+			page.shows = true;
+			goOn();
+			expect(done.broughtBack).toBeUndefined();
+		}
+	});
+
 	it('says nothing above the lists while the page shows no campaign, and goes on after', () => {
 		const { done, page } = doneIn();
 		done.sayAdded(saved(inn));

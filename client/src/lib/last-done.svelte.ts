@@ -41,6 +41,7 @@ export class LastDone {
 	#moved: { readonly move: EndedMove; readonly whyNot: () => string | undefined } | undefined =
 		$state.raw();
 	#removed: RemovedEntry | undefined = $state.raw();
+	#isBroughtBack = $state(false);
 
 	/** @param campaign - Gives the campaign as the page shows it; none while it shows none. */
 	constructor(campaign: () => ListsAndEntities | undefined) {
@@ -93,10 +94,22 @@ export class LastDone {
 		this.#moved = undefined;
 	}
 
-	/** Stop saying what a panel says: what became of a move, and that an entry was removed. */
+	/** Say that the campaign is in use again, in place of all else: nothing was done while it was archived. */
+	sayBroughtBack(): void {
+		this.forget();
+		this.#isBroughtBack = true;
+	}
+
+	/** Stop saying that the campaign is in use again. */
+	forgetBroughtBack(): void {
+		this.#isBroughtBack = false;
+	}
+
+	/** Stop saying what a panel says: what became of a move, that an entry was removed, and that the campaign is in use again. */
 	forgetInPanel(): void {
 		this.#moved = undefined;
 		this.#removed = undefined;
+		this.forgetBroughtBack();
 	}
 
 	/** Stop saying anything, as the user goes on. */
@@ -104,6 +117,11 @@ export class LastDone {
 		this.#added = undefined;
 		this.#wroteOn = undefined;
 		this.forgetInPanel();
+	}
+
+	/** What to say, above the lists or in a panel over them, once the user brought the campaign back. */
+	get broughtBack(): string | undefined {
+		return this.#campaign() && this.#isBroughtBack ? m.campaign_brought_back() : undefined;
 	}
 
 	/** What the panel of an entity says of the last move of it, or of an entry of its journal that was removed. */
