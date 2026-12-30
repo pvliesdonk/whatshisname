@@ -173,9 +173,15 @@ Branch `feat/743-users-to-link`. Refs #743. Done: [#757](https://github.com/pvli
 
 ### 8. feat(api): list every user for an admin
 
-Branch `feat/743-every-user`. Closes #743.
+Branch `feat/743-every-user`. Closes #743. Done: [#758](https://github.com/pvliesdonk/whatshisname/pull/758).
 
 `GET /api/admin/users`, the first route on `admin_router`: the same shape without `member`, for a campaign still to be made. The generated tests ask as Alice, who is no admin and would get nothing but the 403: they name her one for the operations that are the admin's, which sections 17 and 18 use too. `docs/design/errors.md` says of `not-an-admin` that no route answers it; that goes. `Kind.FOR_ADMINS` gets its first entry.
+
+- **For section 17:** `admin_router` has no prefix, so `POST /api/campaigns` goes straight on it, named under `Kind.FOR_ADMINS` in `test_who_may_ask.py`. The generated tests make Alice an admin for every operation whose 403 lists `NotAnAdmin`. It is the admin's first change, so `test_admin_routes.py`, `test_route_errors.py` and `_add_routes_for_admins` in `test_who_may_ask.py` can lose their made-up POST; [the API page](../../design/api.md) (What only an admin may do) and [the errors page](../../design/errors.md) (the end of In the API's description) mention those.
+- **For section 18:** follow `every_user_router` in `api/users.py`: a router with the prefix `/admin/campaigns`, included on `admin_router`. The log test in `test_admin_routes.py` keeps its own read until an address of the admin's has a parameter.
+- **For sections 17 to 20:** the README (`WHATSHISNAME_ADMINS`), `login.md` (Who is an admin), the API page (What only an admin may do), the ontology (Member, Open) and the threat model (what users cannot expect; T28) say what an admin can do so far.
+- **For section 42:** the first member's user is chosen from `read_every_user`, which leaves out who has not logged in since #754 is deployed.
+- **For the final pull request:** `docs/design/roadmap.md` says in two places that making a campaign is the admin's first route; by this order it is the list of users.
 
 ## A member who waits (#745)
 

@@ -8,6 +8,7 @@ from typing import Annotated, Any, Final, Literal, Self
 from uuid import UUID
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     BeforeValidator,
     ConfigDict,
@@ -106,11 +107,14 @@ class Member(BaseModel):
     """A member of a campaign's, one of the group.
 
     ``user_id`` is the user they log in as, null for a member without one.
+    ``waits_for`` is the ``preferred_username`` that a member without a user
+    waits for, null when they wait for none.
     """
 
     id: UUID
     name: str
     user_id: UUID | None
+    waits_for: str | None
     archived: bool
 
 
@@ -268,10 +272,15 @@ class ListValue(BaseModel):
 
 
 class MemberValue(BaseModel):
-    """What was recorded of a member; ``user_id`` is null for one without a user."""
+    """What was recorded of a member.
+
+    ``user_id`` is null for one without a user, and ``waits_for`` for one who
+    waited for no ``preferred_username``.
+    """
 
     name: str
     user_id: UUID | None
+    waits_for: str | None
     archived: bool
 
 
@@ -394,8 +403,20 @@ Title = Annotated[str, Field(pattern=r"\S")]
 MemberName = Annotated[str, Field(pattern=r"\S")]
 """A member's name as a user gives it: not blank, and otherwise anything, as a title."""
 
-PreferredUsername = Annotated[str, Field(pattern=r"\S")]
-"""A ``preferred_username`` as a user types it to find someone: not blank."""
+
+def _not_blank(preferred_username: str) -> str:
+    """Refuse a name of only the control characters U+001C to U+001F.
+
+    The pattern lets those through, and names are compared without them.
+    """
+    if not preferred_username.strip():
+        message = "a blank name"
+        raise ValueError(message)
+    return preferred_username
+
+
+PreferredUsername = Annotated[str, Field(pattern=r"\S"), AfterValidator(_not_blank)]
+"""A ``preferred_username`` as a user types it, to find someone or to wait for them: not blank."""
 
 Summary = Annotated[str, Field(pattern=r"^[^\r\n]*$")]
 """An entity's summary as a user gives it: one line, or empty for none."""
@@ -462,23 +483,40 @@ class EntityToCorrect(Correction):
 
 
 class MemberToCorrect(Correction):
-    """What to correct about a member: at least one of ``name``, ``user_id`` and ``archived``.
+    """What to correct about a member: at least one of the fields beside ``based_on``.
 
     ``user_id`` links the member to that user, who is part of the campaign as
     long as the member is not archived, and null unlinks the user they have,
-    who is out of it from their next request on. The other two cannot be null.
+    who is out of it from their next request on. ``waits_for`` links them to
+    the user with that ``preferred_username``, or has them wait for it when
+    nobody has it yet, and null has them wait for nobody. At most one of these
+    two is not null. ``name`` and ``archived`` cannot be null.
     ``archived`` true puts the member's user, if they have one, out of the
     campaign from their next request on, and false brings the member back.
     """
 
     # Something beside based_on. With an anyOf the client's generated type is ``unknown``.
-    model_config = ConfigDict(json_schema_extra={"minProperties": 2})
+    model_config = ConfigDict(
+        json_schema_extra={
+            "minProperties": 2,
+            "not": {
+                "required": ["user_id", "waits_for"],
+                "properties": {"user_id": {"type": "string"}, "waits_for": {"type": "string"}},
+            },
+        }
+    )
 
     # The defaults are never read: only what was sent is corrected.
     name: MemberName = Field(default="", json_schema_extra=_without_default)
     user_id: UUID | None = Field(
         default=None,
         description="The notebook's own identifier of the user, or null for none",
+        json_schema_extra=_without_default,
+    )
+    waits_for: PreferredUsername | None = Field(
+        default=None,
+        description="The claim preferred_username of the user, who need not have logged in "
+        "yet, or null for none. Capitals and the spaces around it make no difference",
         json_schema_extra=_without_default,
     )
     # Strict, since Pydantic would also take a text or a number for one.
@@ -488,7 +526,15 @@ class MemberToCorrect(Correction):
     def _has_something_to_correct(self) -> Self:
         """Refuse a correction that names no field."""
         if self.model_fields_set <= {"based_on"}:
-            message = "none of name, user_id and archived"
+            message = "none of name, user_id, waits_for and archived"
+            raise ValueError(message)
+        return self
+
+    @model_validator(mode="after")
+    def _has_at_most_one_user(self) -> Self:
+        """Refuse a correction that names a user in two ways."""
+        if self.user_id is not None and self.waits_for is not None:
+            message = "both user_id and waits_for"
             raise ValueError(message)
         return self
 
@@ -620,7 +666,10 @@ class MemberToAdd(Addition):
     """A member to add to the campaign's roster, with their user or without one.
 
     ``name`` holds more than spaces. Another member may have the same name.
+    At most one of ``user_id`` and ``waits_for`` says who their user is.
     """
+
+    model_config = ConfigDict(json_schema_extra={"not": {"required": ["user_id", "waits_for"]}})
 
     name: MemberName
     # The default is never read: only a user that was sent is.
@@ -630,6 +679,21 @@ class MemberToAdd(Addition):
         "part of the campaign. Left out for a member without a user",
         json_schema_extra=_without_default,
     )
+    waits_for: PreferredUsername = Field(
+        default="",
+        description="In place of user_id, the claim preferred_username of that user. When "
+        "nobody has it yet, the member waits for it. Capitals and the spaces around it make "
+        "no difference",
+        json_schema_extra=_without_default,
+    )
+
+    @model_validator(mode="after")
+    def _has_at_most_one_user(self) -> Self:
+        """Refuse a member whose user is named in two ways."""
+        if {"user_id", "waits_for"} <= self.model_fields_set:
+            message = "both user_id and waits_for"
+            raise ValueError(message)
+        return self
 
 
 class EntityToAdd(Addition):
@@ -729,6 +793,7 @@ class RefusedMemberFields(BaseModel):
 
     name: str = Field(default="", json_schema_extra=_without_default)
     user_id: UUID | None = Field(default=None, json_schema_extra=_without_default)
+    waits_for: str | None = Field(default=None, json_schema_extra=_without_default)
     archived: bool = Field(default=False, json_schema_extra=_without_default)
 
 
@@ -781,11 +846,28 @@ class UserHasAMember(Problem):
 
 
 class MemberIsLinked(Problem):
-    """A link of a member who is linked to another user, to unlink first. Nothing is saved."""
+    """A link or a wait of a member who is linked to another user, to unlink first.
+
+    Nothing is saved.
+    """
 
     type: Literal[
         "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#member-is-linked"
     ]
+
+
+class UsernameWaitedFor(Problem):
+    """A wait for a name that another member of the campaign waits for. Nothing is saved.
+
+    ``data`` is the member who waits, archived or not, and ``position`` up to
+    which change that is true.
+    """
+
+    type: Literal[
+        "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#username-waited-for"
+    ]
+    position: str
+    data: Member
 
 
 class SavedAndRemoved(Problem):

@@ -228,20 +228,30 @@ def find_user_by_preferred_username(
         The user. Of several with this name the one who logged in last, and of
         those the one added last. None when nobody has it, and for a blank name.
     """
-    sought = _comparable(preferred_username)
+    sought = comparable_username(preferred_username)
     if not sought:
         return None
     the_last_first = _NAMED_USERS.where(USER_CLAIMS.c.preferred_username.is_not(None)).order_by(
         USER_CLAIMS.c.logged_in_at.desc(), USER_CLAIMS.c.user_id.desc()
     )
     for each in connection.execute(the_last_first).all():
-        if _comparable(each.preferred_username) == sought:
+        if comparable_username(each.preferred_username) == sought:
             return NamedUser(*each)
     return None
 
 
-def _comparable(preferred_username: str) -> str:
-    """The form in which two of them are the same name."""
+def comparable_username(preferred_username: str) -> str:
+    """Give the form in which two of them are the same name.
+
+    Capitals and the spaces around it make no difference; accents do.
+
+    Args:
+        preferred_username: The name, as it was typed or as the login service
+            gave it.
+
+    Returns:
+        What to compare with that of another one; empty for a blank name.
+    """
     return preferred_username.strip().casefold()
 
 

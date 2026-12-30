@@ -29,6 +29,7 @@ from whatshisname.api.problems import (
     SAVED_AND_REMOVED,
     SESSION_MOVED_ON,
     USER_HAS_A_MEMBER,
+    USERNAME_WAITED_FOR,
     answer_errors_as_problems,
     describe_problems,
     problem_response,
@@ -397,6 +398,7 @@ def test_describing_the_problems_again_changes_nothing() -> None:
         NO_SUCH_USER,
         USER_HAS_A_MEMBER,
         MEMBER_IS_LINKED,
+        USERNAME_WAITED_FOR,
     ],
 )
 def test_every_problem_type_leads_to_its_section_of_the_documentation(problem_type: str) -> None:

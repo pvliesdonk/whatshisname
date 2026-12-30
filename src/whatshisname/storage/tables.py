@@ -48,6 +48,12 @@ def _yes_or_no(name: str) -> Column[int]:
     return Column(name, Integer, CheckConstraint(f"{name} IN (0, 1)", name=name), nullable=False)
 
 
+def _waits_for() -> Column[str]:
+    """Declare the ``preferred_username`` a member waits for, whom no user is linked to then."""
+    neither_or_one = CheckConstraint("waits_for IS NULL OR user_id IS NULL", name="waits_for")
+    return Column("waits_for", Text, neither_or_one)
+
+
 USER: Final = Table(
     "user",
     METADATA,
@@ -181,6 +187,8 @@ MEMBER: Final = Table(
     # Null for a member without a user.
     identifier_column("user_id", nullable=True),
     _yes_or_no("archived"),
+    # Null for a member who waits for nobody. Added later, so it stands last.
+    _waits_for(),
     PrimaryKeyConstraint("id"),
     # What anything of a member's points at, so that it is in the member's campaign.
     UniqueConstraint("campaign_id", "id"),
@@ -203,6 +211,7 @@ MEMBER_VERSION: Final = Table(
     _yes_or_no("archived"),
     Column("change_number", Integer, nullable=False, index=True),
     _yes_or_no("removed"),
+    _waits_for(),
     PrimaryKeyConstraint("id", "change_number"),
     ForeignKeyConstraint(["change_number", "campaign_id"], ["change.number", "change.campaign_id"]),
     sqlite_strict=True,

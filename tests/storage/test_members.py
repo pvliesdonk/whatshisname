@@ -1,6 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""What the database holds of a campaign's members, and adding, correcting and linking one."""
+"""What the database holds of a campaign's members, and adding, correcting and linking one.
+
+That a member waits for a user who has not logged in yet is in
+``test_waiting_members.py``.
+"""
 
 from __future__ import annotations
 
@@ -91,6 +95,7 @@ def test_a_member_is_added_without_a_user_as_one_change_of_the_campaigns(
         "name": " Joost ",
         "user_id": None,
         "archived": 0,
+        "waits_for": None,
     }
     assert not added.already_saved
     assert rows(database, MEMBER) == [member]
@@ -334,7 +339,13 @@ def test_a_user_with_a_member_in_the_campaign_is_refused_with_that_one(
     database: Database, joost: MemberCorrection, anna: UUID, bram: UUID, archived: int
 ) -> None:
     # Joost is linked too, to anna; that bram has a member is said first.
-    brams = {"id": uuid7(), "name": "Bram", "user_id": bram, "archived": archived}
+    brams = {
+        "id": uuid7(),
+        "name": "Bram",
+        "user_id": bram,
+        "archived": archived,
+        "waits_for": None,
+    }
     with record_change(database, user_id=None, campaign_id=joost.campaign_id) as write:
         write.add(MEMBER, {**brams, "campaign_id": joost.campaign_id})
         write.change(MEMBER, {"id": joost.member_id, "user_id": anna})

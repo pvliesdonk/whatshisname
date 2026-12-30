@@ -10,9 +10,10 @@ from uuid import uuid7
 
 import pytest
 
-from tests.support.database import rows
+from tests.support.database import a_request, rows
 from whatshisname.storage.campaigns import make_first_campaign
 from whatshisname.storage.changes import record_change
+from whatshisname.storage.members import NewMember, add_member
 from whatshisname.storage.tables import CAMPAIGN, CHANGE, MEMBER, MEMBER_VERSION, USER
 from whatshisname.storage.temporary_roster import (
     ListedMember,
@@ -141,7 +142,14 @@ def test_members_are_added_in_one_change_of_the_notebooks_own(notebook: Database
 
     members = rows(notebook, MEMBER)
     assert [{**each, "id": None} for each in members] == [
-        {"id": None, "campaign_id": campaign["id"], "name": name, "user_id": user, "archived": 0}
+        {
+            "id": None,
+            "campaign_id": campaign["id"],
+            "name": name,
+            "user_id": user,
+            "archived": 0,
+            "waits_for": None,
+        }
         for name, user in (("Anna", anna), ("Bram", bram))
     ]
     change = rows(notebook, CHANGE)[-1]
@@ -172,6 +180,22 @@ def test_a_member_is_renamed_by_their_user_and_stays_archived(notebook: Database
     fill_roster(notebook, roster(a="Annabel"))
 
     assert rows(notebook, MEMBER) == [{**member, "name": "Annabel", "archived": 1}]
+
+
+@pytest.mark.medium
+def test_a_member_who_waits_is_left_at_that_beside_the_ones_of_the_file(
+    notebook: Database,
+) -> None:
+    anna = find_or_add_user(notebook, issuer=ISSUER, subject="a")
+    waiting = NewMember(rows(notebook, CAMPAIGN)[0]["id"], "Anna", waits_for="anna")
+    add_member(notebook, waiting, user_id=anna, request=a_request())
+
+    fill_roster(notebook, roster(a="Anna"))
+
+    assert [(each["user_id"], each["waits_for"]) for each in rows(notebook, MEMBER)] == [
+        (None, "anna"),
+        (anna, None),
+    ]
 
 
 @pytest.mark.medium
