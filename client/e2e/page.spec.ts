@@ -3108,11 +3108,14 @@ for (const { where, size } of [
 /** As long as a login service may make a subject: 255 characters (OpenID Connect Core, section 2). */
 const LONG_SUBJECT = 'Zq7-'.repeat(64).slice(0, 255);
 
-/** Has the login service know the page's user by `LONG_SUBJECT`. */
-async function withLongSubject(page: Page): Promise<void> {
+/** A long username without a place to break; nothing says how long one may be. */
+const LONG_USERNAME = 'anna'.repeat(64);
+
+/** Has the login service know the page's user by `LONG_SUBJECT` and call them `LONG_USERNAME`. */
+async function withLongNames(page: Page): Promise<void> {
 	const user = await servedUser(page.request);
 	await page.route('**/api/me', (route) =>
-		route.fulfill({ json: { ...user, subject: LONG_SUBJECT } })
+		route.fulfill({ json: { ...user, subject: LONG_SUBJECT, preferred_username: LONG_USERNAME } })
 	);
 }
 
@@ -3122,7 +3125,7 @@ test(
 	async ({ page }) => {
 		await allowCopying(page);
 		await giveNoCampaign(page);
-		await withLongSubject(page);
+		await withLongNames(page);
 		await page.goto('/');
 
 		await page.getByText(LONG_SUBJECT).click();
@@ -3144,7 +3147,7 @@ for (const { where, size } of [
 		async ({ page }) => {
 			if (size) await page.setViewportSize(size);
 			await giveNoCampaign(page);
-			await withLongSubject(page);
+			await withLongNames(page);
 			await page.goto('/');
 			const told = page.getByRole('region', { name: m.in_no_campaign() });
 			await expect(told).toBeVisible();
@@ -3152,10 +3155,11 @@ for (const { where, size } of [
 			const [bar, block] = [await page.getByRole('banner').boundingBox(), await told.boundingBox()];
 			if (!bar || !block) throw new Error('the top bar or what it tells has no box');
 			expect(block.y).toBeCloseTo(bar.y + bar.height, 0);
-			// The identifier wraps, so that nothing has to be scrolled sideways for it.
-			expect(
-				await told.getByText(LONG_SUBJECT).evaluate((code) => code.scrollWidth <= code.clientWidth)
-			).toBe(true);
+			// Both wrap, so that nothing has to be scrolled sideways for them.
+			for (const long of [LONG_USERNAME, LONG_SUBJECT])
+				expect(
+					await told.getByText(long).evaluate((wraps) => wraps.scrollWidth <= wraps.clientWidth)
+				).toBe(true);
 			const copy = told.getByRole('button', { name: m.not_in_roster_copy_label() });
 			await copy.scrollIntoViewIfNeeded();
 			await expect(copy).toBeInViewport({ ratio: 1 });
@@ -3178,7 +3182,7 @@ for (const { where, size } of [
 		async ({ page }) => {
 			const { id, title } = await haveEntity(page);
 			await giveSessions(page, [latestSession(3)]);
-			await withLongSubject(page);
+			await withLongNames(page);
 			await page.goto(`/#/${id}`);
 			await page.getByRole('textbox', { name: m.bar_label() }).fill('He left his cloak.');
 			if (size) await page.setViewportSize(size);
