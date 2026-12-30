@@ -117,9 +117,10 @@ carries `{ tag: '@large' }`; nothing checks that it does ([#108](https://github.
   The server's refusals (a request without a login, no such campaign, no
   such list, a repeated `request_id`) are each written once, with the generated
   type, in `client/tests/support/problems.ts`, for the browser tests too.
-- The main page's tests are in files beside it, each named after what it
-  checks: `page.svelte.test.ts` has the page as it is read and shown,
-  `page-moving.svelte.test.ts` the move to another list. They share their
+- The main page's tests, those of `src/lib/CampaignPage.svelte` among them,
+  are in files beside the route and render it at an address. Each is named
+  after what it checks: `page.svelte.test.ts` has the page as it is read and
+  shown, `page-moving.svelte.test.ts` the move to another list. They share their
   set-up and clean-up in `client/tests/support/page.ts`, and what the files on
   one subject share is in a module beside it, such as `page-writing.ts`.
   The small tests of the modules behind the page get the campaign as the page
