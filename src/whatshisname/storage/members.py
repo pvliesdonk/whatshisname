@@ -351,13 +351,71 @@ def _refuse_a_name_waited_for(
     No key of the table holds this: SQLite would compare the names as they
     were typed.
     """
-    waiting = select(MEMBER).where(
-        MEMBER.c.campaign_id == campaign_id, MEMBER.c.waits_for.is_not(None)
-    )
-    for member in connection.execute(waiting).mappings().all():
-        same_name = comparable_username(member["waits_for"]) == comparable_username(waits_for)
-        if same_name and member["id"] != member_id:
+    for member in _who_wait_for(connection, waits_for, campaign_id):
+        if member["id"] != member_id:
             raise UsernameWaitedForError(member, read_position(connection))
+
+
+def _who_wait_for(
+    connection: Connection, preferred_username: str, campaign_id: UUID | None = None
+) -> list[RowMapping]:
+    """Find the members who wait for a name, archived or not: at most one in a campaign.
+
+    None for the campaign looks in all of them.
+    """
+    waiting = select(MEMBER).where(MEMBER.c.waits_for.is_not(None)).order_by(MEMBER.c.id)
+    if campaign_id is not None:
+        waiting = waiting.where(MEMBER.c.campaign_id == campaign_id)
+    sought = comparable_username(preferred_username)
+    return [
+        member
+        for member in connection.execute(waiting).mappings()
+        if comparable_username(member["waits_for"]) == sought
+    ]
+
+
+def find_campaigns_waiting_for(connection: Connection, preferred_username: str) -> list[UUID]:
+    """Find the campaigns in which a member, archived or not, waits for a name.
+
+    Args:
+        connection: What to read with.
+        preferred_username: The name, as the login service gives it.
+
+    Returns:
+        The identifiers of the campaigns, by the member who was added first.
+    """
+    return [member["campaign_id"] for member in _who_wait_for(connection, preferred_username)]
+
+
+def link_who_waits(
+    database: Database, campaign_id: UUID, *, user_id: UUID, preferred_username: str
+) -> None:
+    """Link the member of a campaign who waits for a name to the user who logged in with it.
+
+    It is a change that the notebook itself makes. Whether there is anything
+    to link is looked at in its own database transaction. There is not, and
+    then no change is recorded, when nobody there waits for the name any
+    longer, and when the user has a member there already, archived or not: the
+    one who waits then goes on waiting.
+
+    Args:
+        database: The open database.
+        campaign_id: The campaign.
+        user_id: The user who logged in.
+        preferred_username: The name they have at the login service.
+
+    Raises:
+        NoSuchUserError: There is no such user.
+        sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
+    """
+    with record_change(database, user_id=None, campaign_id=campaign_id) as write:
+        for member in _who_wait_for(write.connection, preferred_username, campaign_id):
+            link = Link(user_id=user_id)
+            try:
+                linked = checked_link(write, campaign_id, link, member_id=member["id"])
+            except UserHasAMemberError:
+                return
+            write.change(MEMBER, {"id": member["id"], **linked})
 
 
 def campaigns_of(user_id: UUID | ColumnElement[UUID]) -> Select[tuple[UUID]]:

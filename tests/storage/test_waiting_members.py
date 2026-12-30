@@ -27,6 +27,8 @@ from whatshisname.storage.members import (
     UsernameWaitedForError,
     add_member,
     correct_member,
+    find_campaigns_waiting_for,
+    link_who_waits,
 )
 from whatshisname.storage.reading import read_notebook, read_position
 from whatshisname.storage.revisions import apply_revisions
@@ -273,10 +275,8 @@ def test_a_user_linked_since_is_not_unlinked_or_replaced_unseen(
 ) -> None:
     member_id = added(database, NewMember(campaign_id, "Bram", waits_for="bram"), by=anna)
     read_before = read_now(database, member_id)
-    # What the login of bram is to do.
     bram = logged_in(database, "bram")
-    with record_change(database, user_id=None, campaign_id=campaign_id) as write:
-        write.change(MEMBER, {"id": member_id, "user_id": bram, "waits_for": None})
+    link_who_waits(database, campaign_id, user_id=bram, preferred_username="bram")
 
     with pytest.raises(ChangedSinceError) as raised:
         correct_member(database, replace(read_before, fields=fields), user_id=anna)
@@ -298,3 +298,86 @@ def test_a_correction_of_something_else_is_saved_though_a_user_was_linked_since(
 
     assert [each["name"] for each in rows(database, MEMBER)] == ["Abraham"]
     assert links(database) == [(bram, None)]
+
+
+def test_the_name_of_the_user_a_member_has_leaves_them_linked_also_when_it_unlinks(
+    database: Database, campaign_id: UUID, anna: UUID
+) -> None:
+    member_id = added(database, NewMember(campaign_id, "Anna", linked_to=anna), by=anna)
+    before = rows(database, CHANGE)
+
+    both = read_now(database, member_id, user_id=None, waits_for=" ANNA ")
+    correct_member(database, both, user_id=anna)
+
+    assert links(database) == [(anna, None)]
+    assert rows(database, CHANGE) == before
+
+
+@pytest.mark.parametrize("archived", [0, 1])
+def test_who_waits_is_linked_to_the_user_who_logs_in_by_a_change_of_the_notebooks_own(
+    database: Database, campaign_id: UUID, anna: UUID, archived: int
+) -> None:
+    member_id = added(database, NewMember(campaign_id, "Bram", waits_for="STRASSE"), by=anna)
+    correct_member(database, read_now(database, member_id, archived=archived), user_id=anna)
+    added(database, NewMember(campaign_id, "Carla", waits_for="carla"), by=anna)
+    [waiting, carla] = rows(database, MEMBER)
+    before = rows(database, CHANGE)
+    bram = logged_in(database, "straße")
+
+    link_who_waits(database, campaign_id, user_id=bram, preferred_username=" straße ")
+
+    assert rows(database, MEMBER) == [{**waiting, "user_id": bram, "waits_for": None}, carla]
+    [change] = [
+        each for each in rows(database, CHANGE) if each["campaign_id"] and each not in before
+    ]
+    assert (change["campaign_id"], change["user_id"]) == (campaign_id, None)
+
+
+def test_the_campaigns_where_a_name_is_waited_for_are_found(
+    database: Database, campaign_id: UUID, anna: UUID
+) -> None:
+    another, without = add_another_campaign(database), add_another_campaign(database)
+    added(database, NewMember(campaign_id, "Bram", waits_for="Bram"), by=anna)
+    added(database, NewMember(another, "Abraham", waits_for="bram"), by=anna)
+    added(database, NewMember(without, "Bram", waits_for="b.bakker"), by=anna)
+
+    with database.reader.connect() as connection:
+        assert find_campaigns_waiting_for(connection, " BRAM ") == [campaign_id, another]
+
+
+@pytest.mark.parametrize("archived", [0, 1])
+def test_who_waits_is_passed_over_while_the_user_has_another_member(
+    database: Database, campaign_id: UUID, anna: UUID, archived: int
+) -> None:
+    added(database, NewMember(campaign_id, "Bram", waits_for="bram"), by=anna)
+    bram = logged_in(database, "bram")
+    other = added(database, NewMember(campaign_id, "Abraham", linked_to=bram), by=anna)
+    correct_member(database, read_now(database, other, archived=archived), user_id=anna)
+    before = rows(database, CHANGE)
+
+    link_who_waits(database, campaign_id, user_id=bram, preferred_username="bram")
+
+    assert links(database) == [(None, "bram"), (bram, None)]
+    assert rows(database, CHANGE) == before
+
+    # Unlinking that one links nobody by itself; the next login does.
+    correct_member(database, read_now(database, other, user_id=None), user_id=anna)
+    assert links(database) == [(None, "bram"), (None, None)]
+    link_who_waits(database, campaign_id, user_id=bram, preferred_username="bram")
+    assert links(database) == [(bram, None), (None, None)]
+
+
+def test_a_login_changes_nothing_where_nobody_waits_for_the_name_any_longer(
+    database: Database, campaign_id: UUID, anna: UUID
+) -> None:
+    member_id = added(database, NewMember(campaign_id, "Bram", waits_for="bram"), by=anna)
+    another = add_another_campaign(database)
+    added(database, NewMember(another, "Bram", waits_for="bram"), by=anna)
+    correct_member(database, read_now(database, member_id, waits_for=None), user_id=anna)
+    bram = logged_in(database, "bram")
+    before = rows(database, CHANGE)
+
+    link_who_waits(database, campaign_id, user_id=bram, preferred_username="bram")
+
+    assert links(database) == [(None, None), (None, "bram")]
+    assert rows(database, CHANGE) == before
