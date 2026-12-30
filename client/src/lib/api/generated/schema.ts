@@ -142,6 +142,9 @@ export interface paths {
          *     Every other session's number follows the first one's. Bringing the campaign
          *     back is the one change an archived campaign takes, and goes alone. Nothing
          *     is saved when someone else changed one of the fields since the user read it.
+         *     An admin who is not part of the campaign may correct all but the number:
+         *     with that in the correction there is no such campaign, and the answer has
+         *     null for that number and the next.
          */
         patch: operations["correct_campaign"];
         trace?: never;
@@ -567,6 +570,15 @@ export interface components {
             position: string;
             data: components["schemas"]["Campaign"];
         };
+        /** Answer[CorrectedCampaign] */
+        Answer_CorrectedCampaign_: {
+            /**
+             * Position
+             * @description Up to which change the data is true: a text to keep and hand back, not to read
+             */
+            position: string;
+            data: components["schemas"]["CorrectedCampaign"];
+        };
         /** Answer[EntityWithJournal] */
         Answer_EntityWithJournal_: {
             /**
@@ -879,6 +891,28 @@ export interface components {
             /** Position */
             position: string;
             data: components["schemas"]["RefusedMemberFields"];
+        };
+        /**
+         * CorrectedCampaign
+         * @description A campaign once it is corrected, as ``Campaign`` has it to whoever is part of it.
+         *
+         *     ``first_session_number`` and ``next_session_number`` are null for an admin
+         *     who is not, and for nobody else.
+         */
+        CorrectedCampaign: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Archived */
+            archived: boolean;
+            /** First Session Number */
+            first_session_number: number | null;
+            /** Next Session Number */
+            next_session_number: number | null;
         };
         /**
          * Entity
@@ -2602,7 +2636,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Answer_Campaign_"];
+                    "application/json": components["schemas"]["Answer_CorrectedCampaign_"];
                 };
             };
             /** @description Not logged in */

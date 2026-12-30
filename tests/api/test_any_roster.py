@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: MIT
 """Tests of what an admin does to the roster of a campaign they are not part of.
 
-It is what a member does to their own, which ``test_members.py`` has. That an
-admin gets nothing else of the campaign, and changes nothing in an archived
-one, is in ``test_who_may_ask.py``; whom they are given to link, in
+It is what a member does to their own, which ``test_members.py`` has. What else
+an admin corrects is in ``test_any_campaign.py``. That they get nothing else of
+the campaign, and change nothing in an archived one, is in
+``test_who_may_ask.py``; whom they are given to link, in
 ``test_users_to_link.py``.
 """
 
@@ -145,6 +146,7 @@ async def test_an_admin_is_told_of_a_campaign_there_is_not_that_there_is_none(
 
     # Bodies that fit, so that nothing but the check stops them.
     for refused in (
+        await admin.patch(nowhere, json={"based_on": position, "archived": True}),
         await admin.get(f"{nowhere}/members"),
         await admin.get(f"{nowhere}/users"),
         await admin.post(f"{nowhere}/members", json={"request_id": str(uuid7()), "name": "Joost"}),

@@ -126,6 +126,7 @@ OUTSIDE_A_CAMPAIGN: Final[dict[Kind, dict[str, str]]] = {
 _A_CAMPAIGN: Final = "/api/campaigns/{campaign_id}"
 
 FOR_AN_ADMIN_TOO: Final = {
+    f"PATCH {_A_CAMPAIGN}": "an admin renames, archives and brings back every campaign",
     f"GET {_A_CAMPAIGN}/members": "an admin sees the roster of every campaign",
     f"POST {_A_CAMPAIGN}/members": "an admin adds a member, themselves too",
     f"PATCH {_A_CAMPAIGN}/members/{{member_id}}": "an admin corrects a roster as a member does",

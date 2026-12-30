@@ -20,6 +20,7 @@ from whatshisname.api.schemas import (
     CampaignForAdmin,
     CampaignToCorrect,
     ChangedSince,
+    CorrectedCampaign,
     RefusedCampaignFields,
 )
 from whatshisname.api.writes import CANNOT_SAVE, refusal_to_overwrite, saving
@@ -84,7 +85,7 @@ def require_member(request: Request, campaign_id: CampaignId, database: Database
 
 def require_member_or_admin(
     request: Request, campaign_id: CampaignId, database: DatabaseDep
-) -> None:
+) -> bool:
     """Let a request through from a user who is part of the campaign, and from an admin.
 
     Anyone else is answered and logged as by ``require_member``, and so is an
@@ -96,6 +97,11 @@ def require_member_or_admin(
         campaign_id: The campaign in the address.
         database: The open database.
 
+    Returns:
+        Whether the user is part of the campaign; False for an admin who is
+        not. FastAPI runs a check once for each request, so a route that
+        depends on it too goes by the same answer.
+
     Raises:
         HTTPException: There is no such campaign, or the user is neither part
             of it nor an admin.
@@ -104,11 +110,37 @@ def require_member_or_admin(
     with read_notebook(database) as reading:
         connection = reading.connection
         if is_part_of(connection, campaign_id, user_id):
-            return
+            return True
         is_admin = request.app.state.admins.include(find_identity(connection, user_id))
         if is_admin and find_campaign(connection, campaign_id) is not None:
-            return
+            return False
     raise _refusal_of_an_outsider(request)
+
+
+IsPartOfIt = Annotated[bool, Depends(require_member_or_admin)]
+"""Whether the user is part of the campaign, and not an admin who is let through as one."""
+
+
+async def _refuse_number_from_an_outsider(request: Request, is_part_of_it: IsPartOfIt) -> None:
+    """Refuse a correction of the first session's number by an admin not part of the campaign.
+
+    The whole correction finds no campaign, whatever else is in it. It is a
+    dependency because those run before the body is held against its
+    description: so a number that does not fit is answered alike.
+
+    Raises:
+        HTTPException: The user is not part of the campaign, and the body has
+            the number.
+    """
+    if is_part_of_it:
+        return
+    try:
+        body = await request.json()
+    except ValueError, RecursionError:
+        # No JSON, sent as something else: the 422 for that comes next.
+        return
+    if isinstance(body, dict) and "first_session_number" in body:
+        raise _refusal_of_an_outsider(request)
 
 
 def _refusal_of_an_outsider(request: Request) -> HTTPException:
@@ -186,7 +218,7 @@ member_or_admin_router = APIRouter(
 """The routes in a campaign that are an admin's too, who need not be part of it.
 
 Everything else in a campaign hangs on ``campaign_router``. None of these
-changes anything while the campaign is archived either.
+changes anything while the campaign is archived either, but to bring it back.
 """
 
 
@@ -220,8 +252,9 @@ def read_campaign(campaign_id: CampaignId, database: DatabaseDep) -> Answer[Camp
     return _read_campaign(database, campaign_id)
 
 
-@campaign_router.patch(
+@member_or_admin_router.patch(
     "",
+    dependencies=[Depends(_refuse_number_from_an_outsider)],
     responses={
         HTTP_409_CONFLICT: {
             "model": ChangedSince[RefusedCampaignFields],
@@ -235,12 +268,16 @@ def correct_campaign(
     correction: CampaignToCorrect,
     request: Request,
     database: DatabaseDep,
-) -> Answer[Campaign]:
+    is_part_of_it: IsPartOfIt,
+) -> Answer[CorrectedCampaign]:
     """Rename a campaign, give its first session another number, archive it or bring it back.
 
     Every other session's number follows the first one's. Bringing the campaign
     back is the one change an archived campaign takes, and goes alone. Nothing
     is saved when someone else changed one of the fields since the user read it.
+    An admin who is not part of the campaign may correct all but the number:
+    with that in the correction there is no such campaign, and the answer has
+    null for that number and the next.
     """
     fields: dict[Correctable, str | int | bool] = {
         name: getattr(correction, name)
@@ -262,7 +299,10 @@ def correct_campaign(
     except ChangedSinceError as changed:
         refused = RefusedCampaignFields.model_validate(changed.present)
         raise refusal_to_overwrite(changed, refused) from changed
-    return _read_campaign(database, campaign_id)
+    corrected = _read_campaign(database, campaign_id)
+    unseen = () if is_part_of_it else ("first_session_number", "next_session_number")
+    shown = {**corrected.data.model_dump(), **dict.fromkeys(unseen)}
+    return Answer(position=corrected.position, data=CorrectedCampaign.model_validate(shown))
 
 
 def _read_campaign(database: Database, campaign_id: UUID) -> Answer[Campaign]:

@@ -93,6 +93,20 @@ class Campaign(BaseModel):
     next_session_number: int
 
 
+class CorrectedCampaign(BaseModel):
+    """A campaign once it is corrected, as ``Campaign`` has it to whoever is part of it.
+
+    ``first_session_number`` and ``next_session_number`` are null for an admin
+    who is not, and for nobody else.
+    """
+
+    id: UUID
+    name: str
+    archived: bool
+    first_session_number: int | None
+    next_session_number: int | None
+
+
 class CampaignForAdmin(BaseModel):
     """What an admin sees of a campaign, whether they are part of it or not.
 

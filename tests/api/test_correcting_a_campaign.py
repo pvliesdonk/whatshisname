@@ -3,8 +3,9 @@
 """Tests of the route that corrects a campaign.
 
 What is stored, and when a correction is refused, is in
-``tests/storage/test_campaigns.py``; that only whoever is part of the campaign
-may ask, in ``test_who_may_ask.py``.
+``tests/storage/test_campaigns.py``; who may ask, in ``test_who_may_ask.py``;
+what an admin who is not part of the campaign corrects, in
+``test_any_campaign.py``.
 """
 
 from datetime import date
