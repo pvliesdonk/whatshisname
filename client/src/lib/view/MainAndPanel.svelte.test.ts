@@ -25,7 +25,7 @@ vi.mock(
 vi.mock('$app/state', async () => (await import('../../../tests/support/navigation.ts')).state);
 
 /** The route of a page that shows both, one parameter naming the entity. */
-const ROUTE = '/[[entity]]';
+const ROUTE = '/[[campaign]]/[[entity]]';
 
 /** The main screen's address, or with an entity its panel's. */
 function at(entity?: string): Place {

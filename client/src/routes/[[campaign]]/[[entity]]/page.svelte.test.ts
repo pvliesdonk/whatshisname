@@ -11,8 +11,8 @@ import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { login } from '#lib/login.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
-import { saltRoad, serving, type Notebook } from '../../../tests/support/campaign.ts';
-import { arrive, leaveFor, navigation, state } from '../../../tests/support/navigation.ts';
+import { saltRoad, serving, type Notebook } from '../../../../tests/support/campaign.ts';
+import { arrive, leaveFor, navigation, state } from '../../../../tests/support/navigation.ts';
 import {
 	answered,
 	countingReads,
@@ -23,13 +23,13 @@ import {
 	returnToThePage,
 	setUp,
 	tearDown
-} from '../../../tests/support/page.ts';
+} from '../../../../tests/support/page.ts';
 
 vi.mock(
 	'$app/navigation',
-	async () => (await import('../../../tests/support/navigation.ts')).navigation
+	async () => (await import('../../../../tests/support/navigation.ts')).navigation
 );
-vi.mock('$app/state', async () => (await import('../../../tests/support/navigation.ts')).state);
+vi.mock('$app/state', async () => (await import('../../../../tests/support/navigation.ts')).state);
 
 describe('the page', { tags: ['medium'] }, () => {
 	beforeEach(() => {

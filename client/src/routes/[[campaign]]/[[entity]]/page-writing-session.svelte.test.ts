@@ -10,10 +10,10 @@ import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { login } from '#lib/login.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
-import { addSession, type Notebook } from '../../../tests/support/campaign.ts';
-import { standInForDialogs } from '../../../tests/support/dialog.ts';
-import { leaveFor } from '../../../tests/support/navigation.ts';
-import { notSaved, returnToThePage, withJournal } from '../../../tests/support/page.ts';
+import { addSession, type Notebook } from '../../../../tests/support/campaign.ts';
+import { standInForDialogs } from '../../../../tests/support/dialog.ts';
+import { leaveFor } from '../../../../tests/support/navigation.ts';
+import { notSaved, returnToThePage, withJournal } from '../../../../tests/support/page.ts';
 import {
 	alert,
 	duringSession2,
@@ -25,14 +25,14 @@ import {
 	tearDownWriting,
 	type,
 	write
-} from '../../../tests/support/page-writing.ts';
-import { noSuchList, noSuchSession, sessionMovedOn } from '../../../tests/support/problems.ts';
+} from '../../../../tests/support/page-writing.ts';
+import { noSuchList, noSuchSession, sessionMovedOn } from '../../../../tests/support/problems.ts';
 
 vi.mock(
 	'$app/navigation',
-	async () => (await import('../../../tests/support/navigation.ts')).navigation
+	async () => (await import('../../../../tests/support/navigation.ts')).navigation
 );
-vi.mock('$app/state', async () => (await import('../../../tests/support/navigation.ts')).state);
+vi.mock('$app/state', async () => (await import('../../../../tests/support/navigation.ts')).state);
 
 describe("adding to an entity's journal on the page", { tags: ['medium'] }, () => {
 	beforeEach(setUpWriting);

@@ -51,7 +51,7 @@ sources:
 
 ## Scope
 
-The main screen and an entity's panel are one page at two addresses: `#/` and `#/<id>` (`client/src/routes/[[entity]]/+page.svelte`, which shows `client/src/lib/CampaignPage.svelte` at both), which `client/src/lib/view/MainAndPanel.svelte` lays out ([The look](../look.md), The panel). This page records what SvelteKit's hash router does with that, as far as the panel depends on it: whether the main screen stays as it was, what a reload and the phone's back gesture do, how Back replaces the panel's place in the history, and what was weighed and not used. How the build serves a hash-routed client is [its own page](sveltekit-spa-served-by-python.md).
+The main screen and an entity's panel are one page at two addresses: `#/` and `#/<id>` (`client/src/routes/[[campaign]]/[[entity]]/+page.svelte`, which shows `client/src/lib/CampaignPage.svelte` at both), which `client/src/lib/view/MainAndPanel.svelte` lays out ([The look](../look.md), The panel). This page records what SvelteKit's hash router does with that, as far as the panel depends on it: whether the main screen stays as it was, what a reload and the phone's back gesture do, how Back replaces the panel's place in the history, and what was weighed and not used. How the build serves a hash-routed client is [its own page](sveltekit-spa-served-by-python.md).
 
 ## Claims
 

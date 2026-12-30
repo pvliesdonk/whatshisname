@@ -12,8 +12,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { login } from '#lib/login.svelte.ts';
 import { newMention } from '#lib/new-mentions.ts';
 import { m } from '#lib/paraglide/messages.js';
-import { correctText, entry, losingFirstAnswer } from '../../../tests/support/campaign.ts';
-import { leaveFor, navigation } from '../../../tests/support/navigation.ts';
+import { correctText, entry, losingFirstAnswer } from '../../../../tests/support/campaign.ts';
+import { leaveFor, navigation } from '../../../../tests/support/navigation.ts';
 import {
 	bothTexts,
 	closeChoice,
@@ -23,7 +23,7 @@ import {
 	renderAt,
 	returnToThePage,
 	withJournal
-} from '../../../tests/support/page.ts';
+} from '../../../../tests/support/page.ts';
 import {
 	bothOf,
 	chooseCorrect,
@@ -45,7 +45,7 @@ import {
 	textOf,
 	typeDark,
 	typeEntry
-} from '../../../tests/support/page-correcting-entry.ts';
+} from '../../../../tests/support/page-correcting-entry.ts';
 import {
 	noSuchEntry,
 	noSuchList,
@@ -53,13 +53,13 @@ import {
 	notLoggedIn,
 	savedAndRemoved,
 	savedBefore
-} from '../../../tests/support/problems.ts';
+} from '../../../../tests/support/problems.ts';
 
 vi.mock(
 	'$app/navigation',
-	async () => (await import('../../../tests/support/navigation.ts')).navigation
+	async () => (await import('../../../../tests/support/navigation.ts')).navigation
 );
-vi.mock('$app/state', async () => (await import('../../../tests/support/navigation.ts')).state);
+vi.mock('$app/state', async () => (await import('../../../../tests/support/navigation.ts')).state);
 
 describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 	beforeEach(setUpCorrectingEntry);

@@ -12,8 +12,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { login } from '#lib/login.svelte.ts';
 import { newMention } from '#lib/new-mentions.ts';
 import { m } from '#lib/paraglide/messages.js';
-import { addSession, saltRoad, serving, type Notebook } from '../../../tests/support/campaign.ts';
-import { arrive, leaveFor, state } from '../../../tests/support/navigation.ts';
+import {
+	addSession,
+	saltRoad,
+	serving,
+	type Notebook
+} from '../../../../tests/support/campaign.ts';
+import { arrive, leaveFor, state } from '../../../../tests/support/navigation.ts';
 import {
 	answered,
 	closeChoice,
@@ -21,7 +26,7 @@ import {
 	renderAt,
 	renderWith,
 	withJournal
-} from '../../../tests/support/page.ts';
+} from '../../../../tests/support/page.ts';
 import {
 	list,
 	matches,
@@ -33,14 +38,14 @@ import {
 	title,
 	typeCup,
 	typeOldMill
-} from '../../../tests/support/page-adding.ts';
-import { noSuchList, notLoggedIn, savedBefore } from '../../../tests/support/problems.ts';
+} from '../../../../tests/support/page-adding.ts';
+import { noSuchList, notLoggedIn, savedBefore } from '../../../../tests/support/problems.ts';
 
 vi.mock(
 	'$app/navigation',
-	async () => (await import('../../../tests/support/navigation.ts')).navigation
+	async () => (await import('../../../../tests/support/navigation.ts')).navigation
 );
-vi.mock('$app/state', async () => (await import('../../../tests/support/navigation.ts')).state);
+vi.mock('$app/state', async () => (await import('../../../../tests/support/navigation.ts')).state);
 
 describe('adding an entity on the page', { tags: ['medium'] }, () => {
 	beforeEach(setUpAdding);

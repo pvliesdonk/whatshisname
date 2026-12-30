@@ -10,9 +10,9 @@ import { flushSync, tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { login } from '#lib/login.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
-import { correct, serving, type Notebook } from '../../../tests/support/campaign.ts';
-import { standInForDialogs } from '../../../tests/support/dialog.ts';
-import { leaveFor, navigation } from '../../../tests/support/navigation.ts';
+import { correct, serving, type Notebook } from '../../../../tests/support/campaign.ts';
+import { standInForDialogs } from '../../../../tests/support/dialog.ts';
+import { leaveFor, navigation } from '../../../../tests/support/navigation.ts';
 import {
 	bothTexts,
 	loadAt,
@@ -23,14 +23,14 @@ import {
 	setUp,
 	tearDown,
 	withJournal
-} from '../../../tests/support/page.ts';
-import { noSuchEntity, notLoggedIn, savedBefore } from '../../../tests/support/problems.ts';
+} from '../../../../tests/support/page.ts';
+import { noSuchEntity, notLoggedIn, savedBefore } from '../../../../tests/support/problems.ts';
 
 vi.mock(
 	'$app/navigation',
-	async () => (await import('../../../tests/support/navigation.ts')).navigation
+	async () => (await import('../../../../tests/support/navigation.ts')).navigation
 );
-vi.mock('$app/state', async () => (await import('../../../tests/support/navigation.ts')).state);
+vi.mock('$app/state', async () => (await import('../../../../tests/support/navigation.ts')).state);
 
 describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 	let takeAway: () => void;

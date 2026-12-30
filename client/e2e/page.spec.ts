@@ -658,7 +658,7 @@ test(
 	}
 );
 
-// On the real server, in one go. src/routes/[[entity]]/page-new-mention.svelte.test.ts checks each step by itself.
+// On the real server, in one go. src/routes/[[campaign]]/[[entity]]/page-new-mention.svelte.test.ts checks each step by itself.
 test(
 	'a name typed after an @ becomes an entity in the list tapped, once, though the page was loaded again and the first answer lost, and its mention opens it',
 	{ tag: '@large' },
@@ -799,7 +799,7 @@ async function watchForRows(page: Page): Promise<() => Promise<boolean>> {
 	return () => page.evaluate(() => 'rowsSeen' in document.documentElement.dataset);
 }
 
-// Where it opens in each case, and where not: src/routes/[[entity]]/page-opening.svelte.test.ts.
+// Where it opens in each case, and where not: src/routes/[[campaign]]/[[entity]]/page-opening.svelte.test.ts.
 test(
 	'the notebook opens on the text typed last, never on the lists first, and Back leads to them',
 	{ tag: '@large' },
@@ -2219,7 +2219,7 @@ async function chooseEdit(page: Page) {
 }
 
 // On the real server. What each refusal says: src/lib/not-saved.test.ts; that the page says it:
-// src/routes/[[entity]]/page-correcting-entity.svelte.test.ts.
+// src/routes/[[campaign]]/[[entity]]/page-correcting-entity.svelte.test.ts.
 test(
 	'a corrected title and summary show in the panel, its row and the window title at once, with focus back on Edit',
 	{ tag: '@large' },
@@ -2434,7 +2434,7 @@ async function openWithEntry(page: Page, text: string) {
 }
 
 // On the real server. What each refusal says: src/lib/not-saved.test.ts; that the page says it:
-// src/routes/[[entity]]/page-correcting-entry.svelte.test.ts.
+// src/routes/[[campaign]]/[[entity]]/page-correcting-entry.svelte.test.ts.
 test(
 	'a corrected entry shows in the journal at once, beside a text in the bar for the same entry, with focus back on its Correct',
 	{ tag: '@large' },
@@ -2793,7 +2793,7 @@ async function twoLists(page: Page) {
 }
 
 // On the real server. What each refusal says: src/lib/not-saved.test.ts; that the page says it:
-// src/routes/[[entity]]/page-moving.svelte.test.ts.
+// src/routes/[[campaign]]/[[entity]]/page-moving.svelte.test.ts.
 test(
 	'an entity moves to another list from the keyboard, and Back leads to its row in that list',
 	{ tag: '@large' },

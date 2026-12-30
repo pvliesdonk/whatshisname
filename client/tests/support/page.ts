@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// The main page (src/routes/[[entity]]/+page.svelte, with src/lib/CampaignPage.svelte in it) in
+// The main page (src/routes/[[campaign]]/[[entity]]/+page.svelte, with src/lib/CampaignPage.svelte in it) in
 // jsdom, for its tests: the set-up and the clean-up of each, how to come to it, and what more than
 // one of their files does there. Each file puts SvelteKit's router in place itself (navigation.ts).
 
@@ -13,7 +13,7 @@ import { m } from '#lib/paraglide/messages.js';
 import { afterTwoSessions, entry, saltRoad, serving, type Notebook } from './campaign.ts';
 import { mediaQueries } from './media.ts';
 import { leaveFor, navigation, resetNavigation } from './navigation.ts';
-import Page from '../../src/routes/[[entity]]/+page.svelte';
+import Page from '../../src/routes/[[campaign]]/[[entity]]/+page.svelte';
 
 const zoe = Promise.resolve<Answer<User>>({
 	ok: true,
@@ -64,7 +64,7 @@ export function loadAt(entity?: string, instead?: string) {
 
 /** Gives the page what it needs of the browser and jsdom has not got, and an API's address. */
 export function setUp(): void {
-	resetNavigation('/[[entity]]');
+	resetNavigation('/[[campaign]]/[[entity]]');
 	// m3-svelte's tabs move their indicator with element.animate, which jsdom has not got.
 	Element.prototype.animate = vi.fn();
 	// Nor does it scroll, or have media queries: the window is a phone's.

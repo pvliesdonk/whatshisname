@@ -18,8 +18,8 @@ import {
 	saltRoad,
 	serving,
 	type Notebook
-} from '../../../tests/support/campaign.ts';
-import { standInForDialogs } from '../../../tests/support/dialog.ts';
+} from '../../../../tests/support/campaign.ts';
+import { standInForDialogs } from '../../../../tests/support/dialog.ts';
 import {
 	answered,
 	renderAt,
@@ -28,14 +28,14 @@ import {
 	setUp,
 	tearDown,
 	withJournal
-} from '../../../tests/support/page.ts';
-import { notLoggedIn } from '../../../tests/support/problems.ts';
+} from '../../../../tests/support/page.ts';
+import { notLoggedIn } from '../../../../tests/support/problems.ts';
 
 vi.mock(
 	'$app/navigation',
-	async () => (await import('../../../tests/support/navigation.ts')).navigation
+	async () => (await import('../../../../tests/support/navigation.ts')).navigation
 );
-vi.mock('$app/state', async () => (await import('../../../tests/support/navigation.ts')).state);
+vi.mock('$app/state', async () => (await import('../../../../tests/support/navigation.ts')).state);
 
 describe('the page', { tags: ['medium'] }, () => {
 	beforeEach(() => {

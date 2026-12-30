@@ -532,7 +532,7 @@ SPDX-License-Identifier: MIT
 	}
 
 	/** The address of an entity's panel. */
-	const addressOf = (entity: string) => resolve('/[[entity]]', { entity });
+	const addressOf = (entity: string) => resolve('/[[campaign]]/[[entity]]', { entity });
 
 	let mainElement: HTMLElement | undefined = $state();
 	/** The main screen, for giving a row focus again. */
@@ -728,7 +728,7 @@ SPDX-License-Identifier: MIT
 	lists={content?.lists.data ?? []}
 	entities={content?.entities.data ?? []}
 	opened={params.entity}
-	home={resolve('/[[entity]]', {})}
+	home={resolve('/[[campaign]]/[[entity]]', {})}
 	onleft={(entity: string) => mainScreen?.focusRow(entity)}
 >
 	{#snippet top()}

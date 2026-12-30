@@ -10,9 +10,14 @@ import { cleanup, fireEvent, screen, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { newMention } from '#lib/new-mentions.ts';
 import { m } from '#lib/paraglide/messages.js';
-import { entry, saltRoad, serving } from '../../../tests/support/campaign.ts';
-import { leaveFor } from '../../../tests/support/navigation.ts';
-import { notSaved, renderAt, returnToThePage, withJournal } from '../../../tests/support/page.ts';
+import { entry, saltRoad, serving } from '../../../../tests/support/campaign.ts';
+import { leaveFor } from '../../../../tests/support/navigation.ts';
+import {
+	notSaved,
+	renderAt,
+	returnToThePage,
+	withJournal
+} from '../../../../tests/support/page.ts';
 import {
 	alert,
 	field,
@@ -24,19 +29,19 @@ import {
 	tearDownWriting,
 	type,
 	write
-} from '../../../tests/support/page-writing.ts';
+} from '../../../../tests/support/page-writing.ts';
 import {
 	noSuchEntity,
 	noSuchMention,
 	notLoggedIn,
 	savedAndRemoved
-} from '../../../tests/support/problems.ts';
+} from '../../../../tests/support/problems.ts';
 
 vi.mock(
 	'$app/navigation',
-	async () => (await import('../../../tests/support/navigation.ts')).navigation
+	async () => (await import('../../../../tests/support/navigation.ts')).navigation
 );
-vi.mock('$app/state', async () => (await import('../../../tests/support/navigation.ts')).state);
+vi.mock('$app/state', async () => (await import('../../../../tests/support/navigation.ts')).state);
 
 describe("adding to an entity's journal on the page", { tags: ['medium'] }, () => {
 	beforeEach(setUpWriting);
