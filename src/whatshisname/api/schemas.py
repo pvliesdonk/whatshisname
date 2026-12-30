@@ -598,6 +598,31 @@ class CampaignToCorrect(Correction):
         return self
 
 
+class ListToCorrect(Correction):
+    """What to correct about a list: at least one of the fields beside ``based_on``.
+
+    No other list in use has the same ``name``, whatever its capitals and the
+    spaces around it; an archived list can have any. ``has_checkbox`` false
+    changes nothing about the entities in the list. Neither field can be null.
+    """
+
+    # Something beside based_on, as for a member.
+    model_config = ConfigDict(json_schema_extra={"minProperties": 2})
+
+    # The defaults are never read: only what was sent is corrected.
+    name: ListName = Field(default="", json_schema_extra=_without_default)
+    # Strict, as whether a member is archived.
+    has_checkbox: bool = Field(default=False, strict=True, json_schema_extra=_without_default)
+
+    @model_validator(mode="after")
+    def _has_something_to_correct(self) -> Self:
+        """Refuse a correction that names no field."""
+        if self.model_fields_set <= {"based_on"}:
+            message = "none of name and has_checkbox"
+            raise ValueError(message)
+        return self
+
+
 class SessionToStart(RequestBody):
     """A start of the session that follows another. The server decides which session it means."""
 
@@ -878,6 +903,16 @@ class RefusedCampaignFields(BaseModel):
     name: str = Field(default="", json_schema_extra=_without_default)
     first_session_number: int = Field(default=0, json_schema_extra=_without_default)
     archived: bool = Field(default=False, json_schema_extra=_without_default)
+
+
+class RefusedListFields(BaseModel):
+    """The fields of a list that a correction was refused for, each as it is now.
+
+    A field that is left out was not refused.
+    """
+
+    name: str = Field(default="", json_schema_extra=_without_default)
+    has_checkbox: bool = Field(default=False, json_schema_extra=_without_default)
 
 
 class RefusedEntryFields(BaseModel):

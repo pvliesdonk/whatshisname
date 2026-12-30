@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Tests of the routes that change a campaign's lists.
 
-What is stored, where a new list stands and when its name is taken are in
+What is stored, where a new list stands and when a name is taken are in
 ``tests/storage/test_lists.py``; how the lists are read, in
 ``test_campaigns.py``; that only whoever is part of the campaign may ask, and
 that an archived one takes no list, in ``test_who_may_ask.py``; and what an
@@ -18,6 +18,7 @@ import pytest
 from tests.support.campaigns import add_another_campaign, let_in, user_named
 from tests.support.database import rows
 from whatshisname.api.problems import (
+    CHANGED_SINCE,
     INVALID_REQUEST,
     LIST_NAME_TAKEN,
     PROBLEM_MEDIA_TYPE,
@@ -192,3 +193,122 @@ async def test_an_addition_that_does_not_fit_is_refused(
     assert (refused.status_code, refused.json()["type"]) == (422, INVALID_REQUEST)
     assert [each["place"] for each in refused.json()["errors"]] == [["body", place]]
     assert (await writer.get(lists)).json() == before
+
+
+@pytest.fixture
+async def read(writer: httpx2.AsyncClient, lists: str) -> dict[str, Any]:
+    """The lists as alice has read them, with the position; the first is Quests."""
+    answer: dict[str, Any] = (await writer.get(lists)).json()
+    return answer
+
+
+@pytest.fixture
+def quests(lists: str, read: dict[str, Any]) -> str:
+    """The address of Quests, which has a checkbox."""
+    return f"{lists}/{read['data'][0]['id']}"
+
+
+async def test_a_correction_is_answered_with_the_list_as_it_now_is(
+    notebook: Database,
+    writer: httpx2.AsyncClient,
+    lists: str,
+    read: dict[str, Any],
+    quests: str,
+) -> None:
+    said = {"based_on": read["position"], "name": " Errands ", "has_checkbox": False}
+
+    corrected = await writer.patch(quests, json=said)
+
+    assert corrected.status_code == 200
+    now = {**read["data"][0], "name": " Errands ", "has_checkbox": False}
+    assert corrected.json()["data"] == now
+    assert (await writer.get(lists)).json() == {
+        "position": corrected.json()["position"],
+        "data": [now, *read["data"][1:]],
+    }
+    assert rows(notebook, CHANGE)[-1]["user_id"] == user_named(notebook, "alice")
+
+
+async def test_a_correction_of_what_was_changed_since_is_refused_with_only_that(
+    writer: httpx2.AsyncClient, lists: str, read: dict[str, Any], quests: str
+) -> None:
+    said = {"based_on": read["position"], "has_checkbox": False}
+    now = (await writer.patch(quests, json=said)).json()
+
+    refused = await writer.patch(quests, json={**said, "name": "Errands", "has_checkbox": True})
+
+    assert refused.status_code == 409
+    assert refused.headers["content-type"] == PROBLEM_MEDIA_TYPE
+    assert refused.json() == {
+        "type": CHANGED_SINCE,
+        "title": "What the correction would overwrite was changed after based_on",
+        "status": 409,
+        "position": now["position"],
+        "data": {"has_checkbox": False},
+    }
+    assert (await writer.get(lists)).json()["data"][0] == now["data"]
+
+
+async def test_a_new_name_of_another_list_in_use_is_refused_with_that_list(
+    writer: httpx2.AsyncClient, lists: str, read: dict[str, Any], quests: str
+) -> None:
+    said = {"based_on": read["position"], "name": "places"}
+
+    refused = await writer.patch(quests, json=said)
+
+    assert refused.status_code == 409
+    assert refused.headers["content-type"] == PROBLEM_MEDIA_TYPE
+    assert refused.json() == {
+        "type": LIST_NAME_TAKEN,
+        "title": "Another list in use has that name",
+        "status": 409,
+        "position": read["position"],
+        "data": read["data"][1],
+    }
+    assert (await writer.get(lists)).json() == read
+
+
+async def test_a_list_that_is_not_there_is_a_404(
+    writer: httpx2.AsyncClient, lists: str, read: dict[str, Any]
+) -> None:
+    said = {"based_on": read["position"], "name": "Errands"}
+
+    refused = await writer.patch(f"{lists}/{uuid7()}", json=said)
+
+    assert refused.status_code == 404
+    assert refused.json()["detail"] == "There is no such list in this campaign"
+
+
+@pytest.mark.parametrize(
+    ("said", "place"),
+    [
+        ({}, []),
+        ({"name": None}, ["name"]),
+        ({"name": " "}, ["name"]),
+        ({"has_checkbox": None}, ["has_checkbox"]),
+        ({"has_checkbox": 1}, ["has_checkbox"]),
+        ({"place": 1}, ["place"]),
+        ({"archived": True}, ["archived"]),
+    ],
+    ids=[
+        "no field",
+        "no name",
+        "a blank name",
+        "neither with a checkbox nor without",
+        "a checkbox as a number",
+        "a place",
+        "archived",
+    ],
+)
+async def test_a_correction_that_does_not_fit_is_refused(
+    writer: httpx2.AsyncClient,
+    read: dict[str, Any],
+    quests: str,
+    said: dict[str, Any],
+    place: list[str],
+) -> None:
+    refused = await writer.patch(quests, json={"based_on": read["position"], **said})
+
+    assert (refused.status_code, refused.json()["type"]) == (422, INVALID_REQUEST)
+    assert [each["place"] for each in refused.json()["errors"]] == [["body", *place]]
+    assert (await writer.get(quests.rpartition("/")[0])).json() == read

@@ -3,24 +3,31 @@
 """The lists of a campaign, in which the group sorts its entities."""
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Final, Literal
 from uuid import UUID, uuid7
 
 from sqlalchemy import exists, select
 
 from whatshisname.domain.text import comparable_name
 from whatshisname.storage.changes import RequestAlreadySavedError, record_change
+from whatshisname.storage.entities import NoSuchListError, refuse_what_changed_since
 from whatshisname.storage.reading import read_position
 from whatshisname.storage.tables import LIST, LIST_VERSION
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Mapping, Sequence
 
     from sqlalchemy import Connection, RowMapping, Select
 
     from whatshisname.storage.changes import SentRequest
     from whatshisname.storage.engines import Database
     from whatshisname.storage.reading import Position
+
+type Correctable = Literal["name", "has_checkbox"]
+"""The name of a field of a list that a correction may change."""
+
+CORRECTABLE: Final[tuple[Correctable, ...]] = ("name", "has_checkbox")
+"""Each of those fields."""
 
 
 class ListNameTakenError(Exception):
@@ -69,6 +76,24 @@ class AddedList:
 
     list_id: UUID
     already_saved: bool
+
+
+@dataclass(frozen=True)
+class ListCorrection:
+    """What a user makes different about a list.
+
+    Attributes:
+        campaign_id: The campaign whose list it is.
+        list_id: The list.
+        fields: The new value of each field to correct, stored as it is.
+        based_on: The position of what the user had read, or None, as in
+            ``EntityCorrection``.
+    """
+
+    campaign_id: UUID
+    list_id: UUID
+    fields: Mapping[Correctable, str | bool]
+    based_on: Position | None
 
 
 def add_list(database: Database, new: NewList, *, user_id: UUID, request: SentRequest) -> AddedList:
@@ -122,6 +147,51 @@ def add_list(database: Database, new: NewList, *, user_id: UUID, request: SentRe
             added = connection.scalars(_lists_added_by(earlier.number)).one()
             return AddedList(added, already_saved=True)
     return AddedList(list_id, already_saved=False)
+
+
+def correct_list(database: Database, correction: ListCorrection, *, user_id: UUID) -> None:
+    """Rename a list, or set whether it has a checkbox.
+
+    All of it is done or none. What is refused is decided in the database
+    transaction of the write, and a field that already has the value given is
+    left at that, as in ``correct_entity``. No entity in the list is touched.
+
+    An archived list can get any name, since only the names of lists in use
+    have to differ.
+
+    Args:
+        database: The open database.
+        correction: What to correct.
+        user_id: The user who corrects it. That they may is for the caller to know.
+
+    Raises:
+        NoSuchListError: The campaign has no such list.
+        ChangedSinceError: A field that would become different was changed
+            since the user read it, or nobody can tell. Nothing is written, of
+            the other fields either. It goes before the refusal of a name.
+        ListNameTakenError: The list is in use, and another one in use has the
+            new name. Nothing is written then either.
+        sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
+    """
+    campaign_id, list_id = correction.campaign_id, correction.list_id
+    with record_change(database, user_id=user_id, campaign_id=campaign_id) as write:
+        present = find_list(write.connection, campaign_id, list_id)
+        if present is None:
+            message = "the campaign has no such list"
+            raise NoSuchListError(message)
+        differing: dict[str, Any] = {
+            name: value for name, value in correction.fields.items() if value != present[name]
+        }
+        if not differing:
+            return
+        refuse_what_changed_since(
+            write.connection, LIST_VERSION, present, differing.keys(), correction.based_on
+        )
+        if "name" in differing and not present["archived"]:
+            lists = find_lists(write.connection, campaign_id)
+            others = [each for each in lists if not each["archived"] and each["id"] != list_id]
+            _refuse_a_name_in_use(write.connection, others, differing["name"])
+        write.change(LIST, {"id": list_id, **differing})
 
 
 def _refuse_a_name_in_use(connection: Connection, in_use: Sequence[RowMapping], name: str) -> None:

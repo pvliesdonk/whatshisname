@@ -165,6 +165,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/campaigns/{campaign_id}/lists/{list_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Correct List
+         * @description Rename a list of the campaign, or set whether it has a checkbox.
+         *
+         *     Nothing is saved when someone else changed one of the fields since the user read it.
+         */
+        patch: operations["correct_list"];
+        trace?: never;
+    };
     "/api/campaigns/{campaign_id}/members": {
         parameters: {
             query?: never;
@@ -743,6 +765,23 @@ export interface components {
             position: string;
             data: components["schemas"]["RefusedEntryFields"];
         };
+        /** ChangedSince[RefusedListFields] */
+        ChangedSince_RefusedListFields_: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#changed-since";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+            /** Position */
+            position: string;
+            data: components["schemas"]["RefusedListFields"];
+        };
         /** ChangedSince[RefusedMemberFields] */
         ChangedSince_RefusedMemberFields_: {
             /**
@@ -1050,6 +1089,25 @@ export interface components {
             has_checkbox: boolean;
         };
         /**
+         * ListToCorrect
+         * @description What to correct about a list: at least one of the fields beside ``based_on``.
+         *
+         *     No other list in use has the same ``name``, whatever its capitals and the
+         *     spaces around it; an archived list can have any. ``has_checkbox`` false
+         *     changes nothing about the entities in the list. Neither field can be null.
+         */
+        ListToCorrect: {
+            /**
+             * Based On
+             * @description The position of the read the user started from, as it was given; a field that was changed after it is not overwritten
+             */
+            based_on: string;
+            /** Name */
+            name?: string;
+            /** Has Checkbox */
+            has_checkbox?: boolean;
+        };
+        /**
          * ListValue
          * @description What was recorded of a list.
          */
@@ -1342,6 +1400,18 @@ export interface components {
             text: string;
             /** Mentioned Entities */
             mentioned_entities: components["schemas"]["MentionedEntity"][];
+        };
+        /**
+         * RefusedListFields
+         * @description The fields of a list that a correction was refused for, each as it is now.
+         *
+         *     A field that is left out was not refused.
+         */
+        RefusedListFields: {
+            /** Name */
+            name?: string;
+            /** Has Checkbox */
+            has_checkbox?: boolean;
         };
         /**
          * RefusedMemberFields
@@ -2455,6 +2525,96 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["CampaignArchived"] | components["schemas"]["RequestIdReused_List_"] | components["schemas"]["ListNameTaken"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidRequest"];
+                };
+            };
+            /** @description The notebook cannot save this right now; send the same request again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+        };
+    };
+    correct_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                list_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListToCorrect"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer_List_"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["NotLoggedIn"];
+                };
+            };
+            /** @description Forged request */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ForgedRequest"];
+                };
+            };
+            /** @description There is no such campaign, or no such list */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+            /** @description The campaign is archived, or: A field to correct was changed after based_on; or another list in use has the name, and this is that list; nothing is saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CampaignArchived"] | components["schemas"]["ChangedSince_RefusedListFields_"] | components["schemas"]["ListNameTaken"];
                 };
             };
             /** @description Invalid request */

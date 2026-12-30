@@ -159,7 +159,7 @@ At its first start the server makes one campaign, with five lists: Quests, Place
 WHATSHISNAME_FIRST_CAMPAIGN_NAME='The Salt Road'
 ```
 
-- **It can be changed later**, by anyone who is part of the campaign, through the API only so far ([Correcting a campaign](docs/design/api.md#correcting-a-campaign)). Nothing can add a campaign or change the lists yet ([milestone 9](https://github.com/pvliesdonk/whatshisname/milestone/9)).
+- **It can be changed later**, by anyone who is part of the campaign, through the API only so far ([Correcting a campaign](docs/design/api.md#correcting-a-campaign)). So can its lists: one can be added, renamed, and given a checkbox or not ([Correcting a list](docs/design/api.md#correcting-a-list)). Nothing can add a campaign yet, or move or archive a list ([milestone 9](https://github.com/pvliesdonk/whatshisname/milestone/9)).
 - **It is needed until there is a campaign.** Without it the server does not start, and `docker compose logs notebook` says that it `is not set, and there is no campaign yet`. A database that an earlier build made without a campaign gets one in the same way.
 - **After that it does nothing**, and another name there changes nothing. Best remove it then: if the server ever finds an empty folder where your database should be, such as when a disk is not mounted, it then refuses to start, where it would otherwise make a new campaign. Only a backup from before there was a campaign asks for the name again.
 

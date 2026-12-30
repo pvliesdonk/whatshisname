@@ -51,6 +51,7 @@ Only `whatshisname.api` may import `whatshisname.storage`. The import rule for `
 | `GET /api/admin/users` | Every user, for an admin: [API](api.md), What only an admin may do |
 | `POST /api/campaigns/{campaign_id}/members` | Adds a member, with their user, waiting for one, or without: [API](api.md), Adding a member |
 | `POST /api/campaigns/{campaign_id}/lists` | Adds a list: [API](api.md), Adding a list |
+| `PATCH /api/campaigns/{campaign_id}/lists/{list_id}` | Renames a list, or sets whether it has a checkbox: [API](api.md), Correcting a list |
 | `PATCH /api/campaigns/{campaign_id}/members/{member_id}` | Renames a member, links or unlinks their user, has them wait for one, archives them or brings them back: [API](api.md), Correcting a member |
 | `POST /api/logout` | Ends the login session: [Login](login.md), Logging out |
 | `GET /api/openapi.json` | The OpenAPI description FastAPI generates from the routes and schemas |
