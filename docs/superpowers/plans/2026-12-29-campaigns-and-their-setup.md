@@ -394,7 +394,7 @@ What `[[entity]]/+page.svelte` does for one campaign moves to `src/lib/CampaignP
 
 ### 21b. refactor(client): give the campaign's page its campaign
 
-Branch `refactor/732-campaign-prop`. Refs #732.
+Branch `refactor/732-campaign-prop`. Refs #732. Done: [#794](https://github.com/pvliesdonk/whatshisname/pull/794).
 
 The route reads the list of campaigns, and the page still opens the first one, at the address it has today.
 
@@ -404,6 +404,7 @@ The route reads the list of campaigns, and the page still opens the first one, a
 - **In the new component** focus goes to `main` when what had it went with the old one, and no sheet opens by itself (`isFirst`). A save that ends in the old one after that says and reads nothing (`isGone`).
 - **For section 22:** the open campaign is `own.content?.campaign.id` in `CampaignPage.svelte`. While the user is part of none, `OpenCampaign` keeps the id of the one they were in to itself (`#id`).
 - **For section 23:** which campaign is open is decided in `readOnce` (`client/src/lib/campaign.svelte.ts`), once per read, and `OpenCampaign` changes only when that campaign was read. Until then the page of the campaign before shows, at the address of the next, so say there what shows meanwhile. The list itself is not kept yet.
+- **For section 24:** how a move under way ended goes unsaid once another campaign's page took this one's place.
 
 ### 22. feat(client): keep what is typed with its campaign
 
