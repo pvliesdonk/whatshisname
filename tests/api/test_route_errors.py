@@ -160,19 +160,16 @@ def test_every_route_is_described_or_named_with_a_reason(login: Login) -> None:
 
 @pytest.mark.medium
 @pytest.mark.anyio
-async def test_a_route_that_is_the_admins_answers_the_errors_its_description_names(
+async def test_a_change_that_is_the_admins_answers_the_errors_its_description_names(
     notebook: Database, campaign_id: UUID
 ) -> None:
-    # No route of the notebook's is the admin's yet, so two of the test's own are.
+    # No change of the notebook's is the admin's yet, so one of the test's own is.
     app = create_app(HeaderLogin(), notebook)
     router = APIRouter(
         prefix="/api",
         dependencies=[Depends(RefuseUnknownParameters()), *admin_router.dependencies],
         responses={422: {"description": "Invalid request"}, **admin_router.responses},
     )
-
-    @router.get("/things")
-    async def read_things() -> None: ...
 
     @router.post("/things")
     async def add_thing() -> None: ...

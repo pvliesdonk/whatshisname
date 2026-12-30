@@ -424,6 +424,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Every User
+         * @description Give every user of the notebook, by name.
+         *
+         *     A user whose names the notebook does not have is left out.
+         */
+        get: operations["read_every_user"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -562,6 +584,16 @@ export interface components {
             position: string;
             /** Data */
             data: components["schemas"]["UserToLink"][];
+        };
+        /** Answer[list[UserWithName]] */
+        Answer_list_UserWithName__: {
+            /**
+             * Position
+             * @description Up to which change the data is true: a text to keep and hand back, not to read
+             */
+            position: string;
+            /** Data */
+            data: components["schemas"]["UserWithName"][];
         };
         /**
          * Campaign
@@ -1068,6 +1100,23 @@ export interface components {
             /** Detail */
             detail?: string;
         };
+        /**
+         * NotAnAdmin
+         * @description A request for what only an admin may do, from a user who is not one.
+         */
+        NotAnAdmin: {
+            /**
+             * Type
+             * @constant
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#not-an-admin";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+        };
         /** Page[Change] */
         Page_Change_: {
             /**
@@ -1555,6 +1604,25 @@ export interface components {
             /** Preferred Username */
             preferred_username: string | null;
             member: components["schemas"]["Member"] | null;
+        };
+        /**
+         * UserWithName
+         * @description A user as a person can tell them from others.
+         *
+         *     ``name`` and ``preferred_username`` are the claims of those names at the
+         *     user's last login, exactly as the login service gave them, each null when
+         *     it gave none; one of the two is there.
+         */
+        UserWithName: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string | null;
+            /** Preferred Username */
+            preferred_username: string | null;
         };
         /**
          * VersionInfo
@@ -3193,6 +3261,62 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+        };
+    };
+    read_every_user: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer_list_UserWithName__"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["NotLoggedIn"];
+                };
+            };
+            /** @description Not an admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["NotAnAdmin"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidRequest"];
                 };
             };
             /** @description Any other error */

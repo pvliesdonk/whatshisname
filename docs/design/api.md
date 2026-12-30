@@ -48,7 +48,7 @@ The client reads the campaigns, the lists, the entities, the members and the ses
 - **An entity's parent, and whether it is deleted, are on no resource yet.** Storage has a place for both ([Storage](storage.md), The tables of the history) and nothing sets them. They come with what does. A change does show them, as `parent_id` and `deleted`, since it has all that is recorded of a thing.
 - **A user reads the campaigns they are part of, and no other** (Who may read and change a campaign, below; [threat model](threat-model.md), What users can and cannot expect). `/api/campaigns` gives those alone, and an empty list to a user who is part of none. Every address in another campaign answers as if that campaign were not there. The entity that [`request-id-reused`](errors.md#request-id-reused) shows can be in another campaign than the address, and is shown only to a user who is part of that one: they may have been put out of it since the first request.
 - **A member names their user by `user_id`**, the user's identifier in the database, or null for a member without a user. A user has at most one member in a campaign, so a `user_id` is there at most once. It is the `id` that `/api/me` gives that user, so a client finds the member of its own user in this list. Whoever reads the list has one there that is not archived (Who may read and change a campaign, below).
-- **The login service's subject for a user is on one answer**, `/api/me`, to that user only ([Login](login.md), Telling the client). The issuer is on none. The user's own `preferred_username` is on that answer too, and others get it, with the claim `name`, from the users to link alone (Users to link, below). Also on `/api/me` is whether any user of the notebook is an admin, which is the same answer to every user.
+- **The login service's subject for a user is on one answer**, `/api/me`, to that user only ([Login](login.md), Telling the client). The issuer is on none. The user's own `preferred_username` is on that answer too, and others get it, with the claim `name`, from two lists alone: the users to link (Users to link, below), and every user, which is an admin's (What only an admin may do, below). Also on `/api/me` is whether any user of the notebook is an admin, which is the same answer to every user.
 
 ### A journal
 
@@ -92,7 +92,7 @@ An entity comes with its journal wherever it comes alone: at its own address, in
 
 ### Users to link
 
-`/api/campaigns/{campaign_id}/users` gives the users whom someone can choose from when they link a user to a member (Linking a user, below; [#743](https://github.com/pvliesdonk/whatshisname/issues/743); decision [0021](../decisions/0021-users-found-by-name.md)). Whoever is part of the campaign may ask, and nobody else yet, an admin neither ([#731](https://github.com/pvliesdonk/whatshisname/issues/731)).
+`/api/campaigns/{campaign_id}/users` gives the users whom someone can choose from when they link a user to a member (Linking a user, below; [#743](https://github.com/pvliesdonk/whatshisname/issues/743); decision [0021](../decisions/0021-users-found-by-name.md)). Whoever is part of the campaign may ask, and nobody else yet, an admin neither ([#731](https://github.com/pvliesdonk/whatshisname/issues/731)), who has every user at an address of its own (What only an admin may do, below).
 
 | Who asks | Gets the users who |
 |---|---|
@@ -201,7 +201,7 @@ def read_lists(campaign_id: CampaignId, database: DatabaseDep) -> Answer[list[Li
 
 ## Who may read and change a campaign
 
-A user who is part of it: a member there, not archived, is linked to them ([ontology](ontology.md), Member). As built, that is the one permission the notebook has, and it is for reading and changing alike (decision [0020](../decisions/0020-campaigns-apart-admin-above.md)); being an admin gives one who is part of a campaign the whole list of users (Users to link, above) and nothing else yet, though the check for what is only theirs is there (What only an admin may do, below). The rule is in one place, `campaigns_of` in `whatshisname.storage.members`, which the list of campaigns and `request-id-reused` ask too. `require_member` in `whatshisname.api.campaigns` checks it, in one place: it is a dependency of `campaign_router`, so a route that hangs there has it without naming it.
+A user who is part of it: a member there, not archived, is linked to them ([ontology](ontology.md), Member). As built, that is the one permission the notebook has, and it is for reading and changing alike (decision [0020](../decisions/0020-campaigns-apart-admin-above.md)); being an admin gives nothing in a campaign but the whole list of users to link, to one who is part of it (Users to link, above). What it gives outside one is below (What only an admin may do). The rule is in one place, `campaigns_of` in `whatshisname.storage.members`, which the list of campaigns and `request-id-reused` ask too. `require_member` in `whatshisname.api.campaigns` checks it, in one place: it is a dependency of `campaign_router`, so a route that hangs there has it without naming it.
 
 - **It asks for every request, whatever its method.** So being let in or put out acts at the user's next request.
 - **Whoever is not part of the campaign is answered as if it were not there**: the 404 "There is no such campaign" ([Errors](errors.md)), the same for a read and a change. Both cases take the same one query, so neither the answer nor its work says whether there is such a campaign.
@@ -215,12 +215,18 @@ Three references say what such a check is measured against: [what the published 
 
 ### What only an admin may do
 
-Nothing yet: the first route comes with [#730](https://github.com/pvliesdonk/whatshisname/issues/730). A route that is the admin's hangs on `admin_router` in `whatshisname.api.admins`, whatever its address, and has the check, `require_admin`, and the description of its refusal without naming either ([#683](https://github.com/pvliesdonk/whatshisname/issues/683)).
+One thing so far: `GET /api/admin/users` gives every user of the notebook ([#743](https://github.com/pvliesdonk/whatshisname/issues/743); decision [0021](../decisions/0021-users-found-by-name.md)), for a campaign that is still to be made ([#730](https://github.com/pvliesdonk/whatshisname/issues/730)). The admin need not be part of any campaign.
+
+- **Each user has `id`, `name` and `preferred_username`**, a `UserWithName`: the same as among the users to link, without the `member`, since no campaign is asked about. Whom it leaves out, how it is sorted and what the `position` says of it are the same too (Users to link, above), and so nothing says who is part of a campaign.
+- **It takes no `preferred_username`**: everyone who can be found by one is in the list.
+- **It says nothing about caches**, as most reads do: nothing in the address says who was looked for.
+
+A route that is the admin's hangs on `admin_router` in `whatshisname.api.admins`, whatever its address, and has the check, `require_admin`, and the description of its refusal without naming either ([#683](https://github.com/pvliesdonk/whatshisname/issues/683)).
 
 - **Whoever is not an admin gets a 403 of the type `not-an-admin`** ([Errors](errors.md)), and not a 404, since the API's description shows that the route exists (answered on 29 December 2026, [#9, round 2](https://github.com/pvliesdonk/whatshisname/issues/9#issuecomment-8188697311), Q10). Someone who is not logged in gets the 401 of every route.
 - **It asks for every request who the user is at the login service**, and compares that with the setting as the server read it at its start ([Login](login.md), Who is an admin).
 - **A refused request is logged** as `require_member` logs its own: the notebook's own identifier of the user, the method and the address without its query, and not the subject.
-- **The test that asks every route covers it**: a route of the admin's is named there as of that kind. Until there is one, routes made for the test, on the same check, show that it tells a guarded route from one that is not.
+- **The test that asks every route covers it**: a route of the admin's is named there as of that kind. No change is the admin's yet, so for a change one made for the test, on the same check, shows that the test tells a guarded route from one that is not.
 
 ## A route that writes
 

@@ -226,6 +226,9 @@ tests. How the tool behaves, and what it reports wrongly, is in its
   request needs that something to exist: its identifiers go in
   `tests/support/known_notebook.py`, and in the test's configuration under the
   parameter's name.
+- **They ask as Alice, who has a member in the campaign.** She is an admin for
+  the operations that are the admin's, which are told by the `not-an-admin`
+  their description lists, and for no other.
 - **An operation that hardly ever succeeds fails**: at least one answer in
   twenty has to be a 2xx, since a run of nothing but 404s passes every check
   and says nothing. The log has the count of each status.

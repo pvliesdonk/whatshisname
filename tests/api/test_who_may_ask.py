@@ -100,8 +100,9 @@ OUTSIDE_A_CAMPAIGN: Final[dict[Kind, dict[str, str]]] = {
         "POST /api/logout": "ends the user's own login session, and touches no campaign",
         "GET /api/campaigns": "gives only the campaigns the user is part of",
     },
-    # None yet (https://github.com/pvliesdonk/whatshisname/issues/730).
-    Kind.FOR_ADMINS: {},
+    Kind.FOR_ADMINS: {
+        "GET /api/admin/users": "every user, also for a campaign that is still to be made",
+    },
 }
 """The routes outside a campaign by their kind, each with the reason."""
 
@@ -289,11 +290,8 @@ async def test_every_route_answers_those_who_may_ask_it_and_nobody_else(
 
 
 def _add_routes_for_admins(app: FastAPI) -> None:
-    """Add a read and a change that only an admin may ask, and two without the check."""
+    """Add a change that only an admin may ask, and a read and a change without the check."""
     admins = APIRouter(prefix="/api/admins", dependencies=admin_router.dependencies)
-
-    @admins.get("/guarded")
-    async def read_as_admin() -> None: ...
 
     @admins.post("/guarded")
     async def change_as_admin(name: str) -> str:
@@ -343,10 +341,11 @@ async def test_the_check_finds_the_routes_that_depart(app: FastAPI, filled: _Not
     app.include_router(in_a_campaign)
     _add_routes_for_admins(app)
     outside = {
-        Kind.FOR_ADMINS: {
-            f"{method} /api/admins/{name}": ""
-            for method in ("GET", "POST")
-            for name in ("guarded", "unguarded")
+        Kind.FOR_ADMINS: OUTSIDE_A_CAMPAIGN[Kind.FOR_ADMINS]
+        | {
+            "POST /api/admins/guarded": "",
+            "GET /api/admins/unguarded": "",
+            "POST /api/admins/unguarded": "",
         },
         # Two named as of each other's kind.
         Kind.FOR_ANYONE: OUTSIDE_A_CAMPAIGN[Kind.FOR_ANYONE] | {"GET /api/version": ""},
