@@ -562,14 +562,14 @@ Branch `feat/732-none-in-use`. Closes #732. Done: [#818](https://github.com/pvli
 
 ### 27. feat(client): tell a user without a campaign whom to ask
 
-Branch `feat/733-in-none`. Refs #733.
+Branch `feat/733-in-none`. Refs #733. Done: [#821](https://github.com/pvliesdonk/whatshisname/pull/821).
 
 `NotInRoster.svelte` says whom to ask, with the user's username; their identifier with Copy only while the notebook has no admin. A user without a `preferred_username` gets no line for it.
 
 - **The identifier is the subject,** which `WHATSHISNAME_ADMINS` takes, and not the notebook's own identifier of the user.
 - **The words over it and the layout** are the canvas's (`CampNone`, `CampNoAdmin`).
-- **For sections 28 to 32:** the page sends a user to someone in the campaign, who can add them only through the API until these are there. The README says so (Temporary: the campaign's members), and `login.md` (Telling the client) says that no screen shows others' usernames: correct both.
-- **For section 43:** the README's ways to find a subject are in the part on the roster file, step 2, and `WHATSHISNAME_ADMINS` points there: keep them when that part goes.
+- **For sections 29 to 32:** the page sends a user to someone in the campaign, who can add them only through the API until these are there. The README (Temporary: the campaign's members) and the look (Part of no campaign, "through the API so far") say so, and `login.md` (Telling the client) says that no screen shows others' usernames: correct each in the section that makes it untrue.
+- **For section 43:** the README explains how to find a subject in the part on the roster file, step 2, and `WHATSHISNAME_ADMINS` points there: keep that text when the part goes.
 
 ### 28. feat(client): show a campaign's roster
 
