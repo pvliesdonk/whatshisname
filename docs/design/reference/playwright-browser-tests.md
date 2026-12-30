@@ -99,9 +99,9 @@ What the client's Playwright tests (`client/e2e/`) rest on: what a browser test 
 
 ## Scope
 
-- Covers: the purpose of a browser test beside lower levels, locators, web-first assertions and auto-waiting, fixed waits and the clock, isolation and parallelism, retries, sharding, projects per engine, axe's coverage, combinatorial and pairwise selection, and the time this repository's browser tests take, per file, project and check.
+- Covers: the purpose of a browser test beside lower levels, locators, web-first assertions and auto-waiting, fixed waits and the clock, isolation and parallelism, retries, sharding, projects per engine, axe's coverage, combinatorial and pairwise selection, the time this repository's browser tests take, per file, project and check, and what a change of the machine's network does to Chromium.
 - Does not cover: how the quality floor's checks decide (the quality-floor page), Firefox, visual comparison of screenshots, merging the reports of shards, CI's runner and the time CI takes.
-- Depended on by: `client/playwright.config.ts`, the job `test-browser` in `.github/workflows/ci.yml`, `client/e2e/` (`quality-floor.spec.ts` above all), #406, the `writing-tests` skill, and the test audit that #407 builds.
+- Depended on by: `client/playwright.config.ts`, `make test-browser-isolated`, the job `test-browser` in `.github/workflows/ci.yml`, `client/e2e/` (`quality-floor.spec.ts` above all), #406, the `writing-tests` skill, and the test audit that #407 builds.
 
 ## Claims
 
@@ -140,6 +140,15 @@ What the client's Playwright tests (`client/e2e/`) rest on: what a browser test 
 - Playwright advises: "Testing across all browsers ensures your app works for all users", with one project per browser or device. [source: pw-best-practices] § Test across all browsers
 - A device from Playwright's registry sets the user agent, screen size, viewport, device scale and whether touch is enabled and the page is mobile; colour scheme, locale and other settings can be emulated beside it. [source: pw-emulation] § Introduction; Devices
 - This repository has two projects, `phone` (Pixel 7, Chromium) and `iphone` (iPhone 17, WebKit), and runs every test in both. [observed: `client/playwright.config.ts`; the run below, 149 tests in each project]
+
+### Chromium and the machine's network
+
+Observed on 30 December 2026 with Playwright 1.66.1's headless Chromium 161.0.8219.4 on Linux 7.3: a page fetched from a server on 127.0.0.1 while the interfaces of a network namespace changed, each case twice.
+
+- When an interface that is up gains or loses its IPv6 link-local address, Chromium fails the requests that wait for a connection with `net::ERR_NETWORK_CHANGED`, those to 127.0.0.1 too. Of 12 requests at once, 6 failed; a single request, already being answered, did not. [observed: a veth pair added to a bridge and brought up, as for a container that starts, failed them after 1.3 to 2.0 s; deleting one that was up, as for a container that stops, after 14 to 42 ms]
+- Without such an address nothing failed: not when the same pairs, with `addrgenmode none`, were added or deleted, nor when a pair that was down was. [observed: the same script]
+- In this repository's tests the request lost was a style sheet, so that controls measured too small, or `/api/me`, so that the page said the server did not answer. [observed: the traces of failed runs at 2ed1de5d, with Docker's interfaces changing in the same minute in the kernel's log; #480, #749]
+- `make test-browser-isolated` runs Chromium's tests in a network namespace that has only a loopback interface, which no container changes. WebKit in Docker uses the host's network, so its tests stay in `make test-browser`.
 
 ### Automated accessibility checks
 
