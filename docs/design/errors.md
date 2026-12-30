@@ -18,7 +18,7 @@ This page is also where the address in a problem's `type` leads. **Neither this 
 | `detail` | Left out unless there is more to say about this one occurrence, in English |
 
 - `title` and `detail` are for whoever builds a client. Each client writes the text its user reads.
-- **No error repeats what was sent**: `request-id-reused` shows only the entity that an earlier request of the same user added, wrote about, or corrected an entry of, or the member it added, as every read gives them, and only when that user is part of its campaign; `user-has-a-member` shows the member that the user has in the campaign of the address, whose members the user who asks can read, and `username-waited-for` the member there who waits; and `changed-since` and `session-moved-on` show what the notebook has now. And a failure of the server says nothing about itself: its traceback goes to the server's log only.
+- **No error repeats what was sent**: `request-id-reused` shows only the entity that an earlier request of the same user added, wrote about, or corrected an entry of, or the member or the list it added, as every read gives them, and only when that user is part of its campaign; `user-has-a-member` shows the member that the user has in the campaign of the address, whose members the user who asks can read, and `username-waited-for` the member there who waits; `list-name-taken` shows the list in use there that has the name; and `changed-since` and `session-moved-on` show what the notebook has now. And a failure of the server says nothing about itself: its traceback goes to the server's log only.
 - A client ignores a member it does not know, and treats a `type` it does not know by its status.
 - Every problem carries `Cache-Control: no-store`, and keeps the header fields its error came with, such as the `Allow` of a 405. The answer to a `HEAD` request has the same status and header fields.
 
@@ -72,7 +72,7 @@ One more member, `errors`, lists each mistake:
 
 `https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#request-id-reused`, status 409. The request adds something, or corrects an entry and adds the entities that its text mentions, and its user has sent its `request_id` before with another request, which was saved ([API](api.md), Adding: `request_id`). Nothing of this one is saved. It happens when a user edits a text after a save that seemed to fail and had arrived.
 
-Two more fields show what was saved then: `data`, which is as it is now and of the kind that the refused request is about, and `position`, up to which change that is true. They are as in the answer to a read. For an entity, a text or a correction of an entry, `data` is the entity that the first request added, wrote about or corrected an entry of, with its journal, and never one that it added because the text mentions it. For a member it is the member that the first request added. `data` can be in another campaign than the address, when that is where the first request went. **It is null when the user is not part of that campaign**, whose content is not theirs to see: they were put out of it since ([model page](../superpowers/specs/2026-12-27-who-may-do-what.md), section 5; owner, [#615](https://github.com/pvliesdonk/whatshisname/issues/615), Q6). **It is also null when the first request was about something of another kind**: it added a member and this one is about an entity, or the other way round. A client that makes a new value for each thing it adds never meets that. Between an entity, a text and a correction of an entry `data` is the same whichever the first request was, and does not say which.
+Two more fields show what was saved then: `data`, which is as it is now and of the kind that the refused request is about, and `position`, up to which change that is true. They are as in the answer to a read. For an entity, a text or a correction of an entry, `data` is the entity that the first request added, wrote about or corrected an entry of, with its journal, and never one that it added because the text mentions it. For a member or a list it is the one that the first request added. `data` can be in another campaign than the address, when that is where the first request went. **It is null when the user is not part of that campaign**, whose content is not theirs to see: they were put out of it since ([model page](../superpowers/specs/2026-12-27-who-may-do-what.md), section 5; owner, [#615](https://github.com/pvliesdonk/whatshisname/issues/615), Q6). **It is also null when the first request was about something of another kind**: it added a member and this one is about an entity or a list, or any other two of these kinds. A client that makes a new value for each thing it adds never meets that. Between an entity, a text and a correction of an entry `data` is the same whichever the first request was, and does not say which.
 
 The client can offer the edited text as a correction of what is there, or as a new addition elsewhere, with a new `request_id`. It should not send it with a new one unasked, nor make a new one whenever the text is edited: the notebook would then have both texts. The notebook's own page shows both and lets the user choose ([The look](look.md), The panel, When an earlier try did arrive). For the correction of an entry it does as after [`changed-since`](#changed-since): it sends the edited text by itself where the entry still has the user's own words, and shows both where someone changed it since ([The look](look.md), An entity that is still to be made). Without an entity there is nothing to show or to correct: the client says that an earlier request arrived elsewhere, and a user who wants the text here too sends it with a new `request_id` ([The look](look.md), The sheet).
 
@@ -135,6 +135,24 @@ Two more fields show the member who waits: `data`, as the campaign's members hav
 `https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#campaign-archived`, status 409. The request may change something in a campaign that is archived, and nothing in one changes until it is brought back ([API](api.md), An archived campaign). Nothing of the request is saved. Every operation that may change something in a campaign can answer it, and the correction of the campaign unless it only brings the campaign back. A user who is not part of the campaign gets the 404 instead.
 
 It comes before most of what else could be wrong with the request, so it does not say that the request would be taken once the campaign is back. Nor does it say that an earlier arrival of the same request was not saved. A client keeps what its user typed, reads the campaign again, and can offer to bring it back. The same request, with its `request_id`, can be sent again after that.
+
+### list-name-taken
+
+`https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#list-name-taken`, status 409. The request gives a list a name that another list in use in the campaign has ([API](api.md), Adding a list). Nothing of the request is saved.
+
+Two more fields show the list that has the name: `data`, as the campaign's lists have it, and `position`, up to which change that is true.
+
+```json
+{
+  "type": "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#list-name-taken",
+  "title": "Another list in use has that name",
+  "status": 409,
+  "position": "AAECAwQFBgcICQoLDA0ODwAAAAAAAAAH",
+  "data": { "id": "…", "name": "Loot", "place": 5, "has_checkbox": true, "archived": false }
+}
+```
+
+It is shown because a client may not have it: someone can have added it since the client read the lists, and its name can be written with other capitals than the one sent. A client keeps what its user typed, and can offer that list or ask for another name. The same `request_id` can be sent with that.
 
 ### saved-and-removed
 

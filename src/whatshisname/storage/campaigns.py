@@ -207,17 +207,3 @@ def find_campaign(connection: Connection, campaign_id: UUID) -> RowMapping | Non
         .mappings()
         .one_or_none()
     )
-
-
-def find_lists(connection: Connection, campaign_id: UUID) -> Sequence[RowMapping]:
-    """Find a campaign's lists, the archived ones too.
-
-    Args:
-        connection: What to read with.
-        campaign_id: The campaign's identifier.
-
-    Returns:
-        The lists by their place, and by their identifier where two have one place.
-    """
-    lists = select(LIST).where(LIST.c.campaign_id == campaign_id)
-    return connection.execute(lists.order_by(LIST.c.place, LIST.c.id)).mappings().all()

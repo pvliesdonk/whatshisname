@@ -21,6 +21,7 @@ from whatshisname.api.problems import (
     CAMPAIGN_ARCHIVED,
     FORGED_REQUEST,
     INVALID_REQUEST,
+    LIST_NAME_TAKEN,
     MEMBER_IS_LINKED,
     NO_SUCH_USER,
     NOT_AN_ADMIN,
@@ -435,6 +436,7 @@ def test_describing_the_problems_again_changes_nothing() -> None:
         MEMBER_IS_LINKED,
         USERNAME_WAITED_FOR,
         CAMPAIGN_ARCHIVED,
+        LIST_NAME_TAKEN,
     ],
 )
 def test_every_problem_type_leads_to_its_section_of_the_documentation(problem_type: str) -> None:

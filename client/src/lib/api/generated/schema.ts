@@ -152,7 +152,13 @@ export interface paths {
          */
         get: operations["read_lists"];
         put?: never;
-        post?: never;
+        /**
+         * Add List
+         * @description Add a list to the campaign, once however often the request arrives.
+         *
+         *     It comes last of the lists in use, and before the archived ones.
+         */
+        post: operations["add_list"];
         delete?: never;
         options?: never;
         head?: never;
@@ -517,6 +523,15 @@ export interface components {
             position: string;
             data: components["schemas"]["EntityWithJournal"];
         };
+        /** Answer[List] */
+        Answer_List_: {
+            /**
+             * Position
+             * @description Up to which change the data is true: a text to keep and hand back, not to read
+             */
+            position: string;
+            data: components["schemas"]["List"];
+        };
         /** Answer[Member] */
         Answer_Member_: {
             /**
@@ -781,7 +796,7 @@ export interface components {
             /**
              * Request Id
              * Format: uuid
-             * @description A random UUID the client makes for the text it has not saved yet, and keeps with it, also when the text is edited, until a save is confirmed
+             * @description A random UUID the client makes for what it has not saved yet, and keeps with it, also when that is edited, until a save is confirmed
              */
             request_id: string;
             /**
@@ -991,6 +1006,50 @@ export interface components {
             archived: boolean;
         };
         /**
+         * ListNameTaken
+         * @description A name for a list that another list in use in the campaign has. Nothing is saved.
+         *
+         *     ``data`` is the list that has it, and ``position`` up to which change that
+         *     is true. Its name can differ from the one sent in capitals and in the
+         *     spaces around it.
+         */
+        ListNameTaken: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#list-name-taken";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+            /** Position */
+            position: string;
+            data: components["schemas"]["List"];
+        };
+        /**
+         * ListToAdd
+         * @description A list to add to the campaign's, after those in use.
+         *
+         *     ``name`` holds more than spaces. No other list in use has the same name,
+         *     whatever its capitals and the spaces around it. With ``has_checkbox`` its
+         *     entities can be done.
+         */
+        ListToAdd: {
+            /**
+             * Request Id
+             * Format: uuid
+             * @description A random UUID the client makes for what it has not saved yet, and keeps with it, also when that is edited, until a save is confirmed
+             */
+            request_id: string;
+            /** Name */
+            name: string;
+            /** Has Checkbox */
+            has_checkbox: boolean;
+        };
+        /**
          * ListValue
          * @description What was recorded of a list.
          */
@@ -1074,7 +1133,7 @@ export interface components {
             /**
              * Request Id
              * Format: uuid
-             * @description A random UUID the client makes for the text it has not saved yet, and keeps with it, also when the text is edited, until a save is confirmed
+             * @description A random UUID the client makes for what it has not saved yet, and keeps with it, also when that is edited, until a save is confirmed
              */
             request_id: string;
             /** Name */
@@ -1317,6 +1376,23 @@ export interface components {
             position: string;
             data: components["schemas"]["EntityWithJournal"] | null;
         };
+        /** RequestIdReused[List] */
+        RequestIdReused_List_: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#request-id-reused";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+            /** Position */
+            position: string;
+            data: components["schemas"]["List"] | null;
+        };
         /** RequestIdReused[Member] */
         RequestIdReused_Member_: {
             /**
@@ -1491,7 +1567,7 @@ export interface components {
             /**
              * Request Id
              * Format: uuid
-             * @description A random UUID the client makes for the text it has not saved yet, and keeps with it, also when the text is edited, until a save is confirmed
+             * @description A random UUID the client makes for what it has not saved yet, and keeps with it, also when that is edited, until a save is confirmed
              */
             request_id: string;
         } & (unknown | unknown);
@@ -2299,6 +2375,104 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["InvalidRequest"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+        };
+    };
+    add_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListToAdd"];
+            };
+        };
+        responses: {
+            /** @description The same request added it before; this is the list as it is now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer_List_"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer_List_"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["NotLoggedIn"];
+                };
+            };
+            /** @description Forged request */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ForgedRequest"];
+                };
+            };
+            /** @description There is no such campaign */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+            /** @description The campaign is archived, or: Another request with this request_id was saved before, and this is the list it added, or null when it added none or one in a campaign the user is not part of; or another list in use has the name, and this is that list; nothing is saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CampaignArchived"] | components["schemas"]["RequestIdReused_List_"] | components["schemas"]["ListNameTaken"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidRequest"];
+                };
+            };
+            /** @description The notebook cannot save this right now; send the same request again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
             /** @description Any other error */

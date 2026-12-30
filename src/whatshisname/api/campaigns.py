@@ -19,7 +19,6 @@ from whatshisname.api.schemas import (
     CampaignArchived,
     CampaignToCorrect,
     ChangedSince,
-    List,
     RefusedCampaignFields,
 )
 from whatshisname.api.writes import CANNOT_SAVE, refusal_to_overwrite, saving
@@ -31,7 +30,6 @@ from whatshisname.storage.campaigns import (
     NoSuchCampaignError,
     find_campaign,
     find_campaigns_of,
-    find_lists,
 )
 from whatshisname.storage.campaigns import correct_campaign as save_correction
 from whatshisname.storage.entities import ChangedSinceError
@@ -198,15 +196,6 @@ def correct_campaign(
         refused = RefusedCampaignFields.model_validate(changed.present)
         raise refusal_to_overwrite(changed, refused) from changed
     return _read_campaign(database, campaign_id)
-
-
-@campaign_router.get("/lists")
-def read_lists(campaign_id: CampaignId, database: DatabaseDep) -> Answer[list[List]]:
-    """Give the campaign's lists in their order, the archived ones too."""
-    with read_notebook(database) as reading:
-        existing_campaign(reading.connection, campaign_id)
-        lists = [List.model_validate(each) for each in find_lists(reading.connection, campaign_id)]
-        return answer(reading.position, lists)
 
 
 def _read_campaign(database: Database, campaign_id: UUID) -> Answer[Campaign]:

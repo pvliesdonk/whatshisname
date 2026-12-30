@@ -11,7 +11,7 @@ from uuid import UUID, uuid7
 
 from sqlalchemy import delete, insert, or_, select
 
-from whatshisname.domain.text import fold
+from whatshisname.domain.text import comparable_name, fold
 from whatshisname.storage.changes import record_change, wall_clock
 from whatshisname.storage.tables import USER, USER_CLAIMS
 
@@ -252,7 +252,7 @@ def comparable_username(preferred_username: str) -> str:
     Returns:
         What to compare with that of another one; empty for a blank name.
     """
-    return preferred_username.strip().casefold()
+    return comparable_name(preferred_username)
 
 
 def _by_name(user: NamedUser) -> tuple[str, str, UUID]:
