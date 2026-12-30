@@ -241,7 +241,9 @@ tests. How the tool behaves, and what it reports wrongly, is in its
   or that has a number of more digits than Python reads
   ([Errors](errors.md)).
 - **A check is left out only for the answer that needs it**, with the reason
-  beside it: a 410 for an unknown position, in the history. Three kinds of
+  beside it: a 410 for an unknown position, in the history, and a 422 for a
+  place after the last list in use, whose number the description does not
+  know. Three kinds of
   request are not sent, since the description cannot say whether they fit:
   `after` together with `cursor`, a title or a name, one to look for or to wait for too, of nothing but characters that
   JavaScript and the server do not agree are spaces, and one key for two of

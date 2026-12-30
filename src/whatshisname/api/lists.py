@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Path, Request, Response
+from fastapi.exceptions import RequestValidationError
 from pydantic import Field
 from starlette.status import (
     HTTP_200_OK,
@@ -43,6 +44,7 @@ from whatshisname.storage.lists import (
     ListCorrection,
     ListNameTakenError,
     NewList,
+    NoSuchPlaceError,
     find_list,
     find_list_added_by,
     find_lists,
@@ -145,11 +147,12 @@ def correct_list(
     request: Request,
     database: DatabaseDep,
 ) -> Answer[List]:
-    """Rename a list of the campaign, or set whether it has a checkbox.
+    """Rename a list of the campaign, move it among those in use, or set whether it has a checkbox.
 
-    Nothing is saved when someone else changed one of the fields since the user read it.
+    A move takes the lists between along. Nothing is saved when someone else
+    changed one of the fields since the user read it.
     """
-    fields: dict[Correctable, str | bool] = {
+    fields: dict[Correctable, str | int | bool] = {
         name: getattr(correction, name)
         for name in CORRECTABLE
         if name in correction.model_fields_set
@@ -167,6 +170,9 @@ def correct_list(
     except ChangedSinceError as changed:
         refused = RefusedListFields.model_validate(changed.present)
         raise refusal_to_overwrite(changed, refused) from changed
+    except NoSuchPlaceError as error:
+        # Only the write knows how many lists are in use, so the shape cannot refuse it.
+        raise RequestValidationError([{"type": "value_error", "loc": ("body", "place")}]) from error
     except ListNameTakenError as taken:
         raise _refusal_of_a_name(taken) from taken
     return _read_list(database, campaign_id, list_id)

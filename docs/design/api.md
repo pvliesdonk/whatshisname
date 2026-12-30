@@ -31,7 +31,7 @@ What the routes under `/api` share, and the resources they serve. It is the buil
 | `/api/campaigns/{campaign_id}` | Renames a campaign, gives its first session another number, which every other session's follows, archives the campaign or brings it back: `based_on` and one or more of `name`, `first_session_number` and `archived` (Correcting a campaign, below) |
 | `/api/campaigns/{campaign_id}/entities/{entity_id}` | Corrects an entity's `title` or its `summary`, or moves it to another list, `list_id`: `based_on` and the fields it changes, one or more (Changing: `based_on`, below) |
 | `/api/campaigns/{campaign_id}/entries/{entry_id}` | Replaces the text of an entry in an entity's journal, for any session, or empties the entry, and adds the new entities that the text mentions: `based_on`, `text`, `new_entities` with a `request_id` (Correcting an entry, below) |
-| `/api/campaigns/{campaign_id}/lists/{list_id}` | Renames a list, or sets whether it has a checkbox: `based_on` and one or both of `name` and `has_checkbox` (Correcting a list, below) |
+| `/api/campaigns/{campaign_id}/lists/{list_id}` | Renames a list, moves it among those in use, or sets whether it has a checkbox: `based_on` and at least one of `name`, `place` and `has_checkbox` (Correcting a list, below) |
 | `/api/campaigns/{campaign_id}/members/{member_id}` | Renames a member, links or unlinks their user, has them wait for one, archives them or brings them back: `based_on` and one or more of `name`, `user_id`, `waits_for` and `archived` (Correcting a member, below) |
 
 The client reads the campaigns, the lists, the entities, the members and the sessions ([The look](look.md), Main screen and The session sheet), and one entity for its journal ([The look](look.md), The panel), adds entities, adds text to an entity's journal, also with the start of a session ([The look](look.md), The panel and The sheet), starts sessions, asks for the titles that match while one is typed ([The look](look.md), The sheet) and after an `@` in a text (there, The popup after an @), corrects an entity's title and summary, moves one to another list, and corrects or empties an entry ([The look](look.md), The panel). It uses none of the others yet.
@@ -298,7 +298,7 @@ def add_entity(campaign_id: CampaignId, new: EntityToAdd, request: Request, ...)
 
 ### Adding a list
 
-`POST /api/campaigns/{campaign_id}/lists` adds a list to the campaign, by its `name` and whether it has a checkbox, `has_checkbox`. Whoever is part of the campaign may ([#729](https://github.com/pvliesdonk/whatshisname/issues/729)). Moving a list and archiving it are not built yet.
+`POST /api/campaigns/{campaign_id}/lists` adds a list to the campaign, by its `name` and whether it has a checkbox, `has_checkbox`. Whoever is part of the campaign may ([#729](https://github.com/pvliesdonk/whatshisname/issues/729)). Archiving a list is not built yet.
 
 - **It stands last of the lists in use.** The archived ones come after those, and each goes one place on in the same change. The request names no place; one that does is a 422.
 - **No two lists in use in a campaign have one name.** The second is refused as [`list-name-taken`](errors.md#list-name-taken), with the list that has the name. Capitals and the spaces around a name make no difference, and accents do: "loot" is taken by Loot. The name of an archived list is free, and so is one in another campaign.
@@ -355,15 +355,20 @@ def add_entity(campaign_id: CampaignId, new: EntityToAdd, request: Request, ...)
 
 ### Correcting a list
 
-`PATCH /api/campaigns/{campaign_id}/lists/{list_id}` takes `based_on` and at least one of `name` and `has_checkbox`, for which everything under Changing: `based_on`, above, holds. Whoever is part of the campaign may correct any list of it ([#729](https://github.com/pvliesdonk/whatshisname/issues/729)).
+`PATCH /api/campaigns/{campaign_id}/lists/{list_id}` takes `based_on` and at least one of `name`, `place` and `has_checkbox`, for which everything under Changing: `based_on`, above, holds. Whoever is part of the campaign may correct any list of it ([#729](https://github.com/pvliesdonk/whatshisname/issues/729)).
 
 - **It is answered with the list** as the campaign's lists have it, with 200.
-- **A correction with neither field is a 422**, with the place `["body"]`, said by `minProperties` as for a member (Correcting a member, below). Null for either is a 422 too, and so is a `has_checkbox` that is not true or false.
+- **A correction with none of the three is a 422**, with the place `["body"]`, said by `minProperties` as for a member (Correcting a member, below). Null for any of them is a 422 too, and so is a `has_checkbox` that is not true or false.
 - **A `name` is as for an addition**, and is refused in the same way, as [`list-name-taken`](errors.md#list-name-taken), when another list in use has it (Adding a list, above). The list's own name is no obstacle, so its capitals and the spaces around it can be corrected.
-- **[`changed-since`](errors.md#changed-since) goes first**: when someone changed a field to correct and the new name is taken too, the answer says only the former.
-- **An archived list is corrected like any other**, and may get a name that a list in use has: only the names of lists in use have to differ.
+- **[`changed-since`](errors.md#changed-since) goes first**: when someone changed a field to correct and the new name is taken too, the answer says only the former. It goes before a `place` that no list in use can have too, which goes before the name.
+- **`place` moves the list to that place**, counted from 1 among the lists in use, and the lists between move along in the same change. All of the campaign's lists then have places from 1 without a gap, the archived ones after those in use. With a new name beside it both are saved or neither, and the history tells each list that got another place.
+- **A place that no list in use has is a 422**, with the place `["body", "place"]` and the `kind` `value_error`, and so is any place for an archived list, its own too. The description says that in words only, since it depends on how many lists are in use. A text, `true`, half a number and one below 1 are a 422 by their form.
+- **Two moves can meet**, since moving one list changes the place of others:
+  - **When the list to move has shifted since the user read it**, the answer is `changed-since`, with its place now. When it has shifted to the very place asked for, there is nothing left to change, and the answer is 200.
+  - **When only other lists have shifted**, the move is saved, and the list stands at the place that was asked for. The lists around it can then be others than the user saw there, so a client reads the lists again after a move.
+- **An archived list is corrected like any other**, but for its place, and may get a name that a list in use has: only the names of lists in use have to differ.
 - **`has_checkbox` changes the list alone.** No entity in it is written, so what is recorded of them stays when the checkbox goes, and is there when it comes back ([ontology](ontology.md), Done). Whether an entity is done is not recorded yet.
-- **The place of a list and whether it is archived are not corrected here yet**; a request that names `place` or `archived` is a 422.
+- **Whether a list is archived is not corrected here yet**; a request that names `archived` is a 422.
 - **A list the campaign does not have is a 404** with the `detail` "There is no such list in this campaign", the same for one of another campaign.
 
 ### Correcting an entry
