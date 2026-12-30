@@ -63,7 +63,8 @@ entries_router = APIRouter(prefix="/entries")
             ],
             "description": "The text was changed after based_on; or another request with this "
             "request_id was saved before, and this is the entity it added or wrote about, "
-            "or null when that is in a campaign the user is not part of. Nothing is saved",
+            "or null when there is none or it is in a campaign the user is not part of. "
+            "Nothing is saved",
         },
         HTTP_410_GONE: {
             "model": SavedAndRemoved,

@@ -114,12 +114,13 @@ def _query_names(case: _Case) -> set[str]:
 
 _BLANK_TO_ONE_OF_THE_TWO: Final = {
     "title": "\u0085\ufeff",
+    "name": "\u0085\ufeff",
     # The server also takes these four for blank here (whatshisname.domain.entries).
     "text": "\u0085\ufeff\u001c\u001d\u001e\u001f",
 }
 """The characters that are a space to only one of the description and the server, by the field.
 
-Neither field is blank (\\S). JSON Schema's regular expressions are JavaScript's,
+None of the fields is blank (\\S). JSON Schema's regular expressions are JavaScript's,
 where U+FEFF is a space and U+0085 is none; in the server's it is the other way round.
 """
 

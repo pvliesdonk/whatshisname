@@ -30,6 +30,7 @@ from whatshisname.api.login import (
     OPEN_PATHS,
     STILL_LOGGED_IN,
 )
+from whatshisname.api.members import members_router
 from whatshisname.api.parameters import RefuseUnknownParameters
 from whatshisname.api.problems import (
     answer_errors_as_problems,
@@ -61,6 +62,7 @@ NO_LOGOUT: Final = "This login has no logout"
 __all__ = ["CLIENT_DIR_VARIABLE", "create_app"]
 
 # Once, and not for each application: an included router stays included.
+campaign_router.include_router(members_router)
 campaign_router.include_router(entities_router)
 campaign_router.include_router(entries_router)
 campaign_router.include_router(changes_router)

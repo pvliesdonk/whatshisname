@@ -22,7 +22,7 @@ from whatshisname.storage.tables import ENTITY, ENTITY_VERSION, ENTRY_VERSION, L
 if TYPE_CHECKING:
     from collections.abc import Collection, Mapping, Sequence
 
-    from sqlalchemy import Connection, RowMapping, Table
+    from sqlalchemy import Connection, RowMapping, Select, Table
 
     from whatshisname.storage.changes import SentRequest, Write
     from whatshisname.storage.engines import Database
@@ -134,7 +134,7 @@ def add_entity(
         NoSuchListError: The campaign has no such list.
         RequestIdReusedError: Another request of the user's with the same
             identifier was saved; ``find_entity_written_by`` finds the entity
-            it added or wrote about.
+            it added or wrote about, if any.
         sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
     """
     try:
@@ -144,8 +144,9 @@ def add_entity(
             entity_id = add_entity_within(write, new)
     except RequestAlreadySavedError as earlier:
         with database.reader.connect() as connection:
-            entity = find_entity_written_by(connection, earlier.number)
-            return AddedEntity(entity["id"], already_saved=True)
+            # The same request, so it added an entity and wrote no entry.
+            entity_id = connection.scalars(_entities_touched_by(earlier.number)).one()
+            return AddedEntity(entity_id, already_saved=True)
     return AddedEntity(entity_id, already_saved=False)
 
 
@@ -301,10 +302,10 @@ def find_entity(connection: Connection, campaign_id: UUID, entity_id: UUID) -> R
     return connection.execute(entity).mappings().one_or_none()
 
 
-def find_entity_written_by(connection: Connection, change_number: int) -> RowMapping:
+def find_entity_written_by(connection: Connection, change_number: int) -> RowMapping | None:
     """Find the entity a request added or wrote about, by the change that was made for it.
 
-    One ``request_id`` can come with an addition of either kind, so whoever
+    One ``request_id`` can come with an addition of any kind, so whoever
     looks up the earlier request does not know which it was. A change that
     wrote an entry is about the entity of that one, whatever others it added
     because the text mentions them.
@@ -314,19 +315,25 @@ def find_entity_written_by(connection: Connection, change_number: int) -> RowMap
         change_number: The number of the change.
 
     Returns:
-        The entity as it is now, in whichever campaign that is.
+        The entity as it is now, in whichever campaign that is; None when the
+        change touched no entity and no entry in the journal of one, as one
+        that added a member.
 
     Raises:
-        sqlalchemy.exc.NoResultFound: The change touched no entity and no
-            entry in the journal of one.
         sqlalchemy.exc.MultipleResultsFound: It wrote several entries, or
             none and touched several entities.
     """
     written_about = select(ENTRY_VERSION.c.entity_id).where(
         ENTRY_VERSION.c.change_number == change_number
     )
-    added = select(ENTITY_VERSION.c.id).where(ENTITY_VERSION.c.change_number == change_number)
     entity_id = connection.scalars(written_about).one_or_none()
     if entity_id is None:
-        entity_id = connection.scalars(added).one()
+        entity_id = connection.scalars(_entities_touched_by(change_number)).one_or_none()
+    if entity_id is None:
+        return None
     return connection.execute(select(ENTITY).where(ENTITY.c.id == entity_id)).mappings().one()
+
+
+def _entities_touched_by(change_number: int) -> Select[UUID]:
+    """Select the identifiers of the entities a change touched."""
+    return select(ENTITY_VERSION.c.id).where(ENTITY_VERSION.c.change_number == change_number)

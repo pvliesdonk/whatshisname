@@ -121,8 +121,8 @@ _REFUSED_ADDITION: Final[dict[str, Any]] = {
         RequestIdReused[EntityWithJournal] | SessionMovedOn, Field(discriminator="type")
     ],
     "description": "Another request with this request_id was saved before, and this is "
-    "the entity it added or wrote about, or null when that is in a campaign the user is not "
-    "part of; or nobody can tell which session the start "
+    "the entity it added or wrote about, or null when there is none or it is in a campaign "
+    "the user is not part of; or nobody can tell which session the start "
     "means, or it means one about which a new entry asks, and nothing is saved",
 }
 """The 409 of a route that adds an entity or a text, in the API's description."""
@@ -476,20 +476,22 @@ def _refusal_of_another(
 ) -> ProblemError:
     """Refuse a request with the identifier of another, and show the entity that one was about.
 
-    That one can have been in another campaign, which the user need not be part
-    of any more: then the entity is not shown.
+    There is none to show when that one added something else, such as a member,
+    or was in a campaign that the user is not part of any more.
     """
     with read_notebook(database) as reading:
         entity = find_entity_written_by(reading.connection, earlier.number)
-        campaign = existing_campaign(reading.connection, entity["campaign_id"])
-        is_shown = is_part_of(reading.connection, campaign["id"], user_id)
+        shown = None
+        if entity is not None and is_part_of(reading.connection, entity["campaign_id"], user_id):
+            campaign = existing_campaign(reading.connection, entity["campaign_id"])
+            shown = _with_journal(reading.connection, campaign, entity)
         return ProblemError(
             RequestIdReused[EntityWithJournal](
                 type=REQUEST_ID_REUSED,
                 title="Another request with this request_id was saved before",
                 status=HTTP_409_CONFLICT,
                 position=position_text(reading.position),
-                data=_with_journal(reading.connection, campaign, entity) if is_shown else None,
+                data=shown,
             )
         )
 

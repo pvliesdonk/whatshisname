@@ -332,3 +332,22 @@ async def test_a_request_id_that_added_an_entity_cannot_correct_an_entry(
     assert (refused.status_code, refused.json()["type"]) == (409, REQUEST_ID_REUSED)
     assert refused.json()["data"] == added.json()["data"]
     assert rows(notebook, CHANGE) == before
+
+
+async def test_a_request_id_that_added_a_member_is_refused_with_no_entity_to_show(
+    notebook: Database,
+    writer: httpx2.AsyncClient,
+    campaign_id: UUID,
+    asking: dict[str, Any],
+    write: Write,
+) -> None:
+    joost = {"request_id": write.beside["request_id"], "name": "Joost"}
+    added = await writer.post(f"/api/campaigns/{campaign_id}/members", json=joost)
+    assert added.status_code == 201
+    before = rows(notebook, CHANGE)
+
+    refused = await write.send(writer, asking)
+
+    assert (refused.status_code, refused.json()["type"]) == (409, REQUEST_ID_REUSED)
+    assert refused.json()["data"] is None
+    assert rows(notebook, CHANGE) == before

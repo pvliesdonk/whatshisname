@@ -129,7 +129,7 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 - Belongs to: one campaign, which has exactly one.
 - Holds: members.
 
-**Member**: one human in a campaign's group. A member need not ever log in. A user is part of a campaign when a member there, not archived, is linked to them. Whoever is part of a campaign reads everything in it and may change everything in it, its roster included, and its lists, marks, coin kinds and the number of its first session; a user who is no admin sees nothing of a campaign they are not part of ([model page](../superpowers/specs/2026-12-27-who-may-do-what.md), the owner's answers of 27 December 2026). Of that the admin is not built, nor changing the roster in the app.
+**Member**: one human in a campaign's group. A member need not ever log in. A user is part of a campaign when a member there, not archived, is linked to them. Whoever is part of a campaign reads everything in it and may change everything in it, its roster included, and its lists, marks, coin kinds and the number of its first session; a user who is no admin sees nothing of a campaign they are not part of ([model page](../superpowers/specs/2026-12-27-who-may-do-what.md), the owner's answers of 27 December 2026). Of that the admin is not built, nor changing the roster in the app: the API adds a member without a user, and no screen does yet.
 
 - Belongs to: one roster.
 - May be linked to one user; a user has at most one member in a campaign.

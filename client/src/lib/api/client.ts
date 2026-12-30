@@ -372,6 +372,8 @@ function isReused(
 /**
  * Whether a `request_id` came before with other content for a campaign that the user is not
  * part of. What is typed is kept for its user, whatever the campaign, so it can be sent so.
+ * The server gives null too for one that added something else than an entity, which cannot
+ * happen here: each thing to add gets a `request_id` of its own.
  */
 function isSavedElsewhere(error: unknown): boolean {
 	return isReused(error) && error.data === null;

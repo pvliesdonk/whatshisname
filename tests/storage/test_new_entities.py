@@ -212,7 +212,9 @@ def test_the_entity_found_by_such_a_change_is_the_one_the_text_is_about(
 
     number = rows(database, CHANGE)[-1]["number"]
     with database.reader.connect() as connection:
-        assert find_entity_written_by(connection, number)["id"] == added.entity_id
+        entity = find_entity_written_by(connection, number)
+    assert entity is not None
+    assert entity["id"] == added.entity_id
 
 
 def test_of_the_entities_of_one_save_the_one_added_last_comes_first(
