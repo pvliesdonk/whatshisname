@@ -29,6 +29,14 @@ sources:
     title: Creating rulesets for a repository
     resource: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository
     accessed: 2026-12-17
+  - id: scorecard-checks
+    title: OpenSSF Scorecard, "Check Documentation"
+    resource: https://raw.githubusercontent.com/ossf/scorecard/main/docs/checks.md
+    accessed: 2026-12-30
+  - id: badge-criteria
+    title: OpenSSF Best Practices Badge, criteria.yml
+    resource: https://raw.githubusercontent.com/coreinfrastructure/best-practices-badge/main/criteria/criteria.yml
+    accessed: 2026-12-30
 ---
 
 # GitHub repository rulesets, as the protection files use them
@@ -64,7 +72,8 @@ This page records how GitHub's repository rulesets behave, as far as `.github/ru
 - `GET /repos/{owner}/{repo}/rulesets/{id}` returns an unpinned check with no `integration_id` key: `[{"context": "CI Success"}]`. [observed: the live `protect-main` ruleset before #117, 2026-12-17] `scripts/check_protection.py` compares every key the file sets, so once the file pins the check, a live check without the key, or with another app, is reported as a difference.
 - The GitHub Actions app has id 15368, and CI's `CI Success` check runs on `main` carry that app. [observed: `gh api /apps/github-actions` and `gh api repos/pvliesdonk/rpg-tracker/commits/<sha>/check-runs`, field `app.id`, 2026-12-17]
 - `strict_required_status_checks_policy` (required, boolean) decides "whether pull requests targeting a matching branch must be tested with the latest code"; it "will not take effect unless at least one status check is enabled". [source: rest-rules] (`required_status_checks` rule parameters)
-- The repository setting `allow_update_branch` is described as "`true` to always allow a pull request head branch that is behind its base branch to be updated even if it is not required to be up to date before merging". [source: rest-repos] ("Update a repository", `allow_update_branch`) That the update offer appears anyway once the check is strict is [unverified]; a pull request behind `main` after #129 merges shows it.
+- The repository setting `allow_update_branch` is described as "`true` to always allow a pull request head branch that is behind its base branch to be updated even if it is not required to be up to date before merging". [source: rest-repos] ("Update a repository", `allow_update_branch`) `main`'s check was strict from #129 to #796.
+- OpenSSF Scorecard's Branch-Protection check gives points for "Require branch to be up to date before merging", or a merge queue, in tier 2, beside "Require at least 1 reviewer for approval before merging". A tier's points are partial until it is complete, and the next tier counts only after that. [source: scorecard-checks] ("Branch-Protection") The OpenSSF Best Practices badge names no such requirement at any level. [source: badge-criteria] (searched for "up to date", "branch" and "before merg"; OpenSSF's separate Baseline was not read)
 - `do_not_enforce_on_create` is described as "Allow repositories and branches to be created if a check would otherwise prohibit it." [source: rest-rules] (`required_status_checks` rule parameters; read 2026-12-28) The integration ruleset sets it. That its pull-request rule lets a new branch be created too is [unverified]; the first integration branch shows it.
 
 ### Allowed merge methods

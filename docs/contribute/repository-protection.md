@@ -18,7 +18,7 @@ Two rulesets, and the merge settings:
 
 | File | Targets | Rules |
 |---|---|---|
-| `protect-main.json` | the default branch | pull request required (zero approvals, squash merge or merge commit), `CI Success` status check from the GitHub Actions app, on a branch up to date with `main`, CodeQL results without an error or a high or critical security alert, no deletion, no force push |
+| `protect-main.json` | the default branch | pull request required (zero approvals, squash merge or merge commit), `CI Success` status check from the GitHub Actions app, CodeQL results without an error or a high or critical security alert, no deletion, no force push |
 | `protect-integration-branches.json` | `integration/*` branches | pull request required (zero approvals, squash merge or merge commit), `CI Success` status check from the GitHub Actions app, no force push |
 | `repository-settings.json` | the repository | squash merges, with the pull request's title and description as the commit message, merge commits, and auto-merge allowed, which Renovate uses (`renovate.json5`) |
 
@@ -30,16 +30,18 @@ The reasoning:
   patch/minor auto-merge. The pull request requirement still routes every
   change through CI and the review tooling; the check requirement is what
   holds an auto-merge until CI is green.
-- **The branch must be up to date with `main`** (strict status checks,
-  #129). Otherwise two pull requests green on the same base both merge, and
-  nothing ran CI on the two together until the push run on `main`. Renovate
-  rebases its own branches when they fall behind (`rebaseWhen` `auto` turns
-  into `behind-base-branch` when it auto-merges or `main` requires
-  up-to-date branches, `docs/design/reference/renovate.md`). Because every
-  merge sends each open pull request back for an update and a fresh CI run,
-  an agent keeps one pull request, or one stack, that it built itself open to
-  `main` at a time, beside an integration branch's final one (`AGENTS.md`, PR
-  Discipline).
+- **The branch need not be up to date with `main`** (the owner, #796). It
+  had to be from #129 to #796 (strict status checks), and each merge then sent
+  every other open pull request back for an update and a CI run.
+  CI on a pull request tests the merge with `main` as it was when the run
+  started. Accepted is what that leaves: two pull requests, each green, can
+  break `main` together without a merge conflict, such as two database
+  migrations that follow the same one. The push run on `main` shows it: it runs
+  every gate and the browser tests, and publishes no image when it is red.
+  OpenSSF does not require the strict check: its Best Practices criteria do not
+  name it, and Scorecard gives points for it in a tier that also wants an
+  approving reviewer
+  ([reference](../design/reference/github-rulesets.md)).
 - **`main` allows a merge commit** beside a squash (#665), for an integration
   branch's final pull request. A ruleset cannot allow a merge commit only
   from `integration/*`: its conditions select the target branch, and
@@ -59,10 +61,8 @@ The reasoning:
   pull request merges; deleted earlier, it closes the pull requests open on
   it, whose own branches keep their commits. The code scanning rule of the main ruleset, and any
   extra check it requires (below), are not required here: the
-  final pull request to `main` has to pass them anyway. The ruleset is not
-  strict: pull requests to an integration branch merge while their base has
-  moved on, and its final pull request passes the strict check on its way to
-  `main`. The ruleset has no bypass entry.
+  final pull request to `main` has to pass them anyway. Like `main`'s, the
+  ruleset is not strict. It has no bypass entry.
 - **CodeQL's findings block a merge** (#78). CodeQL runs as a workflow of
   its own (`codeql.yml`), so `CI Success` cannot wait for it; the
   ruleset's code scanning rule does instead. A pull request cannot merge

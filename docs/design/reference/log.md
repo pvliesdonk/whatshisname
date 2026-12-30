@@ -1,5 +1,9 @@
 # Reference research log
 
+## 2026-12-30
+
+- For #796: added to [GitHub repository rulesets](github-rulesets.md) what OpenSSF Scorecard and the Best Practices badge say about a branch being up to date before it merges, from Scorecard's check documentation and the badge's criteria file; and to [Renovate](renovate.md) what the dropped strict check means for its branches. Their other claims were not read again, so their `verified` dates stay.
+
 ## 2026-12-29
 
 - For #641: added to [copying text from a web page on a phone](copying-text.md) how text that nobody sees stays out of a copy, from CSS's `user-select` and WAI-ARIA 1.2, and observed in Chromium 161 and Playwright's WebKit. No screen reader was tried. Its claims on the Clipboard API were not read again.
