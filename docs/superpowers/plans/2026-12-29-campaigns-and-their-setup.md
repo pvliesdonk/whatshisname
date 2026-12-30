@@ -481,7 +481,7 @@ At `#/`, and wherever an address names none of the user's campaigns, the one tha
 
 ### 24. feat(client): choose between campaigns
 
-Branch `feat/732-choose`. Refs #732.
+Branch `feat/732-choose`. Refs #732. Done: [#812](https://github.com/pvliesdonk/whatshisname/pull/812).
 
 The campaign's name in the top bar opens the choice for a user with more than one, the archived ones apart ([the look](../../design/look.md), Choosing a campaign).
 
@@ -494,6 +494,8 @@ The campaign's name in the top bar opens the choice for a user with more than on
 - **For section 25:** the choice leads to an archived campaign, whose page has all that one in use has until then. Its name in the bar goes on opening the choice there.
 - **For section 26:** while all are archived the choice has only the group "Archived". `giveCampaigns` in `client/e2e/campaign.ts` gives a page's user more campaigns, archived ones too, without their parts.
 - **The styles of the rows** are in `CampaignsSheet.svelte` and, for buttons, in `MoveEntitySheet.svelte`. A third sheet with such rows is the moment to take them out, in a pull request of its own.
+- **For the browser tests:** `page.goto` to a campaign's lists, after typing in one of its panels, opens that panel again. The panel's Back button leads to the lists.
+- **For a sheet that leaves the page while it is open:** WebKit gives focus to what comes in its place only because `Sheet.svelte` has the browser work out the styles first, in one line.
 
 ### 25. feat(client): read an archived campaign
 
