@@ -573,12 +573,13 @@ Branch `feat/733-in-none`. Refs #733. Done: [#821](https://github.com/pvliesdonk
 
 ### 28a. refactor(client): keep what a campaign's screens share above them
 
-Branch `refactor/733-shared-above`. Refs #733.
+Branch `refactor/733-shared-above`. Refs #733. Done: [#822](https://github.com/pvliesdonk/whatshisname/pull/822).
 
 The `CampaignReader`, what is typed (`KeptCampaigns`) and the load function move from the page `[[campaign]]/[[entity]]/` to a layout in `[[campaign]]/`, which gives the first two to its screens as a context (`src/lib/campaign-screens.ts`). There is one screen until section 28, so nothing changes for a user; what the page's tests and the browser tests check stays as it is.
 
 - **Why a layout:** SvelteKit takes a page away as a link leads to another route, and what it holds with it. In a browser that keeps nothing, a text that is typed would be lost by a look at the roster ([reference](../../design/reference/sveltekit-hash-navigation.md), Two routes under one layout).
 - **For sections 28 and 33:** a page under the layout takes the context with `campaignScreens()` and has the answers for the menu in its `data`. The tests render a page in its layout by `client/tests/support/PageInLayout.svelte`.
+- **For section 33:** after a page that threw, Back mounts the layout anew with the old `data`, without a new load. After an address with no route it loads again.
 
 ### 28. feat(client): show a campaign's roster
 
