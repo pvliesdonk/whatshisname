@@ -271,9 +271,17 @@ Branch `feat/729-add-list`. Refs #729. Done: [#766](https://github.com/pvliesdon
 
 ### 14. feat(api): correct a list
 
-Branch `feat/729-correct-list`. Refs #729.
+Branch `feat/729-correct-list`. Refs #729. Done: [#767](https://github.com/pvliesdonk/whatshisname/pull/767).
 
 `PATCH /api/campaigns/{campaign_id}/lists/{list_id}` with `based_on`, `name` and `has_checkbox`. Taking the checkbox off changes no entity: a test puts it back and finds what was done.
+
+- **For sections 15 and 16, the code:** a new field goes into `CORRECTABLE` and `Correctable` in `storage/lists.py`, and into `ListToCorrect` (with its validator's message) and `RefusedListFields` in `schemas.py`. The `place` and `archived` cases of `test_a_correction_that_does_not_fit_is_refused` in `tests/api/test_lists.py` turn around.
+- **For sections 15 and 16, the documents:** Adding a list and Correcting a list in [the API page](../../design/api.md), the ontology (Member) and The first campaign in `README.md` say that moving and archiving are not built.
+- **For section 15:** adding a list moves the archived ones, which counts as a change of their `place`. A correction of the name based on an older read still succeeds, with a test.
+- **For section 16:** `_refuse_a_name_in_use` runs only for a list in use. Bringing one back has to run it also when the name is not in the correction, and with the new name when it is.
+- **For section 16, the generated tests:** correcting a list succeeds in 15 of 152 requests, against a floor of 5%, because all share one list; `archived` will probably lower that. The remedy is several lists in `known_notebook.py`, as `CAMPAIGN_IDS_TO_CORRECT` does for campaigns.
+- **For sections 36 to 38:** the client has the generated types only, and no call in `client.ts`.
+- **For whoever builds done** (milestone Marks and characters): it is not stored yet, so a test holds that no row of an entity changes when the checkbox goes and comes back. Done must not be cleared when the checkbox goes.
 
 ### 15. feat(api): move a list among the campaign's lists
 
