@@ -544,7 +544,7 @@ Bring back in the line of section 25. Files: `api/client.ts`, `campaign.svelte.t
 
 ### 26. feat(client): open none of the campaigns when all are archived
 
-Branch `feat/732-none-in-use`. Closes #732.
+Branch `feat/732-none-in-use`. Closes #732. Done: [#818](https://github.com/pvliesdonk/whatshisname/pull/818).
 
 "None of your campaigns is in use" over the list of them. None opens by itself, also not the last one open on this device.
 
