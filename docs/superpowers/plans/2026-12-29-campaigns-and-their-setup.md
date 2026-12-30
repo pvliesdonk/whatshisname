@@ -1,10 +1,10 @@
 # Campaigns and their setup: plan
 
-Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues as one stack of 44 pull requests (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
+Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues as one stack of 45 pull requests (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
 
 - **The integration branch** is `integration/campaigns-and-their-setup` ([how](../../contribute/integration-branches.md)). It is the base of section 1; every other section's base is the branch of the section above it on this page.
 - **The order** follows GitHub's issue dependencies, with one more that they do not have: the choice of a campaign (#732) stands on archiving one (#728), whose Bring back it shows.
-- **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it.
+- **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it: section 16 became 16a and 16b, and the numbers after it stayed.
 - **One subagent builds each pull request** and answers its hosted review. The next one starts when it is settled.
 - **A section is marked done in the pull request above it.** The builder adds "For later sections" where it settled something a later one needs.
 - **Every section ends with the same task**: pass the gates in `AGENTS.md`, run `make test-browser` where gate 7 asks for it (CI does not run it on this branch), run the `self-reviewing` skill against the pull request's base, fix or justify every finding, push, open the pull request as a draft on its base, add it to the stack (`gh stack link --base integration/campaigns-and-their-setup`), and take it through the `shipping-prs` skill, steps 5 and 6, until it is settled.
@@ -29,8 +29,8 @@ Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](
 | `username-waited-for` | 409 | 9 | Another member of the campaign waits for that name; gives that member |
 | `campaign-archived` | 409 | 12 | Nothing in an archived campaign changes until it is brought back |
 | `list-name-taken` | 409 | 13 | Another list in use has that name |
-| `list-archived` | 409 | 16 | Nothing is added to an archived list or moved into it |
-| `last-list-in-use` | 409 | 16 | A campaign keeps a list in use |
+| `list-archived` | 409 | 16a | Nothing is added to an archived list or moved into it |
+| `last-list-in-use` | 409 | 16b | A campaign keeps a list in use |
 
 ### On the screens
 
@@ -285,22 +285,42 @@ Branch `feat/729-correct-list`. Refs #729. Done: [#767](https://github.com/pvlie
 
 ### 15. feat(api): move a list among the campaign's lists
 
-Branch `feat/729-move-list`. Refs #729.
+Branch `feat/729-move-list`. Refs #729. Done: [#769](https://github.com/pvliesdonk/whatshisname/pull/769).
 
 `place` joins the correction. Proposal: a new place and not the whole order, since the screen moves a list one step at a time.
 
 - **The places** run from 1 without a gap, the lists in use first and the archived ones after them. A move takes the lists between along, in the same change.
 - **A place** outside those of the lists in use is a 422, as is any place for an archived list. Two moves at once: the second gets `changed-since` when its list has shifted.
+- **For section 16, a repeated move:** a move to the last place is saved and its answer is lost, the list is archived and keeps that place, and the request comes again. It gets a 422, where Changing: `based_on` in [the API page](../../design/api.md) promises 200 for a repeat. Decide or document it.
+- **For section 16, a place that is gone:** once lists can be archived, a list that did not shift can find the place asked for gone because another one was archived. That is a 422 and not `changed-since`.
+- **For section 16, the code:** `_make_room_at(write, place, others)` in `storage/lists.py` numbers the other lists and leaves one place free among those in use, so it can serve bringing a list back. Archiving needs the list itself after those in use. What `archived` together with `place` means is still to decide.
+- **For section 16, the generated tests:** `known_notebook.py` has twenty lists to correct. `_checks_that_do_not_know` counts all of them as in use, so its bound is too high once a generated request archives one.
+- **For section 37:** the client has the generated types only. After a move it reads the lists again.
 
-### 16. feat(api): archive a list
+### 16a. feat(api): refuse an entity for an archived list
+
+Branch `feat/729-refuse-archived-list`. Refs #729.
+
+`list-archived` on every way in, with the list and the `position` as `list-name-taken` has them: a new entity, an entity that a text adds with it, and a move. It is below 16b, so that no list can be archived while it still takes entities. What an earlier section says for section 16 about entities is for this one, and the rest for 16b.
+
+- **One place:** `_check_list` in `storage/entities.py`, which every way in passes. It stands where "no such list" does, before `changed-since` and after a repeat is recognised.
+- **Reading, correcting, writing about and moving out** of an entity in an archived list are unchanged, with a test for each. A correction may name the list the entity is in.
+- **The entities below a moved one:** nothing sets a parent yet, so a move takes the entity alone. Whoever builds setting a parent has a move take those below along, and checks the list for each of them. [Storage](../../design/storage.md) says so.
+- **For section 38:** the client treats `list-archived` as any other failure so far. It can meet one when someone else archives a list after the page read it. The refusal has the list, so the sheet can say which it was and ask for another.
+
+### 16b. feat(api): archive a list
 
 Branch `feat/729-archive-list`. Closes #729.
 
 `archived` joins the correction. An archived list goes to the end; one brought back stands last of those in use, and is refused with `list-name-taken` when its name was taken meanwhile.
 
 - **`last-list-in-use`** when no other list is in use.
-- **`list-archived`** on every way in: a new entity, an entity that a text adds with it, and a move, also of the entities below the one moved. The API page says today that an archived list takes new entities.
-- **Reading, correcting, writing about and moving out** of an entity in an archived list are unchanged, with a test for each.
+- **A repeated move:** a `place` equal to the one the list has is left as it is, also for an archived list, as any other field is. So a move to the last place whose answer was lost gets its 200 when the list was archived since. Any other place for an archived list stays refused. This changes what section 15 documents and tests ("its own too").
+- **`archived` with a `place`:** false brings the list back at that place, from 1 to one more than are in use; false alone puts it last of those in use. True with a place is a 422 by its form.
+- **A place that is gone** because another list was archived stays a 422. The API page says so, and that the client reads the lists again.
+- **The order of the refusals:** `changed-since`, the place, `last-list-in-use`, the name. A name beside `archived` true is not compared.
+- **In the documents:** `architecture.md` says after its first diagram "A user can write three things", which this stack made untrue. The API page, An entity and an archived list, says that no route archives a list.
+- **For the tests:** `set_archived` in `tests/support/campaigns.py` archives a list past the API and leaves its place.
 
 ## The admin on the server (#730, #731)
 

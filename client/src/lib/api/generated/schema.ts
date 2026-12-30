@@ -1046,6 +1046,29 @@ export interface components {
             archived: boolean;
         };
         /**
+         * ListArchived
+         * @description An entity to add to an archived list or to move into one. Nothing is saved.
+         *
+         *     ``data`` is that list, and ``position`` up to which change that is true. Of
+         *     several such lists in one request it is the first that the server came to.
+         */
+        ListArchived: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#list-archived";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+            /** Position */
+            position: string;
+            data: components["schemas"]["List"];
+        };
+        /**
          * ListNameTaken
          * @description A name for a list that another list in use in the campaign has. Nothing is saved.
          *
@@ -3078,13 +3101,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
-            /** @description The campaign is archived, or: Another request with this request_id was saved before, and this is the entity it added or wrote about, or null when there is none or it is in a campaign the user is not part of; or nobody can tell which session the start means, or it means one about which a new entry asks, and nothing is saved */
+            /** @description The campaign is archived, or: Another request with this request_id was saved before, and this is the entity it added or wrote about, or null when there is none or it is in a campaign the user is not part of; or nobody can tell which session the start means, or it means one about which a new entry asks; or a list to add an entity to is archived, and this is that list; nothing is saved */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["CampaignArchived"] | components["schemas"]["RequestIdReused_EntityWithJournal_"] | components["schemas"]["SessionMovedOn"];
+                    "application/problem+json": components["schemas"]["CampaignArchived"] | components["schemas"]["RequestIdReused_EntityWithJournal_"] | components["schemas"]["SessionMovedOn"] | components["schemas"]["ListArchived"];
                 };
             };
             /** @description Invalid request */
@@ -3227,13 +3250,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
-            /** @description The campaign is archived, or: A field to correct was changed after based_on; nothing is saved */
+            /** @description The campaign is archived, or: A field to correct was changed after based_on; or the list to move to is archived, and this is that list; nothing is saved */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["CampaignArchived"] | components["schemas"]["ChangedSince_RefusedEntityFields_"];
+                    "application/problem+json": components["schemas"]["CampaignArchived"] | components["schemas"]["ChangedSince_RefusedEntityFields_"] | components["schemas"]["ListArchived"];
                 };
             };
             /** @description Invalid request */
@@ -3326,13 +3349,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
-            /** @description The campaign is archived, or: Another request with this request_id was saved before, and this is the entity it added or wrote about, or null when there is none or it is in a campaign the user is not part of; or nobody can tell which session the start means, or it means one about which a new entry asks, and nothing is saved */
+            /** @description The campaign is archived, or: Another request with this request_id was saved before, and this is the entity it added or wrote about, or null when there is none or it is in a campaign the user is not part of; or nobody can tell which session the start means, or it means one about which a new entry asks; or a list to add an entity to is archived, and this is that list; nothing is saved */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["CampaignArchived"] | components["schemas"]["RequestIdReused_EntityWithJournal_"] | components["schemas"]["SessionMovedOn"];
+                    "application/problem+json": components["schemas"]["CampaignArchived"] | components["schemas"]["RequestIdReused_EntityWithJournal_"] | components["schemas"]["SessionMovedOn"] | components["schemas"]["ListArchived"];
                 };
             };
             /** @description The same request added it before, and its entry was emptied since */
@@ -3425,13 +3448,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
-            /** @description The campaign is archived, or: The text was changed after based_on; or another request with this request_id was saved before, and this is the entity it added or wrote about, or null when there is none or it is in a campaign the user is not part of. Nothing is saved */
+            /** @description The campaign is archived, or: The text was changed after based_on; or another request with this request_id was saved before, and this is the entity it added or wrote about, or null when there is none or it is in a campaign the user is not part of; or a list to add a new entity to is archived, and this is that list. Nothing is saved */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["CampaignArchived"] | components["schemas"]["ChangedSince_RefusedEntryFields_"] | components["schemas"]["RequestIdReused_EntityWithJournal_"];
+                    "application/problem+json": components["schemas"]["CampaignArchived"] | components["schemas"]["ChangedSince_RefusedEntryFields_"] | components["schemas"]["RequestIdReused_EntityWithJournal_"] | components["schemas"]["ListArchived"];
                 };
             };
             /** @description The same request corrected it before, and the entry was emptied since */

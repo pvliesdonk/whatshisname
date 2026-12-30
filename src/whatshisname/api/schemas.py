@@ -1018,6 +1018,20 @@ class ListNameTaken(Problem):
     data: List
 
 
+class ListArchived(Problem):
+    """An entity to add to an archived list or to move into one. Nothing is saved.
+
+    ``data`` is that list, and ``position`` up to which change that is true. Of
+    several such lists in one request it is the first that the server came to.
+    """
+
+    type: Literal[
+        "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#list-archived"
+    ]
+    position: str
+    data: List
+
+
 class SavedAndRemoved(Problem):
     """A text that was saved before, in an entry that someone emptied since.
 

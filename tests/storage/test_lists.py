@@ -133,7 +133,7 @@ def test_it_stands_before_the_archived_lists_which_make_room_in_the_same_change(
 
 
 def test_the_first_list_in_use_stands_first(database: Database, anna: UUID) -> None:
-    all_archived = add_another_campaign(database, 1, 2)
+    all_archived = add_another_campaign(database, 1, 2, lists_archived=1)
     without_lists = add_another_campaign(database)
 
     for campaign_id in (all_archived, without_lists):
