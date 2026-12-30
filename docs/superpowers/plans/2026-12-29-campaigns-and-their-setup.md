@@ -257,9 +257,17 @@ Branch `feat/728-archive-campaign`. Closes #728. Done: [#764](https://github.com
 
 ### 13. feat(api): add a list
 
-Branch `feat/729-add-list`. Refs #729.
+Branch `feat/729-add-list`. Refs #729. Done: [#766](https://github.com/pvliesdonk/whatshisname/pull/766).
 
 `POST /api/campaigns/{campaign_id}/lists` with `request_id`, `name` and `has_checkbox`. It stands last of the lists in use. `list-name-taken` compares names in use without capitals and outer spaces.
+
+- **For sections 14 to 16, the code:** `find_list` and `find_lists` are in `storage/lists.py`. `_refuse_a_name_in_use(connection, in_use, name)` there takes the lists to compare with, so leave the list itself out of them when it is renamed or brought back. `_refusal_of_a_name` in `api/lists.py` makes the 409.
+- **For sections 14 to 16, the documents:** Adding a list in [the API page](../../design/api.md) says that renaming, moving, archiving and changing the checkbox are not built, and the ontology (Member) that the API does nothing else to a list. Each section corrects its part.
+- **For sections 15 and 16:** one change can touch several lists, so `find_list_added_by` looks for the list whose first version the change made.
+- **For section 16:** the bullet "An archived list takes a new entity" in the API page still stands.
+- **For section 17:** `find_list_added_by` raises `MultipleResultsFound` for a change that adds several lists. A `request_id` that made a campaign and comes again with a list would then be a 500, so section 17 handles that.
+- **For section 17:** `refusal_of_another(database, earlier, user_id, find=, show=)` is in `api/writes.py`. What `find` gives needs a `campaign_id`, which a campaign's own row lacks, and it shows only what is in a campaign the user is part of.
+- **For sections 35 and 36:** a sixth list can exist through the API; its tab has no line under it until section 35, as [the look](../../design/look.md) says.
 
 ### 14. feat(api): correct a list
 
