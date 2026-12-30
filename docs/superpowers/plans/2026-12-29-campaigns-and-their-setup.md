@@ -529,7 +529,7 @@ The line "This campaign is archived. Nothing in it can be changed.", without Bri
 
 ### 25b. feat(client): bring an archived campaign back
 
-Branch `feat/732-bring-back`. Refs #732.
+Branch `feat/732-bring-back`. Refs #732. Done: [#817](https://github.com/pvliesdonk/whatshisname/pull/817).
 
 Bring back in the line of section 25. Files: `api/client.ts`, `campaign.svelte.ts`, a module for the state of the try, the line's component and `CampaignPage.svelte`.
 
@@ -541,6 +541,8 @@ Bring back in the line of section 25. Files: `api/client.ts`, `campaign.svelte.t
 - **What it says** (Proposal): "The campaign is in use again." after every 200, since the answer does not tell who brought it back, by way of `LastDone`, so `last-done.svelte.ts` and `view/WhatWasDone.svelte` change too. A failure gives only its reason, in the line itself; after one that leaves open whether the try arrived, a read tells.
 - **For section 26:** `CampaignReader.broughtBack` shows a campaign in use by its id before the next read, also one that is not open. `BringBack` in `client/src/lib/bring-back.svelte.ts` brings back only the open one.
 - **For the browser tests** of sections 26 to 41: `answerBringBack` and `bringBack` in `client/e2e/campaign.ts` answer the request, because `giveArchived` archives nothing in the database that all tests share.
+- **For the page's tests:** the position of the fake server's list of campaigns changes each time `setArchived` archives them or brings them back (`archivings` in `client/tests/support/campaign.ts`).
+- **On a phone** a panel whose bar stayed with a typed text has no Bring back until the user leaves the text: its foot has the bar, and the lists have the line.
 
 ### 26. feat(client): open none of the campaigns when all are archived
 
