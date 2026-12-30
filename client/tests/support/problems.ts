@@ -64,7 +64,10 @@ export function sessionMovedOn(latest: components['schemas']['Session'] | null):
 /** What the server answers to a correction of fields that were changed after its `based_on`, with each as it is now. */
 export function changedSince(
 	position: string,
-	now: components['schemas']['RefusedEntityFields'] | components['schemas']['RefusedEntryFields']
+	now:
+		| components['schemas']['RefusedCampaignFields']
+		| components['schemas']['RefusedEntityFields']
+		| components['schemas']['RefusedEntryFields']
 ): Response {
 	const problem: Omit<components['schemas']['ChangedSince_RefusedEntityFields_'], 'data'> & {
 		data: typeof now;

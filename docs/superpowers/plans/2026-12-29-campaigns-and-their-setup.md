@@ -510,7 +510,7 @@ A save that the server refuses with `campaign-archived` says why, keeps the text
 
 ### 25. feat(client): read an archived campaign
 
-Branch `feat/732-archived`. Refs #732.
+Branch `feat/732-archived`. Refs #732. Done: [#814](https://github.com/pvliesdonk/whatshisname/pull/814).
 
 The line "This campaign is archived. Nothing in it can be changed.", without Bring back until section 25b. No session button, ＋, Edit, More, Correct or entry bar. Files: a component for the line, `CampaignPage.svelte`, `EntityPanel.svelte`, `opening.svelte.ts`, `waiting.svelte.ts`, and `session-sheet.svelte.ts` or `campaign-sessions.svelte.ts`.
 
@@ -524,7 +524,7 @@ The line "This campaign is archived. Nothing in it can be changed.", without Bri
 - **What is kept on the phone** for it stays kept, and is offered again once it is brought back.
 - **The quality floor** gets an archived campaign as a state.
 - **What stays is what showed before** (Proposal): `StaysOpen` in `client/src/lib/stays-open.svelte.ts` remembers the text in the open panel's bar at each read, so that a text that was left, or that waits from an earlier page, does not come up in an archived campaign. A field that is emptied there goes at the next read, not under the user's hands.
-- **For section 25b:** the line is `ArchivedLine.svelte`, twice on the page on a phone with a panel open, of which one is out of sight. Its height already has room for a button. Once a read finds the campaign in use all is offered again, so Bring back needs only that read. In a browser test, `giveArchived` in `client/e2e/campaign.ts` archives the page's campaign.
+- **For section 25b:** the line is `ArchivedLine.svelte`, twice on the page on a phone with a panel open, of which one is out of sight. Its height already has room for a button. Once a read finds the campaign in use all is offered again, so Bring back needs only that read. In a browser test, `giveArchived` in `client/e2e/campaign.ts` archives the page's campaign; call it after `giveSessions`.
 - **For section 26:** while all are archived the first of them still opens, to read only, and says that it is archived.
 
 ### 25b. feat(client): bring an archived campaign back
@@ -534,11 +534,13 @@ Branch `feat/732-bring-back`. Refs #732.
 Bring back in the line of section 25. Files: `api/client.ts`, `campaign.svelte.ts`, a module for the state of the try, the line's component and `CampaignPage.svelte`.
 
 - **The request** is a PATCH of `/api/campaigns/{id}` with `archived: false` and `based_on`, the `position` of the read of the list of campaigns. The client throws that away: `readOnce` in `campaign.svelte.ts` keeps only the campaigns.
-- **Someone else brought it back already** (Proposal): the server answers 200 and changes nothing. That is a success: the page reads again and says nothing of it.
+- **Someone else brought it back already** (Proposal): the server answers 200 and changes nothing. That is a success: the page reads again and says nothing of the other user.
 - **`changed-since`** comes only when it was brought back and archived again since the read (Proposal): the page reads again, says so, and leaves it to the user to choose Bring back again.
 - **Any other refusal, or no answer,** is said as for a move, with the same care for a login that is someone else's by now (`notTheirs`).
 - **What was kept for the campaign** is offered again where it was typed. The test of Review focus 3 from end to end is here.
-- **For the tests:** `losingFirstAnswer` in `client/tests/support/campaign.ts` still answers a repeat in an archived campaign, where the real server refuses it.
+- **What it says** (Proposal): "The campaign is in use again." after every 200, since the answer does not tell who brought it back, by way of `LastDone`, so `last-done.svelte.ts` and `view/WhatWasDone.svelte` change too. A failure gives only its reason, in the line itself; after one that leaves open whether the try arrived, a read tells.
+- **For section 26:** `CampaignReader.broughtBack` shows a campaign in use by its id before the next read, also one that is not open. `BringBack` in `client/src/lib/bring-back.svelte.ts` brings back only the open one.
+- **For the browser tests** of sections 26 to 41: `answerBringBack` and `bringBack` in `client/e2e/campaign.ts` answer the request, because `giveArchived` archives nothing in the database that all tests share.
 
 ### 26. feat(client): open none of the campaigns when all are archived
 

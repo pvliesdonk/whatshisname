@@ -189,6 +189,27 @@ export async function giveArchived(page: Page): Promise<void> {
 	await page.route('**/api/campaigns', (route) => route.fulfill({ json }));
 }
 
+/** Has `answer` decide what becomes of this page's tries to bring a campaign back, so that none reaches the server. */
+export async function answerBringBack(
+	page: Page,
+	answer: (route: Route) => unknown
+): Promise<void> {
+	await page.route('**/api/campaigns/*', answer);
+}
+
+/** Answers a try to bring the campaign back, and this page's reads from then on, as when it was archived until now. */
+export async function bringBack(page: Page, route: Route): Promise<void> {
+	const { position, data } = (await (
+		await page.request.get('/api/campaigns')
+	).json()) as Schemas['Answer_list_Campaign__'];
+	const json: Schemas['Answer_list_Campaign__'] = { position, data };
+	await page.route('**/api/campaigns', (read) => read.fulfill({ json }));
+	const [campaign] = data;
+	if (!campaign) throw new Error('the server has no campaign');
+	const answer: Schemas['Answer_CorrectedCampaign_'] = { position, data: campaign };
+	await route.fulfill({ json: answer });
+}
+
 /** Has `answer` decide what becomes of this page's starts of a session, so that none reaches the server. */
 export async function answerStart(page: Page, answer: (route: Route) => unknown): Promise<void> {
 	await page.route('**/api/campaigns/*/sessions/start', answer);
@@ -227,10 +248,13 @@ export async function answerEntryCorrection(
 	await page.route('**/api/campaigns/*/entries/*', answer);
 }
 
-/** Refuses a correction as one of fields that someone else changed meanwhile, each as it is now. */
+/** Refuses a correction, or bringing a campaign back, as one of fields that someone else changed meanwhile, each as it is now. */
 export async function refuseAsChanged(
 	route: Route,
-	now: Schemas['RefusedEntityFields'] | Schemas['RefusedEntryFields']
+	now:
+		| Schemas['RefusedCampaignFields']
+		| Schemas['RefusedEntityFields']
+		| Schemas['RefusedEntryFields']
 ): Promise<void> {
 	const refusal = changedSince('another-position', now);
 	await route.fulfill({

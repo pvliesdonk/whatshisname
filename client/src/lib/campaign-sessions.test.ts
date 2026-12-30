@@ -36,6 +36,7 @@ function read(
 	return {
 		campaign,
 		campaigns: [campaign],
+		campaignsPosition: 'p',
 		lists: { position: 'p', data: [] },
 		entities: { position: 'p', data: [] },
 		latestSession,

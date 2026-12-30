@@ -160,6 +160,12 @@ export type CorrectEntryFailure =
 	| { reason: 'saved-and-removed' }
 	| { reason: 'changed-since'; position: string; now: EntryFields };
 
+/**
+ * Why a campaign was not brought back: a failure any call can have, or it was brought back
+ * and archived again after `based_on` (docs/design/errors.md, changed-since).
+ */
+export type BringBackFailure = Failure | { reason: 'changed-since' };
+
 /** The session a start means, and whether it was there before the start arrived. */
 export interface StartedSession {
 	readonly session: Session;
@@ -585,6 +591,34 @@ export function correctEntity(
 			signal: AbortSignal.timeout(SAVE_TIMEOUT)
 		}),
 		refusalToCorrect
+	);
+}
+
+/** The refusal that bringing a campaign back has beside those of any call. */
+function refusalToBringBack(error: unknown): Exclude<BringBackFailure, Failure> | undefined {
+	return isProblem(error, CHANGED_SINCE) ? { reason: 'changed-since' } : undefined;
+}
+
+/**
+ * Ask the server to bring an archived campaign back (docs/design/api.md, Correcting a
+ * campaign). It can be asked again after any failure: a campaign that is in use already, also
+ * since someone else brought it back, stays as it is. The answer's campaign is not the page's: its
+ * numbers are null for an admin who is not part of it any more.
+ *
+ * @param basedOn - The position of the read in which the user saw that it is archived.
+ */
+export function bringCampaignBack(
+	api: Api,
+	campaign: string,
+	basedOn: string
+): Promise<Answer<Read<components['schemas']['CorrectedCampaign']>, BringBackFailure>> {
+	return answerOf(
+		api.PATCH('/api/campaigns/{campaign_id}', {
+			params: { path: { campaign_id: campaign } },
+			body: { based_on: basedOn, archived: false },
+			signal: AbortSignal.timeout(SAVE_TIMEOUT)
+		}),
+		refusalToBringBack
 	);
 }
 

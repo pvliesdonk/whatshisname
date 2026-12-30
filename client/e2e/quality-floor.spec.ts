@@ -13,6 +13,7 @@ import { entry } from '../tests/support/campaign.ts';
 import { NOT_LOGGED_IN, sessionMovedOn } from '../tests/support/problems.ts';
 import {
 	answerAsRemoved,
+	answerBringBack,
 	answerCorrection,
 	answerEntryCorrection,
 	answerStart,
@@ -158,6 +159,12 @@ async function findArchived(page: Page): Promise<void> {
 	await atRest(page);
 }
 
+/** Chooses Bring back where it is in reach, and has `answer` decide what becomes of it. */
+async function tryToBringBack(page: Page, answer: (route: Route) => unknown): Promise<void> {
+	await answerBringBack(page, answer);
+	await page.getByRole('button', { name: m.campaign_bring_back() }).click();
+}
+
 /** What someone sees who has only just opened something, on a phone and on a tablet. */
 const JUST_OPENED: State[] = [
 	{
@@ -222,6 +229,29 @@ const ARCHIVED: State[] = [
 		reach: async (page) => {
 			await openEntity(page, [MENTIONING, ...JOURNAL.slice(1)]);
 			await findArchived(page);
+		}
+	},
+	{
+		name: 'the lists of an archived campaign that is being brought back',
+		reach: async (page) => {
+			await openCampaign(page);
+			await findArchived(page);
+			// Never answered.
+			await tryToBringBack(page, () => undefined);
+			await expect(page.getByText(m.sheet_saving())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: "an entity's panel in a campaign that was archived again as the user brought it back",
+		reach: async (page) => {
+			await openEntity(page, [MENTIONING, ...JOURNAL.slice(1)]);
+			await findArchived(page);
+			await tryToBringBack(page, (route) => refuseAsChanged(route, { archived: true }));
+			await expect(
+				page.getByText(m.campaign_archived_again()).filter({ visible: true })
+			).toBeVisible();
+			await atRest(page);
 		}
 	}
 ];

@@ -37,6 +37,8 @@ export interface CampaignContent {
 	readonly user: User;
 	/** Every campaign that the user is part of, this one and the archived ones too. */
 	readonly campaigns: readonly Campaign[];
+	/** Up to which change what is said of those campaigns is true: what a correction of one starts from. */
+	readonly campaignsPosition: string;
 }
 
 /**
@@ -64,7 +66,7 @@ type Found =
 export class OpenCampaign {
 	/** Whether the page opened with it, and no other campaign was open before. */
 	readonly isFirst: boolean;
-	/** What was last read; a read that fails leaves it, and one that finds the user in no campaign takes it away. */
+	/** What was last read, in use since if it was brought back after that; a read that fails leaves it, and one that finds the user in no campaign takes it away. */
 	content: CampaignContent | undefined = $state.raw();
 	/** The user, when the last read that did not fail found them part of no campaign. */
 	outsider: User | undefined = $state.raw();
@@ -99,13 +101,29 @@ export class OpenCampaign {
 		this.outsider = outsider;
 		this.id ??= content?.campaign.id;
 	}
+
+	/** Take note that a campaign, which may be another than this one, is in use again. */
+	broughtBack(id: string): void {
+		if (!this.content) return;
+		const { campaign, campaigns } = this.content;
+		this.content = {
+			...this.content,
+			campaign: inUse(campaign, id),
+			campaigns: campaigns.map((each) => inUse(each, id))
+		};
+	}
+}
+
+/** A campaign, in use if it is the one with this id. */
+function inUse(campaign: Campaign, id: string): Campaign {
+	return campaign.id === id ? { ...campaign, archived: false } : campaign;
 }
 
 /** Reads the campaign that the address leads the user to. */
 export class CampaignReader {
 	/** What the reads gave of it. Another object only once another campaign was read, or the address leads to another. */
 	open: OpenCampaign = $state.raw(new OpenCampaign(true));
-	/** Every campaign of the user's, as the last read that did not fail found them. */
+	/** Every campaign of the user's, as the last read that did not fail found them, but for one brought back since. */
 	campaigns: readonly Campaign[] = $state.raw([]);
 	/** Why the last read failed; none while one is under way or after one that did not. */
 	failure: Failure | undefined = $state.raw();
@@ -173,6 +191,12 @@ export class CampaignReader {
 		this.#take(answer.value);
 	}
 
+	/** Take note that a campaign was brought back, so that it shows also while no read succeeds after that. */
+	broughtBack(id: string): void {
+		this.campaigns = this.campaigns.map((each) => inUse(each, id));
+		this.open.broughtBack(id);
+	}
+
 	#take(found: Found): void {
 		if (this.open.isOtherThan(found)) this.open = new OpenCampaign(false);
 		this.open.take(found);
@@ -220,13 +244,13 @@ async function readOnce(
 ): Promise<Answer<Found>> {
 	const campaigns = await readCampaigns(api);
 	if (!campaigns.ok) return campaigns;
-	const { data } = campaigns.value;
+	const { position, data } = campaigns.value;
 	const opened = await readLastOpened(api, placeAt(address(), data), data, last);
 	if (!opened.ok) return opened;
 	// The list holds only the campaigns that the user is part of, so one with none
 	// says that they are part of none.
 	const { campaign } = placeAt(address(), data, opened.value);
-	if (campaign) return readPartsOf(api, campaign, data);
+	if (campaign) return readPartsOf(api, campaign, { position, data });
 	const user = await readCurrentUser(api);
 	return user.ok ? { ok: true, value: { outsider: user.value } } : user;
 }
@@ -250,7 +274,7 @@ async function readLastOpened(
 async function readPartsOf(
 	api: Api,
 	campaign: Campaign,
-	campaigns: readonly Campaign[]
+	campaigns: Read<readonly Campaign[]>
 ): Promise<Answer<Found>> {
 	// The user is read each time too: another tab can have logged in as someone
 	// else, and an answer that failed once comes with the next read.
@@ -284,7 +308,8 @@ async function readPartsOf(
 				entities: entities.value,
 				latestSession: sessions.value.data.at(-1),
 				user: user.value,
-				campaigns
+				campaigns: campaigns.data,
+				campaignsPosition: campaigns.position
 			}
 		}
 	};

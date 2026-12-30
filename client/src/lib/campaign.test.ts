@@ -92,6 +92,40 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 		expect(reader.open.id).toBe('salt-road');
 	});
 
+	it('gives up to which change its list of campaigns is true', async () => {
+		const reader = readerOf(serving(saltRoad()));
+
+		await reader.read();
+
+		expect(reader.open.content?.campaignsPosition).toBe(POSITIONS.campaigns);
+	});
+
+	it('has a campaign that was brought back in use, the open one or another, until the next read', async () => {
+		const notebook = withLowTide({ archived: true });
+		const reader = readerOf(serving(notebook), { campaign: 'low-tide' });
+		await reader.read();
+		const isArchived = () => ({
+			open: reader.open.content?.campaign.archived,
+			ofOpen: reader.open.content?.campaigns.map(({ archived }) => archived),
+			ofUser: reader.campaigns.map(({ archived }) => archived)
+		});
+		expect(isArchived()).toEqual({ open: true, ofOpen: [false, true], ofUser: [false, true] });
+
+		reader.broughtBack('low-tide');
+
+		expect(isArchived()).toEqual({ open: false, ofOpen: [false, false], ofUser: [false, false] });
+		await reader.read();
+		expect(isArchived()).toEqual({ open: true, ofOpen: [false, true], ofUser: [false, true] });
+	});
+
+	it('takes note of a campaign that was brought back before the open one was read', () => {
+		const reader = readerOf(serving(saltRoad()));
+
+		reader.broughtBack('salt-road');
+
+		expect(reader.open.content).toBeUndefined();
+	});
+
 	it('gives the user', async () => {
 		const notebook = saltRoad();
 		const reader = readerOf(serving(notebook));

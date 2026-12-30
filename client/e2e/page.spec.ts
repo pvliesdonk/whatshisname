@@ -5,15 +5,17 @@ import { randomUUID } from 'node:crypto';
 import { newMention, withMade } from '#lib/new-mentions.ts';
 import { m } from '#lib/paraglide/messages.js';
 import type { components } from '#lib/api/generated/schema.ts';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { entry } from '../tests/support/campaign.ts';
 import { NOT_LOGGED_IN } from '../tests/support/problems.ts';
 import {
 	addressOf,
+	answerBringBack,
 	answerCorrection,
 	answerEntryCorrection,
 	answerStart,
 	answerText,
+	bringBack,
 	giveArchived,
 	giveCampaigns,
 	giveEntities,
@@ -3207,6 +3209,10 @@ for (const { where, size } of [
 		}
 	);
 
+/** The line that says that the campaign is archived, with its button, where `within` has it. */
+const archivedLine = (within: Page | Locator) =>
+	within.getByText(m.campaign_archived()).locator('../..');
+
 /** Opens the panel of an entity with a journal too long for the window, during session 40. */
 async function openLongJournal(page: Page): Promise<Locator> {
 	const [list] = (await servedCampaign(page.request)).lists;
@@ -3228,7 +3234,7 @@ test(
 		const panel = await openLongJournal(page);
 		await giveArchived(page);
 		await returnToPage(page);
-		const line = panel.getByText(m.campaign_archived());
+		const line = archivedLine(panel);
 		const height = page.viewportSize()?.height ?? 0;
 		const foot = async () => {
 			const box = await line.boundingBox();
@@ -3260,7 +3266,7 @@ for (const { where, size } of [
 			await giveSessions(page, [latestSession(3)]);
 			await giveArchived(page);
 			await page.goto('/');
-			const line = page.getByText(m.campaign_archived());
+			const line = archivedLine(page);
 			await expect(line).toBeVisible();
 
 			const [bar, box] = [await page.getByRole('banner').boundingBox(), await line.boundingBox()];
@@ -3300,5 +3306,68 @@ test(
 
 		await expect(field).toHaveCount(0);
 		await expect(panel).toBeFocused();
+	}
+);
+
+for (const { where, address, shows } of [
+	{ where: 'on the lists', address: '/', shows: (page: Page) => page.getByRole('main') },
+	{
+		where: 'in the panel over them',
+		address: '/#/ferryman',
+		shows: (page: Page) => page.getByRole('article')
+	}
+])
+	test(
+		`Bring back ${where} gives its focus to what the page shows`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await openLongJournal(page);
+			await giveArchived(page);
+			await answerBringBack(page, (route) => bringBack(page, route));
+			await page.goto('about:blank');
+			await page.goto(address);
+			// The panel has the line of the lists behind it, out of reach.
+			const button = page.getByRole('button', { name: m.campaign_bring_back() });
+			await button.focus();
+
+			await page.keyboard.press('Enter');
+
+			await expect(page.getByText(m.campaign_archived())).toHaveCount(0);
+			await expect(shows(page)).toBeFocused();
+			await expect(
+				page.getByText(m.campaign_brought_back()).filter({ visible: true })
+			).toBeVisible();
+		}
+	);
+
+test(
+	'what is typed in the entry bar keeps its focus and its caret as the campaign is brought back',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await openLongJournal(page);
+		const field = page.getByRole('textbox', { name: m.bar_label() });
+		await field.fill('He asked for silver.');
+		await giveArchived(page);
+		await returnToPage(page);
+		const asked = Promise.withResolvers<Route>();
+		await answerBringBack(page, (route) => {
+			asked.resolve(route);
+		});
+		await page.getByRole('button', { name: m.campaign_bring_back() }).click();
+		const route = await asked.promise;
+		// While it is under way the user goes on in the text.
+		await field.focus();
+		await field.press('Home');
+		for (let at = 0; at < 3; at += 1) await field.press('ArrowRight');
+
+		await bringBack(page, route);
+
+		await expect(page.getByText(m.campaign_archived())).toHaveCount(0);
+		await expect(field).toBeFocused();
+		await expect(field).toHaveValue('He asked for silver.');
+		expect(await field.evaluate((element) => (element as HTMLTextAreaElement).selectionStart)).toBe(
+			3
+		);
 	}
 );

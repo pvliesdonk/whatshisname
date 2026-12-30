@@ -8,7 +8,8 @@ SPDX-License-Identifier: MIT
 
 	/**
 	 * What the page says above the lists of what the user did last: an entity or a
-	 * text that was added, and what became of a move. In the place of the first it
+	 * text that was added, what became of a move, and that the campaign is in use again
+	 * once they brought it back. In the place of the first it
 	 * says what waits for ＋ while there is none.
 	 */
 	let {
@@ -49,11 +50,13 @@ SPDX-License-Identifier: MIT
 		<p class="notice">{leftInSheet}</p>
 	{/if}
 </div>
-<!-- Of a move whose sheet went while it was under way, as Back closes it. Of an entity
+<!-- That the campaign is in use again; and of a move whose sheet went while it was under way, as Back closes it. Of an entity
      whose panel is open, that says it. Kept while it is empty, as above. -->
 <div aria-live="polite">
 	{#if done.saysMoveBeside(openPanel)}
 		<p class="notice">{done.moved}</p>
+	{:else if done.broughtBack}
+		<p class="notice">{done.broughtBack}</p>
 	{/if}
 </div>
 
