@@ -21,10 +21,15 @@ export async function readCampaign(fetch: (request: Request) => Promise<Response
 	const api = createApi({ baseUrl: 'http://api.test', fetch });
 	const reader = new CampaignReader(api);
 	await reader.read();
-	const shown = new ShownCampaign(() => reader.content);
+	const shown = new ShownCampaign(() => reader.open.content);
 	const sessions = new CampaignSessions(
-		reader,
-		() => ({ shows: true, loginEnded: false }),
+		{
+			get content() {
+				return reader.open.content;
+			},
+			read: () => reader.read()
+		},
+		() => ({ shows: true, isGone: false, loginEnded: false }),
 		() => sessionStorage
 	);
 	return { api, reader, shown, sessions };

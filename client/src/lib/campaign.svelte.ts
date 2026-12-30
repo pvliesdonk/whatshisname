@@ -52,8 +52,14 @@ type Found =
 	| { readonly content: CampaignContent; readonly outsider?: undefined }
 	| { readonly content?: undefined; readonly outsider: User };
 
-/** Reads the user's campaign, the first when they are part of several, and holds what the last read gave. */
-export class CampaignReader {
+/**
+ * What the reads gave of the campaign that is open: one object for as long as that is the same
+ * campaign, also before it is known and while the user is part of none. Another campaign gets one
+ * of its own, and this one then stays as it is, so whoever holds it never sees another's parts.
+ */
+export class OpenCampaign {
+	/** Whether the page opened with it, and no other campaign was open before. */
+	readonly isFirst: boolean;
 	/** What was last read; a read that fails leaves it, and one that finds the user in no campaign takes it away. */
 	content: CampaignContent | undefined = $state.raw();
 	/** The user, when the last read that did not fail found them part of no campaign. */
@@ -63,12 +69,39 @@ export class CampaignReader {
 	 * the titles in what they typed. None of a campaign that another user saw here.
 	 */
 	lostEntities: readonly Entity[] = $state.raw([]);
+	/** The campaign's id, from the first read that gave one. */
+	#id: string | undefined;
+
+	constructor(isFirst: boolean) {
+		this.isFirst = isFirst;
+	}
+
+	/** Whether what a read found is of another campaign than this one. */
+	isOtherThan({ content }: Found): boolean {
+		return content !== undefined && this.#id !== undefined && content.campaign.id !== this.#id;
+	}
+
+	/** Take what a read found, of this campaign or of none. */
+	take({ content, outsider }: Found): void {
+		const before = this.content?.user ?? this.outsider;
+		const known = this.content?.entities.data ?? this.lostEntities;
+		this.lostEntities = outsider && outsider.id === before?.id ? known : [];
+		this.content = content;
+		this.outsider = outsider;
+		this.#id ??= content?.campaign.id;
+	}
+}
+
+/** Reads the user's campaign, the first when they are part of several. */
+export class CampaignReader {
+	/** What the reads gave of it. Another object only once another campaign was read. */
+	open: OpenCampaign = $state.raw(new OpenCampaign(true));
 	/** Why the last read failed; none while one is under way or after one that did not. */
 	failure: Failure | undefined = $state.raw();
 	/** Whether the last read to end failed, which stays so while the next one is under way. */
 	failed: boolean = $state(false);
 
-	/** Whether a read is under way, so that something `content` lacks may still come. */
+	/** Whether a read is under way, so that something the open campaign lacks may still come. */
 	reading: boolean = $state(false);
 
 	readonly #api: Api;
@@ -99,12 +132,9 @@ export class CampaignReader {
 		this.#take(answer.value);
 	}
 
-	#take({ content, outsider }: Found): void {
-		const before = this.content?.user ?? this.outsider;
-		const known = this.content?.entities.data ?? this.lostEntities;
-		this.lostEntities = outsider && outsider.id === before?.id ? known : [];
-		this.content = content;
-		this.outsider = outsider;
+	#take(found: Found): void {
+		if (this.open.isOtherThan(found)) this.open = new OpenCampaign(false);
+		this.open.take(found);
 	}
 }
 

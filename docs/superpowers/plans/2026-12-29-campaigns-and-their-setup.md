@@ -390,7 +390,7 @@ What `[[entity]]/+page.svelte` does for one campaign moves to `src/lib/CampaignP
 - **For section 21b:** do not make the component anew when the first campaign becomes known, or an open menu and the focus go.
 - **For section 22:** two things carry over from one campaign to the next: `KeptTyped` and the browser's `whatshisname.session-answer`.
 - **For section 23:** `onNavigate` runs in the component that goes, not in the one that comes, so it must not read its old campaign again. `resolve('/[[entity]]', ...)` stands twice in `CampaignPage.svelte`, and `to.params.entity` once.
-- **For section 24:** when the user is put out of one campaign with another left, the component is made anew, so the focus and "no sheet opens by itself" need work there. What becomes of a move under way is said by the component that went.
+- **For section 24:** what becomes of a move under way is not said once the component went (section 21b).
 
 ### 21b. refactor(client): give the campaign's page its campaign
 
@@ -398,9 +398,12 @@ Branch `refactor/732-campaign-prop`. Refs #732.
 
 The route reads the list of campaigns, and the page still opens the first one, at the address it has today.
 
-- **The component gets the campaign as a prop** (left by section 21). The route reads the list of campaigns, and who the user is when it is empty, and `CampaignReader` reads the parts of the one it is given (Proposal). What one read does today stays: a part that is refused as not there has the list read once more and never a third time, Try again and each return read the list too, and a failure of either shows as one.
-- **The component is made anew when another campaign takes the place of the one it shows,** so that its reader, sheets, choice and opening start afresh. It is not when the first campaign becomes known, or an open menu and the focus would go with it.
+- **The component gets the campaign as a prop** (left by section 21): an `OpenCampaign`, which holds what the reads gave of one campaign. The route holds the `CampaignReader`, which goes on reading the list and the parts as one read (Proposal; an earlier one had the route read the list and the component the parts). So what one read does today stays: a part that is refused as not there has the list read once more and never a third time, Try again and each return read the list too, and a failure of either shows as one.
+- **The component is made anew when another campaign takes the place of the one it shows,** so that its sheets, choice and opening start afresh. That is once the other was read, so the first stays on the screen until then. It is not when the first campaign becomes known, or an open menu and the focus would go with it.
 - **Being put out keeps the component,** as `page-put-out.svelte.test.ts` holds: while the user is part of none it stays on the campaign it had, so that the focus goes to its `main`, and, since it opens once, no sheet opens by itself when they are back in that campaign.
+- **In the new component** focus goes to `main` when what had it went with the old one, and no sheet opens by itself (`isFirst`). A save that ends in the old one after that says and reads nothing (`isGone`).
+- **For section 22:** the open campaign is `own.content?.campaign.id` in `CampaignPage.svelte`. While the user is part of none, `OpenCampaign` keeps the id of the one they were in to itself (`#id`).
+- **For section 23:** which campaign is open is decided in `readOnce` (`client/src/lib/campaign.svelte.ts`), once per read, and `OpenCampaign` changes only when that campaign was read. Until then the page of the campaign before shows, at the address of the next, so say there what shows meanwhile. The list itself is not kept yet.
 
 ### 22. feat(client): keep what is typed with its campaign
 
@@ -433,8 +436,8 @@ Branch `feat/732-choose`. Refs #732.
 
 The campaign's name in the top bar opens the choice for a user with more than one, the archived ones apart. Which campaign was open last is kept on the device per user. At `#/` that one opens when it is in use, and else the newest in use.
 
-- **A campaign the user is put out of** leaves the choice at the next read, and the page opens another as at `#/`. The component is then made anew, unlike when none is left (section 21b). So the new one gives the focus to its `main` when what had it went with the old one, and no sheet opens by itself, in that campaign or when the user is back in the first (Proposal).
-- **A move under way** as the user chooses another campaign goes on, but what becomes of it is said by the component that went. Say it still, or decide that it goes unsaid.
+- **A campaign the user is put out of** leaves the choice at the next read, and the page opens another as at `#/`. The component is then made anew, unlike when none is left; section 21b has where the focus goes and that no sheet opens by itself.
+- **A move under way** as the user chooses another campaign goes on, but what becomes of it goes unsaid, since the component that would say it went. Say it still, or decide that it stays so.
 
 ### 25. feat(client): read an archived campaign
 

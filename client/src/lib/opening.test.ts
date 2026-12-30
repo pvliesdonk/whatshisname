@@ -19,10 +19,10 @@ const well = { user, entity: 'well', title: 'The well sings' };
 /** A page at an address, and what it did as it opened, one after the other. */
 async function pageAt(entity?: string, instead: Partial<OpeningPage> = {}) {
 	const { reader } = await readCampaign(serving(saltRoad()));
-	const { content } = reader;
+	const { content } = reader.open;
 	if (!content) throw new Error('the campaign was not read');
 	const kept = new KeptTyped(() => sessionStorage);
-	const at = { entity, user: user as string | undefined, loggedOut: false };
+	const at = { entity, user: user as string | undefined, loggedOut: false, isFirst: true };
 	const did: string[] = [];
 	const opening = new Opening(kept, at, {
 		goTo: (to) => {
@@ -111,6 +111,23 @@ describe('where the page opens', { tags: ['small'] }, () => {
 
 		expect(did).toEqual(['waits, open', 'corrects the entity', 'chooses']);
 	});
+
+	it.each([
+		['a sheet', (kept: KeptTyped) => (kept.sheets.ofUser(user).title = 'The Old Mill')],
+		['a panel', (kept: KeptTyped) => (kept.texts.of(inn).text = 'Dark by nine.')]
+	])(
+		'is its address in the place of another campaign, with something typed in %s',
+		async (_, typeIn) => {
+			const { kept, at, did, opening, goOn } = await pageAt();
+			at.isFirst = false;
+			typeIn(kept);
+
+			await goOn();
+
+			expect(did).toEqual([]);
+			expect(opening.hasOpened).toBe(true);
+		}
+	);
 
 	it('is its address when the user went elsewhere on the way', async () => {
 		const { kept, at, did, opening, goOn } = await pageAt(undefined, {

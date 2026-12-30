@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	afterTwoSessions,
+	leaveForLowTide,
 	POSITIONS,
 	saltRoad,
 	serving,
@@ -34,9 +35,9 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 
 		await reader.read();
 
-		expect(reader.content?.campaign).toEqual(notebook.campaigns[0]);
-		expect(reader.content?.lists.position).toBe(POSITIONS.lists);
-		expect(reader.content?.entities).toEqual({
+		expect(reader.open.content?.campaign).toEqual(notebook.campaigns[0]);
+		expect(reader.open.content?.lists.position).toBe(POSITIONS.lists);
+		expect(reader.open.content?.entities).toEqual({
 			position: POSITIONS.entities,
 			data: notebook.entities
 		});
@@ -48,7 +49,7 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 
 		await reader.read();
 
-		expect(reader.content?.lists.data.map((list) => list.name)).toEqual(['Quests', 'Places']);
+		expect(reader.open.content?.lists.data.map((list) => list.name)).toEqual(['Quests', 'Places']);
 	});
 
 	it('gives the user', async () => {
@@ -57,19 +58,19 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 
 		await reader.read();
 
-		expect(reader.content?.user).toEqual(notebook.user);
+		expect(reader.open.content?.user).toEqual(notebook.user);
 	});
 
 	it("gives the campaign's latest session, and none while it has none", async () => {
 		let notebook = saltRoad();
 		const reader = readerOf((request) => serving(notebook)(request));
 		await reader.read();
-		expect(reader.content?.latestSession).toBeUndefined();
+		expect(reader.open.content?.latestSession).toBeUndefined();
 		notebook = afterTwoSessions();
 
 		await reader.read();
 
-		expect(reader.content?.latestSession?.number).toBe(2);
+		expect(reader.open.content?.latestSession?.number).toBe(2);
 	});
 
 	it.each<[string, Notebook['members']]>([
@@ -92,7 +93,7 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 
 		await reader.read();
 
-		expect(reader.content).toBeUndefined();
+		expect(reader.open.content).toBeUndefined();
 		// As when the server says that there is no such campaign.
 		expect(reader.failure).toMatchObject({ reason: 'status', status: 404 });
 		expect(paths.filter((path) => path === '/api/campaigns')).toHaveLength(2);
@@ -132,8 +133,8 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 
 			await reader.read();
 
-			expect(reader.outsider).toEqual(notebook.user);
-			expect(reader.content).toBeUndefined();
+			expect(reader.open.outsider).toEqual(notebook.user);
+			expect(reader.open.content).toBeUndefined();
 			expect(reader.failed).toBe(false);
 		}
 	);
@@ -160,7 +161,7 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 
 		await reader.read();
 
-		expect(reader.content?.user).toEqual(user);
+		expect(reader.open.content?.user).toEqual(user);
 		expect(reader.failure).toBeUndefined();
 	});
 
@@ -181,7 +182,7 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 		await reader.read();
 
 		expect(reader.failure).toMatchObject({ reason: 'status', status: 503 });
-		expect(reader.content).toBeUndefined();
+		expect(reader.open.content).toBeUndefined();
 	});
 
 	it('gives the user and no campaign when they are part of none', async () => {
@@ -190,8 +191,8 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 
 		await reader.read();
 
-		expect(reader.outsider).toEqual(notebook.user);
-		expect(reader.content).toBeUndefined();
+		expect(reader.open.outsider).toEqual(notebook.user);
+		expect(reader.open.content).toBeUndefined();
 		expect(reader.failed).toBe(false);
 		expect(reader.failure).toBeUndefined();
 	});
@@ -206,7 +207,7 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 		await reader.read();
 
 		expect(reader.failure).toMatchObject({ reason: 'status', status: 503 });
-		expect(reader.outsider).toBeUndefined();
+		expect(reader.open.outsider).toBeUndefined();
 	});
 
 	it('lets go of the campaign once a read finds none, and of that once a read finds one', async () => {
@@ -217,13 +218,13 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 		notebook.campaigns = [];
 
 		await reader.read();
-		expect(reader.content).toBeUndefined();
-		expect(reader.outsider).toEqual(notebook.user);
+		expect(reader.open.content).toBeUndefined();
+		expect(reader.open.outsider).toEqual(notebook.user);
 		notebook.campaigns = campaigns;
 
 		await reader.read();
-		expect(reader.content?.campaign.name).toBe('The Salt Road');
-		expect(reader.outsider).toBeUndefined();
+		expect(reader.open.content?.campaign.name).toBe('The Salt Road');
+		expect(reader.open.outsider).toBeUndefined();
 	});
 
 	it('keeps what it knew of the entities of a campaign that it lets go of, until it has one again', async () => {
@@ -231,16 +232,16 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 		const { campaigns } = notebook;
 		const reader = readerOf(serving(notebook));
 		await reader.read();
-		expect(reader.lostEntities).toEqual([]);
+		expect(reader.open.lostEntities).toEqual([]);
 		notebook.campaigns = [];
 
 		await reader.read();
 		await reader.read();
-		expect(reader.lostEntities).toEqual(notebook.entities);
+		expect(reader.open.lostEntities).toEqual(notebook.entities);
 		notebook.campaigns = campaigns;
 
 		await reader.read();
-		expect(reader.lostEntities).toEqual([]);
+		expect(reader.open.lostEntities).toEqual([]);
 	});
 
 	it('tells another user nothing of a campaign that it let go of', async () => {
@@ -259,7 +260,7 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 
 		await reader.read();
 
-		expect(reader.lostEntities).toEqual([]);
+		expect(reader.open.lostEntities).toEqual([]);
 	});
 
 	it('goes on giving the user who is part of no campaign when a later read fails', async () => {
@@ -275,7 +276,7 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 		await reader.read();
 
 		expect(reader.failure).toMatchObject({ reason: 'status', status: 503 });
-		expect(reader.outsider?.subject).toBe('subject-z');
+		expect(reader.open.outsider?.subject).toBe('subject-z');
 	});
 
 	it('forgets a failure when it reads again, and gives what is there by then', async () => {
@@ -294,7 +295,7 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 		await reading;
 		expect(reader.failed).toBe(false);
 
-		expect(reader.content?.campaign.name).toBe('The Salt Road');
+		expect(reader.open.content?.campaign.name).toBe('The Salt Road');
 	});
 
 	it('keeps to the read asked for last when an earlier one answers after it', async () => {
@@ -314,7 +315,7 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 		held.resolve(undefined);
 		await first;
 
-		expect(reader.content?.campaign.name).toBe('The Salt Road');
+		expect(reader.open.content?.campaign.name).toBe('The Salt Road');
 		expect(reader.failure).toBeUndefined();
 	});
 
@@ -348,8 +349,126 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 
 		await reader.read();
 
-		expect(reader.content?.campaign.name).toBe('The Salt Road');
+		expect(reader.open.content?.campaign.name).toBe('The Salt Road');
 		expect(reader.failure).toMatchObject({ reason: 'status', status: 503 });
+	});
+});
+
+describe('the campaign that a CampaignReader has open', { tags: ['small'] }, () => {
+	it('is the same one before it is known, once it was read, and after a while in none', async () => {
+		const notebook = saltRoad();
+		const { campaigns } = notebook;
+		notebook.campaigns = [];
+		const reader = readerOf(serving(notebook));
+		const { open } = reader;
+		await reader.read();
+		expect(reader.open).toBe(open);
+		notebook.campaigns = campaigns;
+
+		await reader.read();
+		expect(reader.open).toBe(open);
+		notebook.campaigns = [];
+
+		await reader.read();
+		expect(reader.open).toBe(open);
+		notebook.campaigns = campaigns;
+
+		await reader.read();
+		expect(reader.open).toBe(open);
+		expect(open.isFirst).toBe(true);
+	});
+
+	it('is another one once another campaign was read, and the first stays as it was', async () => {
+		const notebook = saltRoad();
+		const reader = readerOf(serving(notebook));
+		await reader.read();
+		const { open } = reader;
+		const { content } = open;
+		leaveForLowTide(notebook);
+
+		await reader.read();
+
+		expect(reader.open).not.toBe(open);
+		expect(reader.open.isFirst).toBe(false);
+		expect(reader.open.content?.campaign.name).toBe('Low Tide');
+		expect(open.content).toBe(content);
+	});
+
+	it('is another one too when the user was in none between the two', async () => {
+		const notebook = saltRoad();
+		const reader = readerOf(serving(notebook));
+		await reader.read();
+		const { open } = reader;
+		notebook.campaigns = [];
+		await reader.read();
+		leaveForLowTide(notebook);
+
+		await reader.read();
+
+		expect(reader.open).not.toBe(open);
+		expect(reader.open.lostEntities).toEqual([]);
+		expect(open.content).toBeUndefined();
+	});
+
+	it('stays when another campaign cannot be read', async () => {
+		const notebook = saltRoad();
+		const reader = readerOf(
+			serving(notebook, (path) =>
+				path === '/api/campaigns/low-tide/lists' ? new Response(null, { status: 503 }) : undefined
+			)
+		);
+		await reader.read();
+		const { open } = reader;
+		leaveForLowTide(notebook);
+
+		await reader.read();
+
+		expect(reader.failure).toMatchObject({ reason: 'status', status: 503 });
+		expect(reader.open).toBe(open);
+		expect(open.content?.campaign.name).toBe('The Salt Road');
+	});
+
+	// Each read finds a campaign here, so a late one would take the place of the one that is open.
+	it('is not the first again when an earlier read of that is answered last', async () => {
+		const isAsked = Promise.withResolvers<undefined>();
+		const held = Promise.withResolvers<undefined>();
+		const notebook = saltRoad();
+		const ofSaltRoad = serving(saltRoad());
+		const reader = readerOf(async (request) => {
+			if (!request.url.includes('/salt-road/')) return serving(notebook)(request);
+			isAsked.resolve(undefined);
+			await held.promise;
+			return ofSaltRoad(request);
+		});
+		const first = reader.read();
+		await isAsked.promise;
+		leaveForLowTide(notebook);
+		await reader.read();
+		const { open } = reader;
+
+		held.resolve(undefined);
+		await first;
+
+		expect(reader.open).toBe(open);
+		expect(open.content?.campaign.name).toBe('Low Tide');
+	});
+
+	// The second list names another campaign, which gets no second try of its own.
+	it('is found by one more read of the list, and no third, when both campaigns refuse', async () => {
+		const notebook = saltRoad();
+		const { paths, fetch } = watching(notebook, (path) => {
+			if (!path.startsWith('/api/campaigns/')) return undefined;
+			// By the next list the user is in another campaign, which refuses them too.
+			leaveForLowTide(notebook);
+			return noSuchCampaign();
+		});
+		const reader = readerOf(fetch);
+
+		await reader.read();
+
+		expect(reader.failure).toMatchObject({ reason: 'status', status: 404 });
+		expect(paths.filter((path) => path === '/api/campaigns')).toHaveLength(2);
+		expect(paths).toContain('/api/campaigns/low-tide/lists');
 	});
 });
 
