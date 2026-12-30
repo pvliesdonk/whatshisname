@@ -231,7 +231,7 @@ test(
 );
 
 test(
-	'the roster scrolls below the status bar, and its end and its sheet keep clear of the home indicator',
+	'the roster scrolls below the status bar, and its end and its sheets keep clear of the home indicator',
 	{ tag: '@large' },
 	async ({ page, browserName }) => {
 		// Skipped in WebKit, which has no DevTools protocol in Playwright: see CHROMIUM_ONLY.
@@ -253,14 +253,17 @@ test(
 		const height = page.viewportSize()?.height ?? 0;
 		expect((last?.y ?? 0) + (last?.height ?? 0)).toBeLessThanOrEqual(height - PORTRAIT.bottom);
 
-		await page.getByRole('button', { name: m.member_add() }).click();
-		const cancel = page.getByRole('button', { name: m.sheet_cancel() });
-		await expect
-			.poll(async () => {
-				const box = await cancel.boundingBox();
-				return (box?.y ?? height) + (box?.height ?? 0);
-			})
-			.toBeLessThanOrEqual(height - PORTRAIT.bottom);
+		for (const name of [m.member_add(), m.member_edit({ name: 'Joost' })]) {
+			await page.getByRole('button', { name }).click();
+			const cancel = page.getByRole('button', { name: m.sheet_cancel() });
+			await expect
+				.poll(async () => {
+					const box = await cancel.boundingBox();
+					return (box?.y ?? height) + (box?.height ?? 0);
+				})
+				.toBeLessThanOrEqual(height - PORTRAIT.bottom);
+			await cancel.click();
+		}
 	}
 );
 

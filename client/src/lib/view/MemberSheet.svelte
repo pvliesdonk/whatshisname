@@ -4,28 +4,39 @@ SPDX-License-Identifier: MIT
 -->
 <script lang="ts">
 	import { TextField } from 'm3-svelte';
+	import type { UnsavedMemberCorrection } from '#lib/member-correction.svelte.ts';
 	import type { UnsavedMember } from '#lib/new-member.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import Sheet from './Sheet.svelte';
 	import SheetEntry from './SheetEntry.svelte';
 
 	/**
-	 * The sheet that adds a member to the roster, as the canvas draws "Add a member", so far with
-	 * the name alone: Add waits while there is none. It opens with the name focused, and calls
-	 * onclose when it closes: by Cancel, Esc, a tap on the scrim, or its caller once the member is
-	 * added. While that is under way the sheet says so and stays open; when it fails it says why,
-	 * and Add becomes Retry where trying again is the same request. When the browser refuses to
-	 * keep what is typed, it says so above the field, for as long as it does.
+	 * The sheet that adds a member to the roster, or corrects one, as the canvas draws "Add a
+	 * member" and "Edit member", so far with the name alone. It opens with the name focused, and
+	 * calls onclose when it closes: by Cancel, Esc, a tap on the scrim, or its caller once what is
+	 * typed is saved. While that is under way the sheet says so and stays open; when it fails it
+	 * says why, and the button that saves becomes Retry where trying again is the same request.
+	 * When the browser refuses to keep what is typed, it says so above the field, for as long as it
+	 * does.
 	 */
 	let {
+		heading,
+		action,
+		ready,
 		unsaved,
 		notSaved,
 		onsave,
 		oncancel,
 		onclose
 	}: {
+		/** The sheet's heading. */
+		heading: string;
+		/** The words of the button that saves. */
+		action: string;
+		/** Whether that can be chosen. */
+		ready: boolean;
 		/** What is typed, which the caller keeps when the sheet closes. */
-		unsaved: UnsavedMember;
+		unsaved: UnsavedMember | UnsavedMemberCorrection;
 		/** Why it is not saved, in the user's words, if there is a reason. */
 		notSaved: string | undefined;
 		/** Called to save what is typed, after which the caller closes the sheet. */
@@ -38,9 +49,16 @@ SPDX-License-Identifier: MIT
 
 	let sheet: { close: () => void } | undefined;
 
-	/** Closes the sheet, as once the member is added. */
+	/** Closes the sheet, as once what is typed is saved. */
 	export function close(): void {
 		sheet?.close();
+	}
+
+	let start: HTMLElement | undefined;
+
+	/** Gives the name focus, as when what lay over the sheet went by itself. */
+	export function takeFocus(): void {
+		start?.parentElement?.querySelector('input')?.focus();
 	}
 
 	let foot: { keepFieldInSight: () => void } | undefined = $state();
@@ -55,9 +73,9 @@ SPDX-License-Identifier: MIT
 	}
 </script>
 
-<Sheet bind:this={sheet} heading={m.member_add()} held={unsaved.saving} {onclose}>
+<Sheet bind:this={sheet} {heading} held={unsaved.saving} {onclose}>
 	<!-- Kept while it is empty, so that what it says is announced, once and not at each letter. -->
-	<div class="not-kept" aria-live="polite">
+	<div class="not-kept" aria-live="polite" bind:this={start}>
 		{#if unsaved.kept === false}<p class="type-body-medium">{m.text_not_kept()}</p>{/if}
 	</div>
 	<!-- What is being saved cannot be changed meanwhile: a name that changes before it was sent
@@ -78,8 +96,8 @@ SPDX-License-Identifier: MIT
 		session={undefined}
 		asks={undefined}
 		onanswer={undefined}
-		action={unsaved.retries ? m.sheet_retry() : m.sheet_add()}
-		ready={!unsaved.isBlank}
+		action={unsaved.retries ? m.sheet_retry() : action}
+		{ready}
 		oncancel={cancel}
 		{onsave}
 	/>

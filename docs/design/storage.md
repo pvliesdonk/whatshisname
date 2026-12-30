@@ -350,7 +350,7 @@ A text for an entry holds a mention ([ontology](ontology.md), Mention) as `@[e:<
 
 ### Temporary: the roster from a file
 
-**This is not design, and goes.** The roster's home is the database. Until members can be added and renamed in the app, they get there from a small file that the operator writes (the owner, 20 December 2026; [flow page](../superpowers/specs/2026-12-20-capture-flow.md), section 6). The roster's screen, which comes with [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9), replaces it, and [#488](https://github.com/pvliesdonk/whatshisname/issues/488) removes the file and all that reads it. Nothing is to be built on it: `whatshisname.storage.temporary_roster` is a module that can be deleted whole, with this section and its tests.
+**This is not design, and goes.** The roster's home is the database. Members get there from a small file that the operator writes (the owner, 20 December 2026; [flow page](../superpowers/specs/2026-12-20-capture-flow.md), section 6) for as long as the app cannot link a member to a user: it adds and renames them already, but only a link lets a user in. The roster's screen, which comes with [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9), replaces it, and [#488](https://github.com/pvliesdonk/whatshisname/issues/488) removes the file and all that reads it. Nothing is to be built on it: `whatshisname.storage.temporary_roster` is a module that can be deleted whole, with this section and its tests.
 
 The operator names the file with `WHATSHISNAME_TEMPORARY_ROSTER_FILE`; the README, "Temporary: the campaign's members", says how to write it and bind it. Without the setting, or with a blank one, the roster stays as it is.
 

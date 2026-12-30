@@ -5,7 +5,7 @@
 // failed, and what the screen is asked for. What is sent is in new-member.test.ts, and the sheet on
 // the roster in src/routes/[[campaign]]/roster/adding-member.svelte.test.ts.
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
 	logInAsJoost,
 	losingFirstAnswer,
@@ -15,11 +15,9 @@ import {
 	type Notebook
 } from '../../tests/support/campaign.ts';
 import { savedBefore } from '../../tests/support/problems.ts';
-import { readCampaign } from '../../tests/support/read-campaign.ts';
+import { rosterPage } from '../../tests/support/roster-sheet.ts';
 import { refused } from '../../tests/support/storage.ts';
 import { AddMemberState } from './add-member.svelte.ts';
-import { KeptCampaigns } from './kept-campaigns.svelte.ts';
-import { LastDone } from './last-done.svelte.ts';
 import { m } from './paraglide/messages.js';
 
 /**
@@ -31,12 +29,7 @@ async function sheetOver(
 	server: (request: Request) => Promise<Response> = serving(notebook),
 	storage: () => Storage = () => sessionStorage
 ) {
-	const { api, reader } = await readCampaign(server);
-	const { content } = reader.open;
-	if (!content) throw new Error('the campaign was not read');
-	const page = { content, read: vi.fn<() => void>(), close: vi.fn<() => void>() };
-	const lastDone = new LastDone(() => page.content);
-	const kept = new KeptCampaigns(storage, () => Promise.resolve(undefined));
+	const { api, kept, lastDone, page, ...roster } = await rosterPage(server, storage);
 	const sheet = new AddMemberState(api, kept, lastDone, page);
 	/** Opens the sheet with this name typed. */
 	const type = (name: string) => {
@@ -48,8 +41,7 @@ async function sheetOver(
 	};
 	/** Has the page read the campaign once more. */
 	const readAgain = async () => {
-		await reader.read();
-		if (reader.open.content) page.content = reader.open.content;
+		await roster.readAgain();
 		return sheet.look();
 	};
 	const reload = () => sheetOver(notebook, server, storage);

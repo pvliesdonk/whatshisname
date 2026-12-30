@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: MIT
 
 // A campaign's roster in a browser: the way there and back, with the focus and what is typed,
-// adding a member, and where all of it stands. When it shows, and what it says:
-// src/routes/[[campaign]]/roster/roster.svelte.test.ts, and adding-member.svelte.test.ts there.
+// adding a member and correcting one's name, and where all of it stands. When it shows, and what it says:
+// src/routes/[[campaign]]/roster/roster.svelte.test.ts, and
+// adding-member.svelte.test.ts and correcting-member.svelte.test.ts there.
 
 import { m } from '#lib/paraglide/messages.js';
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
@@ -13,6 +14,7 @@ import {
 	addressOf,
 	answerBringBack,
 	answerMember,
+	answerMemberCorrection,
 	answerText,
 	bringBack,
 	giveArchived,
@@ -21,7 +23,9 @@ import {
 	giveSessions,
 	latestSession,
 	putOut,
+	refuseAsChanged,
 	refuseToKeep,
+	renameMember,
 	returnToPage,
 	servedCampaign
 } from './campaign.ts';
@@ -320,6 +324,131 @@ for (const { what, name } of [
 			await expect(roster(page)).toBeFocused();
 		}
 	);
+
+const pencil = (page: Page, name: string) =>
+	page.getByRole('button', { name: m.member_edit({ name }), exact: true });
+const editSheet = (page: Page) => page.getByRole('dialog', { name: m.member_edit_heading() });
+const editedName = (page: Page) =>
+	editSheet(page).getByRole('textbox', { name: m.member_name(), exact: true });
+const inEditSheet = (page: Page, name: string) =>
+	editSheet(page).getByRole('button', { name, exact: true });
+
+for (const { where, size, end } of [
+	{ where: 'on a phone', size: { width: 412, height: 915 }, end: 412 },
+	{ where: 'on a tablet', size: { width: 1280, height: 800 }, end: 960 }
+])
+	test(
+		`the pencil at the end of a row ${where} corrects that member's name, and has the focus after it`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.setViewportSize(size);
+			await giveMembers(page);
+			await answerMemberCorrection(page, (route) => renameMember(page, route));
+			await page.goto(`/${await addressOf(page, 'roster')}`);
+			const row = page.getByRole('listitem').filter({ hasText: 'Joost' });
+			const [box, around] = [await pencil(page, 'Joost').boundingBox(), await row.boundingBox()];
+			if (!box || !around) throw new Error('the pencil or its row has no box');
+			// Beside a scroll bar, in a browser that gives one a place of its own.
+			const within = await roster(page).evaluate((main) => main.clientWidth);
+			expect([box.width, box.height]).toEqual([44, 44]);
+			expect(box.x + box.width).toBeCloseTo(end - 4 - (size.width - within) / 2, 0);
+			expect(around.height).toBeCloseTo(60, 0);
+			expect(box.y + box.height / 2).toBeCloseTo(around.y + around.height / 2, 0);
+
+			// By a tap, which gives a button no focus in every browser.
+			await pencil(page, 'Joost').click();
+			await expect(editedName(page)).toBeFocused();
+			await expect(editedName(page)).toHaveValue('Joost');
+			await editedName(page).fill('Joost Hartman');
+			await inEditSheet(page, m.correct_save()).click();
+
+			await expect(editSheet(page)).toHaveCount(0);
+			await expect(page.getByRole('listitem').filter({ hasText: 'Joost Hartman' })).toBeVisible();
+			await expect(pencil(page, 'Joost Hartman')).toBeFocused();
+		}
+	);
+
+test(
+	"a member's name that was not saved is typed still after a reload, and Retry saves it",
+	{ tag: '@large' },
+	async ({ page }) => {
+		await giveMembers(page);
+		let tries = 0;
+		await answerMemberCorrection(page, (route) =>
+			++tries === 1 ? route.abort('connectionreset') : renameMember(page, route)
+		);
+		await page.goto(`/${await addressOf(page, 'roster')}`);
+		await pencil(page, 'Joost').click();
+		await editedName(page).fill('Joost Hartman');
+		await inEditSheet(page, m.correct_save()).click();
+		await expect(editSheet(page).getByRole('alert')).toContainText(m.server_unreachable());
+
+		await page.reload();
+		await expect(roster(page)).toBeVisible();
+		await expect(editSheet(page)).toHaveCount(0);
+		await pencil(page, 'Joost').click();
+		await expect(editedName(page)).toHaveValue('Joost Hartman');
+		await inEditSheet(page, m.sheet_retry()).click();
+
+		await expect(pencil(page, 'Joost Hartman')).toBeFocused();
+		expect(tries).toBe(2);
+	}
+);
+
+test(
+	'a name that someone else changed shows in both versions over the sheet, with the focus on the pencil after the choice',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await giveMembers(page);
+		const refused = 'a-position';
+		await answerMemberCorrection(page, (route) => {
+			const { based_on } = route.request().postDataJSON() as { based_on: string };
+			return based_on === refused
+				? refuseAsChanged(route, { name: 'Joost van Dam' })
+				: renameMember(page, route);
+		});
+		await page.goto(`/${await addressOf(page, 'roster')}`);
+		await pencil(page, 'Joost').click();
+		await editedName(page).fill('Joost Hartman');
+		await inEditSheet(page, m.correct_save()).click();
+		const both = page.getByRole('dialog', { name: m.versions_name_heading() });
+		await expect(both.getByRole('group', { name: m.versions_now() })).toContainText(
+			'Joost van Dam'
+		);
+		await expect(both.getByRole('group', { name: m.both_yours() })).toContainText('Joost Hartman');
+		await page.keyboard.press('Escape');
+		await expect(both).toHaveCount(0);
+		await expect(editSheet(page).getByRole('alert')).toContainText(m.correct_choose());
+
+		await inEditSheet(page, m.correct_save()).click();
+		await both.getByRole('button', { name: m.versions_save() }).click();
+
+		await expect(both).toHaveCount(0);
+		await expect(editSheet(page)).toHaveCount(0);
+		await expect(pencil(page, 'Joost Hartman')).toBeFocused();
+	}
+);
+
+test(
+	'a campaign that is archived while a name is corrected leaves it to read, and the focus then goes to the roster',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await giveMembers(page);
+		await page.goto(`/${await addressOf(page, 'roster')}`);
+		await pencil(page, 'Joost').click();
+		await editedName(page).fill('Joost Hartman');
+		await giveArchived(page);
+
+		await returnToPage(page);
+
+		await expect(editSheet(page).getByRole('alert')).toContainText(m.not_saved_archived());
+		await expect(editedName(page)).toHaveValue('Joost Hartman');
+		await page.keyboard.press('Escape');
+		await expect(editSheet(page)).toHaveCount(0);
+		await expect(pencil(page, 'Joost')).toHaveCount(0);
+		await expect(roster(page)).toBeFocused();
+	}
+);
 
 for (const { where, size, column } of [
 	{ where: 'on a phone', size: { width: 412, height: 915 }, column: { x: 0, width: 412 } },

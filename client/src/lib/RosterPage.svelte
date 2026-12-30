@@ -7,23 +7,25 @@ SPDX-License-Identifier: MIT
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import ArchivedLine from '#lib/view/ArchivedLine.svelte';
 	import BehindLine from '#lib/view/BehindLine.svelte';
+	import BothTexts from '#lib/view/BothTexts.svelte';
 	import MemberSheet from '#lib/view/MemberSheet.svelte';
 	import Roster from '#lib/view/Roster.svelte';
 	import ScreenBar from '#lib/view/ScreenBar.svelte';
 	import { AddMemberState } from '#lib/add-member.svelte.ts';
-	import { createApi } from '#lib/api/client.ts';
+	import { createApi, type Member } from '#lib/api/client.ts';
 	import { BringBack } from '#lib/bring-back.svelte.ts';
 	import type { CampaignContent, CampaignReader, OpenCampaign } from '#lib/campaign.svelte.ts';
 	import { apiBaseUrl } from '#lib/config.ts';
+	import { CorrectMemberState } from '#lib/correct-member.svelte.ts';
 	import type { KeptCampaigns } from '#lib/kept-campaigns.svelte.ts';
 	import { LastDone } from '#lib/last-done.svelte.ts';
 	import { endLogin, login, onShownAgain } from '#lib/login.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 
 	/**
-	 * A campaign's roster: its members, the archived ones apart, and a button to add
-	 * one (docs/design/look.md, The roster). An archived campaign's has the line that says so, and
-	 * not the button. All of it scrolls as one.
+	 * A campaign's roster: its members, the archived ones apart, a pencil at each of the
+	 * others to correct their name, and a button to add one (docs/design/look.md, The roster). An
+	 * archived campaign's has the line that says so, and neither of these. All of it scrolls as one.
 	 */
 	let {
 		reader,
@@ -38,7 +40,7 @@ SPDX-License-Identifier: MIT
 		campaign: OpenCampaign;
 		/** The campaign as it was last read. */
 		content: CampaignContent;
-		/** What each user typed and has not saved: the member they add, and what waits here for the campaign's page. */
+		/** What each user typed and has not saved: the member they add, the names they correct, and what waits here for the campaign's page. */
 		kept: KeptCampaigns;
 		/** Called when Back is chosen. */
 		onback: () => void;
@@ -103,6 +105,20 @@ SPDX-License-Identifier: MIT
 		}
 	);
 	let sheet: { close: () => void } | undefined = $state();
+	/** The sheet that corrects a member's name. */
+	const correcting = new CorrectMemberState(
+		api,
+		untrack(() => kept),
+		lastDone,
+		{
+			get content() {
+				return content;
+			},
+			read,
+			close: () => correctSheet?.close()
+		}
+	);
+	let correctSheet: { close: () => void; takeFocus: () => void } | undefined = $state();
 
 	// After each read: what was said of the campaign goes once the opposite is true, and so does a
 	// sheet with nothing typed in it once the campaign is archived.
@@ -111,7 +127,8 @@ SPDX-License-Identifier: MIT
 		untrack(() => {
 			if (archived) lastDone.forgetBroughtBack();
 			else bringBack.forget();
-			if (adding.look()) void tick().then(takeFocus);
+			const went = [adding.look(), correcting.look()];
+			if (went.includes(true)) void tick().then(takeFocus);
 		});
 	});
 
@@ -141,6 +158,30 @@ SPDX-License-Identifier: MIT
 		if (document.activeElement === document.body) add?.querySelector('button')?.focus();
 		takeFocus();
 	}
+
+	/** The rows of the members in use. */
+	let rows: { focusButtonOf: (member: string) => boolean } | undefined = $state();
+
+	/** Gives focus to the member's pencil once their sheet has closed, also where a tap on it gave it none, or else to the screen. */
+	async function leaveCorrection(): Promise<void> {
+		const member = correcting.inSheet?.member;
+		correcting.leave();
+		await tick();
+		if (member === undefined || !rows?.focusButtonOf(member)) takeFocus();
+	}
+
+	// Once there is nothing to choose any more, as when another tab chose, both versions do not
+	// open by themselves for a next time, and focus goes to the name if nothing has it.
+	const isChoosing = $derived(correcting.versions !== undefined);
+	$effect(() => {
+		if (!isChoosing) return undefined;
+		return () => {
+			void tick().then(() => {
+				correcting.stopChoosing();
+				if (document.activeElement === document.body) correctSheet?.takeFocus();
+			});
+		};
+	});
 
 	/** Whether it says that the campaign could not be read again. */
 	const isBehind = $derived(reader.failed && !login.ended);
@@ -177,7 +218,16 @@ SPDX-License-Identifier: MIT
 			{#if done}<p class="done">{done}</p>{/if}
 		</div>
 		<p class="about type-body-medium">{m.roster_about()}</p>
-		<Roster members={inUse} user={content.user.id} />
+		<Roster
+			bind:this={rows}
+			members={inUse}
+			user={content.user.id}
+			onedit={content.campaign.archived
+				? undefined
+				: (member: Member) => {
+						correcting.open(member);
+					}}
+		/>
 		{#if !content.campaign.archived}
 			<div class="add" bind:this={add}>
 				<Button
@@ -201,6 +251,9 @@ SPDX-License-Identifier: MIT
 {#if adding.inSheet}
 	<MemberSheet
 		bind:this={sheet}
+		heading={m.member_add()}
+		action={m.sheet_add()}
+		ready={!adding.inSheet.isBlank}
 		unsaved={adding.inSheet}
 		notSaved={adding.whyNot}
 		onsave={() => void seeThrough(adding.save())}
@@ -208,6 +261,36 @@ SPDX-License-Identifier: MIT
 			adding.discard();
 		}}
 		onclose={() => void leaveSheet()}
+	/>
+{/if}
+
+{#if correcting.inSheet}
+	{const unsaved = $derived(correcting.inSheet.typed)}
+	<MemberSheet
+		bind:this={correctSheet}
+		heading={m.member_edit_heading()}
+		action={m.correct_save()}
+		ready={unsaved.isComplete}
+		{unsaved}
+		notSaved={correcting.whyNot}
+		onsave={() => void seeThrough(correcting.save())}
+		oncancel={() => {
+			correcting.discard();
+		}}
+		onclose={() => void leaveCorrection()}
+	/>
+{/if}
+
+{#if correcting.versions}
+	<!-- A name mentions nothing. -->
+	<BothTexts
+		{...correcting.versions}
+		entities={[]}
+		onadd={() => void seeThrough(correcting.goOnWith('mine'))}
+		onleave={() => void seeThrough(correcting.goOnWith('theirs'))}
+		onclose={() => {
+			correcting.stopChoosing();
+		}}
 	/>
 {/if}
 

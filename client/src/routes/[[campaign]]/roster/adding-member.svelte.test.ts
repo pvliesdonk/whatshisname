@@ -6,7 +6,7 @@
 // Adding a member on a campaign's roster, in the layout. Which words the sheet has for each failure:
 // src/lib/add-member.test.ts; focus and what lies where, in a browser: client/e2e/roster.spec.ts.
 
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
+import { fireEvent, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { login } from '#lib/login.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
@@ -15,19 +15,15 @@ import {
 	losingFirstAnswer,
 	saltRoad,
 	serving,
-	setArchived,
-	type Notebook
+	setArchived
 } from '../../../../tests/support/campaign.ts';
-import { inSaltRoad, state } from '../../../../tests/support/navigation.ts';
-import Page from '../../../../tests/support/PageInLayout.svelte';
+import { keptKeys, notSaved, returnToThePage, settled } from '../../../../tests/support/page.ts';
 import {
-	answered,
-	keptKeys,
-	notSaved,
-	returnToThePage,
-	settled,
-	zoe
-} from '../../../../tests/support/page.ts';
+	noSheet,
+	openRoster,
+	sheetNamed,
+	showsMembers
+} from '../../../../tests/support/page-roster.ts';
 import { setUpWriting, tearDownWriting } from '../../../../tests/support/page-writing.ts';
 import { notLoggedIn } from '../../../../tests/support/problems.ts';
 import { refused } from '../../../../tests/support/storage.ts';
@@ -38,44 +34,14 @@ vi.mock(
 );
 vi.mock('$app/state', async () => (await import('../../../../tests/support/navigation.ts')).state);
 
-/** The Salt Road's roster in a page loaded now, on this server. Until `held` settles no change reaches that. */
-function openRoster(notebook: Notebook, server = serving(notebook)) {
-	cleanup();
-	const wait: { held?: Promise<undefined> } = {};
-	vi.stubGlobal('fetch', async (request: Request) => {
-		if (request.method !== 'GET') await wait.held;
-		return server(request);
-	});
-	state.page = { route: { id: '/[[campaign]]/roster' }, params: inSaltRoad() };
-	const props = { data: { version: answered, me: zoe }, params: inSaltRoad(), isOnRoster: true };
-	return { ...render(Page, { props }), wait };
-}
-
 const button = () => screen.findByRole('button', { name: m.member_add() });
-const noSheet = () => {
-	expect(screen.queryByRole('dialog')).toBeNull();
-};
-const sheet = () => within(screen.getByRole('dialog', { name: m.member_add() }));
-const nameField = () => sheet().getByRole<HTMLInputElement>('textbox', { name: m.member_name() });
-const choose = (name: string) => fireEvent.click(sheet().getByRole('button', { name }));
+const { sheet, nameField, button: inSheet, says } = sheetNamed(m.member_add());
+const choose = (name: string) => fireEvent.click(inSheet(name));
 /** Opens the sheet and has its field hold this name. */
 async function typeName(name: string): Promise<void> {
 	await fireEvent.click(await button());
 	await fireEvent.input(nameField(), { target: { value: name } });
 }
-const rows = () =>
-	screen
-		.getAllByRole('listitem', { hidden: true })
-		.map((row) => row.textContent.replace(/·.*/s, '').trim());
-/** Waits until the roster has these members. */
-const showsMembers = (...names: string[]) =>
-	vi.waitFor(() => {
-		expect(rows()).toEqual(names);
-	});
-const says = async (why: string) => {
-	const alert = await sheet().findByRole('alert');
-	expect(alert.textContent.replace(/\s+/g, ' ').trim()).toBe(why);
-};
 
 describe('adding a member on the roster', { tags: ['medium'] }, () => {
 	beforeEach(setUpWriting);
@@ -97,7 +63,7 @@ describe('adding a member on the roster', { tags: ['medium'] }, () => {
 	it('waits for a name that is more than blanks', async () => {
 		openRoster(saltRoad());
 		await fireEvent.click(await button());
-		const add = () => sheet().getByRole<HTMLButtonElement>('button', { name: m.sheet_add() });
+		const add = () => inSheet(m.sheet_add());
 		expect(add().disabled).toBe(true);
 
 		await fireEvent.input(nameField(), { target: { value: '  ' } });
@@ -176,8 +142,7 @@ describe('adding a member on the roster', { tags: ['medium'] }, () => {
 
 		expect(sheet().getByRole('status').textContent.trim()).toBe(m.sheet_saving());
 		expect(nameField().readOnly).toBe(true);
-		const cancel = sheet().getByRole<HTMLButtonElement>('button', { name: m.sheet_cancel() });
-		expect(cancel.disabled).toBe(true);
+		expect(inSheet(m.sheet_cancel()).disabled).toBe(true);
 		held.resolve(undefined);
 		await vi.waitFor(noSheet);
 	});

@@ -6,7 +6,8 @@
 // entity, with its first entry, and every text it is asked to; it starts a session, adds a
 // member, corrects an entity, an entry or a member's name, and brings a campaign back, or refuses to, as the server does. It makes the
 // entities that any of these texts mentions as new ones. Of the requests that arrive again it knows
-// only a member and a correction with those; `losingFirstAnswer` knows the first one that adds something.
+// only a member and a correction with those; `losingFirstAnswer` knows the first one that adds something,
+// and `losingFirstCorrection` loses the answer to the first correction.
 // It refuses every change in an archived campaign but the one that brings it back.
 // Its answers have the generated types, so one that no longer matches the API's
 // description fails the type check.
@@ -848,5 +849,17 @@ export function losingFirstAnswer(notebook: Notebook): (request: Request) => Pro
 		const written = notebook.entities.find((each) => each.id === about);
 		if (!written) throw new Error('the first save wrote nothing');
 		return savedBefore({ ...written, journal: notebook.journals[about] ?? [] });
+	};
+}
+
+/** A server that holds `notebook` and has the first correction, though its answer is lost. */
+export function losingFirstCorrection(notebook: Notebook): (request: Request) => Promise<Response> {
+	const server = serving(notebook);
+	let isLost = false;
+	return async (request) => {
+		const answer = await server(request);
+		if (request.method !== 'PATCH' || isLost) return answer;
+		isLost = true;
+		throw new TypeError('connection lost');
 	};
 }
