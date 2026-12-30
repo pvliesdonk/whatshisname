@@ -510,7 +510,7 @@ A save that the server refuses with `campaign-archived` says why, keeps the text
 
 ### 25. feat(client): read an archived campaign
 
-Branch `feat/732-archived`. Refs #732.
+Branch `feat/732-archived`. Refs #732. Done: [#814](https://github.com/pvliesdonk/whatshisname/pull/814).
 
 The line "This campaign is archived. Nothing in it can be changed.", without Bring back until section 25b. No session button, ＋, Edit, More, Correct or entry bar. Files: a component for the line, `CampaignPage.svelte`, `EntityPanel.svelte`, `opening.svelte.ts`, `waiting.svelte.ts`, and `session-sheet.svelte.ts` or `campaign-sessions.svelte.ts`.
 
@@ -524,7 +524,7 @@ The line "This campaign is archived. Nothing in it can be changed.", without Bri
 - **What is kept on the phone** for it stays kept, and is offered again once it is brought back.
 - **The quality floor** gets an archived campaign as a state.
 - **What stays is what showed before** (Proposal): `StaysOpen` in `client/src/lib/stays-open.svelte.ts` remembers the text in the open panel's bar at each read, so that a text that was left, or that waits from an earlier page, does not come up in an archived campaign. A field that is emptied there goes at the next read, not under the user's hands.
-- **For section 25b:** the line is `ArchivedLine.svelte`, twice on the page on a phone with a panel open, of which one is out of sight. Its height already has room for a button. Once a read finds the campaign in use all is offered again, so Bring back needs only that read. In a browser test, `giveArchived` in `client/e2e/campaign.ts` archives the page's campaign.
+- **For section 25b:** the line is `ArchivedLine.svelte`, twice on the page on a phone with a panel open, of which one is out of sight. Its height already has room for a button. Once a read finds the campaign in use all is offered again, so Bring back needs only that read. In a browser test, `giveArchived` in `client/e2e/campaign.ts` archives the page's campaign; call it after `giveSessions`.
 - **For section 26:** while all are archived the first of them still opens, to read only, and says that it is archived.
 
 ### 25b. feat(client): bring an archived campaign back
