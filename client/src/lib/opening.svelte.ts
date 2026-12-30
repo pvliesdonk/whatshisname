@@ -17,6 +17,8 @@ export interface OpeningAt {
 	/** The id of the user whose campaign the page shows, once it does. */
 	readonly user: string | undefined;
 	readonly loggedOut: boolean;
+	/** Whether the page opens with this campaign, and not in the place of another. */
+	readonly isFirst: boolean;
 }
 
 /** What the page does as it opens. */
@@ -91,12 +93,13 @@ export class Opening {
 	/**
 	 * Where the user goes on: where they typed last, if that can be shown. An address that
 	 * names an entity stays, so that a link leads where it says; what was typed elsewhere
-	 * then waits there. So does a text whose entity is gone: the lists show it.
+	 * then waits there. So does a text whose entity is gone: the lists show it. In the place of
+	 * another campaign nothing opens by itself, since nobody asked for it.
 	 */
 	#whereToGoOn(read: CampaignContent): TypedIn | undefined {
-		const last = this.#at.loggedOut ? undefined : this.#kept.lastOf(read.user.id);
+		const { entity, isFirst, loggedOut } = this.#at;
+		const last = isFirst && !loggedOut ? this.#kept.lastOf(read.user.id) : undefined;
 		if (!last) return undefined;
-		const { entity } = this.#at;
 		if (entity !== undefined && entity !== panelOf(last)) return undefined;
 		return 'sheet' in last || hasPanel(read, last.entity) ? last : undefined;
 	}

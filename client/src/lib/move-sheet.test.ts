@@ -139,12 +139,12 @@ describe('the sheet that moves an entity', { tags: ['small'] }, () => {
 	it('knows where the entity is as the page reads it and corrects it, and where it was once it is gone', async () => {
 		const { notebook, reader, sheet, open } = await sheetOver();
 		await sheet.moveTo('quests', open(), 'salt-road');
-		expect(open().place).toMatchObject({ list: 'quests', content: reader.content });
+		expect(open().place).toMatchObject({ list: 'quests', content: reader.open.content });
 		const move = open();
 
 		correct(notebook, 'inn', { list_id: 'places' });
 		await reader.read();
-		expect(move.place).toMatchObject({ list: 'places', content: reader.content });
+		expect(move.place).toMatchObject({ list: 'places', content: reader.open.content });
 
 		notebook.entities = [];
 		await reader.read();

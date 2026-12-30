@@ -4,7 +4,7 @@ SPDX-License-Identifier: MIT
 -->
 <script lang="ts">
 	import { Button } from 'm3-svelte';
-	import { onMount, tick, untrack, type Snippet } from 'svelte';
+	import { onDestroy, onMount, tick, untrack, type Snippet } from 'svelte';
 	import { goto, onNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import BothTexts from '#lib/view/BothTexts.svelte';
@@ -26,7 +26,7 @@ SPDX-License-Identifier: MIT
 	import { AddSheetState } from '#lib/add-sheet.svelte.ts';
 	import { AfterAdding } from '#lib/after-adding.ts';
 	import { versionsOfCorrection, versionsOfEntity, versionsOfText } from '#lib/both-versions.ts';
-	import { CampaignReader } from '#lib/campaign.svelte.ts';
+	import type { CampaignReader, OpenCampaign } from '#lib/campaign.svelte.ts';
 	import { CampaignSessions } from '#lib/campaign-sessions.svelte.ts';
 	import { ChoiceState } from '#lib/choice.svelte.ts';
 	import { apiBaseUrl } from '#lib/config.ts';
@@ -54,11 +54,14 @@ SPDX-License-Identifier: MIT
 
 	/**
 	 * A campaign's page: its lists at #/, and at #/<an entity's id> that entity's panel
-	 * too: one page at both addresses, which MainAndPanel lays out. It reads the campaign
-	 * itself, and stays while the user is part of none, so that what they typed is there to read.
+	 * too: one page at both addresses, which MainAndPanel lays out. It stays while the user
+	 * is part of none, so that what they typed is there to read. Another campaign gets a page
+	 * of its own, so nothing that is open or said here is about two of them.
 	 */
 	let {
 		params,
+		reader,
+		campaign: given,
 		kept: keptTyped,
 		menu,
 		logOutProblem,
@@ -66,6 +69,10 @@ SPDX-License-Identifier: MIT
 	}: {
 		/** What the address names. */
 		params: { entity?: string | undefined };
+		/** Reads the campaign that is open, which can turn out to be another one. The same one for as long as the page is there. */
+		reader: CampaignReader;
+		/** What it read of this page's campaign. The same one for as long as this component is there. */
+		campaign: OpenCampaign;
 		/** What each user typed and has not saved, also in an earlier page. The same one for as long as the page is there. */
 		kept: KeptTyped;
 		/** The content of the top bar's menu, given the menu's id. */
@@ -76,14 +83,24 @@ SPDX-License-Identifier: MIT
 		outside: Snippet<[user: User]>;
 	} = $props();
 
-	// Read here and not in the load function, so that the page can read it again
-	// while it goes on showing what it has.
-	const toServer = { baseUrl: apiBaseUrl(), onLoginEnded: endLogin };
-	// Without onCampaignGone: a read that is refused so would start the next one, without end.
-	const reader = new CampaignReader(createApi(toServer));
-	const api = createApi({ ...toServer, onCampaignGone: readCampaign });
-	// Always the same one, so nothing that is made with it below has to follow it.
+	const api = createApi({
+		baseUrl: apiBaseUrl(),
+		onLoginEnded: endLogin,
+		onCampaignGone: readCampaign
+	});
+	// Always the same ones, so nothing that is made with them below has to follow them. What goes
+	// on once this component has gone, as a save does, goes on with its own campaign.
 	const kept = untrack(() => keptTyped);
+	const own = untrack(() => given);
+	/**
+	 * Whether this component has gone, as when another campaign took this one's place. A save can
+	 * still end then, and has nothing left to show or to read for. No state, so that nothing that
+	 * went with it is worked out again.
+	 */
+	let isGone = false;
+	onDestroy(() => {
+		isGone = true;
+	});
 	/** Where the page opens, and from when it is there. */
 	const opening: Opening = new Opening(
 		kept,
@@ -96,7 +113,8 @@ SPDX-License-Identifier: MIT
 			},
 			get loggedOut() {
 				return login.loggedOut;
-			}
+			},
+			isFirst: own.isFirst
 		},
 		{
 			goTo: (entity) => goto(addressOf(entity)),
@@ -113,11 +131,14 @@ SPDX-License-Identifier: MIT
 		}
 	);
 
-	/** Read the campaign and the open journal, unless the login has ended: then a read could only fail. */
+	/** Whether to read: not once the login has ended, when that could only fail. */
+	const canRead = () => !login.ended && !isGone;
+
+	/** Read the campaign and the open journal. */
 	function read(): void {
 		sessions.lookAtClock();
 		readCampaign();
-		if (!login.ended) void journal?.read();
+		if (canRead()) void journal?.read();
 	}
 
 	/**
@@ -125,18 +146,17 @@ SPDX-License-Identifier: MIT
 	 * campaign is not there: whether the user is part of one is for the list of campaigns to say.
 	 */
 	function readCampaign(): void {
-		if (!login.ended) void reader.read();
+		if (canRead()) void reader.read();
 	}
 
-	// What others wrote shows when the notebook opens, when the user returns to
-	// it and when they open an entity, until Live between devices.
-	onMount(() => {
-		read();
-		return onShownAgain(document, () => {
+	// What others wrote shows when the notebook opens, which reads it for the first time, when
+	// the user returns to it and when they open an entity, until Live between devices.
+	onMount(() =>
+		onShownAgain(document, () => {
 			if (user !== undefined) kept.showAgain(user);
 			read();
-		});
-	});
+		})
+	);
 	// A panel or a sheet can stay open past the moment from which a new entry asks.
 	onMount(() => {
 		const clock = setInterval(() => {
@@ -153,7 +173,7 @@ SPDX-License-Identifier: MIT
 		dropSheets(next === undefined);
 		if (next === undefined) return undefined;
 		// This page went there itself, on what it has just read.
-		if (reader.content && !opening.hasOpened) return undefined;
+		if (own.content && !opening.hasOpened) return undefined;
 		lastDone.forget();
 		choosing.drop();
 		// With the sheet open, only the browser's own Back and Forward lead there. What
@@ -170,12 +190,12 @@ SPDX-License-Identifier: MIT
 	// that ends on its own does: what was being read stays, under the layout's notice.
 	// Nor does any of it show before the page is where the user goes on, so that the
 	// lists do not flash past.
-	const asRead = $derived(login.loggedOut || !opening.hasOpened ? undefined : reader.content);
+	const asRead = $derived(login.loggedOut || !opening.hasOpened ? undefined : own.content);
 	/** The same with what was corrected and not read again yet. */
-	const shownCampaign = new ShownCampaign(() => asRead);
+	const shownCampaign = new ShownCampaign(() => (isGone ? undefined : asRead));
 	const content = $derived(shownCampaign.content);
 	/** The user, while they are part of no campaign, so that there is none to show. */
-	const outsider = $derived(login.loggedOut ? undefined : reader.outsider);
+	const outsider = $derived(login.loggedOut ? undefined : own.outsider);
 
 	/** What the page says was done last, until the user goes on. */
 	const lastDone = new LastDone(() => content);
@@ -199,8 +219,13 @@ SPDX-License-Identifier: MIT
 
 	/** Where the campaign is with its sessions, and which one a text goes into. */
 	const sessions = new CampaignSessions(
-		reader,
-		() => ({ shows: asRead !== undefined, loginEnded: login.ended }),
+		{
+			get content() {
+				return own.content;
+			},
+			read: () => reader.read()
+		},
+		() => ({ shows: asRead !== undefined, isGone, loginEnded: login.ended }),
 		() => localStorage
 	);
 	// Followed here, so that what shows them changes with them and not each time the clock is looked at.
@@ -224,7 +249,7 @@ SPDX-License-Identifier: MIT
 			});
 	});
 	$effect(() => {
-		const read = reader.content;
+		const read = own.content;
 		if (read)
 			untrack(() => {
 				kept.refresh(read.user.id);
@@ -232,7 +257,7 @@ SPDX-License-Identifier: MIT
 			});
 	});
 	$effect(() => {
-		const inNone = reader.outsider;
+		const inNone = own.outsider;
 		if (inNone)
 			untrack(() => {
 				kept.refresh(inNone.id);
@@ -381,7 +406,7 @@ SPDX-License-Identifier: MIT
 				return outsider?.id;
 			},
 			get entities() {
-				return reader.lostEntities;
+				return own.lostEntities;
 			}
 		}
 	);
@@ -527,7 +552,7 @@ SPDX-License-Identifier: MIT
 		content,
 		entries,
 		behind: reader.failed,
-		read: reader.content ?? reader.outsider
+		read: own.content ?? own.outsider
 	});
 	$effect.pre(() => {
 		if (!shownNow.read || login.loggedOut) return;

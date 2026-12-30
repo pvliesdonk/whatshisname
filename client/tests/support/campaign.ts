@@ -139,6 +139,36 @@ export function logInAsJoost(notebook: Notebook): void {
 	);
 }
 
+/**
+ * Puts the user out of the campaign while they are part of another, Low Tide, with a list and an
+ * entity of its own and no session yet. From then on the server gives that one.
+ */
+export function leaveForLowTide(notebook: Notebook): void {
+	Object.assign(notebook, {
+		campaigns: [
+			{
+				id: 'low-tide',
+				name: 'Low Tide',
+				archived: false,
+				first_session_number: 1,
+				next_session_number: 1
+			}
+		],
+		lists: [{ id: 'wrecks', name: 'Wrecks', place: 1, has_checkbox: false, archived: false }],
+		entities: [
+			{
+				id: 'lighthouse',
+				list_id: 'wrecks',
+				title: 'The dark lighthouse',
+				summary: '',
+				latest_session_number: null
+			}
+		],
+		journals: {},
+		sessions: []
+	} satisfies Partial<Notebook>);
+}
+
 /** What a journal says for a session: by default Joost wrote it. */
 export function entry(
 	session: number,

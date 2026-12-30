@@ -59,6 +59,7 @@ function sessionsOf(content: CampaignContent | undefined, later = content) {
 	};
 	const page: { -readonly [Known in keyof PageNow]: PageNow[Known] } = {
 		shows: true,
+		isGone: false,
 		loginEnded: false
 	};
 	// Node's own in-memory sessionStorage, the browser's interface; the page gives localStorage.

@@ -7,14 +7,15 @@ SPDX-License-Identifier: MIT
 	import AccountMenu from '#lib/view/AccountMenu.svelte';
 	import CampaignPage from '#lib/CampaignPage.svelte';
 	import NotInRoster from '#lib/view/NotInRoster.svelte';
+	import { CampaignReader } from '#lib/campaign.svelte.ts';
 	import { createApi, logOut, type User } from '#lib/api/client.ts';
 	import { apiBaseUrl } from '#lib/config.ts';
 	import { KeptTyped } from '#lib/kept-typed.ts';
 	import { endLogin, endLoginByLoggingOut, login } from '#lib/login.svelte.ts';
 	import type { PageProps } from './$types';
 
-	// What stands outside a campaign: the login, what a user reads who is part of
-	// none, and what is typed and not saved. The rest is CampaignPage's.
+	// What stands outside a campaign: which one is open, the login, what a user reads who is
+	// part of none, and what is typed and not saved. The rest is CampaignPage's.
 	let { data, params }: PageProps = $props();
 
 	const api = createApi({ baseUrl: apiBaseUrl(), onLoginEnded: endLogin });
@@ -22,23 +23,35 @@ SPDX-License-Identifier: MIT
 	const kept = new KeptTyped(() => localStorage);
 	onMount(() => kept.followTabs(window));
 
+	// Read here and not in the load function, so that the page can read it again
+	// while it goes on showing what it has.
+	// With this api, which has no onCampaignGone: a read that is refused so would start the
+	// next one, without end.
+	const reader = new CampaignReader(api);
+	onMount(() => {
+		if (!login.ended) void reader.read();
+	});
+
 	/** What went wrong with logging out, said on the page once the menu has closed. */
 	let logOutProblem: string | undefined = $state();
 </script>
 
-<CampaignPage {params} {kept} {logOutProblem}>
-	{#snippet menu(menuId: string)}
-		<AccountMenu
-			me={data.me}
-			version={data.version}
-			loginEnded={login.ended}
-			{menuId}
-			logOut={() => logOut(api)}
-			onloggedout={endLoginByLoggingOut}
-			onproblem={(problem: string | undefined) => (logOutProblem = problem)}
-		/>
-	{/snippet}
-	{#snippet outside(user: User)}
-		<NotInRoster subject={user.subject} />
-	{/snippet}
-</CampaignPage>
+<!-- A page of its own for each campaign, so that no sheet, text or line of one is there over another. -->
+{#key reader.open}
+	<CampaignPage {params} {reader} campaign={reader.open} {kept} {logOutProblem}>
+		{#snippet menu(menuId: string)}
+			<AccountMenu
+				me={data.me}
+				version={data.version}
+				loginEnded={login.ended}
+				{menuId}
+				logOut={() => logOut(api)}
+				onloggedout={endLoginByLoggingOut}
+				onproblem={(problem: string | undefined) => (logOutProblem = problem)}
+			/>
+		{/snippet}
+		{#snippet outside(user: User)}
+			<NotInRoster subject={user.subject} />
+		{/snippet}
+	</CampaignPage>
+{/key}

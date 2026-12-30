@@ -48,6 +48,17 @@ describe('the page', { tags: ['medium'] }, () => {
 		});
 	});
 
+	it('keeps the menu, and its focus, as the campaign becomes known', async () => {
+		renderWith(answered);
+		const menu = screen.getByRole('button', { name: m.menu() });
+		menu.focus();
+
+		await screen.findByRole('heading', { name: 'The Salt Road' });
+
+		expect(screen.getByRole('button', { name: m.menu() })).toBe(menu);
+		expect(document.activeElement).toBe(menu);
+	});
+
 	it("opens on the campaign's first list, with its lists in use as tabs", async () => {
 		renderWith(answered);
 
