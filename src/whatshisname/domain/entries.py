@@ -60,16 +60,24 @@ def _is_blank(text: str) -> bool:
     return not text.strip()
 
 
-def writers(changed_by: Iterable[UUID | None]) -> list[UUID]:
-    """Tell which users wrote an entry.
+def writers(
+    changed_by: Iterable[tuple[UUID | None, UUID | None]],
+) -> list[tuple[UUID, UUID | None]]:
+    """Tell who wrote an entry: which users, and as which members of the campaign.
 
     Whoever changed it wrote it, by adding to it or by correcting it.
 
     Args:
-        changed_by: The user of each change that touched the entry, in the
-            order of the changes; None for one the notebook itself made.
+        changed_by: The user of each change that touched the entry, None for
+            one the notebook itself made, with the member they had then, None
+            for none; in the order of the changes.
 
     Returns:
-        Each user once, in the order in which they first wrote.
+        Each user once for each member they had as they wrote, and once for
+        having none, in the order in which they first wrote so.
     """
-    return list(dict.fromkeys(user_id for user_id in changed_by if user_id is not None))
+    return list(
+        dict.fromkeys(
+            (user_id, member_id) for user_id, member_id in changed_by if user_id is not None
+        )
+    )

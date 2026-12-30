@@ -126,10 +126,10 @@ class Entity(BaseModel):
 
 
 class Writer(BaseModel):
-    """A user who wrote an entry.
+    """A user who wrote an entry, as one of the members they had in the campaign.
 
-    ``name`` is what their member in the campaign is called now, null when
-    they have none there.
+    ``name`` is what the member they had as they wrote is called now, null when
+    they had none.
     """
 
     user_id: UUID
@@ -152,8 +152,8 @@ class Entry(BaseModel):
     ``session_number`` is the present number of the session. ``text`` is as it
     is stored, and ``mentioned_entities`` has each entity that it mentions
     once, in the order in which they first come. ``written_by`` has each user
-    who added to the entry or corrected it once, in the order in which they
-    first did.
+    who added to the entry or corrected it, in the order in which they first
+    did: once, or once for each member they had as they did.
     """
 
     id: UUID
@@ -331,8 +331,9 @@ out, which a later change would make untrue.
 class MadeBy(BaseModel):
     """The user who made a change.
 
-    ``name`` is what their member in the campaign is called now, null when
-    they have none there. It is the one part of a change that can differ later.
+    ``name`` is what the member they had in the campaign just before the change
+    is called now, null when they had none there. It is the one part of a change
+    that can differ later.
     """
 
     user_id: UUID

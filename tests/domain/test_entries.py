@@ -47,6 +47,19 @@ def test_a_corrected_entry_has_the_text_as_typed_or_none(typed: str, whole: str)
     assert corrected_text(typed) == whole
 
 
-def test_each_user_who_changed_an_entry_wrote_it_in_the_order_in_which_they_first_did() -> None:
-    anna, bram = uuid7(), uuid7()
-    assert writers([bram, None, anna, bram]) == [bram, anna]
+def test_an_entry_has_each_user_once_for_each_member_they_had_in_the_order_they_wrote() -> None:
+    anna, bram, as_anna, as_bram, as_brenda = (uuid7() for _ in range(5))
+    changed_by = [
+        (bram, as_bram),
+        (None, None),
+        (anna, as_anna),
+        (bram, as_brenda),
+        (bram, as_bram),
+        (anna, None),
+    ]
+    assert writers(changed_by) == [
+        (bram, as_bram),
+        (anna, as_anna),
+        (bram, as_brenda),
+        (anna, None),
+    ]

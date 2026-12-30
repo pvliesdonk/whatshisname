@@ -28,7 +28,7 @@ from whatshisname.storage.entities import (
     find_entity,
     refuse_what_changed_since,
 )
-from whatshisname.storage.history import MEMBER_OF_ITS_USER
+from whatshisname.storage.history import MEMBER_ITS_USER_HAD
 from whatshisname.storage.sessions import SessionStart, find_sessions, start_session_within
 from whatshisname.storage.tables import (
     CHANGE,
@@ -196,12 +196,12 @@ class AddedText:
 
 @dataclass(frozen=True)
 class Writer:
-    """A user who wrote an entry.
+    """A user who wrote an entry, as one of the members they had in the campaign.
 
     Attributes:
         user_id: The user.
-        name: What the member of that user is called in the campaign now;
-            None when they have none there.
+        name: What the member they had as they wrote is called now; None when
+            they had none.
     """
 
     user_id: UUID
@@ -218,7 +218,8 @@ class JournalEntry:
         text: Its text, as it is stored.
         mentioned_entities: Each entity that the text mentions, once, in the
             order in which they first come.
-        written_by: Each user who wrote it, in the order in which they first did.
+        written_by: Each user who wrote it, once for each member they had as they
+            did, in the order in which they first did.
     """
 
     id: UUID
@@ -717,20 +718,20 @@ def find_latest_sessions(
 def _find_writers(connection: Connection, entity_id: UUID) -> Mapping[UUID, Sequence[Writer]]:
     """Find who wrote each entry of an entity's journal, by the entry."""
     statement = (
-        select(ENTRY.c.id, CHANGE.c.user_id, MEMBER.c.name)
+        select(ENTRY.c.id, CHANGE.c.user_id, MEMBER.c.id, MEMBER.c.name)
         .select_from(ENTRY)
         .join(ENTRY_VERSION, ENTRY_VERSION.c.id == ENTRY.c.id)
         .join(CHANGE, CHANGE.c.number == ENTRY_VERSION.c.change_number)
-        .outerjoin(MEMBER, MEMBER_OF_ITS_USER)
+        .outerjoin(MEMBER, MEMBER_ITS_USER_HAD)
         .where(ENTRY.c.entity_id == entity_id)
         .order_by(CHANGE.c.number)
     )
-    changed_by: defaultdict[UUID, list[UUID | None]] = defaultdict(list)
+    changed_by: defaultdict[UUID, list[tuple[UUID | None, UUID | None]]] = defaultdict(list)
     names: dict[UUID | None, str | None] = {}
-    for entry_id, user_id, name in connection.execute(statement):
-        changed_by[entry_id].append(user_id)
-        names[user_id] = name
+    for entry_id, user_id, member_id, name in connection.execute(statement):
+        changed_by[entry_id].append((user_id, member_id))
+        names[member_id] = name
     return {
-        entry_id: [Writer(user_id, names[user_id]) for user_id in writers(users)]
-        for entry_id, users in changed_by.items()
+        entry_id: [Writer(user_id, names[member_id]) for user_id, member_id in writers(changes)]
+        for entry_id, changes in changed_by.items()
     }
