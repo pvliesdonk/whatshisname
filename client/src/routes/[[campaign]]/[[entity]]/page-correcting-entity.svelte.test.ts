@@ -15,6 +15,7 @@ import { standInForDialogs } from '../../../../tests/support/dialog.ts';
 import { inSaltRoad, leaveFor, navigation } from '../../../../tests/support/navigation.ts';
 import {
 	bothTexts,
+	keptKeys,
 	loadAt,
 	noChoice,
 	notSaved,
@@ -114,7 +115,7 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 		expect(screen.getByRole('link', { name: /The Bitter Mug/, hidden: true })).toBeTruthy();
 		expect(screen.queryByText(cup.title)).toBeNull();
 		expect(sent).toHaveLength(1);
-		expect(localStorage).toHaveLength(0);
+		expect(keptKeys()).toHaveLength(0);
 		// A next one starts from the answer, and not from the read before it.
 		await edit();
 		await typeInto(m.correct_title(), 'The Bitter Jug');
@@ -285,7 +286,7 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 			await noSheet();
 			await noVersions();
 			await panel(mug.title);
-			expect(localStorage).toHaveLength(0);
+			expect(keptKeys()).toHaveLength(0);
 		});
 
 		it('leaves it as it is when they choose that, and sends nothing more', async () => {
@@ -298,7 +299,7 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 			await noVersions();
 			await panel(better.title);
 			expect(sent).toHaveLength(1);
-			expect(localStorage).toHaveLength(0);
+			expect(keptKeys()).toHaveLength(0);
 		});
 
 		it.each([
@@ -400,7 +401,7 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 
 		it('takes the choice off the screen when another tab chose, with focus in the title', async () => {
 			await refuseMug(withJournal());
-			const key = localStorage.key(0) ?? '';
+			const key = keptKeys()[0] ?? '';
 			const { changed, ...kept } = JSON.parse(localStorage.getItem(key) ?? '') as Record<
 				string,
 				unknown
@@ -473,7 +474,7 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 		expect(left.value).toBe(`${mug.title}\nThe only inn.`);
 		await fireEvent.click(screen.getByRole('button', { name: m.text_throw_away() }));
 		expect(screen.queryByText(m.correction_left_over(cup))).toBeNull();
-		expect(localStorage).toHaveLength(0);
+		expect(keptKeys()).toHaveLength(0);
 	});
 
 	it('changes nothing under the hands of who types when the campaign is read again', async () => {
@@ -518,7 +519,7 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 
 		await panel(mug.title);
 		await noSheet();
-		expect(localStorage).toHaveLength(0);
+		expect(keptKeys()).toHaveLength(0);
 	});
 
 	it('is open again in a page loaded afresh, and says of a try without an answer that it can be tried again', async () => {
@@ -670,7 +671,7 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 
 		expect(screen.queryByRole('dialog')).toBeNull();
 		expect(screen.queryByText(kept)).toBeNull();
-		expect(localStorage).toHaveLength(1);
+		expect(keptKeys()).toHaveLength(1);
 	});
 
 	it('is left to read when the user is put out as they save it, without the sheet', async () => {
@@ -690,7 +691,7 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 	it('has what another tab typed as the page is shown again, before the campaign is read', async () => {
 		let silent = false;
 		await typeMug(withJournal(), () => (silent ? new Promise(() => undefined) : undefined));
-		const key = localStorage.key(0) ?? '';
+		const key = keptKeys()[0] ?? '';
 		localStorage.setItem(key, (localStorage.getItem(key) ?? '').replace('Mug', 'Jug'));
 		silent = true;
 

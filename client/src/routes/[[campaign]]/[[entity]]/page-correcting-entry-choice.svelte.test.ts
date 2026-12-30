@@ -10,7 +10,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { m } from '#lib/paraglide/messages.js';
 import { correctText, type Notebook } from '../../../../tests/support/campaign.ts';
 import { inSaltRoad, leaveFor } from '../../../../tests/support/navigation.ts';
-import { loadAt, notSaved, returnToThePage, withJournal } from '../../../../tests/support/page.ts';
+import {
+	keptKeys,
+	loadAt,
+	notSaved,
+	returnToThePage,
+	withJournal
+} from '../../../../tests/support/page.ts';
 import {
 	bothOf,
 	chooseCorrect,
@@ -137,7 +143,7 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 			await noEntrySheet();
 			await noEntryVersions();
 			await showsText('Sold to Joost, dark by nine.');
-			expect(localStorage).toHaveLength(0);
+			expect(keptKeys()).toHaveLength(0);
 		});
 
 		it('leaves it as it is when they choose that, and sends nothing more', async () => {
@@ -150,7 +156,7 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 			await noEntryVersions();
 			expect(textOf(notebook)).toBe('Sold.\nTo Joost.');
 			expect(sent).toHaveLength(1);
-			expect(localStorage).toHaveLength(0);
+			expect(keptKeys()).toHaveLength(0);
 		});
 
 		it('shows the newer version when someone changed it once more before they chose, and overwrites nobody', async () => {
@@ -223,7 +229,7 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 			await pressThere(m.correct_save());
 			await noEntrySheet();
 			expect(textOf(notebook)).toBe('Sold.\nTo Joost.');
-			expect(localStorage).toHaveLength(0);
+			expect(keptKeys()).toHaveLength(0);
 		});
 
 		it('leaves the screen with Back, after which it waits for Correct and Save', async () => {
@@ -247,7 +253,7 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 
 		it('takes the choice off the screen when another tab chose, with focus in the field', async () => {
 			await refuseDark(withJournal());
-			const key = localStorage.key(0) ?? '';
+			const key = keptKeys()[0] ?? '';
 			const { changed, ...kept } = JSON.parse(localStorage.getItem(key) ?? '') as Record<
 				string,
 				unknown
@@ -268,14 +274,14 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 
 		it('takes the choice off the screen when another tab saved it', async () => {
 			await refuseDark(withJournal());
-			const key = localStorage.key(0) ?? '';
+			const key = keptKeys()[0] ?? '';
 			vi.spyOn(document, 'hasFocus').mockReturnValue(false);
 			localStorage.removeItem(key);
 
 			window.dispatchEvent(new StorageEvent('storage', { key, newValue: null }));
 
 			await noEntryVersions();
-			expect(localStorage).toHaveLength(0);
+			expect(keptKeys()).toHaveLength(0);
 		});
 
 		it('leaves a text in the bar for the same entry where it is, whichever they choose', async () => {
@@ -335,7 +341,7 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 				await noEntrySheet();
 				expect(textOf(notebook)).toBeUndefined();
 				expect(sent).toHaveLength(1);
-				expect(localStorage).toHaveLength(0);
+				expect(keptKeys()).toHaveLength(0);
 				expect(screen.queryByText(m.entry_correction_waits({ number: 2 }))).toBeNull();
 			});
 
@@ -360,7 +366,7 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 
 				await noEntrySheet();
 				expect(screen.queryByText(m.entry_correction_waits({ number: 2 }))).toBeNull();
-				expect(localStorage).toHaveLength(0);
+				expect(keptKeys()).toHaveLength(0);
 			});
 		});
 	});

@@ -13,6 +13,7 @@ import { m } from '#lib/paraglide/messages.js';
 import { entry, saltRoad, serving } from '../../../../tests/support/campaign.ts';
 import { inSaltRoad, leaveFor } from '../../../../tests/support/navigation.ts';
 import {
+	keptKeys,
 	notSaved,
 	renderAt,
 	returnToThePage,
@@ -294,7 +295,7 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			await vi.waitFor(() => {
 				expect(within(screen.getByRole('article')).queryByRole('alert')).toBeNull();
 			});
-			expect(Object.keys(localStorage)).toEqual([]);
+			expect(keptKeys()).toEqual([]);
 		});
 	});
 

@@ -974,7 +974,7 @@ test(
 	async ({ page }) => {
 		await giveOldMill(page);
 		const { address, title } = await giveLowTide(page);
-		await page.goto('/#/old-mill');
+		await page.goto(`/${await addressOf(page, 'old-mill')}`);
 		await barField(page).fill('Empty.');
 		const lighthouse = page.getByRole('article', { name: title });
 

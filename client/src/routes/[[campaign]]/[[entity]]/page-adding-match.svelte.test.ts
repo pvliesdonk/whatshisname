@@ -20,6 +20,7 @@ import {
 import {
 	bothTexts,
 	closeChoice,
+	keptKeys,
 	loadAt,
 	notSaved,
 	renameInn,
@@ -362,7 +363,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			});
 			expect(sent).toHaveLength(saves);
 			expect(sent.every(({ to }) => to === 'entities/inn/journal/append')).toBe(true);
-			expect(Object.keys(localStorage)).toEqual([]);
+			expect(keptKeys()).toEqual([]);
 			expect(screen.queryByText(leftInSheet)).toBeNull();
 		});
 

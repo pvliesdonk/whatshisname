@@ -22,6 +22,7 @@ import {
 	answered,
 	bothTexts,
 	closeChoice,
+	keptKeys,
 	loadAt,
 	noChoice,
 	notSaved,
@@ -306,7 +307,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 				exact: false
 			});
 			expect(second).toEqual(first);
-			expect(localStorage).toHaveLength(0);
+			expect(keptKeys()).toHaveLength(0);
 		});
 
 		it('is there again as writing on the entity it was for, which can still be left', async () => {
@@ -402,7 +403,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 				});
 				expect(sent[2]).toMatchObject({ title: 'The Older Mill', first_entry: { text: 'Empty.' } });
 				expect(sent[2]?.['request_id']).not.toBe(sent[0]?.['request_id']);
-				expect(Object.keys(localStorage)).toEqual([]);
+				expect(keptKeys()).toEqual([]);
 			});
 
 			it('adds nothing more and starts afresh when the user throws theirs away', async () => {
@@ -414,7 +415,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 					expect(screen.queryByRole('dialog')).toBeNull();
 				});
 				expect(sent).toHaveLength(2);
-				expect(Object.keys(localStorage)).toEqual([]);
+				expect(keptKeys()).toEqual([]);
 				await tapPlus();
 				expect(title()).toHaveProperty('value', '');
 			});
@@ -466,7 +467,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 				await typeAll();
 				await loadAgain();
 				vi.spyOn(document, 'hasFocus').mockReturnValue(false);
-				const key = localStorage.key(0) ?? '';
+				const key = keptKeys()[0] ?? '';
 				const kept = JSON.parse(localStorage.getItem(key) ?? '') as Record<string, unknown>;
 				const newValue = JSON.stringify({ ...kept, arrived: 'The Old Mill' });
 				localStorage.setItem(key, newValue);
@@ -507,7 +508,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 
 			await press(m.sheet_cancel());
 
-			expect(localStorage).toHaveLength(0);
+			expect(keptKeys()).toHaveLength(0);
 			cleanup();
 			renderWith(answered);
 			await tapPlus();
@@ -544,7 +545,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			Object.assign(notebook, { user, members });
 			returnToThePage();
 			expect(await screen.findByText(oldMill)).toBeTruthy();
-			expect(localStorage).toHaveLength(2);
+			expect(keptKeys()).toHaveLength(2);
 		});
 
 		it('is not sent, and says why, when another tab logged in as someone else', async () => {
@@ -594,7 +595,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 
 			expect(screen.queryByRole('dialog')).toBeNull();
 			expect(screen.queryByText(oldMill)).toBeNull();
-			expect(localStorage).toHaveLength(1);
+			expect(keptKeys()).toHaveLength(1);
 		});
 
 		it('no longer says to the next user what the one before added', async () => {
@@ -658,7 +659,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 				answer.resolve(undefined);
 
 				await vi.waitFor(() => {
-					expect(localStorage).toHaveLength(0);
+					expect(keptKeys()).toHaveLength(0);
 				});
 				await tick();
 				expect(screen.queryByText(said)).toBeNull();
@@ -719,7 +720,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			let silent = false;
 			ask(afterTwoSessions(), () => (silent ? new Promise(() => undefined) : undefined));
 			await typeAll();
-			const key = localStorage.key(0) ?? '';
+			const key = keptKeys()[0] ?? '';
 			localStorage.setItem(key, (localStorage.getItem(key) ?? '').replace('Empty.', 'Empty now.'));
 			silent = true;
 
@@ -741,7 +742,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 					if (!saves || !url.endsWith('/api/me')) return undefined;
 					saves = false;
 					renameInn(notebook, 'The Sweet Cup');
-					const key = localStorage.key(0) ?? '';
+					const key = keptKeys()[0] ?? '';
 					localStorage.removeItem(key);
 					window.dispatchEvent(new StorageEvent('storage', { key, newValue: null }));
 					return undefined;
@@ -765,7 +766,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			ask(afterTwoSessions());
 			await typeAll();
 			vi.spyOn(document, 'hasFocus').mockReturnValue(false);
-			const key = localStorage.key(0) ?? '';
+			const key = keptKeys()[0] ?? '';
 			const newValue = (localStorage.getItem(key) ?? '').replace('Empty.', 'Empty now.');
 			localStorage.setItem(key, newValue);
 

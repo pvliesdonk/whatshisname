@@ -11,6 +11,7 @@ SPDX-License-Identifier: MIT
 	import { createApi, logOut, type User } from '#lib/api/client.ts';
 	import { apiBaseUrl } from '#lib/config.ts';
 	import { KeptCampaigns } from '#lib/kept-campaigns.svelte.ts';
+	import { LastCampaign } from '#lib/last-campaign.ts';
 	import { endLogin, endLoginByLoggingOut, login } from '#lib/login.svelte.ts';
 	import type { PageProps } from './$types';
 
@@ -30,7 +31,7 @@ SPDX-License-Identifier: MIT
 	// while it goes on showing what it has.
 	// With this api, which has no onCampaignGone: a read that is refused so would start the
 	// next one, without end.
-	const reader = new CampaignReader(api, () => params);
+	const reader = new CampaignReader(api, () => params, new LastCampaign(() => localStorage));
 	onMount(() => {
 		if (!login.ended) void reader.read();
 	});

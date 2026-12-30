@@ -88,13 +88,24 @@ describe("the page's address", { tags: ['medium'] }, () => {
 	afterEach(tearDownWriting);
 
 	it("becomes the open campaign's on the front page, in its place in the history, by one read", async () => {
-		const reads = countingReads(withLowTide());
+		const reads = countingReads(withLowTide({ archived: true }));
 
 		openAt({});
 
 		await ferryman();
 		expect(navigation.goto).toHaveBeenCalledExactlyOnceWith('#/salt-road', inPlace);
 		expect(reads()).toBe(1);
+	});
+
+	it('is that of the campaign that was open last on the front page, also in a page loaded again', async () => {
+		vi.stubGlobal('fetch', serving(withLowTide()));
+		openAt(inSaltRoad('inn'));
+		await screen.findByRole('article', { name: 'The Bitter Cup' });
+
+		openAt({});
+
+		await ferryman();
+		expect(navigation.goto).toHaveBeenCalledExactlyOnceWith('#/salt-road', inPlace);
 	});
 
 	it('may change while the campaign is read for the first time, by that one read', async () => {
@@ -270,6 +281,17 @@ describe("a step to another campaign's address", { tags: ['medium'] }, () => {
 
 		expect(asked).toEqual([]);
 		expect(screen.queryByRole('link', { name: 'Find the ferryman' })).toBeNull();
+	});
+
+	it('is none from the open campaign to the front page, also while another is newer', async () => {
+		const { asked, stepTo } = openSaltRoad();
+		const row = await ferryman();
+		asked.length = 0;
+
+		await stepTo({});
+
+		expect(screen.getByRole('link', { name: 'Find the ferryman' })).toBe(row);
+		expect(asked).toEqual([]);
 	});
 
 	it('opens a campaign that the user was added to since the page read their list', async () => {

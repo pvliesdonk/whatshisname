@@ -12,15 +12,18 @@ import {
 	type Notebook
 } from '../../tests/support/campaign.ts';
 import { noSuchCampaign } from '../../tests/support/problems.ts';
+import { refused } from '../../tests/support/storage.ts';
 import type { Address } from './address.ts';
 import { createApi, type Session } from './api/client.ts';
 import { CampaignReader, readIdsOf, takesEntries } from './campaign.svelte.ts';
+import { LastCampaign } from './last-campaign.ts';
 
 function readerOf(
 	fetch: (request: Request) => Promise<Response>,
-	address: Address = {}
+	address: Address = {},
+	last = new LastCampaign(refused)
 ): CampaignReader {
-	return new CampaignReader(createApi({ baseUrl: 'http://api.test', fetch }), () => address);
+	return new CampaignReader(createApi({ baseUrl: 'http://api.test', fetch }), () => address, last);
 }
 
 /** Serves a notebook, and gives the addresses that are read, in order. */
@@ -76,7 +79,7 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 		expect(reader.open.content?.lists.data.map((list) => list.name)).toEqual(['Quests', 'Places']);
 	});
 
-	it('gives every campaign of the user, and goes by the first', async () => {
+	it('gives every campaign of the user, the archived ones too, and opens the one in use', async () => {
 		const notebook = saltRoad();
 		const [first] = notebook.campaigns;
 		if (!first) throw new Error('there is no campaign');
@@ -457,7 +460,89 @@ describe('the campaign that a CampaignReader has open', { tags: ['small'] }, () 
 		expect(reader.open.isFirst).toBe(true);
 	});
 
-	it('is the first one when the address names one the user is not part of, which the server is not asked for', async () => {
+	it('is the one that was open last where the address names none, by one more request for who the user is', async () => {
+		const { paths, fetch } = watching(withLowTide());
+		const last = new LastCampaign(refused);
+		last.opened('user-zoe', 'salt-road');
+		const address = { campaign: 'gone', entity: 'inn' };
+		const reader = readerOf(fetch, address, last);
+
+		await reader.read();
+
+		expect(reader.open.content?.campaign.id).toBe('salt-road');
+		// So that the page stays with it, and does not go on to the newest.
+		expect(reader.leadsElsewhere(address)).toBe(false);
+		expect(paths.filter((path) => path === '/api/me')).toHaveLength(2);
+	});
+
+	it('is the one the address names without that request, though another was open last', async () => {
+		const { paths, fetch } = watching(withLowTide());
+		const last = new LastCampaign(refused);
+		last.opened('user-zoe', 'low-tide');
+		const reader = readerOf(fetch, { campaign: 'salt-road' }, last);
+
+		await reader.read();
+
+		expect(reader.open.content?.campaign.id).toBe('salt-road');
+		expect(paths.filter((path) => path === '/api/me')).toHaveLength(1);
+	});
+
+	it('is the newest in use for a user of whom nothing is known, whatever another one had open', async () => {
+		const last = new LastCampaign(refused);
+		last.opened('user-joost', 'salt-road');
+		const reader = readerOf(serving(withLowTide()), {}, last);
+
+		await reader.read();
+
+		expect(reader.open.content?.campaign.id).toBe('low-tide');
+		expect(last.of('user-zoe')).toBe('low-tide');
+	});
+
+	it('is what was open last from when it was read, and not while it cannot be', async () => {
+		let down = true;
+		const last = new LastCampaign(refused);
+		const fetch = serving(withLowTide(), (path) =>
+			down && path.endsWith('/lists') ? new Response(null, { status: 503 }) : undefined
+		);
+		const reader = readerOf(fetch, { campaign: 'low-tide' }, last);
+		await reader.read();
+		expect(last.of('user-zoe')).toBeUndefined();
+		down = false;
+
+		await reader.read();
+
+		expect(last.of('user-zoe')).toBe('low-tide');
+	});
+
+	it('gives way to the newest in use once it is archived, where the address names none', async () => {
+		const notebook = withLowTide();
+		const last = new LastCampaign(refused);
+		last.opened('user-zoe', 'salt-road');
+		const reader = readerOf(serving(notebook), {}, last);
+		await reader.read();
+		notebook.campaigns = notebook.campaigns.map((each) => ({
+			...each,
+			archived: each.id === 'salt-road'
+		}));
+
+		await reader.read();
+
+		expect(reader.open.content?.campaign.id).toBe('low-tide');
+	});
+
+	it('says why when who the user is cannot be read, where that decides which one opens', async () => {
+		const reader = readerOf(
+			serving(withLowTide(), (path) =>
+				path === '/api/me' ? new Response(null, { status: 503 }) : undefined
+			)
+		);
+
+		await reader.read();
+
+		expect(reader.failure).toMatchObject({ reason: 'status', status: 503 });
+	});
+
+	it('is the only one when the address names one the user is not part of, which the server is not asked for', async () => {
 		const { paths, fetch } = watching(saltRoad());
 		const reader = readerOf(fetch, { campaign: 'low-tide', entity: 'lighthouse' });
 
@@ -468,7 +553,7 @@ describe('the campaign that a CampaignReader has open', { tags: ['small'] }, () 
 	});
 
 	it('is another one, still to be read, once the address leads to another', async () => {
-		const reader = readerOf(serving(withLowTide()));
+		const reader = readerOf(serving(withLowTide()), { campaign: 'salt-road' });
 		await reader.read();
 		const { open } = reader;
 		expect(reader.leadsElsewhere({ campaign: 'salt-road', entity: 'inn' })).toBe(false);
@@ -480,6 +565,7 @@ describe('the campaign that a CampaignReader has open', { tags: ['small'] }, () 
 		expect(reader.open).toMatchObject({ id: 'low-tide', isFirst: false, content: undefined });
 		expect(open.content?.campaign.id).toBe('salt-road');
 		expect(reader.leadsElsewhere({ campaign: 'low-tide' })).toBe(false);
+		// Low Tide was not read, so the first is still the one that was open last.
 		expect(reader.leadsElsewhere({})).toBe(true);
 	});
 

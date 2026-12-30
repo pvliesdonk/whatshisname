@@ -98,9 +98,13 @@ export function tearDown(): void {
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
 	vi.unstubAllEnvs();
-	// The answer about the session, which outlasts a page.
+	// What a page keeps outlasts it, as the answer about the session does.
 	localStorage.clear();
 }
+
+/** The keys of what the browser keeps, but for which campaign was open last, which every page keeps that read one. */
+export const keptKeys = () =>
+	Object.keys(localStorage).filter((key) => !key.startsWith('whatshisname.last-campaign.'));
 
 /** What an alert says of a text that is not saved, and that the browser keeps. */
 export const notSaved = (why: string) => `${m.sheet_not_saved()} ${why} ${m.text_kept()}`;

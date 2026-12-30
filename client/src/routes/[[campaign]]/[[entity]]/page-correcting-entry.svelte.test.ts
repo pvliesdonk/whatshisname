@@ -17,6 +17,7 @@ import { inSaltRoad, leaveFor, navigation } from '../../../../tests/support/navi
 import {
 	bothTexts,
 	closeChoice,
+	keptKeys,
 	loadAt,
 	noChoice,
 	notSaved,
@@ -118,7 +119,7 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 		expect(await showsText('Dark by nine.')).toBeTruthy();
 		expect(screen.queryByText('Open again.')).toBeNull();
 		expect(sent).toEqual([{ based_on: 'position-9', text: 'Dark by nine.' }]);
-		expect(localStorage).toHaveLength(0);
+		expect(keptKeys()).toHaveLength(0);
 		// A next one starts from the answer, and not from the read before it.
 		await chooseCorrect();
 		await typeEntry('Dark by eight.');
@@ -179,7 +180,7 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 		expect((await entryText()).value).toBe('Sold by @Find the ferryman.\nTo Joost.');
 		(await entrySheet()).close();
 		await noEntrySheet();
-		expect(localStorage).toHaveLength(0);
+		expect(keptKeys()).toHaveLength(0);
 
 		await chooseCorrect();
 		await typeEntry('Sold by @Find the ferryman.\nTo Zoë.');
@@ -550,7 +551,7 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 				expect(reads).toBeGreaterThan(before);
 			});
 			expect(await screen.findByText(m.entry_correction_not_saved(named))).toBeTruthy();
-			expect(localStorage).toHaveLength(1);
+			expect(keptKeys()).toHaveLength(1);
 		}
 	);
 
@@ -561,14 +562,14 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 		await pressThere(m.sheet_cancel());
 
 		await noEntrySheet();
-		expect(localStorage).toHaveLength(0);
+		expect(keptKeys()).toHaveLength(0);
 		await chooseCorrect();
 		expect((await entryText()).value).toBe('Open again.');
 	});
 
 	it('has what another tab typed as the page is shown again', async () => {
 		await typeDark(withJournal());
-		const key = localStorage.key(0) ?? '';
+		const key = keptKeys()[0] ?? '';
 		localStorage.setItem(key, (localStorage.getItem(key) ?? '').replace('nine', 'eight'));
 
 		returnToThePage();
@@ -582,7 +583,7 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 		(await entrySheet()).close();
 		const said = await screen.findByText(m.entry_correction_not_saved(named));
 		vi.spyOn(document, 'hasFocus').mockReturnValue(false);
-		const key = localStorage.key(0) ?? '';
+		const key = keptKeys()[0] ?? '';
 		localStorage.removeItem(key);
 
 		window.dispatchEvent(new StorageEvent('storage', { key, newValue: null }));
@@ -613,7 +614,7 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 
 		await noEntrySheet();
 		expect(screen.queryByText(m.entry_correction_left_over(named))).toBeNull();
-		expect(localStorage).toHaveLength(1);
+		expect(keptKeys()).toHaveLength(1);
 	});
 
 	it('leaves the screen when the user logs out, and stays in the browser', async () => {
@@ -624,7 +625,7 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 		flushSync();
 
 		expect(screen.queryByRole('dialog')).toBeNull();
-		expect(localStorage).toHaveLength(1);
+		expect(keptKeys()).toHaveLength(1);
 	});
 
 	it('goes on from above the journal once its entry is gone, and Cancel gives the focus to the panel', async () => {
@@ -679,7 +680,7 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 		expect(left.value).toBe('Ask @Find the ferryman.');
 		await fireEvent.click(screen.getByRole('button', { name: m.text_throw_away() }));
 		expect(screen.queryByText(m.entry_correction_left_over(named))).toBeNull();
-		expect(localStorage).toHaveLength(0);
+		expect(keptKeys()).toHaveLength(0);
 	});
 
 	it('does not open its sheet in a page loaded afresh at the address of its entity, once that is gone', async () => {

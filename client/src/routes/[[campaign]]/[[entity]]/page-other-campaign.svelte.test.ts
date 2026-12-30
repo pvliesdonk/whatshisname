@@ -13,6 +13,7 @@ import { m } from '#lib/paraglide/messages.js';
 import { addSession, leaveForLowTide, serving } from '../../../../tests/support/campaign.ts';
 import {
 	answered,
+	keptKeys,
 	renderAt,
 	renderWith,
 	returnToThePage,
@@ -297,7 +298,7 @@ describe('another campaign in the place of the one that shows', { tags: ['medium
 
 		// What was typed is let go of once it is saved; then everything runs that waits for its turn.
 		await vi.waitFor(() => {
-			expect(localStorage.length).toBe(0);
+			expect(keptKeys()).toEqual([]);
 		});
 		await new Promise((resolve) => setTimeout(resolve));
 		expect(asked).toEqual([]);
