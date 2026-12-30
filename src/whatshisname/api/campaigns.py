@@ -141,7 +141,7 @@ def read_campaigns(request: Request, database: DatabaseDep) -> Answer[list[Campa
     """Give the campaigns the user is part of, the oldest first; none is an empty list."""
     with read_notebook(database) as reading:
         campaigns = [
-            _with_next_session_number(reading.connection, campaign)
+            with_next_session_number(reading.connection, campaign)
             for campaign in find_campaigns_of(reading.connection, request.user.user_id)
         ]
         return answer(reading.position, campaigns)
@@ -202,11 +202,19 @@ def _read_campaign(database: Database, campaign_id: UUID) -> Answer[Campaign]:
     """Answer with a campaign as it is now."""
     with read_notebook(database) as reading:
         campaign = existing_campaign(reading.connection, campaign_id)
-        return answer(reading.position, _with_next_session_number(reading.connection, campaign))
+        return answer(reading.position, with_next_session_number(reading.connection, campaign))
 
 
-def _with_next_session_number(connection: Connection, campaign: RowMapping) -> Campaign:
-    """Give a campaign, as storage has it, with the number a session started now gets."""
+def with_next_session_number(connection: Connection, campaign: RowMapping) -> Campaign:
+    """Give a campaign as an answer shows it, with the number a session started now gets.
+
+    Args:
+        connection: What the route reads with.
+        campaign: The campaign, as storage has it.
+
+    Returns:
+        The campaign.
+    """
     sessions = find_sessions(connection, campaign["id"])
     number = next_session_number(sessions, first=campaign["first_session_number"])
     return Campaign.model_validate({**campaign, "next_session_number": number})

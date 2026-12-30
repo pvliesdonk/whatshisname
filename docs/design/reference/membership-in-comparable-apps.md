@@ -206,7 +206,11 @@ Who links a
 user to a member and who may make a campaign, the owner answered on
 27 December 2026 ([ontology](../ontology.md), Admin and Member; research issue
 [#328](https://github.com/pvliesdonk/whatshisname/issues/328)): any member or
-an admin links a user, and an admin makes a campaign. Nothing of that is built.
+an admin links a user, and an admin makes a campaign. As built, a member links
+a user and an admin makes a campaign ([API](../api.md), Linking a user, and
+Making a campaign); that an admin links one in a campaign they are not part
+of, other than its first member as they make it, is not built
+([#731](https://github.com/pvliesdonk/whatshisname/issues/731)).
 
 ## Not covered
 

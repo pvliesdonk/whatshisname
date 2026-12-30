@@ -32,6 +32,7 @@ from whatshisname.api.login import (
     STILL_LOGGED_IN,
 )
 from whatshisname.api.members import members_router
+from whatshisname.api.new_campaigns import new_campaigns_router
 from whatshisname.api.parameters import RefuseUnknownParameters
 from whatshisname.api.problems import (
     answer_errors_as_problems,
@@ -73,6 +74,7 @@ campaign_router.include_router(changes_router)
 campaign_router.include_router(title_matches_router)
 campaign_router.include_router(sessions_router)
 admin_router.include_router(every_user_router)
+admin_router.include_router(new_campaigns_router)
 
 
 class _Application(FastAPI):

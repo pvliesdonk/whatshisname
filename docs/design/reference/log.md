@@ -1,5 +1,9 @@
 # Reference research log
 
+## 2026-12-30
+
+- For #730: [who may do what in comparable applications](membership-in-comparable-apps.md) says what of this project's answers is built now: a member links a user, and an admin makes a campaign. No claim about the subject was read again, so its `verified` date stays.
+
 ## 2026-12-29
 
 - For #641: added to [copying text from a web page on a phone](copying-text.md) how text that nobody sees stays out of a copy, from CSS's `user-select` and WAI-ARIA 1.2, and observed in Chromium 161 and Playwright's WebKit. No screen reader was tried. Its claims on the Clipboard API were not read again.

@@ -7,6 +7,7 @@ from uuid import UUID, uuid7
 
 from scripts.developer_server import DEVELOPER_ISSUER
 from tests.support.database import rows
+from whatshisname.storage.campaigns import write_new_campaign
 from whatshisname.storage.changes import record_change, wall_clock
 from whatshisname.storage.tables import CAMPAIGN, ENTITY, ENTRY, LIST, MEMBER, SESSION
 from whatshisname.storage.users import find_or_add_user
@@ -45,6 +46,14 @@ def add_another_campaign(
                     "archived": lists_archived,
                 },
             )
+    return campaign_id
+
+
+def add_campaign_with_lists(database: Database, name: str = "The Salt Road") -> UUID:
+    """Add a campaign as each one starts, with its five lists and without a member."""
+    campaign_id = uuid7()
+    with record_change(database, user_id=None, campaign_id=campaign_id) as write:
+        write_new_campaign(write, campaign_id, name)
     return campaign_id
 
 

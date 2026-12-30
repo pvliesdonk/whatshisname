@@ -807,6 +807,51 @@ class MemberToAdd(Addition):
         return self
 
 
+class FirstMember(RequestBody):
+    """The first member of a campaign to make, with who their user is.
+
+    ``name`` holds more than spaces. Exactly one of ``user_id`` and
+    ``waits_for`` is there, so that somebody can get into the campaign.
+    """
+
+    # The name and one of the other two. With a oneOf the client's generated type is ``unknown``.
+    model_config = ConfigDict(json_schema_extra={"minProperties": 2, "maxProperties": 2})
+
+    name: MemberName
+    # The defaults are never read: only what was sent is.
+    user_id: UUID = Field(
+        default=UUID(int=0),
+        description="The notebook's own identifier of the user to link them to, who is then "
+        "part of the campaign",
+        json_schema_extra=_without_default,
+    )
+    waits_for: PreferredUsername = Field(
+        default="",
+        description="In place of user_id, the claim preferred_username of that user. When "
+        "nobody has it yet, the member waits for it. Capitals and the spaces around it make "
+        "no difference",
+        json_schema_extra=_without_default,
+    )
+
+    @model_validator(mode="after")
+    def _has_exactly_one_user(self) -> Self:
+        """Refuse a member whose user is named in two ways, or in none."""
+        if len({"user_id", "waits_for"} & self.model_fields_set) != 1:
+            message = "not exactly one of user_id and waits_for"
+            raise ValueError(message)
+        return self
+
+
+class CampaignToMake(Addition):
+    """A campaign to make, with its first member.
+
+    ``name`` holds more than spaces. Another campaign may have the same name.
+    """
+
+    name: CampaignName
+    first_member: FirstMember
+
+
 class ListToAdd(Addition):
     """A list to add to the campaign's, after those in use.
 

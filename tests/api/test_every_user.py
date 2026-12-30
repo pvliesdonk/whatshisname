@@ -9,37 +9,29 @@ How the users are sorted, and that one without names is left out, is in
 
 from typing import TYPE_CHECKING
 
-import httpx2
 import pytest
 
-from scripts.developer_server import DEVELOPER_ISSUER
 from tests.support.campaigns import add_another_campaign, add_member, user_named
-from tests.support.login import AS_DEVELOPER
-from whatshisname.api.admins import Admins
-from whatshisname.api.app import CLIENT_DIR_VARIABLE, create_app
 from whatshisname.storage.users import UserClaims, keep_claims
 
 if TYPE_CHECKING:
+    import httpx2
+
     from whatshisname.storage.engines import Database
 
 pytestmark = [pytest.mark.medium, pytest.mark.anyio]
 
 
 async def test_an_admin_who_is_part_of_no_campaign_reads_every_user_with_a_name(
-    monkeypatch: pytest.MonkeyPatch, notebook: Database
+    notebook: Database, admin: httpx2.AsyncClient
 ) -> None:
-    monkeypatch.delenv(CLIENT_DIR_VARIABLE, raising=False)
     bram = user_named(notebook, "bram")
     keep_claims(notebook, bram, UserClaims("Bram", None))
     add_member(notebook, add_another_campaign(notebook), name="Bram", user_id=bram, archived=0)
     user_named(notebook, "nameless")
-    app = create_app(AS_DEVELOPER, notebook, Admins(DEVELOPER_ISSUER, frozenset({"alice"})))
 
-    async with httpx2.AsyncClient(
-        transport=httpx2.ASGITransport(app=app), base_url="http://testserver"
-    ) as http:
-        answer = await http.get("/api/admin/users")
-        campaigns = (await http.get("/api/campaigns")).json()
+    answer = await admin.get("/api/admin/users")
+    campaigns = (await admin.get("/api/campaigns")).json()
 
     alice = user_named(notebook, "alice")
     assert campaigns["data"] == []

@@ -311,7 +311,7 @@ Branch `feat/729-refuse-archived-list`. Refs #729. Done: [#778](https://github.c
 
 ### 16b. feat(api): archive a list
 
-Branch `feat/729-archive-list`. Closes #729.
+Branch `feat/729-archive-list`. Closes #729. Done: [#779](https://github.com/pvliesdonk/whatshisname/pull/779).
 
 `archived` joins the correction. An archived list goes to the end of those in use, before the ones archived earlier; one brought back stands last of those in use, and is refused with `list-name-taken` when its name was taken meanwhile.
 
@@ -321,6 +321,11 @@ Branch `feat/729-archive-list`. Closes #729.
 - **A place that is gone** because another list was archived stays a 422. The API page says so, and that the client reads the lists again.
 - **The order of the refusals:** `changed-since`, the place, `last-list-in-use`, the name. A name beside `archived` true is not compared.
 - **In the documents:** `architecture.md` says after its first diagram "A user can write three things", which this stack made untrue. The API page, An entity and an archived list, says that no route archives a list.
+- **For sections 36 to 38:** the client has the generated types only.
+- **For section 37:** a 422 with the place `["body", "place"]` can mean that another list was archived since: read the lists again.
+- **For section 38, bringing back:** send `archived` false and no `place`, so that it is never refused for a shift. On `list-name-taken`, send `archived` false with a new `name`, saved in one change.
+- **For section 38, `last-list-in-use`** can also come when someone else archived the others meanwhile: read the lists again.
+- **For section 38, the order:** the archived lists come with the last archived first.
 
 ## The admin on the server (#730, #731)
 

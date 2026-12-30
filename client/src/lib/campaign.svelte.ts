@@ -52,7 +52,7 @@ type Found =
 	| { readonly content: CampaignContent; readonly outsider?: undefined }
 	| { readonly content?: undefined; readonly outsider: User };
 
-/** Reads the notebook's campaign, and holds what the last read gave. */
+/** Reads the user's campaign, the first when they are part of several, and holds what the last read gave. */
 export class CampaignReader {
 	/** What was last read; a read that fails leaves it, and one that finds the user in no campaign takes it away. */
 	content: CampaignContent | undefined = $state.raw();
@@ -125,9 +125,9 @@ async function readContent(api: Api): Promise<Answer<Found>> {
 async function readOnce(api: Api): Promise<Answer<Found>> {
 	const campaigns = await readCampaigns(api);
 	if (!campaigns.ok) return campaigns;
-	// The notebook has one campaign, which the server makes before it starts
-	// (docs/design/storage.md, The first campaign), so a list with none says that
-	// the user is not part of it.
+	// The list holds only the campaigns that the user is part of, so one with none
+	// says that they are part of none. Of several, the first is shown: choosing
+	// another is not built (#732).
 	const campaign = campaigns.value.data[0];
 	if (campaign) return readPartsOf(api, campaign);
 	const user = await readCurrentUser(api);

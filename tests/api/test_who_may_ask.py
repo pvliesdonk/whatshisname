@@ -37,7 +37,7 @@ from tests.support.campaigns import (
 )
 from tests.support.database import rows
 from tests.support.login import NOTEBOOK_URL
-from whatshisname.api.admins import Admins, admin_router
+from whatshisname.api.admins import Admins
 from whatshisname.api.app import CLIENT_DIR_VARIABLE, create_app
 from whatshisname.api.campaigns import NO_SUCH_CAMPAIGN, campaign_router, require_member
 from whatshisname.api.forgery import REQUEST_HEADER, SAFE_METHODS
@@ -104,6 +104,7 @@ OUTSIDE_A_CAMPAIGN: Final[dict[Kind, dict[str, str]]] = {
     },
     Kind.FOR_ADMINS: {
         "GET /api/admin/users": "every user, also for a campaign that is still to be made",
+        "POST /api/campaigns": "makes a campaign, which nobody is part of before",
     },
 }
 """The routes outside a campaign by their kind, each with the reason."""
@@ -370,13 +371,8 @@ async def test_the_check_finds_the_routes_that_depart_in_an_archived_campaign(
     ]
 
 
-def _add_routes_for_admins(app: FastAPI) -> None:
-    """Add a change that only an admin may ask, and a read and a change without the check."""
-    admins = APIRouter(prefix="/api/admins", dependencies=admin_router.dependencies)
-
-    @admins.post("/guarded")
-    async def change_as_admin(name: str) -> str:
-        return name
+def _add_unguarded_routes_for_admins(app: FastAPI) -> None:
+    """Add a read and a change that only an admin should get, without the check."""
 
     @app.get("/api/admins/unguarded")
     async def read_as_anyone() -> None: ...
@@ -384,8 +380,6 @@ def _add_routes_for_admins(app: FastAPI) -> None:
     @app.post("/api/admins/unguarded")
     async def change_as_anyone(name: str) -> str:
         return name
-
-    app.include_router(admins)
 
 
 async def test_the_check_finds_the_routes_that_depart(app: FastAPI, filled: _Notebook) -> None:
@@ -413,18 +407,17 @@ async def test_the_check_finds_the_routes_that_depart(app: FastAPI, filled: _Not
         is_there = any(each["id"] == campaign_id for each in rows(filled.database, CAMPAIGN))
         raise HTTPException(404, NO_SUCH_CAMPAIGN, {"x-there": "yes"} if is_there else None)
 
-    @app.post("/api/campaigns")
-    async def make_campaign() -> None: ...
+    @app.post("/api/things")
+    async def add_thing() -> None: ...
 
     @app.websocket(f"{_A_CAMPAIGN}/live")
     async def follow(_socket: WebSocket) -> None: ...
 
     app.include_router(in_a_campaign)
-    _add_routes_for_admins(app)
+    _add_unguarded_routes_for_admins(app)
     outside = {
         Kind.FOR_ADMINS: OUTSIDE_A_CAMPAIGN[Kind.FOR_ADMINS]
         | {
-            "POST /api/admins/guarded": "",
             "GET /api/admins/unguarded": "",
             "POST /api/admins/unguarded": "",
         },
@@ -440,7 +433,7 @@ async def test_the_check_finds_the_routes_that_depart(app: FastAPI, filled: _Not
     assert set(await departures(app, filled, outside)) == {
         "GET /api/health: answers someone who is not logged in",
         "GET /api/version: refuses someone who is not logged in",
-        "POST /api/campaigns: is of no kind the table knows",
+        "POST /api/things: is of no kind the table knows",
         f"WITHOUT A METHOD {_A_CAMPAIGN}/live: is of no kind the table knows",
         *(
             f"{method} {_A_CAMPAIGN}/unguarded: answers {asker.value}"

@@ -9,19 +9,16 @@ that only whoever is part of the campaign may ask, in ``test_who_may_ask.py``.
 
 from typing import TYPE_CHECKING
 
-import httpx2
 import pytest
 
-from scripts.developer_server import DEVELOPER_ISSUER
 from tests.support.campaigns import add_another_campaign, add_member, let_in, user_named
-from tests.support.login import AS_DEVELOPER
-from whatshisname.api.admins import Admins
-from whatshisname.api.app import CLIENT_DIR_VARIABLE, create_app
 from whatshisname.api.problems import INVALID_REQUEST
 from whatshisname.storage.users import UserClaims, keep_claims
 
 if TYPE_CHECKING:
     from uuid import UUID
+
+    import httpx2
 
     from whatshisname.storage.engines import Database
 
@@ -93,16 +90,13 @@ async def test_a_member_is_not_shown_a_user_of_a_campaign_that_is_not_theirs(
 
 @pytest.mark.usefixtures("bram")
 async def test_an_admin_who_is_part_of_the_campaign_is_shown_every_user_with_a_name(
-    monkeypatch: pytest.MonkeyPatch, notebook: Database, address: str, campaign_id: UUID
+    notebook: Database, admin: httpx2.AsyncClient, address: str, campaign_id: UUID
 ) -> None:
-    monkeypatch.delenv(CLIENT_DIR_VARIABLE, raising=False)
     let_in(notebook, campaign_id)
     add_carla(notebook)
     user_named(notebook, "nameless")
-    app = create_app(AS_DEVELOPER, notebook, Admins(DEVELOPER_ISSUER, frozenset({"alice"})))
-    transport = httpx2.ASGITransport(app=app)
-    async with httpx2.AsyncClient(transport=transport, base_url="http://testserver") as http:
-        users = (await http.get(address)).json()["data"]
+
+    users = (await admin.get(address)).json()["data"]
 
     assert [user["name"] for user in users] == ["alice", "Bram", "Carla"]
 
