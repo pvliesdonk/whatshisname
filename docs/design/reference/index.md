@@ -399,7 +399,8 @@ frontmatter of every page and of this bundle.
   locators, waiting, isolation, retries and sharding, what axe finds and misses,
   NIST's combinatorial and pairwise findings, and this repository's browser
   tests measured per file and check, with which check depends on the
-  scheme, reduced motion and the engine. Read it before adding a browser
+  scheme, reduced motion and the engine, and why Chromium drops requests when a
+  container starts or stops. Read it before adding a browser
   test, a state to the quality floor, or a project.
 - [Testing a SvelteKit 3 single-page app built with the static adapter and the hash router](sveltekit-static-testing.md):
   what SvelteKit documents about testing, testing routes, layouts and
