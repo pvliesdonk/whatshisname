@@ -13,11 +13,19 @@ import { takesEntries } from '#lib/campaign.svelte.ts';
 /** How long an answer holds, from the moment it is given: 20 hours (capture flow, section 3). */
 const ANSWER_HOLDS = 20 * 60 * 60 * 1000;
 
-/** Where the phone keeps the answer: one for the whole notebook, so a new one takes the old one's place. */
-const ANSWER_KEY = 'whatshisname.session-answer';
+/**
+ * Where the phone kept the answer until 30 December 2026: one for the whole notebook, which did not
+ * name its campaign (#732). A tab that still runs a build of before goes on doing so.
+ */
+const KEY_OF_BEFORE = 'whatshisname.session-answer';
+
+/** Where the phone keeps the answer in a campaign: one, so a new one takes the old one's place. */
+const keyIn = (campaign: string) => `whatshisname.${campaign}.session-answer`;
 
 /** What decides which session a new entry goes into, as the page knows it now. */
 export interface Known {
+	/** The id of the campaign, once it is read: the same one each time. */
+	readonly campaign: string | undefined;
 	/** The id of the user, once the campaign is read. */
 	readonly user: string | undefined;
 	/** The campaign's latest session, if it has one. */
@@ -41,8 +49,10 @@ interface Answer {
 
 /** Decides which session a new entry goes into, and keeps the user's answer when only they can say. */
 export class SessionChoice {
-	/** The last answer, whether or not it still holds. */
-	#answer: Answer | undefined = $state.raw();
+	/** The answers given or taken since the page opened, the last one first, whether or not they still hold. */
+	#answers: readonly Answer[] | undefined = $state.raw();
+	/** What was kept when it was first asked for. Nothing on the screen follows it, and it is filled while a value is derived. */
+	#keptAtFirst: readonly Answer[] | undefined;
 	readonly #known: () => Known;
 	readonly #storage: () => Storage;
 
@@ -55,15 +65,14 @@ export class SessionChoice {
 	constructor(known: () => Known, storage: () => Storage) {
 		this.#known = known;
 		this.#storage = storage;
-		// Before the campaign is read, so that the question never shows first.
-		this.#answer = this.#kept();
 	}
 
 	/** The number of the session a new entry goes into now; none while the user has yet to say which, or it is not known. */
 	get number(): number | undefined {
 		const { latest, next, now } = this.#known();
 		if (!latest) return next;
-		if (this.#answer && this.#holds(this.#answer)) return this.#answer.number;
+		const answer = this.#knownAnswers.find((each) => this.#holds(each));
+		if (answer) return answer.number;
 		return takesEntries(latest, now) ? latest.number : undefined;
 	}
 
@@ -75,33 +84,62 @@ export class SessionChoice {
 
 	/** Take the user's answer, the number of the session, for whatever is written next, and keep it. */
 	answer(number: number): void {
-		const { user, latest } = this.#known();
-		if (user === undefined || !latest) return;
+		const { campaign, user, latest } = this.#known();
+		if (campaign === undefined || user === undefined || !latest) return;
 		const answer = { user, latest: latest.id, number, until: Date.now() + ANSWER_HOLDS };
-		this.#answer = answer;
+		this.#answers = [answer];
 		this.#try((storage) => {
-			storage.setItem(ANSWER_KEY, JSON.stringify(answer));
+			storage.setItem(keyIn(campaign), JSON.stringify(answer));
 		});
 	}
 
 	/**
 	 * Take the answer that is kept, which another tab may have given, or remove it
 	 * when it does not hold any more. To be called once the campaign was read:
-	 * before that, nobody knows whether it holds.
+	 * before that, nobody knows whether it holds. One of before that does not hold
+	 * can be another campaign's, so that one stays until its moment.
 	 */
 	refresh(): void {
-		const kept = this.#kept();
-		if (!kept) return;
-		// While the next session is not known, as when one was started during the read, nobody
-		// can say whether the answer names it: it stays, and does not count.
-		const unknown = this.#known().next === undefined;
-		if (this.#applies(kept) && (unknown || this.#isChoice(kept.number))) this.#answer = kept;
-		else this.#forget();
+		const { campaign } = this.#known();
+		if (campaign === undefined) return;
+		const holding = this.#keptFor(campaign).filter((each) => this.#mayHold(each));
+		if (holding.length > 0) this.#answers = holding;
+		const own = this.#kept(keyIn(campaign));
+		if (own && !this.#mayHold(own)) this.#forget(keyIn(campaign));
+	}
+
+	/**
+	 * The answers that this page knows of. What is kept is read as soon as the campaign is
+	 * known, and not only by `refresh`, so that the question never shows first.
+	 */
+	get #knownAnswers(): readonly Answer[] {
+		if (this.#answers) return this.#answers;
+		const { campaign } = this.#known();
+		if (campaign === undefined) return [];
+		return (this.#keptAtFirst ??= this.#keptFor(campaign));
+	}
+
+	/** What the phone keeps that can be an answer in this campaign, the last one given first. */
+	#keptFor(campaign: string): readonly Answer[] {
+		return [keyIn(campaign), KEY_OF_BEFORE]
+			.map((key) => this.#kept(key))
+			.filter((answer) => answer !== undefined)
+			.sort((one, other) => other.until - one.until);
 	}
 
 	/** Whether an answer counts now. */
 	#holds(answer: Answer): boolean {
 		return this.#applies(answer) && this.#isChoice(answer.number);
+	}
+
+	/**
+	 * Whether an answer counts now, or may once the next session is known. While that is not
+	 * known, as when one was started during the read, nobody can say whether the answer names it.
+	 */
+	#mayHold(answer: Answer): boolean {
+		return (
+			this.#applies(answer) && (this.#known().next === undefined || this.#isChoice(answer.number))
+		);
 	}
 
 	/** Whether an answer is this user's, about the present latest session, and not too old. */
@@ -116,22 +154,22 @@ export class SessionChoice {
 		return number === latest?.number || number === next;
 	}
 
-	/** The answer the phone has, unless there is none to trust, which is then removed. */
-	#kept(): Answer | undefined {
-		const text = this.#try((storage) => storage.getItem(ANSWER_KEY));
+	/** The answer the phone has under a key, unless there is none to trust, which is then removed. */
+	#kept(key: string): Answer | undefined {
+		const text = this.#try((storage) => storage.getItem(key));
 		if (typeof text !== 'string') return undefined;
 		const answer = parsed(text);
 		// One that ends later than an answer given now is no answer of this page's,
 		// or the phone's clock was set back: it could hold for longer than it may.
 		const left = answer ? answer.until - Date.now() : 0;
 		if (left > 0 && left <= ANSWER_HOLDS) return answer;
-		this.#forget();
+		this.#forget(key);
 		return undefined;
 	}
 
-	#forget(): void {
+	#forget(key: string): void {
 		this.#try((storage) => {
-			storage.removeItem(ANSWER_KEY);
+			storage.removeItem(key);
 		});
 	}
 

@@ -75,6 +75,7 @@ export class CampaignSessions {
 		this.#page = page;
 		this.#choice = new SessionChoice(
 			() => ({
+				campaign: this.#shown?.campaign.id,
 				user: this.#shown?.user.id,
 				latest: this.latest,
 				next: this.next,
@@ -119,7 +120,7 @@ export class CampaignSessions {
 		this.#choice.answer(number);
 	}
 
-	/** Take the answer that the phone keeps, or remove it when it does not hold any more. To be called once the campaign was read. */
+	/** Take the answer that the phone keeps, or remove it when it does not hold any more, unless it names no campaign. To be called once the campaign was read. */
 	refresh(): void {
 		this.#choice.refresh();
 	}

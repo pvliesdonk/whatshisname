@@ -428,8 +428,10 @@ Branch `feat/732-answer-by-campaign`. Refs #732.
 
 The answer to which session (`whatshisname.session-answer`) is kept per campaign. The way the answer itself is stored stays as it is: #763 changes that (section 33).
 
-- **`SessionChoice` reads the answer as it is made,** before the campaign is known, so that the question never shows first. With an answer for each campaign that has to come later, and still before the page shows.
-- **An answer from before** counts for the campaign whose latest session it names. Where it does not count it can be another campaign's, so it is not removed there before its moment.
+- **`SessionChoice` read the answer as it was made,** before the campaign was known, so that the question never showed first. With an answer for each campaign it reads it when it is first asked which session it is, once the campaign is known: so before anything shows.
+- **The key has the campaign before the kind,** as in section 22: `whatshisname.<campaign>.session-answer`.
+- **An answer from before** counts for the campaign whose latest session it names. Where it does not count it can be another campaign's, so it is not removed there before its moment. It is not moved to the new key, and beside an answer that names the campaign the one given last counts (Proposal): a tab with a build of before can still give one.
+- **For section 33:** what is stored under both keys has one form, read by `parsed` in `session-choice.svelte.ts`. Once the old form is dropped, `KEY_OF_BEFORE` can only hold an answer that is dropped too, so all that reads it can go; what it still holds is then to be removed.
 
 ### 23. feat(client): name the campaign in an address
 
