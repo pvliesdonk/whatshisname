@@ -41,6 +41,7 @@ export class LastDone {
 	#moved: { readonly move: EndedMove; readonly whyNot: () => string | undefined } | undefined =
 		$state.raw();
 	#removed: RemovedEntry | undefined = $state.raw();
+	#addedMember: string | undefined = $state();
 	#isBroughtBack = $state(false);
 
 	/** @param campaign - Gives the campaign as the page shows it; none while it shows none. */
@@ -89,6 +90,11 @@ export class LastDone {
 		this.#removed = entry;
 	}
 
+	/** Say that a member was added, by the name that the server has. */
+	sayMemberAdded(name: string): void {
+		this.#addedMember = name;
+	}
+
 	/** Stop saying what became of a move. */
 	forgetMove(): void {
 		this.#moved = undefined;
@@ -116,7 +122,15 @@ export class LastDone {
 	forget(): void {
 		this.#added = undefined;
 		this.#wroteOn = undefined;
+		this.#addedMember = undefined;
 		this.forgetInPanel();
+	}
+
+	/** What to say above the members once one was added. */
+	get memberAdded(): string | undefined {
+		return this.#addedMember === undefined
+			? undefined
+			: m.member_added({ name: this.#addedMember });
 	}
 
 	/** What to say, above the lists or in a panel over them, once the user brought the campaign back. */

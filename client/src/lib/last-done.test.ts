@@ -68,6 +68,16 @@ describe('what was done last', { tags: ['small'] }, () => {
 		expect(done.wroteOn).toBeUndefined();
 	});
 
+	it('says who was added to the roster, until the campaign is brought back or the user goes on', () => {
+		const { done } = doneIn();
+
+		done.sayMemberAdded('Noor');
+		expect(done.memberAdded).toBe(m.member_added({ name: 'Noor' }));
+		done.sayBroughtBack();
+
+		expect(done.memberAdded).toBeUndefined();
+	});
+
 	it('says of a move the list in the panel of the entity, and its title as well elsewhere', () => {
 		const { done, page } = doneIn();
 

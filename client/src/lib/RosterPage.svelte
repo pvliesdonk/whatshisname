@@ -3,11 +3,14 @@ SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 SPDX-License-Identifier: MIT
 -->
 <script lang="ts">
+	import { Button } from 'm3-svelte';
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import ArchivedLine from '#lib/view/ArchivedLine.svelte';
 	import BehindLine from '#lib/view/BehindLine.svelte';
+	import MemberSheet from '#lib/view/MemberSheet.svelte';
 	import Roster from '#lib/view/Roster.svelte';
 	import ScreenBar from '#lib/view/ScreenBar.svelte';
+	import { AddMemberState } from '#lib/add-member.svelte.ts';
 	import { createApi } from '#lib/api/client.ts';
 	import { BringBack } from '#lib/bring-back.svelte.ts';
 	import type { CampaignContent, CampaignReader, OpenCampaign } from '#lib/campaign.svelte.ts';
@@ -18,8 +21,9 @@ SPDX-License-Identifier: MIT
 	import { m } from '#lib/paraglide/messages.js';
 
 	/**
-	 * A campaign's roster: its members, the archived ones apart (docs/design/look.md, The roster).
-	 * The same for an archived campaign, under the line that says so. All of it scrolls as one.
+	 * A campaign's roster: its members, the archived ones apart, and a button to add
+	 * one (docs/design/look.md, The roster). An archived campaign's has the line that says so, and
+	 * not the button. All of it scrolls as one.
 	 */
 	let {
 		reader,
@@ -34,7 +38,7 @@ SPDX-License-Identifier: MIT
 		campaign: OpenCampaign;
 		/** The campaign as it was last read. */
 		content: CampaignContent;
-		/** What each user typed and has not saved, which waits here for the campaign's page. */
+		/** What each user typed and has not saved: the member they add, and what waits here for the campaign's page. */
 		kept: KeptCampaigns;
 		/** Called when Back is chosen. */
 		onback: () => void;
@@ -71,8 +75,9 @@ SPDX-License-Identifier: MIT
 	const inUse = $derived(content.members.data.filter(({ archived }) => !archived));
 	const archivedMembers = $derived(content.members.data.filter(({ archived }) => archived));
 
-	/** Says that the campaign is in use again. */
+	/** Says that a member was added, or that the campaign is in use again. */
 	const lastDone = new LastDone(() => content);
+	const done = $derived(lastDone.memberAdded ?? lastDone.broughtBack);
 	const bringBack = new BringBack(api, lastDone, {
 		get content() {
 			return own.content;
@@ -84,28 +89,58 @@ SPDX-License-Identifier: MIT
 			if (!login.ended && !isGone) await reader.read();
 		}
 	});
-	// After each read: what was said of the campaign goes once the opposite is true.
+	/** The sheet that adds a member. */
+	const adding = new AddMemberState(
+		api,
+		untrack(() => kept),
+		lastDone,
+		{
+			get content() {
+				return content;
+			},
+			read,
+			close: () => sheet?.close()
+		}
+	);
+	let sheet: { close: () => void } | undefined = $state();
+
+	// After each read: what was said of the campaign goes once the opposite is true, and so does a
+	// sheet with nothing typed in it once the campaign is archived.
 	$effect(() => {
 		const { archived } = content.campaign;
 		untrack(() => {
 			if (archived) lastDone.forgetBroughtBack();
 			else bringBack.forget();
+			if (adding.look()) void tick().then(takeFocus);
 		});
 	});
 
-	/** Brings the campaign back. When this screen went meanwhile, the one that is there by then reads what became of it. */
-	async function sendBringBack(): Promise<void> {
-		await bringBack.send();
+	/**
+	 * Waits for a change that the user asked for. When this screen went meanwhile, the one that is
+	 * there by then reads what became of it.
+	 */
+	async function seeThrough(change: Promise<void>): Promise<void> {
+		await change;
 		if (isGone && !login.ended) await reader.readUnseen(own.id);
 	}
 
 	let main: HTMLElement | undefined = $state();
+	/** What the button to add a member stands in, while it is there. */
+	let add: HTMLElement | undefined = $state();
 
 	/** Gives focus to the screen, unless something has it. */
 	function takeFocus(): void {
 		if (document.activeElement === document.body) main?.focus({ preventScroll: true });
 	}
 	onMount(takeFocus);
+
+	/** Gives focus to the button once the sheet has closed, if that did not get it back, or else to the screen. */
+	async function leaveSheet(): Promise<void> {
+		adding.closed();
+		await tick();
+		if (document.activeElement === document.body) add?.querySelector('button')?.focus();
+		takeFocus();
+	}
 
 	/** Whether it says that the campaign could not be read again. */
 	const isBehind = $derived(reader.failed && !login.ended);
@@ -133,22 +168,48 @@ SPDX-License-Identifier: MIT
 			<ArchivedLine
 				saving={bringBack.saving}
 				whyNot={bringBack.whyNot}
-				onbringback={() => void sendBringBack()}
+				onbringback={() => void seeThrough(bringBack.send())}
 			/>
 		{/if}
 	</div>
 	<div class="column">
 		<div aria-live="polite">
-			{#if lastDone.broughtBack}<p class="done">{lastDone.broughtBack}</p>{/if}
+			{#if done}<p class="done">{done}</p>{/if}
 		</div>
 		<p class="about type-body-medium">{m.roster_about()}</p>
 		<Roster members={inUse} user={content.user.id} />
+		{#if !content.campaign.archived}
+			<div class="add" bind:this={add}>
+				<Button
+					variant="tonal"
+					aria-haspopup="dialog"
+					onclick={() => {
+						adding.open();
+					}}
+				>
+					{m.member_add()}
+				</Button>
+			</div>
+		{/if}
 		{#if archivedMembers.length > 0}
 			<h2 class="type-title-small">{m.roster_archived()}</h2>
 			<Roster members={archivedMembers} user={content.user.id} />
 		{/if}
 	</div>
 </main>
+
+{#if adding.inSheet}
+	<MemberSheet
+		bind:this={sheet}
+		unsaved={adding.inSheet}
+		notSaved={adding.whyNot}
+		onsave={() => void seeThrough(adding.save())}
+		oncancel={() => {
+			adding.discard();
+		}}
+		onclose={() => void leaveSheet()}
+	/>
+{/if}
 
 <style>
 	/* It scrolls below the status bar, where nothing passes under that, and its end is clear of
@@ -178,7 +239,12 @@ SPDX-License-Identifier: MIT
 	}
 
 	.done {
+		overflow-wrap: anywhere;
 		padding: 1rem;
+	}
+
+	.add {
+		padding: 0.75rem 1rem 0;
 	}
 
 	.about {

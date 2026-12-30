@@ -123,7 +123,7 @@ carries `{ tag: '@large' }`; nothing checks that it does ([#108](https://github.
   shown, `page-moving.svelte.test.ts` the move to another list. They share their
   set-up and clean-up in `client/tests/support/page.ts`, and what the files on
   one subject share is in a module beside it, such as `page-writing.ts`.
-  Those of the roster are beside its own route, in `roster.svelte.test.ts`.
+  Those of the roster are beside its own route, in `roster.svelte.test.ts`, and in `adding-member.svelte.test.ts` for the sheet that adds a member.
   The small tests of the modules behind the page get the campaign as the page
   has it once it was read from `client/tests/support/read-campaign.ts`.
 - Each shared fake passes the same contract suite as the real
