@@ -6,13 +6,20 @@
 import { render, screen } from '@testing-library/svelte';
 import { createRawSnippet, flushSync } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { goto } from '$app/navigation';
 import { login } from '#lib/login.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { notLoggedIn } from '../../tests/support/problems.ts';
 import Layout from './+layout.svelte';
 
-vi.mock('$app/navigation', () => ({ goto: vi.fn(() => Promise.resolve()) }));
+/** Where the layout went. */
+const went = vi.hoisted(() => vi.fn<(...to: unknown[]) => Promise<void>>(() => Promise.resolve()));
+// Not the double itself: Vitest handles the rejection of a promise that a double returns, so one
+// that the layout leaves unhandled would go unseen.
+vi.mock('$app/navigation', () => ({
+	goto: async (...to: Parameters<typeof went>) => {
+		await went(...to);
+	}
+}));
 
 describe('the layout', { tags: ['medium'] }, () => {
 	const children = createRawSnippet(() => ({ render: () => '<p>the page</p>' }));
@@ -23,7 +30,7 @@ describe('the layout', { tags: ['medium'] }, () => {
 		vi.unstubAllGlobals();
 		vi.unstubAllEnvs();
 		vi.restoreAllMocks();
-		vi.mocked(goto).mockClear();
+		went.mockClear();
 		sessionStorage.clear();
 		location.hash = '';
 	});
@@ -147,13 +154,29 @@ describe('the layout', { tags: ['medium'] }, () => {
 
 		render(Layout, { data: {}, params: {}, children });
 
-		expect(vi.mocked(goto).mock.calls).toEqual([['#/campaigns/3', { replace: true }]]);
+		expect(went.mock.calls).toEqual([['#/campaigns/3', { replace: true }]]);
+	});
+
+	it('stays on the front page, without an error, when no route has the kept place', async () => {
+		const unhandled = vi.fn();
+		process.on('unhandledRejection', unhandled);
+		went.mockRejectedValueOnce(new Error('no route'));
+		sessionStorage.setItem('whatshisname.place-before-login', '#/a/b/c');
+
+		render(Layout, { data: {}, params: {}, children });
+		// Node reports a rejection as unhandled once the microtasks have run.
+		await new Promise((resolve) => setImmediate(resolve));
+
+		process.off('unhandledRejection', unhandled);
+		expect(went).toHaveBeenCalledOnce();
+		expect(unhandled).not.toHaveBeenCalled();
+		expect(screen.getByText('the page')).toBeTruthy();
 	});
 
 	it('goes nowhere when no place was kept', () => {
 		render(Layout, { data: {}, params: {}, children });
 
-		expect(vi.mocked(goto)).not.toHaveBeenCalled();
+		expect(went).not.toHaveBeenCalled();
 	});
 
 	it('goes nowhere when the page is already at the kept place', () => {
@@ -162,6 +185,6 @@ describe('the layout', { tags: ['medium'] }, () => {
 
 		render(Layout, { data: {}, params: {}, children });
 
-		expect(vi.mocked(goto)).not.toHaveBeenCalled();
+		expect(went).not.toHaveBeenCalled();
 	});
 });

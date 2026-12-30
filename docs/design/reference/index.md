@@ -265,8 +265,8 @@ frontmatter of every page and of this bundle.
   `client/src/app.html`.
 - [Moving between a screen and an entity's panel in SvelteKit's hash
   router](sveltekit-hash-navigation.md): one page at several addresses through
-  one or two optional parameters, what stays mounted across a link and the back
-  button, `goto`'s `replace`, what `afterNavigate` reports on the first
+  one or two optional parameters, what an address that no route has shows,
+  what stays mounted across a link and the back button, `goto`'s `replace`, what `afterNavigate` reports on the first
   load, which entries the browser's Back skips, shallow routing weighed, and
   the reload an address changed from script causes. Read it before changing how the panel opens or closes.
 - [Rules between and inside tables in SQLite: foreign keys, UNIQUE, CHECK, triggers](sqlite-constraints.md):

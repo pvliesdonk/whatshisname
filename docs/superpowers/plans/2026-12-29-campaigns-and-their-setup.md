@@ -436,7 +436,7 @@ The answer to which session (`whatshisname.session-answer`) is kept per campaign
 
 ### 23. feat(client): name the campaign in an address
 
-Branch `feat/732-address`. Refs #732.
+Branch `feat/732-address`. Refs #732. Done: [#807](https://github.com/pvliesdonk/whatshisname/pull/807).
 
 The route becomes `[[campaign]]/[[entity]]`, with the first three rows of the addresses above. Rows, mentions and the way back use the new form. The page opens the campaign that the address names. The [reference](../../design/reference/sveltekit-hash-navigation.md) knows one optional parameter and not two in a row: this section adds that to it first (the `researching-references` skill).
 

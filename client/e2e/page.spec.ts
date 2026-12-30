@@ -1068,6 +1068,51 @@ test(
 );
 
 test(
+	'an address of three parts says that it names nothing, asks the server nothing, and leads back to the campaign by keyboard',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const { id } = await servedCampaign(page.request);
+		const asked: string[] = [];
+		page.on('request', (request) => {
+			const { pathname } = new URL(request.url());
+			if (pathname.startsWith('/api/')) asked.push(pathname);
+		});
+		await page.goto(`/#/${id}/old-mill/more`);
+		await expect(page.getByText(m.address_not_there())).toBeVisible();
+		expect(asked).toEqual([]);
+
+		await page.keyboard.press('Tab');
+		await expect(page.getByRole('link', { name: m.open_notebook() })).toBeFocused();
+		await page.keyboard.press('Enter');
+
+		await expect(page).toHaveURL(new RegExp(`${await addressOf(page)}$`));
+		await expect(page.getByRole('radio').first()).toBeVisible();
+	}
+);
+
+test(
+	'an address of three parts says when the login has ended, and logging in again leads to the campaign',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.goto('/#/a/b/c');
+		await expect(page.getByText(m.address_not_there())).toBeVisible();
+		await page.route('**/api/me', (route) => route.fulfill(NOT_LOGGED_IN));
+		await returnToPage(page);
+		const again = page.getByRole('link', { name: m.login_again() });
+		await expect(again).toBeVisible();
+		await page.unroute('**/api/me');
+		const failed: string[] = [];
+		page.on('pageerror', ({ message }) => failed.push(message));
+
+		await again.click();
+
+		await expect(page).toHaveURL(new RegExp(`${await addressOf(page)}$`));
+		await expect(page.getByRole('radio').first()).toBeVisible();
+		expect(failed).toEqual([]);
+	}
+);
+
+test(
 	'a page whose login ends while it is open says so when shown again, and names nobody',
 	{ tag: '@large' },
 	async ({ page }) => {

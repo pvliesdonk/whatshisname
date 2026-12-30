@@ -95,7 +95,7 @@ What testing the client's SvelteKit layer rests on: what SvelteKit's documentati
 
 - Covers: SvelteKit's own testing guidance, testing `+page.svelte`, `+layout.svelte` and universal `load` functions, `$app/navigation` and `$app/state` outside a started app, and which behaviours of a static, hash-routed build need the built page.
 - Does not cover: server `load` functions, form actions, `+server` routes and server-side rendering, which the hash router rules out; prerendering, which it disables; a service worker, which the client does not have.
-- Depended on by: `client/src/routes/` and its tests (`[[campaign]]/[[entity]]/page.test.ts`, `[[campaign]]/[[entity]]/page*.svelte.test.ts`, `layout.svelte.test.ts`), `client/e2e/page.spec.ts` and `client/e2e/install.spec.ts`, `client/playwright.config.ts`; the `writing-tests` skill.
+- Depended on by: `client/src/routes/` and its tests (`[[campaign]]/[[entity]]/page.test.ts`, `[[campaign]]/[[entity]]/page*.svelte.test.ts`, `layout.svelte.test.ts`, `error.svelte.test.ts`), `client/e2e/page.spec.ts` and `client/e2e/install.spec.ts`, `client/playwright.config.ts`; the `writing-tests` skill.
 
 ## Claims
 
