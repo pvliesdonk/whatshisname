@@ -25,7 +25,7 @@ sources:
 
 # GitHub squash merges and the sign-off line
 
-The project needs every commit on `main` to be signed off (#213). Pull requests are squash-merged, all but an integration branch's final one, so a commit on `main` is a new one that GitHub writes. The final one brings its branch's squash commits to `main` as they are ([integration branches](github-integration-branches.md)). `scripts/check_sign_off.py` checks the pull request's commits; this page records why that is enough when their author is also the author GitHub gives the squash commit: the squash commit carries their sign-offs. On an integration branch it is not enough when the two differ, and the final pull request fails.
+The project needs every commit on `main` to be signed off (#213). Pull requests are squash-merged, all but an integration branch's final one, so a commit on `main` is a new one that GitHub writes. The final one brings its branch's squash commits to `main` as they are ([integration branches](github-integration-branches.md)). `scripts/check_sign_off.py` checks the pull request's commits; this page records why that is enough when their author is also the author GitHub gives the squash commit: the squash commit carries their sign-offs. On an integration branch it is not enough when the two differ, and the final pull request fails. A squash commit of that kind that is on `main` already does not fail a later pull request that merges `main` into an integration branch: the check leaves out what `main` has (#805).
 
 ## Scope
 

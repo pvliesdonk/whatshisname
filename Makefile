@@ -172,10 +172,13 @@ pr-title: ## Check that PR_TITLE is a Conventional Commit subject (CI runs it on
 
 .PHONY: sign-off
 # The commits a sign-off check reads: by default, those on this branch and
-# not on main, as for the secret scan. CI passes the pull request's range.
-SIGN_OFF_RANGE ?= $(shell git rev-parse --verify -q origin/main >/dev/null && echo origin/main || echo main)..HEAD
-sign-off: ## Check that every commit in SIGN_OFF_RANGE is signed off by its author (CI runs it on pull requests)
-	uv run python -m scripts.check_sign_off "$(SIGN_OFF_RANGE)"
+# not on main, as for the secret scan. CI passes the pull request's range,
+# which holds commits of main when the pull request merges main into an
+# integration branch: those were checked before they got there (#805).
+SIGN_OFF_MAIN = $(shell git rev-parse --verify -q origin/main >/dev/null && echo origin/main || echo main)
+SIGN_OFF_RANGE ?= $(SIGN_OFF_MAIN)..HEAD
+sign-off: ## Check that every commit in SIGN_OFF_RANGE that main lacks is signed off by its author (CI runs it on pull requests)
+	uv run python -m scripts.check_sign_off "$(SIGN_OFF_RANGE)" --not-on "$(SIGN_OFF_MAIN)"
 
 .PHONY: merge-method
 merge-method: ## Check that each merge commit in BEFORE..AFTER came from an integration branch (CI runs it on a push to main; needs gh and REPO=owner/name)
