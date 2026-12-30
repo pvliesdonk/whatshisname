@@ -453,9 +453,14 @@ The route becomes `[[campaign]]/[[entity]]`, with the first three rows of the ad
 
 ### 23b. fix(client): answer an address that is too long with a page of ours
 
-Branch `fix/635-long-address`. Closes #635.
+Branch `fix/635-long-address`. Closes #635. Done: [#808](https://github.com/pvliesdonk/whatshisname/pull/808).
 
 An address with more parts than the route knows shows a bare 404 today. It gets an error page of ours with a way back.
+
+- **For section 24:** the button "Open the notebook" of `client/src/routes/+error.svelte` leads to `#/`, so it follows whatever that opens.
+- **For sections 28, 33 and 40:** an address with more parts than their routes take gets that page. When a `load` throws or a page fails to render, it says "This page could not be shown."
+- **For tests that replace `goto`:** Vitest hides a rejection from a promise that a `vi.fn` returns; `layout.svelte.test.ts` shows a way round.
+- **An address whose percent signs do not decode** still shows a blank page: [#810](https://github.com/pvliesdonk/whatshisname/issues/810), outside this milestone's sections.
 
 ### 24. feat(client): choose between campaigns
 
