@@ -1,10 +1,10 @@
 # Campaigns and their setup: plan
 
-Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues as one stack of 48 pull requests (the `stacking-prs` skill), one of them the fix of #763 that section 33 begins with. What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
+Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues as one stack of 49 pull requests (the `stacking-prs` skill), one of them the fix of #763 that section 33 begins with. What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
 
 - **The integration branch** is `integration/campaigns-and-their-setup` ([how](../../contribute/integration-branches.md)). It is the base of section 1; every other section's base is the branch of the section above it on this page.
 - **The order** follows GitHub's issue dependencies, with one more that they do not have: the choice of a campaign (#732) stands on archiving one (#728), whose Bring back it shows.
-- **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it: section 16 became 16a and 16b, and section 23 became 21b, 23 and 23b, the first of them before section 22, which needs to know the open campaign. The numbers after them stayed.
+- **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it: section 16 became 16a and 16b, section 23 became 21b, 23 and 23b, the first of them before section 22, which needs to know the open campaign, and section 22 became 22 and 22b. The numbers after them stayed.
 - **One subagent builds each pull request** and answers its hosted review. The next one starts when it is settled.
 - **A section is marked done in the pull request above it.** The builder adds "For later sections" where it settled something a later one needs.
 - **Every section ends with the same task**: pass the gates in `AGENTS.md`, run `make test-browser` where gate 7 asks for it (CI does not run it on this branch), run the `self-reviewing` skill against the pull request's base, fix or justify every finding, push, open the pull request as a draft on its base, add it to the stack (`gh stack link --base integration/campaigns-and-their-setup`), and take it through the `shipping-prs` skill, steps 5 and 6, until it is settled.
@@ -385,16 +385,16 @@ Branch `refactor/732-campaign-page`. Refs #732. Done: [#790](https://github.com/
 What `[[entity]]/+page.svelte` does for one campaign moves to `src/lib/CampaignPage.svelte`. The route keeps what stands outside a campaign and gives it to the component: the menu with the login and logging out, what a user reads who is part of none, and what is typed and not saved (`KeptTyped`). No behaviour changes. `git diff -C` shows the component as a copy of the route with its few changes.
 
 - **The component is not given the campaign yet.** It reads it itself, the first of the user's list, and one instance lives as long as the page, also while the user is part of none: that is found by the same read. Section 21b gives it the campaign.
-- **Nothing at module level belongs to a campaign.** What outlasts a component is `KeptTyped`, which the route holds, so that a text in a browser that refuses to keep it is not lost with the component, and the answer to which session, in the browser: section 22 keeps both apart by campaign.
+- **Nothing at module level belongs to a campaign.** What outlasts a component is `KeptTyped`, which the route holds, so that a text in a browser that refuses to keep it is not lost with the component, and the answer to which session, in the browser: section 22 keeps the first apart by campaign, and section 22b the second.
 - **The page's tests stay beside the route,** since each renders it at an address.
 - **For section 21b:** do not make the component anew when the first campaign becomes known, or an open menu and the focus go.
-- **For section 22:** two things carry over from one campaign to the next: `KeptTyped` and the browser's `whatshisname.session-answer`.
+- **For sections 22 and 22b:** two things carry over from one campaign to the next: `KeptTyped` (22) and the browser's `whatshisname.session-answer` (22b).
 - **For section 23:** `onNavigate` runs in the component that goes, not in the one that comes, so it must not read its old campaign again. `resolve('/[[entity]]', ...)` stands twice in `CampaignPage.svelte`, and `to.params.entity` once.
 - **For section 24:** what becomes of a move under way is not said once the component went (section 21b).
 
 ### 21b. refactor(client): give the campaign's page its campaign
 
-Branch `refactor/732-campaign-prop`. Refs #732.
+Branch `refactor/732-campaign-prop`. Refs #732. Done: [#794](https://github.com/pvliesdonk/whatshisname/pull/794).
 
 The route reads the list of campaigns, and the page still opens the first one, at the address it has today.
 
@@ -404,15 +404,32 @@ The route reads the list of campaigns, and the page still opens the first one, a
 - **In the new component** focus goes to `main` when what had it went with the old one, and no sheet opens by itself (`isFirst`). A save that ends in the old one after that says and reads nothing (`isGone`).
 - **For section 22:** the open campaign is `own.content?.campaign.id` in `CampaignPage.svelte`. While the user is part of none, `OpenCampaign` keeps the id of the one they were in to itself (`#id`).
 - **For section 23:** which campaign is open is decided in `readOnce` (`client/src/lib/campaign.svelte.ts`), once per read, and `OpenCampaign` changes only when that campaign was read. Until then the page of the campaign before shows, at the address of the next, so say there what shows meanwhile. The list itself is not kept yet.
+- **For section 24:** how a move under way ended goes unsaid once another campaign's page took this one's place.
 
 ### 22. feat(client): keep what is typed with its campaign
 
 Branch `feat/732-kept-by-campaign`. Refs #732.
 
-What the phone keeps names its campaign: texts, corrections, what the sheet behind ＋ holds, and which was typed in last. The answer to which session (`whatshisname.session-answer`) is kept per campaign.
+What the phone keeps names its campaign: texts, corrections, what the sheet behind ＋ holds, and which was typed in last. The answer to which session is section 22b's.
 
 - **Only the open campaign's** is taken up, offered and called left over. The rest waits for its own.
 - **Kept from before**, without a campaign: taken up by the campaign that has its entity or list, and lost nowhere.
+- **The key has the campaign before the kind** (Proposal): `whatshisname.<campaign>.text.<user>.<entity>`. After the user it would make a key that a tab with a build of before removes at its next read.
+- **Where the open campaign does not have it, the page reads the lists and entities of the user's campaigns** (Proposal), each once per page and only while something without a campaign is left. A read that fails means "not known yet", and nothing is said.
+- **What none of them has is left over in the open campaign** (Proposal), to read and throw away, never to send, in words that do not say where its entity is. It goes on naming no campaign, so that its own still takes it up when the user is added there again.
+- **Put out of one campaign and part of another,** a user no longer sees there what they typed in the first. It waits for it, and shows once they are part of none.
+- **For section 22b:** `OpenCampaign` gives the open campaign's `id`, also while the user is part of none; it is not known before the first read.
+- **For section 23:** `CampaignContent.campaigns` has every campaign of the user's, as the read of the open one found them, and none while they are part of none.
+- **For sections 23 to 25:** `KeptCampaigns.refresh` is called with each read of the open campaign, and is all that takes up what was typed there. Something kept in another campaign of the user's is said nowhere until that one opens.
+
+### 22b. feat(client): keep the answer to which session with its campaign
+
+Branch `feat/732-answer-by-campaign`. Refs #732.
+
+The answer to which session (`whatshisname.session-answer`) is kept per campaign. The way the answer itself is stored stays as it is: #763 changes that (section 33).
+
+- **`SessionChoice` reads the answer as it is made,** before the campaign is known, so that the question never shows first. With an answer for each campaign that has to come later, and still before the page shows.
+- **An answer from before** counts for the campaign whose latest session it names. Where it does not count it can be another campaign's, so it is not removed there before its moment.
 
 ### 23. feat(client): name the campaign in an address
 

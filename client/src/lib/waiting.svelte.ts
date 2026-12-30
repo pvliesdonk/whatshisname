@@ -9,14 +9,16 @@ import type { AddSheetState } from '#lib/add-sheet.svelte.ts';
 import type { Entity } from '#lib/api/client.ts';
 import type { CorrectSheetState } from '#lib/correct-sheet.svelte.ts';
 import type { JournalReader } from '#lib/journal.svelte.ts';
+import type { KeptHere, LeftIn } from '#lib/kept-campaigns.svelte.ts';
 import type { KeptEntryCorrections } from '#lib/kept-texts.svelte.ts';
-import type { KeptTyped } from '#lib/kept-typed.ts';
+import type { AnyWaiting } from '#lib/kept-typed.ts';
+import { UnsavedEntity } from '#lib/new-entity.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { hasPanel, titleNow, type ShownCampaign } from '#lib/shown-campaign.svelte.ts';
 import { typedText } from '#lib/view/typed-mentions.ts';
 
-/** Where all that is typed is kept until it is saved. */
-type KeptStores = Pick<KeptTyped, 'texts' | 'sheets' | 'entities' | 'entries'>;
+/** Where all that is typed in the campaign is kept until it is saved, and what else is left over. */
+type Kept = Omit<KeptHere, 'lastOf'>;
 
 /** The sheets that something typed shows in while they are open. */
 export interface TypingSheets {
@@ -48,7 +50,10 @@ export interface NotSaved {
 	readonly words: string;
 }
 
-/** Something typed that no panel or sheet can show: its entity is gone, or the campaign is. */
+/**
+ * Something typed that no panel or sheet can show: its entity is gone, or the campaign is, or it
+ * names no campaign and has none to go to, or its place there is taken.
+ */
 export interface LeftOver {
 	/** Its own among all that waits. */
 	readonly id: string;
@@ -60,10 +65,37 @@ export interface LeftOver {
 	readonly empty: () => void;
 }
 
+/** What to say of what is left over: its entity is gone, or the campaign is. */
+const ABOUT_GONE = {
+	text: m.text_left_over,
+	correction: m.correction_left_over,
+	entry: m.entry_correction_left_over
+};
+
+/**
+ * What to say of it when it names no campaign: its entity can be in one that the user is not part
+ * of any more, or in this one, with something typed about it already.
+ */
+const ABOUT_UNNAMED = {
+	text: m.text_unplaced,
+	correction: m.correction_unplaced,
+	entry: m.entry_correction_unplaced
+};
+
+/** Something typed, and whether it is on its way. */
+interface WithSaving {
+	readonly text: { readonly saving: boolean };
+}
+
+/** What is not on its way. */
+function notSaving<Each extends WithSaving>(waiting: readonly Each[]): readonly Each[] {
+	return waiting.filter(({ text }) => !text.saving);
+}
+
 /** Gives what is typed and not saved, apart from what is on its way or shows where it was typed. */
 export class Waiting {
 	readonly #campaign: ShownCampaign;
-	readonly #kept: KeptStores;
+	readonly #kept: Kept;
 	readonly #sheets: TypingSheets;
 	readonly #panel: OpenPanel;
 	readonly #inNone: InNoCampaign;
@@ -77,7 +109,7 @@ export class Waiting {
 	 */
 	constructor(
 		campaign: ShownCampaign,
-		kept: KeptStores,
+		kept: Kept,
 		sheets: TypingSheets,
 		panel: OpenPanel,
 		inNone: InNoCampaign
@@ -112,60 +144,75 @@ export class Waiting {
 		];
 	}
 
-	/** What was typed about each entity that is gone; without a campaign, all that was typed. */
+	/**
+	 * What was typed about each entity that is gone, and what names no campaign and has none to go
+	 * to; without a campaign, all that was typed.
+	 */
 	get leftOver(): readonly LeftOver[] {
 		const { content } = this.#campaign;
-		const isGone = ({ entity }: { readonly entity: string }) => !hasPanel(content, entity);
-		return [
-			...this.#texts.filter(isGone).map(({ entity, title, text }) => ({
-				id: `text-${entity}`,
-				about: m.text_left_over({ title }),
-				words: this.#withTitles(text.text),
-				empty: () => {
-					text.text = '';
-				}
-			})),
-			...this.#corrections.filter(isGone).map(({ entity, title, text }) => ({
-				id: `correction-${entity}`,
-				about: m.correction_left_over({ title }),
-				words: `${text.title}\n${text.summary}`.trim(),
-				empty: () => {
-					text.discard();
-				}
-			})),
-			...this.#entries.filter(isGone).map(({ entry, title, session, text }) => ({
-				id: `entry-${entry}`,
-				about: m.entry_correction_left_over({ title, number: session }),
-				words: this.#withTitles(text.text),
-				empty: () => {
-					text.discard();
-				}
-			})),
-			...this.#leftOfSheet
-		];
+		const beside = this.#kept.leftBeside(content).flatMap((each) => this.#leftIn(each));
+		if (!content) return beside;
+		// What the sheet of ＋ holds comes back with ＋.
+		const isLeft = ({ entity, text }: AnyWaiting) =>
+			!(text instanceof UnsavedEntity) && !hasPanel(content, entity);
+		return [...this.#leftIn({ kept: this.#kept, isLeft }), ...beside];
 	}
 
-	/** What the sheet of ＋ holds, while there is no campaign and so no ＋ to bring it back. */
-	get #leftOfSheet(): readonly LeftOver[] {
-		const { user } = this.#inNone;
-		const typed = user === undefined ? undefined : this.#kept.sheets.waitingFor(user);
-		if (user === undefined || !typed || typed.toSave.saving) return [];
-		const { writingOn } = typed;
-		if (writingOn && !typed.hasText) return [];
+	/** What is left over of what the user typed in one campaign, or of what names none. */
+	#leftIn({ kept, isLeft }: LeftIn): readonly LeftOver[] {
+		const user = this.#user;
+		if (user === undefined) return [];
+		// One entity can have a text in its campaign and one that names none.
+		const mark = kept.campaign ?? 'unnamed';
+		const about = kept.campaign === undefined ? ABOUT_UNNAMED : ABOUT_GONE;
 		return [
-			{
-				id: 'sheet',
-				about: writingOn
-					? m.text_left_over({ title: writingOn.entity.title })
-					: m.sheet_left_over(),
-				words: this.#withTitles(
-					writingOn ? writingOn.text.text : `${typed.title}\n${typed.entry}`.trim()
-				),
-				empty: () => {
-					typed.discard();
-					this.#kept.sheets.letGoOf(user);
-				}
-			}
+			...notSaving(kept.texts.waitingOf(user))
+				.filter(isLeft)
+				.map(({ entity, title, text }) => ({
+					id: `text-${mark}-${entity}`,
+					about: about.text({ title }),
+					words: this.#withTitles(text.text),
+					empty: () => {
+						text.text = '';
+					}
+				})),
+			...this.#notInSheet(kept.entities.waitingOf(user))
+				.filter(isLeft)
+				.map(({ entity, title, text }) => ({
+					id: `correction-${mark}-${entity}`,
+					about: about.correction({ title }),
+					words: `${text.title}\n${text.summary}`.trim(),
+					empty: () => {
+						text.discard();
+					}
+				})),
+			...this.#notInSheet(kept.entries.waitingOf(user))
+				.filter(isLeft)
+				.map(({ entry, title, session, text }) => ({
+					id: `entry-${mark}-${entry}`,
+					about: about.entry({ title, number: session }),
+					words: this.#withTitles(text.text),
+					empty: () => {
+						text.discard();
+					}
+				})),
+			...kept.sheets
+				.waitingOf(user)
+				.filter(({ text }) => !text.toSave.saving && (!text.writingOn || text.hasText))
+				.filter(isLeft)
+				.map(({ text: typed }) => ({
+					id: `sheet-${mark}`,
+					about: typed.writingOn
+						? about.text({ title: typed.writingOn.entity.title })
+						: m.sheet_left_over(),
+					words: this.#withTitles(
+						typed.writingOn ? typed.writingOn.text.text : `${typed.title}\n${typed.entry}`.trim()
+					),
+					empty: () => {
+						typed.discard();
+						kept.sheets.letGoOf(user);
+					}
+				}))
 		];
 	}
 
@@ -217,10 +264,7 @@ export class Waiting {
 	/** The corrections of entities, apart from the one in the open sheet. */
 	get #corrections() {
 		const user = this.#user;
-		if (user === undefined) return [];
-		return this.#kept.entities
-			.waitingOf(user)
-			.filter(({ text }) => !text.saving && text !== this.#inCorrectSheet);
+		return user === undefined ? [] : this.#notInSheet(this.#kept.entities.waitingOf(user));
 	}
 
 	get #keptEntries() {
@@ -230,7 +274,12 @@ export class Waiting {
 
 	/** The corrections of entries, apart from the one in the open sheet. */
 	get #entries() {
-		return this.#keptEntries.filter(({ text }) => !text.saving && text !== this.#inCorrectSheet);
+		return this.#notInSheet(this.#keptEntries);
+	}
+
+	/** Corrections, apart from the one in the open sheet. */
+	#notInSheet<Correction extends WithSaving>(corrections: readonly Correction[]) {
+		return notSaving(corrections).filter(({ text }) => text !== this.#inCorrectSheet);
 	}
 
 	/** A text with the titles of the entities it mentions, in place of how a mention is stored. */

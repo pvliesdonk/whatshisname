@@ -24,12 +24,12 @@ const typed = 'Dark by nine.';
 function typeAbout(user: string, entity: string, title: string): void {
 	const place = { user, entity, title };
 	const start = { position: 'position-1' };
-	new KeptTexts(() => localStorage).of(place).text = typed;
-	const correction = new KeptCorrections(() => localStorage).of(place);
+	new KeptTexts(() => localStorage, 'salt-road').of(place).text = typed;
+	const correction = new KeptCorrections(() => localStorage, 'salt-road').of(place);
 	correction.begin({ ...start, title: 'The Cup', summary: 'An inn.' });
 	correction.title = typed;
 	const second = { ...place, entry: `entry-of-${entity}`, session: 2 };
-	const entry = new KeptEntryCorrections(() => localStorage).of(second);
+	const entry = new KeptEntryCorrections(() => localStorage, 'salt-road').of(second);
 	entry.begin({ ...start, text: 'Open.' });
 	entry.text = typed;
 }

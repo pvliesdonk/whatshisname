@@ -11,7 +11,7 @@ import type { Api } from '#lib/api/client.ts';
 import type { CampaignSessions } from '#lib/campaign-sessions.svelte.ts';
 import type { ChoiceState } from '#lib/choice.svelte.ts';
 import type { UnsavedText } from '#lib/journal.svelte.ts';
-import type { KeptSheets } from '#lib/kept-texts.svelte.ts';
+import type { KeptStores } from '#lib/kept-campaigns.svelte.ts';
 import type { LastDone } from '#lib/last-done.svelte.ts';
 import type { UnsavedEntity } from '#lib/new-entity.svelte.ts';
 import type { ShownCampaign } from '#lib/shown-campaign.svelte.ts';
@@ -39,7 +39,7 @@ export interface AddPage {
 /** Holds what the open sheet has and whose it is, and saves it. */
 export class AddSheetState {
 	readonly #campaign: ShownCampaign;
-	readonly #kept: KeptSheets;
+	readonly #kept: Pick<KeptStores, 'sheets'>;
 	readonly #saving: Saving;
 	readonly #api: Api;
 	readonly #page: AddPage;
@@ -54,7 +54,13 @@ export class AddSheetState {
 	 * @param api - The server that it is sent to.
 	 * @param page - What the page does for the sheet.
 	 */
-	constructor(campaign: ShownCampaign, kept: KeptSheets, saving: Saving, api: Api, page: AddPage) {
+	constructor(
+		campaign: ShownCampaign,
+		kept: Pick<KeptStores, 'sheets'>,
+		saving: Saving,
+		api: Api,
+		page: AddPage
+	) {
 		this.#campaign = campaign;
 		this.#kept = kept;
 		this.#saving = saving;
@@ -77,7 +83,7 @@ export class AddSheetState {
 		this.#saving.lastDone.forget();
 		const user = this.#user;
 		if (user === undefined) return;
-		const typed = this.#kept.ofUser(user);
+		const typed = this.#kept.sheets.ofUser(user);
 		if (typed.isBlank && !typed.saving && !typed.mayHaveArrived) typed.list = list;
 		typed.beside = beside;
 		this.#open = { user, typed };
@@ -103,14 +109,14 @@ export class AddSheetState {
 	/** Throw away what is typed. A save that seemed to fail may have arrived: a read shows it. */
 	discard(entity: UnsavedEntity, by: string): void {
 		entity.discard();
-		this.#kept.letGoOf(by);
+		this.#kept.sheets.letGoOf(by);
 		if (entity.toSave.problem || entity.toSave.mayHaveArrived) this.#page.read();
 	}
 
 	/** Leave it at what an earlier try saved: all that is typed goes, unless another tab made something else of it. */
 	leaveIt(entity: UnsavedEntity, by: string): void {
 		if (!entity.leave()) return;
-		this.#kept.letGoOf(by);
+		this.#kept.sheets.letGoOf(by);
 		this.#page.close();
 	}
 
@@ -125,7 +131,7 @@ export class AddSheetState {
 			entity.save(this.#api, campaign, () => sessions.ofText())
 		);
 		if (saved) {
-			this.#kept.letGoOf(by);
+			this.#kept.sheets.letGoOf(by);
 			// Another user's page neither says nor closes anything for it.
 			if (by !== this.#user) return;
 			lastDone.sayAdded(saved);
@@ -152,7 +158,7 @@ export class AddSheetState {
 			entity.saveText(this.#api, campaign, () => sessions.ofText())
 		);
 		if (saved) {
-			this.#kept.letGoOf(by);
+			this.#kept.sheets.letGoOf(by);
 			if (by !== this.#user) return;
 			lastDone.sayWroteOn(text.added && { title: saved.data.title, ...text.added });
 			this.#page.close();

@@ -60,6 +60,25 @@ interface Kind<Typed, Text extends Unsaved<Typed>, Where extends Place> {
 	readonly toSave: (text: Text) => { problem: { readonly reason: string } | undefined };
 }
 
+/** Each kind, as the keys name it. */
+const KINDS = ['text', 'sheet', 'correction', 'entry'] as const;
+
+/**
+ * What the keys of a kind start with, in a campaign. Without one, as they did until 30 December
+ * 2026, when nothing that was kept named its campaign (#732). None of the first start as one of
+ * the second does: a tab that still runs a build of before removes what it does not know there.
+ */
+function prefixOf(kind: (typeof KINDS)[number], campaign: string | undefined): string {
+	return campaign === undefined ? `whatshisname.${kind}.` : `whatshisname.${campaign}.${kind}.`;
+}
+
+/** The id of the campaign in a key for something that a user typed; none for any other key. */
+export function campaignIn(key: string, user: string): string | undefined {
+	const [app, campaign, kind, whose] = key.split('.');
+	const isTyped = app === 'whatshisname' && KINDS.some((each) => each === kind);
+	return isTyped && whose === user ? campaign : undefined;
+}
+
 /** What each text gets to keep itself with. */
 interface Keeper<Typed> extends Omit<EntityKeeper, 'keep' | 'news' | 'peek'> {
 	keep: (typed: Typed) => boolean | undefined;
@@ -86,7 +105,7 @@ export interface EntryPlace extends Place {
 }
 
 /** A text that is not saved, and what it is about. */
-type Waiting<Text, Where extends Place = Place> = Where & { readonly text: Text };
+export type Waiting<Text, Where extends Place = Place> = Where & { readonly text: Text };
 
 /** What a key and its value have of the place of a text that is about an entity and no more. */
 const ABOUT_ENTITY = { ids: ['entity'], names: ['title'] } as const;
@@ -146,6 +165,32 @@ class KeptByPlace<Typed, Text extends Unsaved<Typed>, Where extends Place = Plac
 		this.#texts.delete(key);
 		this.#forget(key);
 		this.#takeUp(key);
+	}
+
+	/**
+	 * Move what a user typed to the same place among others of its kind, as those of a campaign.
+	 * It stays where something is typed in that place already, or the browser has no room.
+	 *
+	 * @param into - The others.
+	 * @param user - The id of the user.
+	 * @param belongs - Whether it goes there.
+	 */
+	moveTo(
+		into: KeptByPlace<Typed, Text, Where>,
+		user: string,
+		belongs: (waiting: Waiting<Text, Where>) => boolean
+	): void {
+		for (const waiting of this.waitingOf(user).filter(belongs)) {
+			const from = this.#keyOf(waiting);
+			const to = into.#keyOf(waiting);
+			const value = this.#item(from);
+			if (value === null || into.#waiting.has(to) || into.#item(to) !== null) continue;
+			if (!into.#write(to, value)) continue;
+			this.#remove(from);
+			this.#texts.delete(from);
+			this.#forget(from);
+			into.#takeUp(to);
+		}
 	}
 
 	/**
@@ -256,11 +301,17 @@ class KeptByPlace<Typed, Text extends Unsaved<Typed>, Where extends Place = Plac
 		}
 		this.#wait(key, waiting);
 		const value = JSON.stringify({ ...this.#partOf(waiting, this.#kind.names), ...typed });
+		const took = this.#write(key, value);
+		if (took) this.#known.set(key, value);
+		return took;
+	}
+
+	/** Gives whether the browser took it. */
+	#write(key: string, value: string): boolean {
 		const took = this.#try((storage) => {
 			storage.setItem(key, value);
 			return true;
 		});
-		if (took) this.#known.set(key, value);
 		return took ?? false;
 	}
 
@@ -361,11 +412,14 @@ class KeptByPlace<Typed, Text extends Unsaved<Typed>, Where extends Place = Plac
 
 /** Keeps the texts a user types in the panels, one for each entity. */
 export class KeptTexts extends KeptByPlace<TextAsTyped, UnsavedText> {
-	/** @param storage - Gives the browser's storage, which may refuse. */
-	constructor(storage: () => Storage) {
+	/**
+	 * @param storage - Gives the browser's storage, which may refuse.
+	 * @param campaign - The id of the campaign they are typed in; none for what names no campaign.
+	 */
+	constructor(storage: () => Storage, campaign?: string) {
 		super(
 			{
-				prefix: 'whatshisname.text.',
+				prefix: prefixOf('text', campaign),
 				...ABOUT_ENTITY,
 				isKept: isKeptText,
 				open: (keeper, kept) => new UnsavedText(keeper, kept),
@@ -381,11 +435,14 @@ const inSheet = (user: string): Place => ({ user, entity: 'new', title: '' });
 
 /** Keeps what a user types in the sheet that adds an entity, turned into writing on another one or not: one for each user. */
 export class KeptSheets extends KeptByPlace<EntityAsTyped, UnsavedEntity> {
-	/** @param storage - Gives the browser's storage, which may refuse. */
-	constructor(storage: () => Storage) {
+	/**
+	 * @param storage - Gives the browser's storage, which may refuse.
+	 * @param campaign - The id of the campaign they are typed in; none for what names no campaign.
+	 */
+	constructor(storage: () => Storage, campaign?: string) {
 		super(
 			{
-				prefix: 'whatshisname.sheet.',
+				prefix: prefixOf('sheet', campaign),
 				...ABOUT_ENTITY,
 				isKept: isKeptSheet,
 				open: (keeper, kept) => new UnsavedEntity(kept?.list ?? '', keeper, kept),
@@ -413,11 +470,14 @@ export class KeptSheets extends KeptByPlace<EntityAsTyped, UnsavedEntity> {
 
 /** Keeps the corrections a user types, one for each entity. */
 export class KeptCorrections extends KeptByPlace<CorrectionAsTyped, UnsavedCorrection> {
-	/** @param storage - Gives the browser's storage, which may refuse. */
-	constructor(storage: () => Storage) {
+	/**
+	 * @param storage - Gives the browser's storage, which may refuse.
+	 * @param campaign - The id of the campaign they are typed in; none for what names no campaign.
+	 */
+	constructor(storage: () => Storage, campaign?: string) {
 		super(
 			{
-				prefix: 'whatshisname.correction.',
+				prefix: prefixOf('correction', campaign),
 				...ABOUT_ENTITY,
 				isKept: isKeptCorrection,
 				open: (keeper, kept) => new UnsavedCorrection(keeper, kept),
@@ -434,12 +494,14 @@ export class KeptEntryCorrections extends KeptByPlace<
 	UnsavedEntryCorrection,
 	EntryPlace
 > {
-	/** @param storage - Gives the browser's storage, which may refuse. */
-	constructor(storage: () => Storage) {
+	/**
+	 * @param storage - Gives the browser's storage, which may refuse.
+	 * @param campaign - The id of the campaign they are typed in; none for what names no campaign.
+	 */
+	constructor(storage: () => Storage, campaign?: string) {
 		super(
 			{
-				// Not under that of the corrections of entities, which would remove these.
-				prefix: 'whatshisname.entry.',
+				prefix: prefixOf('entry', campaign),
 				ids: ['entity', 'entry'],
 				names: ['title', 'session'],
 				isKept: isKeptEntryCorrection,

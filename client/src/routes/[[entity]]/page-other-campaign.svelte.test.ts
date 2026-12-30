@@ -4,10 +4,11 @@
 // @vitest-environment jsdom
 
 // The page once another campaign takes the place of the one it shows, as when the user is put
-// out of the first while part of a second: what goes, and what they typed stays.
+// out of the first while part of a second: what goes, and what they typed waits for the first.
 
 import { fireEvent, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { KeptTexts } from '#lib/kept-texts.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { leaveForLowTide, serving } from '../../../tests/support/campaign.ts';
 import {
@@ -96,35 +97,44 @@ describe('another campaign in the place of the one that shows', { tags: ['medium
 		]);
 	});
 
-	it('shows once a text for the first is refused, which is left to read', async () => {
+	it('shows once a text for the first is refused, which waits for the first', async () => {
 		const { notebook } = openSaltRoad('inn');
 		await type('Dark by nine.');
 		(await field()).focus();
+		const saltRoad = { ...notebook };
 		leaveForLowTide(notebook);
 
 		await press(m.bar_send());
 
 		await lowTide();
-		const left = await screen.findByRole<HTMLTextAreaElement>('textbox', {
-			name: m.text_left_over({ title: 'The Bitter Cup' })
-		});
-		expect(left.value).toBe('Dark by nine.');
-		expect(screen.queryByRole('article')).toBeNull();
+		await lighthouse();
+		expect(screen.queryByRole('textbox')).toBeNull();
+		expect(screen.queryByText('The Bitter Cup', { exact: false })).toBeNull();
 		await focusIsOnMain();
+		Object.assign(notebook, saltRoad);
+		returnToThePage();
+		expect((await field()).value).toBe('Dark by nine.');
 	});
 
-	it('takes the open sheet of ＋ away, and ＋ brings back what was typed in it', async () => {
+	it('takes the open sheet of ＋ away, and ＋ is empty there and brings it back in the first', async () => {
 		const { notebook } = openSaltRoad();
 		await typeOldMill();
 		title().focus();
+		const saltRoad = { ...notebook };
 		leaveForLowTide(notebook);
 
 		await press(m.sheet_add());
 
 		await lowTide();
-		await waitsForPlus();
 		expect(screen.queryByRole('dialog')).toBeNull();
 		await focusIsOnMain();
+		expect(document.body.textContent).not.toContain('The Old Mill');
+		await tapPlus();
+		expect(title()).toHaveProperty('value', '');
+		await fireEvent.input(title(), { target: { value: 'The Wreck' } });
+		Object.assign(notebook, saltRoad);
+		returnToThePage();
+		await waitsForPlus();
 		await tapPlus();
 		expect(title()).toHaveProperty('value', 'The Old Mill');
 	});
@@ -145,20 +155,52 @@ describe('another campaign in the place of the one that shows', { tags: ['medium
 		expect(screen.queryByRole('dialog')).toBeNull();
 	});
 
-	it('opens no sheet by itself for what was typed before, also after a while in none', async () => {
+	it('opens no sheet by itself for what was typed before, also back in the first after a while in none', async () => {
 		const { notebook } = openSaltRoad();
+		const saltRoad = { ...notebook };
 		await typeOldMill();
 		await press(m.sheet_add());
 		notebook.campaigns = [];
 		returnToThePage();
 		await screen.findByRole('region', { name: m.in_no_campaign() });
 		leaveForLowTide(notebook);
+		returnToThePage();
+		await lowTide();
+		expect(screen.queryByRole('dialog')).toBeNull();
+		Object.assign(notebook, saltRoad);
 
 		returnToThePage();
 
-		await lowTide();
 		await waitsForPlus();
 		expect(screen.queryByRole('dialog')).toBeNull();
+	});
+
+	it('gets what was typed before texts named their campaign, by a read of what it has', async () => {
+		const { notebook, asked } = openSaltRoad();
+		await screen.findByRole('link', { name: 'Find the ferryman' });
+		const { campaigns } = notebook;
+		const place = { user: notebook.user.id, entity: 'lighthouse', title: 'The lighthouse' };
+		new KeptTexts(() => localStorage).of(place).text = 'Dark by nine.';
+		leaveForLowTide(notebook);
+		notebook.campaigns = [...campaigns, ...notebook.campaigns];
+		const [lists, entities] = [notebook.lists, notebook.entities];
+		Object.assign(notebook, { lists: [], entities: [] });
+		const parts = ['lists', 'entities'].map((part) => `GET /api/campaigns/low-tide/${part}`);
+		asked.length = 0;
+
+		returnToThePage();
+
+		await vi.waitFor(() => {
+			expect(asked).toEqual(expect.arrayContaining(parts));
+		});
+		// Of which this server says that neither has it, so it is left over.
+		const name = m.text_unplaced({ title: 'The lighthouse' });
+		expect(await screen.findByRole('textbox', { name })).toHaveProperty('value', 'Dark by nine.');
+		Object.assign(notebook, { lists, entities, campaigns: notebook.campaigns.slice(1) });
+		returnToThePage();
+		await lowTide();
+		await screen.findByText(m.text_not_saved({ title: 'The dark lighthouse' }));
+		expect(screen.queryByRole('textbox')).toBeNull();
 	});
 
 	it('waits until it was read: until then the first shows, under a line that says so', async () => {

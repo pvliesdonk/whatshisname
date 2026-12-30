@@ -210,7 +210,7 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 
 		it('does not open by itself for what another tab learnt since this page was loaded', async () => {
 			const notebook = withJournal();
-			const key = `whatshisname.text.${notebook.user.id}.inn`;
+			const key = `whatshisname.salt-road.text.${notebook.user.id}.inn`;
 			const typed = {
 				title: 'The Bitter Cup',
 				text: 'Dark by ten.',

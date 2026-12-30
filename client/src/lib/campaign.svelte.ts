@@ -33,6 +33,8 @@ export interface CampaignContent {
 	readonly latestSession: Session | undefined;
 	/** Who the server took this page's user for. */
 	readonly user: User;
+	/** Every campaign that the user is part of, this one and the archived ones too. */
+	readonly campaigns: readonly Campaign[];
 }
 
 /**
@@ -69,8 +71,8 @@ export class OpenCampaign {
 	 * the titles in what they typed. None of a campaign that another user saw here.
 	 */
 	lostEntities: readonly Entity[] = $state.raw([]);
-	/** The campaign's id, from the first read that gave one. */
-	#id: string | undefined;
+	/** The campaign's id, from the first read that gave one on, also once the user is part of none. */
+	id: string | undefined = $state.raw();
 
 	constructor(isFirst: boolean) {
 		this.isFirst = isFirst;
@@ -78,7 +80,7 @@ export class OpenCampaign {
 
 	/** Whether what a read found is of another campaign than this one. */
 	isOtherThan({ content }: Found): boolean {
-		return content !== undefined && this.#id !== undefined && content.campaign.id !== this.#id;
+		return content !== undefined && this.id !== undefined && content.campaign.id !== this.id;
 	}
 
 	/** Take what a read found, of this campaign or of none. */
@@ -88,7 +90,7 @@ export class OpenCampaign {
 		this.lostEntities = outsider && outsider.id === before?.id ? known : [];
 		this.content = content;
 		this.outsider = outsider;
-		this.#id ??= content?.campaign.id;
+		this.id ??= content?.campaign.id;
 	}
 }
 
@@ -138,6 +140,19 @@ export class CampaignReader {
 	}
 }
 
+/** Reads the ids of all lists and entities of a campaign, archived ones too; `undefined` when that fails. */
+export async function readIdsOf(
+	api: Api,
+	campaign: string
+): Promise<readonly string[] | undefined> {
+	const [lists, entities] = await Promise.all([
+		readLists(api, campaign),
+		readEntities(api, campaign)
+	]);
+	if (!lists.ok || !entities.ok) return undefined;
+	return [...lists.value.data, ...entities.value.data].map(({ id }) => id);
+}
+
 /** What a read gives when the campaign is not there for the user: what the server's refusal of a part gives. */
 const NOT_THERE = { ok: false, reason: 'status', status: 404 } as const;
 
@@ -159,12 +174,16 @@ async function readOnce(api: Api): Promise<Answer<Found>> {
 	// says that they are part of none. Of several, the first is shown: choosing
 	// another is not built (#732).
 	const campaign = campaigns.value.data[0];
-	if (campaign) return readPartsOf(api, campaign);
+	if (campaign) return readPartsOf(api, campaign, campaigns.value.data);
 	const user = await readCurrentUser(api);
 	return user.ok ? { ok: true, value: { outsider: user.value } } : user;
 }
 
-async function readPartsOf(api: Api, campaign: Campaign): Promise<Answer<Found>> {
+async function readPartsOf(
+	api: Api,
+	campaign: Campaign,
+	campaigns: readonly Campaign[]
+): Promise<Answer<Found>> {
 	// The user is read each time too: another tab can have logged in as someone
 	// else, and an answer that failed once comes with the next read.
 	const [lists, entities, sessions, user, members] = await Promise.all([
@@ -196,7 +215,8 @@ async function readPartsOf(api: Api, campaign: Campaign): Promise<Answer<Found>>
 				lists: inUse,
 				entities: entities.value,
 				latestSession: sessions.value.data.at(-1),
-				user: user.value
+				user: user.value,
+				campaigns
 			}
 		}
 	};

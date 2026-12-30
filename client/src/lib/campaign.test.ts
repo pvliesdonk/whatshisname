@@ -12,7 +12,7 @@ import {
 } from '../../tests/support/campaign.ts';
 import { noSuchCampaign } from '../../tests/support/problems.ts';
 import { createApi, type Session } from './api/client.ts';
-import { CampaignReader, takesEntries } from './campaign.svelte.ts';
+import { CampaignReader, readIdsOf, takesEntries } from './campaign.svelte.ts';
 
 function readerOf(fetch: (request: Request) => Promise<Response>): CampaignReader {
 	return new CampaignReader(createApi({ baseUrl: 'http://api.test', fetch }));
@@ -27,6 +27,25 @@ function watching(notebook: Notebook, instead?: (path: string) => Response | und
 	});
 	return { paths, fetch };
 }
+
+describe('readIdsOf', { tags: ['small'] }, () => {
+	const idsOf = (fetch: (request: Request) => Promise<Response>) =>
+		readIdsOf(createApi({ baseUrl: 'http://api.test', fetch }), 'salt-road');
+
+	it('gives what a campaign has, an archived list too', async () => {
+		const ids = await idsOf(serving(saltRoad()));
+
+		expect(ids?.toSorted()).toEqual(['ferryman', 'inn', 'places', 'quests', 'rumours', 'well']);
+	});
+
+	it.each(['lists', 'entities'])('gives nothing when the %s cannot be read', async (part) => {
+		const { fetch } = watching(saltRoad(), (path) =>
+			path.endsWith(part) ? noSuchCampaign() : undefined
+		);
+
+		expect(await idsOf(fetch)).toBeUndefined();
+	});
+});
 
 describe('CampaignReader', { tags: ['small'] }, () => {
 	it('gives the campaign with its lists and entities as the server orders them, each with its position', async () => {
@@ -50,6 +69,19 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 		await reader.read();
 
 		expect(reader.open.content?.lists.data.map((list) => list.name)).toEqual(['Quests', 'Places']);
+	});
+
+	it('gives every campaign of the user, and goes by the first', async () => {
+		const notebook = saltRoad();
+		const [first] = notebook.campaigns;
+		if (!first) throw new Error('there is no campaign');
+		notebook.campaigns.push({ ...first, id: 'low-tide', archived: true });
+		const reader = readerOf(serving(notebook));
+
+		await reader.read();
+
+		expect(reader.open.content?.campaigns).toEqual(notebook.campaigns);
+		expect(reader.open.id).toBe('salt-road');
 	});
 
 	it('gives the user', async () => {
