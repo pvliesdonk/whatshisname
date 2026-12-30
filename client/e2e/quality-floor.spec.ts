@@ -1289,7 +1289,7 @@ const STATES: State[] = [
 		reach: async (page) => {
 			await giveSessions(page, [latestSession(3)]);
 			await page.goto('/#/nobody');
-			await expect(page.getByText(m.entity_not_there())).toBeVisible();
+			await expect(page.getByText(m.address_not_there())).toBeVisible();
 			await settled(page);
 		}
 	},

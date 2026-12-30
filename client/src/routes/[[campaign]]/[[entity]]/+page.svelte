@@ -3,7 +3,7 @@ SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 SPDX-License-Identifier: MIT
 -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import AccountMenu from '#lib/view/AccountMenu.svelte';
 	import CampaignPage from '#lib/CampaignPage.svelte';
 	import NotInRoster from '#lib/view/NotInRoster.svelte';
@@ -30,9 +30,20 @@ SPDX-License-Identifier: MIT
 	// while it goes on showing what it has.
 	// With this api, which has no onCampaignGone: a read that is refused so would start the
 	// next one, without end.
-	const reader = new CampaignReader(api);
+	const reader = new CampaignReader(api, () => params);
 	onMount(() => {
 		if (!login.ended) void reader.read();
+	});
+
+	// An address that leads to another campaign takes the open one off the page at once, together
+	// with the address, and not once the other was read: until then it would stand at an address
+	// that is not its own. Also when a read finds only later that the user is part of that one.
+	$effect.pre(() => {
+		if (!reader.leadsElsewhere(params)) return;
+		untrack(() => {
+			reader.goTo(params);
+			if (!login.ended) void reader.read();
+		});
 	});
 
 	/** What went wrong with logging out, said on the page once the menu has closed. */

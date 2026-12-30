@@ -4,6 +4,7 @@
 // The campaign the notebook shows, as last read from the server. Kept apart
 // from the API client, which stays free of Svelte.
 
+import { placeAt, type Address } from '#lib/address.ts';
 import {
 	readCampaigns,
 	readCurrentUser,
@@ -71,11 +72,16 @@ export class OpenCampaign {
 	 * the titles in what they typed. None of a campaign that another user saw here.
 	 */
 	lostEntities: readonly Entity[] = $state.raw([]);
-	/** The campaign's id, from the first read that gave one on, also once the user is part of none. */
+	/** The campaign's id, from the first read that gave one on if it was not known before, also once the user is part of none. */
 	id: string | undefined = $state.raw();
 
-	constructor(isFirst: boolean) {
+	/**
+	 * @param isFirst - Whether no other campaign was open before.
+	 * @param id - The campaign's id, when it is known before it is read.
+	 */
+	constructor(isFirst: boolean, id?: string) {
 		this.isFirst = isFirst;
+		this.id = id;
 	}
 
 	/** Whether what a read found is of another campaign than this one. */
@@ -94,10 +100,12 @@ export class OpenCampaign {
 	}
 }
 
-/** Reads the user's campaign, the first when they are part of several. */
+/** Reads the campaign that the address leads the user to. */
 export class CampaignReader {
-	/** What the reads gave of it. Another object only once another campaign was read. */
+	/** What the reads gave of it. Another object only once another campaign was read, or the address leads to another. */
 	open: OpenCampaign = $state.raw(new OpenCampaign(true));
+	/** Every campaign of the user's, as the last read that did not fail found them. */
+	campaigns: readonly Campaign[] = $state.raw([]);
 	/** Why the last read failed; none while one is under way or after one that did not. */
 	failure: Failure | undefined = $state.raw();
 	/** Whether the last read to end failed, which stays so while the next one is under way. */
@@ -107,11 +115,30 @@ export class CampaignReader {
 	reading: boolean = $state(false);
 
 	readonly #api: Api;
+	readonly #address: () => Address;
 	/** How many reads were asked for: the number of the latest. */
 	#asked = 0;
 
-	constructor(api: Api) {
+	/**
+	 * @param api - The server.
+	 * @param address - What the page's address names, asked at each read.
+	 */
+	constructor(api: Api, address: () => Address) {
 		this.#api = api;
+		this.#address = address;
+	}
+
+	/** Whether an address leads to another campaign than the open one, as far as the user's campaigns are known. */
+	leadsElsewhere(address: Address): boolean {
+		const { campaign } = placeAt(address, this.campaigns);
+		return campaign !== undefined && campaign.id !== this.open.id;
+	}
+
+	/** Open the campaign that an address leads to, in the place of the open one. It is still to be read. */
+	goTo(address: Address): void {
+		this.open = new OpenCampaign(false, placeAt(address, this.campaigns).campaign?.id);
+		this.failure = undefined;
+		this.failed = false;
 	}
 
 	/**
@@ -123,7 +150,7 @@ export class CampaignReader {
 		this.reading = true;
 		this.#asked += 1;
 		const asked = this.#asked;
-		const answer = await readContent(this.#api);
+		const answer = await readContent(this.#api, this.#address);
 		if (asked !== this.#asked) return;
 		this.reading = false;
 		this.failed = !answer.ok;
@@ -137,6 +164,7 @@ export class CampaignReader {
 	#take(found: Found): void {
 		if (this.open.isOtherThan(found)) this.open = new OpenCampaign(false);
 		this.open.take(found);
+		this.campaigns = found.content?.campaigns ?? [];
 	}
 }
 
@@ -161,19 +189,19 @@ const NOT_THERE = { ok: false, reason: 'status', status: 404 } as const;
  * who is put out meanwhile, all is read once more: the list then says what the user is part of.
  * Never a third time, so that a server that contradicts itself is not asked without end.
  */
-async function readContent(api: Api): Promise<Answer<Found>> {
-	const found = await readOnce(api);
+async function readContent(api: Api, address: () => Address): Promise<Answer<Found>> {
+	const found = await readOnce(api, address);
 	const isGone = !found.ok && found.reason === 'status' && found.status === NOT_THERE.status;
-	return isGone ? readOnce(api) : found;
+	return isGone ? readOnce(api, address) : found;
 }
 
-async function readOnce(api: Api): Promise<Answer<Found>> {
+async function readOnce(api: Api, address: () => Address): Promise<Answer<Found>> {
 	const campaigns = await readCampaigns(api);
 	if (!campaigns.ok) return campaigns;
 	// The list holds only the campaigns that the user is part of, so one with none
-	// says that they are part of none. Of several, the first is shown: choosing
-	// another is not built (#732).
-	const campaign = campaigns.value.data[0];
+	// says that they are part of none. An address that names none of them leads to
+	// the first: choosing one is not built (#732).
+	const { campaign } = placeAt(address(), campaigns.value.data);
 	if (campaign) return readPartsOf(api, campaign, campaigns.value.data);
 	const user = await readCurrentUser(api);
 	return user.ok ? { ok: true, value: { outsider: user.value } } : user;

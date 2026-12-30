@@ -8,7 +8,7 @@
 
 import type { APIRequestContext, Page, Route } from '@playwright/test';
 import type { components } from '#lib/api/generated/schema.ts';
-import { entry } from '../tests/support/campaign.ts';
+import { entry, leaveForLowTide, saltRoad } from '../tests/support/campaign.ts';
 import {
 	changedSince,
 	noSuchCampaign,
@@ -42,6 +42,45 @@ export async function servedCampaign(request: APIRequestContext): Promise<Served
 	const [first, ...rest] = lists.data;
 	if (!first) throw new Error('the campaign has no lists');
 	return { id: campaign.id, name: campaign.name, lists: [first, ...rest] };
+}
+
+/** What the address of the server's campaign has after the page's own, or with an entity that entity's. */
+export async function addressOf(page: Page, entity?: string): Promise<string> {
+	const { id } = await servedCampaign(page.request);
+	return `#/${id}${entity === undefined ? '' : `/${entity}`}`;
+}
+
+/**
+ * Makes this page's user part of a second campaign too, Low Tide, which comes after the server's
+ * and has one list, one entity and no session. To be called after what gives the parts of a campaign.
+ *
+ * @returns The entity's address, as `addressOf` gives one, and its title.
+ */
+export async function giveLowTide(page: Page): Promise<{ address: string; title: string }> {
+	const lowTide = saltRoad();
+	leaveForLowTide(lowTide);
+	const [entity] = lowTide.entities;
+	const [campaign] = lowTide.campaigns;
+	if (!entity || !campaign) throw new Error('Low Tide has no entity');
+	const read = async (path: string) => (await page.request.get(path)).json() as Promise<unknown>;
+	const { id } = (await read('/api/me')) as Schemas['User'];
+	const { position, data } = (await read('/api/campaigns')) as Schemas['Answer_list_Campaign__'];
+	const members = lowTide.members.map((each) => ({ ...each, user_id: each.user_id && id }));
+	const parts = {
+		lists: lowTide.lists,
+		entities: lowTide.entities,
+		sessions: [],
+		members,
+		[`entities/${entity.id}`]: { ...entity, journal: [] }
+	};
+	await page.route('**/api/campaigns', (route) =>
+		route.fulfill({ json: { position, data: [...data, campaign] } })
+	);
+	for (const [part, json] of Object.entries(parts))
+		await page.route(`**/api/campaigns/${campaign.id}/${part}`, (route) =>
+			route.fulfill({ json: { position: 'a-position', data: json } })
+		);
+	return { address: `#/${campaign.id}/${entity.id}`, title: entity.title };
 }
 
 /**

@@ -24,7 +24,7 @@ vi.mock(
 );
 vi.mock('$app/state', async () => (await import('../../../tests/support/navigation.ts')).state);
 
-/** The route of a page that shows both, one parameter naming the entity. */
+/** The route of a page that shows both, its second parameter naming the entity. */
 const ROUTE = '/[[campaign]]/[[entity]]';
 
 /** The main screen's address, or with an entity its panel's. */
@@ -207,7 +207,11 @@ describe("the main screen and an entity's panel", { tags: ['medium'] }, () => {
 			'the browser went to an earlier visit to the same panel',
 			{ from: at('inn'), type: 'popstate', delta: -2 }
 		],
-		["the browser's back brought it", { from: at(), type: 'popstate', delta: -1 }]
+		["the browser's back brought it", { from: at(), type: 'popstate', delta: -1 }],
+		[
+			"a link in another campaign's lists opened it",
+			{ from: { ...at(), params: { campaign: 'low-tide' } }, type: 'link' }
+		]
 	])("goes to the main screen in the panel's place in the history when %s", async (_, how) => {
 		show('inn');
 		arrive(how);
@@ -232,5 +236,17 @@ describe("the main screen and an entity's panel", { tags: ['medium'] }, () => {
 		arrive({ from: at('inn'), type: 'popstate', delta: -1 });
 
 		expect(onleft).toHaveBeenCalledExactlyOnceWith('inn');
+	});
+
+	it("says nothing of a panel that was left in another campaign, whose row isn't here", () => {
+		show();
+
+		arrive({
+			from: { ...at(), params: { campaign: 'low-tide', entity: 'inn' } },
+			type: 'popstate',
+			delta: -1
+		});
+
+		expect(onleft).not.toHaveBeenCalled();
 	});
 });

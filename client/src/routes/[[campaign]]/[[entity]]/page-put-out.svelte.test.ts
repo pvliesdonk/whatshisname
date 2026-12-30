@@ -10,6 +10,7 @@ import { fireEvent, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { m } from '#lib/paraglide/messages.js';
 import { serving, type Notebook } from '../../../../tests/support/campaign.ts';
+import { inSaltRoad } from '../../../../tests/support/navigation.ts';
 import {
 	answered,
 	loadAt,
@@ -79,7 +80,7 @@ describe('a user who is put out while the page is open', { tags: ['medium'] }, (
 		row.focus();
 		notebook.campaigns = [];
 
-		await rerender({ params: { entity: 'inn' } });
+		await rerender({ params: inSaltRoad('inn') });
 
 		await told();
 		await vi.waitFor(() => {

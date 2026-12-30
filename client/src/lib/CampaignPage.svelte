@@ -7,6 +7,7 @@ SPDX-License-Identifier: MIT
 	import { onDestroy, onMount, tick, untrack, type Snippet } from 'svelte';
 	import { goto, onNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { placeAt, type Address, type Place } from '#lib/address.ts';
 	import BothTexts from '#lib/view/BothTexts.svelte';
 	import CorrectEntrySheet from '#lib/view/CorrectEntrySheet.svelte';
 	import EditEntitySheet from '#lib/view/EditEntitySheet.svelte';
@@ -26,7 +27,7 @@ SPDX-License-Identifier: MIT
 	import { AddSheetState } from '#lib/add-sheet.svelte.ts';
 	import { AfterAdding } from '#lib/after-adding.ts';
 	import { versionsOfCorrection, versionsOfEntity, versionsOfText } from '#lib/both-versions.ts';
-	import type { CampaignReader, OpenCampaign } from '#lib/campaign.svelte.ts';
+	import type { CampaignContent, CampaignReader, OpenCampaign } from '#lib/campaign.svelte.ts';
 	import { CampaignSessions } from '#lib/campaign-sessions.svelte.ts';
 	import { ChoiceState } from '#lib/choice.svelte.ts';
 	import { apiBaseUrl } from '#lib/config.ts';
@@ -47,16 +48,16 @@ SPDX-License-Identifier: MIT
 	import { m } from '#lib/paraglide/messages.js';
 	import { SessionSheetState } from '#lib/session-sheet.svelte.ts';
 	import type { SessionStart } from '#lib/session-start.svelte.ts';
-	import { ShownCampaign, titleNow } from '#lib/shown-campaign.svelte.ts';
+	import { hasPanel, ShownCampaign, titleNow } from '#lib/shown-campaign.svelte.ts';
 	import { TitleMatches } from '#lib/title-matches.svelte.ts';
 	import { Waiting, type LeftOver } from '#lib/waiting.svelte.ts';
 	import { whyNotSent, Writing } from '#lib/writing.ts';
 
 	/**
-	 * A campaign's page: its lists at #/, and at #/<an entity's id> that entity's panel
-	 * too: one page at both addresses, which MainAndPanel lays out. It stays while the user
-	 * is part of none, so that what they typed is there to read. Another campaign gets a page
-	 * of its own, so nothing that is open or said here is about two of them.
+	 * A campaign's page: its lists at #/<its id>, and at #/<its id>/<an entity's id> that
+	 * entity's panel too: one page at both addresses, which MainAndPanel lays out. It stays
+	 * while the user is part of none, so that what they typed is there to read. Another campaign
+	 * gets a page of its own, so nothing that is open or said here is about two of them.
 	 */
 	let {
 		params,
@@ -68,7 +69,7 @@ SPDX-License-Identifier: MIT
 		outside
 	}: {
 		/** What the address names. */
-		params: { entity?: string | undefined };
+		params: Address;
 		/** Reads the campaign that is open, which can turn out to be another one. The same one for as long as the page is there. */
 		reader: CampaignReader;
 		/** What it read of this page's campaign. The same one for as long as this component is there. */
@@ -103,12 +104,16 @@ SPDX-License-Identifier: MIT
 	onDestroy(() => {
 		isGone = true;
 	});
+	/** Where the address leads, by the user's campaigns as they were last read. */
+	const place = $derived(placeAt(params, own.content?.campaigns ?? []));
+	/** The id the address gives for an entity, which this campaign may not have. */
+	const named = $derived(place.entity);
 	/** Where the page opens, and from when it is there. */
 	const opening: Opening = new Opening(
 		kept,
 		{
 			get entity() {
-				return params.entity;
+				return named;
 			},
 			get user() {
 				return content?.user.id;
@@ -116,7 +121,10 @@ SPDX-License-Identifier: MIT
 			get loggedOut() {
 				return login.loggedOut;
 			},
-			isFirst: own.isFirst
+			// At the address of another campaign, which the user is not part of, this one is in its place.
+			get isFirst() {
+				return own.isFirst && !place.isElsewhere;
+			}
 		},
 		{
 			goTo: (entity) => goto(addressOf(entity)),
@@ -170,12 +178,29 @@ SPDX-License-Identifier: MIT
 	});
 	// Before the page is at the entity's address, so that it knows by then that an
 	// entity it does not have may still come.
-	onNavigate(({ to }) => {
-		const next = to?.params?.entity;
-		dropSheets(next === undefined);
-		if (next === undefined) return undefined;
-		// This page went there itself, on what it has just read.
-		if (own.content && !opening.hasOpened) return undefined;
+	onNavigate(({ to, type }) => {
+		// The page's own address in the place of one that did not name it: nobody goes anywhere.
+		if (naming && type === 'goto') return undefined;
+		const address = to?.params ?? {};
+		// Another campaign's page takes the place of this one and reads that campaign. This one
+		// goes, with what is open on it, and has nothing left to read.
+		if (reader.leadsElsewhere(address)) return undefined;
+		return leaveForPlace(placeAt(address, reader.campaigns));
+	});
+
+	/**
+	 * Whether the page is still on its way to where the user goes on, so that nothing is open on
+	 * it to leave: the first read, under way, opens it wherever it is by then, as after logging in
+	 * again, when it goes back to where it was; and on what that read gave it goes on by itself.
+	 */
+	const isOpening = () => (own.content ? !opening.hasOpened : reader.reading);
+
+	/** Gets ready for another address of this campaign, or one that names nothing here, and gives what is left to do once the page is there. */
+	function leaveForPlace(next: Place): (() => void) | undefined {
+		const isLists = next.entity === undefined && !next.isElsewhere;
+		dropSheets(isLists);
+		if (isLists) return undefined;
+		if (isOpening()) return undefined;
 		lastDone.forget();
 		choosing.drop();
 		// With the sheet open, only the browser's own Back and Forward lead there. What
@@ -184,9 +209,9 @@ SPDX-License-Identifier: MIT
 		read();
 		// A panel takes focus as it opens. One that is open already is given it, once
 		// SvelteKit has taken it from what was followed.
-		const isOpen = next === params.entity;
+		const isOpen = next.entity !== undefined && next.entity === named;
 		return isOpen ? () => openPanel?.takeFocus() : undefined;
-	});
+	}
 
 	// Someone who logs out leaves nothing of the campaign on the screen. A login
 	// that ends on its own does: what was being read stays, under the layout's notice.
@@ -204,7 +229,7 @@ SPDX-License-Identifier: MIT
 
 	const campaignId = $derived(content?.campaign.id);
 	/** The entity the address names, once the campaign as it was read has it. */
-	const openEntity = $derived(content?.entities.data.find(({ id }) => id === params.entity)?.id);
+	const openEntity = $derived(content?.entities.data.find(({ id }) => id === named)?.id);
 	/** The journal of the open entity, one of its own for each. */
 	const journal = $derived(
 		campaignId === undefined || openEntity === undefined
@@ -255,7 +280,7 @@ SPDX-License-Identifier: MIT
 		if (read)
 			untrack(() => {
 				void keptOfAll.refresh(read);
-				void opening.goOn(read);
+				void goOn(read);
 			});
 	});
 	$effect(() => {
@@ -266,6 +291,31 @@ SPDX-License-Identifier: MIT
 				leaveCampaign();
 			});
 	});
+
+	/** Opens the page, first at its own address: of two steps at once the second would end the first. */
+	async function goOn(read: CampaignContent): Promise<void> {
+		await nameCampaign(read);
+		if (!isGone) await opening.goOn(read);
+	}
+
+	/** The page's own address, while it is on its way to the place of the one that is there. */
+	let naming: Promise<void> | undefined;
+
+	/**
+	 * Puts the page's own address in the place of one that leads here without naming the campaign,
+	 * with no step in the history. An address that names nothing here stays, under the line that
+	 * says so. If it fails, the page is as it is, at the address it had.
+	 */
+	async function nameCampaign(read: CampaignContent): Promise<void> {
+		const { isNamed, isElsewhere, entity } = place;
+		if (isNamed || isElsewhere || (entity !== undefined && !hasPanel(read, entity))) return;
+		naming ??= goto(addressOf(entity), { replace: true, reset: false })
+			.catch(() => undefined)
+			.finally(() => {
+				naming = undefined;
+			});
+		await naming;
+	}
 
 	/** Closes what was open in the campaign and says no more of it, so that none of it is back with the campaign. */
 	function leaveCampaign(): void {
@@ -531,8 +581,9 @@ SPDX-License-Identifier: MIT
 		else focusWhatShows();
 	}
 
-	/** The address of an entity's panel. */
-	const addressOf = (entity: string) => resolve('/[[campaign]]/[[entity]]', { entity });
+	/** The address of an entity's panel in this campaign, or of its lists. */
+	const addressOf = (entity?: string) =>
+		resolve('/[[campaign]]/[[entity]]', { campaign: own.id, entity });
 
 	let mainElement: HTMLElement | undefined = $state();
 	/** The main screen, for giving a row focus again. */
@@ -546,6 +597,12 @@ SPDX-License-Identifier: MIT
 				showEnd: () => void;
 		  }
 		| undefined = $state();
+
+	// On the page of a campaign that the address led to in the place of another, which took the
+	// focus with it. An entity's panel takes it from here once it is there.
+	onMount(() => {
+		if (!own.isFirst && !own.content && document.activeElement === document.body) focusWhatShows();
+	});
 
 	// New content can take away what has keyboard focus (a row, the panel, Try
 	// again), or move it, which loses its focus too. So can a journal, and a
@@ -590,7 +647,7 @@ SPDX-License-Identifier: MIT
 
 	/** Opens the sheet over the lists or the open panel, for the list in view. */
 	function openSheet(list: string): void {
-		addSheet.open(list, params.entity);
+		addSheet.open(list, named);
 	}
 
 	/** Gives focus to what shows after a sheet that opened by itself: ＋ takes it back otherwise. */
@@ -727,8 +784,8 @@ SPDX-License-Identifier: MIT
 <MainAndPanel
 	lists={content?.lists.data ?? []}
 	entities={content?.entities.data ?? []}
-	opened={params.entity}
-	home={resolve('/[[campaign]]/[[entity]]', {})}
+	opened={named}
+	home={addressOf()}
 	onleft={(entity: string) => mainScreen?.focusRow(entity)}
 >
 	{#snippet top()}
@@ -756,11 +813,17 @@ SPDX-License-Identifier: MIT
 			<div aria-live="polite">
 				{#if saysReading && !login.ended}
 					<p class="notice">{m.campaign_reading()}</p>
-				{:else if content && params.entity !== undefined && !shown && !reader.failed}
+				{:else if content && (named !== undefined || place.isElsewhere) && !shown && !reader.failed}
 					<!-- Another user can have added it a moment ago, so not before a read has
 					     looked. After one that failed, the line above everything says what may
-					     be missing. Also of an entity in an archived list, which no screen shows. -->
-					<p class="notice">{reader.reading ? m.campaign_reading() : m.entity_not_there()}</p>
+					     be missing. Also of an entity in an archived list, which no screen shows.
+					     Of a campaign the user is not part of the words are the same whether there
+					     is one or not. -->
+					<p class="notice">
+						{#if reader.reading}{m.campaign_reading()}
+						{:else if place.isNamed}{m.entity_not_there()}
+						{:else}{m.address_not_there()}{/if}
+					</p>
 				{/if}
 			</div>
 			<WhatWasDone done={lastDone} openPanel={shown?.id} leftInSheet={waiting.leftInSheet} />

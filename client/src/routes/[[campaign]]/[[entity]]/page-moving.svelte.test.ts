@@ -12,7 +12,7 @@ import { login } from '#lib/login.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { correct, entry, serving, type Notebook } from '../../../../tests/support/campaign.ts';
 import { standInForDialogs } from '../../../../tests/support/dialog.ts';
-import { leaveFor } from '../../../../tests/support/navigation.ts';
+import { inSaltRoad, leaveFor } from '../../../../tests/support/navigation.ts';
 import {
 	renameInn,
 	renderAt,
@@ -292,7 +292,7 @@ describe('moving an entity to another list on the page', { tags: ['medium'] }, (
 				expect(sent).toHaveLength(1);
 			});
 			leaveFor(undefined);
-			await rerender({ params: {} });
+			await rerender({ params: inSaltRoad() });
 			await noListsSheet();
 
 			answer.arrive();
@@ -317,7 +317,7 @@ describe('moving an entity to another list on the page', { tags: ['medium'] }, (
 			expect(sent).toHaveLength(1);
 		});
 		leaveFor(undefined);
-		await rerender({ params: {} });
+		await rerender({ params: inSaltRoad() });
 		await noListsSheet();
 		renameInn(notebook, 'The Bitter Mug');
 		isDown = true;
@@ -362,7 +362,7 @@ describe('moving an entity to another list on the page', { tags: ['medium'] }, (
 		expect(saidIn(await openPanel())).toBe(m.move_done({ list: 'Places' }));
 
 		leaveFor(undefined);
-		await rerender({ params: {} });
+		await rerender({ params: inSaltRoad() });
 
 		expect(screen.queryByText(m.move_done_title({ ...cup, list: 'Places' }))).toBeNull();
 	});
@@ -381,7 +381,7 @@ describe('moving an entity to another list on the page', { tags: ['medium'] }, (
 		expect(await refusal()).toContain(m.server_unreachable());
 
 		leaveFor(undefined);
-		await rerender({ params: {} });
+		await rerender({ params: inSaltRoad() });
 
 		await noListsSheet();
 		await within(screen.getByRole('list', { name: 'Quests' })).findByRole('link', { name: /Cup/ });

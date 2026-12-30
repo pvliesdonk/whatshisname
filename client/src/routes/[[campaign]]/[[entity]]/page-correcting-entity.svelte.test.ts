@@ -12,7 +12,7 @@ import { login } from '#lib/login.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { correct, serving, type Notebook } from '../../../../tests/support/campaign.ts';
 import { standInForDialogs } from '../../../../tests/support/dialog.ts';
-import { leaveFor, navigation } from '../../../../tests/support/navigation.ts';
+import { inSaltRoad, leaveFor, navigation } from '../../../../tests/support/navigation.ts';
 import {
 	bothTexts,
 	loadAt,
@@ -422,10 +422,10 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 			const notebook = withJournal();
 			const page = await refuseMug(notebook);
 			leaveFor();
-			await page.rerender({ params: {} });
+			await page.rerender({ params: inSaltRoad() });
 			await noVersions();
 			leaveFor('inn');
-			await page.rerender({ params: { entity: 'inn' } });
+			await page.rerender({ params: inSaltRoad('inn') });
 			await edit();
 			expect(await alert()).toContain(m.correct_choose());
 			expect(screen.queryByText(m.versions_now())).toBeNull();
@@ -531,7 +531,7 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 		loadAt();
 
 		expect(await alert()).toBe(notSaved(m.correct_unconfirmed()));
-		expect(navigation.goto).toHaveBeenCalledExactlyOnceWith('#/inn');
+		expect(navigation.goto).toHaveBeenCalledExactlyOnceWith('#/salt-road/inn');
 		await press(m.sheet_retry());
 
 		await noSheet();
@@ -544,12 +544,12 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 		const page = await typeMug(withJournal());
 
 		leaveFor();
-		await page.rerender({ params: {} });
+		await page.rerender({ params: inSaltRoad() });
 
 		await noSheet();
 		expect(await screen.findByText(kept)).toBeTruthy();
 		leaveFor('inn');
-		await page.rerender({ params: { entity: 'inn' } });
+		await page.rerender({ params: inSaltRoad('inn') });
 		await panel(cup.title);
 		await noSheet();
 	});
@@ -573,7 +573,7 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 
 			if (isBack) {
 				leaveFor();
-				await page.rerender({ params: {} });
+				await page.rerender({ params: inSaltRoad() });
 			} else (await sheet()).close();
 
 			await noSheet();
@@ -589,7 +589,7 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 		);
 		await press(m.correct_save());
 		leaveFor();
-		await page.rerender({ params: {} });
+		await page.rerender({ params: inSaltRoad() });
 		await noSheet();
 		correct(notebook, 'inn', mug);
 
@@ -606,7 +606,7 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 		);
 		await press(m.correct_save());
 		leaveFor();
-		await page.rerender({ params: {} });
+		await page.rerender({ params: inSaltRoad() });
 		await noSheet();
 		expect(screen.queryByText(kept)).toBeNull();
 

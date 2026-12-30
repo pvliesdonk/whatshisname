@@ -12,7 +12,7 @@ import { login } from '#lib/login.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { addSession, type Notebook } from '../../../../tests/support/campaign.ts';
 import { standInForDialogs } from '../../../../tests/support/dialog.ts';
-import { leaveFor } from '../../../../tests/support/navigation.ts';
+import { inSaltRoad, leaveFor } from '../../../../tests/support/navigation.ts';
 import { notSaved, returnToThePage, withJournal } from '../../../../tests/support/page.ts';
 import {
 	alert,
@@ -75,7 +75,7 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			});
 			expect(sent).toMatchObject([{ session_id: 'second' }]);
 			leaveFor('ferryman');
-			await rerender({ params: { entity: 'ferryman' } });
+			await rerender({ params: inSaltRoad('ferryman') });
 			expect((await field()).placeholder).toBe(m.bar_placeholder({ number: 2 }));
 			expect(screen.queryByRole('button', { name: m.session_add({ number: 2 }) })).toBeNull();
 			vi.setSystemTime(new Date(2026, 11, 31, 16, 0));

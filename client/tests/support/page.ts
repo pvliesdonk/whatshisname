@@ -12,7 +12,13 @@ import { login } from '#lib/login.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { afterTwoSessions, entry, saltRoad, serving, type Notebook } from './campaign.ts';
 import { mediaQueries } from './media.ts';
-import { leaveFor, navigation, resetNavigation } from './navigation.ts';
+import {
+	inSaltRoad,
+	leaveForAddress,
+	navigation,
+	resetNavigation,
+	type Place
+} from './navigation.ts';
 import Page from '../../src/routes/[[campaign]]/[[entity]]/+page.svelte';
 
 const zoe = Promise.resolve<Answer<User>>({
@@ -27,19 +33,19 @@ const zoe = Promise.resolve<Answer<User>>({
 	}
 });
 
-/** The page with these answers to who is logged in and to the server's version, at an address. */
+/** The page with these answers to who is logged in and to the server's version, at an address: the Salt Road's lists unless told otherwise. */
 export function renderWith(
 	version: Promise<Answer<VersionInfo>>,
 	me: Promise<Answer<User>> = zoe,
-	params: { entity?: string } = {}
+	params: Place['params'] = inSaltRoad()
 ) {
 	// The page reads only its own data; the rest of PageProps is SvelteKit's.
 	return render(Page, { props: { data: { version, me }, params } });
 }
 
-/** The page at an entity's address, #/<its id>. */
+/** The page at the address of an entity of the Salt Road, #/salt-road/<its id>. */
 export function renderAt(entity: string) {
-	return renderWith(answered, zoe, { entity });
+	return renderWith(answered, zoe, inSaltRoad(entity));
 }
 
 /** The server's version, once it has answered. */
@@ -48,18 +54,24 @@ export const answered = Promise.resolve<Answer<VersionInfo>>({
 	value: { name: 'Whatshisname', version: '1.2.3' }
 });
 
-/** The page loaded afresh at an address, whose own navigation goes where it is told to, or to `instead`. */
-export function loadAt(entity?: string, instead?: string) {
+/** The page loaded afresh at an address, whose own navigations go where they lead, or to `instead`. */
+export function openAt(params: Place['params'], instead?: Place['params']) {
 	cleanup();
-	const page = entity === undefined ? renderWith(answered) : renderAt(entity);
+	const page = renderWith(answered, undefined, params);
 	navigation.goto.mockImplementation(async (...[to]: unknown[]) => {
 		// SvelteKit's too changes the page only later.
 		await Promise.resolve();
-		const id = instead ?? String(to).slice('#/'.length);
-		leaveFor(id);
-		await page.rerender({ params: { entity: id } });
+		const [, campaign = '', entity] = String(to).split('/');
+		const next = instead ?? { campaign, ...(entity !== undefined && { entity }) };
+		leaveForAddress(next, 'goto');
+		await page.rerender({ params: next });
 	});
 	return page;
+}
+
+/** The same at an address in the Salt Road: that of an entity, or its lists'. */
+export function loadAt(entity?: string, instead?: string) {
+	return openAt(inSaltRoad(entity), instead === undefined ? undefined : inSaltRoad(instead));
 }
 
 /** Gives the page what it needs of the browser and jsdom has not got, and an API's address. */

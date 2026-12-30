@@ -17,7 +17,7 @@ import {
 	serving,
 	type Notebook
 } from '../../../../tests/support/campaign.ts';
-import { leaveFor, navigation } from '../../../../tests/support/navigation.ts';
+import { inSaltRoad, leaveFor, navigation } from '../../../../tests/support/navigation.ts';
 import {
 	answered,
 	bothTexts,
@@ -223,7 +223,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 				loadAt();
 
 				await screen.findByRole('dialog');
-				expect(navigation.goto).toHaveBeenCalledExactlyOnceWith('#/ferryman');
+				expect(navigation.goto).toHaveBeenCalledExactlyOnceWith('#/salt-road/ferryman');
 				await type(m.sheet_title(), typed);
 				closeSheet();
 				expect(await screen.findByRole('article', { name: 'Find the ferryman' })).toBeTruthy();
@@ -456,7 +456,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 				await bothTexts();
 
 				leaveFor();
-				await page.rerender({ params: {} });
+				await page.rerender({ params: inSaltRoad() });
 
 				expect(noChoice()).not.toBeNull();
 			});

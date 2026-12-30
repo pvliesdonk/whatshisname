@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { newMention } from '#lib/new-mentions.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { entry, saltRoad, serving } from '../../../../tests/support/campaign.ts';
-import { leaveFor } from '../../../../tests/support/navigation.ts';
+import { inSaltRoad, leaveFor } from '../../../../tests/support/navigation.ts';
 import {
 	notSaved,
 	renderAt,
@@ -187,7 +187,7 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 		// Not Retry yet: nothing failed.
 		expect(screen.getByRole('button', { name: m.bar_send() })).toBeTruthy();
 		leaveFor();
-		await rerender({ params: {} });
+		await rerender({ params: inSaltRoad() });
 		const said = m.text_not_saved({ title: 'The Bitter Cup' });
 		expect(screen.queryByText(said)).toBeNull();
 
@@ -195,7 +195,7 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 
 		expect(await screen.findByText(said)).toBeTruthy();
 		leaveFor('inn');
-		await rerender({ params: { entity: 'inn' } });
+		await rerender({ params: inSaltRoad('inn') });
 		expect((await field()).value).toBe('Dark by nine.');
 		expect(alert()).toBe(notSaved(m.server_unreachable()));
 		expect(screen.queryByText(said)).toBeNull();
@@ -308,7 +308,7 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 		const { rerender } = open(notebook, () => answer.promise, server);
 		await write('Dark by nine.');
 		leaveFor('ferryman');
-		await rerender({ params: { entity: 'ferryman' } });
+		await rerender({ params: inSaltRoad('ferryman') });
 		await within(screen.getByRole('article', { name: 'Find the ferryman' })).findByText(
 			m.journal_not_read(),
 			{ exact: false }
@@ -325,7 +325,7 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 		expect(state()).toBe('');
 		// Back at the inn the bar starts afresh.
 		leaveFor('inn');
-		await rerender({ params: { entity: 'inn' } });
+		await rerender({ params: inSaltRoad('inn') });
 		expect(await journal().findByText('Dark by nine.')).toBeTruthy();
 		expect(state()).toBe('');
 	});

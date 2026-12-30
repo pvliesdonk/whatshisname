@@ -12,7 +12,7 @@ import { login } from '#lib/login.svelte.ts';
 import { newMention } from '#lib/new-mentions.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { entry, serving } from '../../../../tests/support/campaign.ts';
-import { leaveFor } from '../../../../tests/support/navigation.ts';
+import { inSaltRoad, leaveFor } from '../../../../tests/support/navigation.ts';
 import {
 	notSaved,
 	renameInn,
@@ -109,16 +109,16 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			await type('Dark by nine.');
 
 			leaveFor('ferryman');
-			await rerender({ params: { entity: 'ferryman' } });
+			await rerender({ params: inSaltRoad('ferryman') });
 			expect((await field()).value).toBe('');
 			await type('Gone since spring.');
 			leaveFor();
-			await rerender({ params: {} });
+			await rerender({ params: inSaltRoad() });
 
 			expect(screen.getByText(m.text_not_saved({ title: 'The Bitter Cup' }))).toBeTruthy();
 			expect(screen.getByText(m.text_not_saved({ title: 'Find the ferryman' }))).toBeTruthy();
 			leaveFor('inn');
-			await rerender({ params: { entity: 'inn' } });
+			await rerender({ params: inSaltRoad('inn') });
 			expect((await field()).value).toBe('Dark by nine.');
 			expect(within(screen.getByRole('article')).queryByRole('alert')).toBeNull();
 		});

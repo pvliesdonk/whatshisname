@@ -169,6 +169,30 @@ export function leaveForLowTide(notebook: Notebook): void {
 	} satisfies Partial<Notebook>);
 }
 
+/** The Salt Road for a user who is part of Low Tide too, after it in their list. */
+export function withLowTide({ archived = false } = {}): Notebook {
+	const [notebook, lowTide] = [saltRoad(), saltRoad()];
+	leaveForLowTide(lowTide);
+	const others = lowTide.campaigns.map((each) => ({ ...each, archived }));
+	return { ...notebook, campaigns: [...notebook.campaigns, ...others] };
+}
+
+/** A `fetch` answered by a server that gives each of these two campaigns its own parts, and both in their user's list. */
+export function servingBoth(
+	first: Notebook,
+	second: Notebook,
+	instead?: Parameters<typeof serving>[1]
+): (request: Request) => Promise<Response> {
+	const [one] = second.campaigns;
+	return (request) => {
+		const isSecond = one && request.url.includes(`/campaigns/${one.id}/`);
+		if (isSecond) return serving(second, instead)(request);
+		const isList = request.url.endsWith('/campaigns');
+		const campaigns = [...first.campaigns, ...second.campaigns];
+		return serving(isList ? { ...first, campaigns } : first, instead)(request);
+	};
+}
+
 /** What a journal says for a session: by default Joost wrote it. */
 export function entry(
 	session: number,

@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { login } from '#lib/login.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { logInAsJoost, serving, type Notebook } from '../../../../tests/support/campaign.ts';
-import { leaveFor, navigation } from '../../../../tests/support/navigation.ts';
+import { inSaltRoad, leaveFor, navigation } from '../../../../tests/support/navigation.ts';
 import {
 	countingReads,
 	failingAtWill,
@@ -71,7 +71,7 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 				await vi.waitFor(() => {
 					expect(isFocusedAtEnd(text)).toBe(true);
 				});
-				expect(navigation.goto).toHaveBeenCalledExactlyOnceWith('#/inn');
+				expect(navigation.goto).toHaveBeenCalledExactlyOnceWith('#/salt-road/inn');
 				expect(reads()).toBe(1);
 			});
 
@@ -186,7 +186,7 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 				held.resolve(undefined);
 
 				expect(await screen.findByRole('article', { name: 'The Bitter Cup' })).toBeTruthy();
-				expect(navigation.goto).toHaveBeenCalledExactlyOnceWith('#/inn');
+				expect(navigation.goto).toHaveBeenCalledExactlyOnceWith('#/salt-road/inn');
 			});
 
 			it('on the entity that the user goes to when the campaign could not be read at first', async () => {
@@ -197,7 +197,7 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 				server.down = false;
 
 				leaveFor('ferryman');
-				await page.rerender({ params: { entity: 'ferryman' } });
+				await page.rerender({ params: inSaltRoad('ferryman') });
 
 				expect(await screen.findByRole('article', { name: 'Find the ferryman' })).toBeTruthy();
 			});
@@ -209,7 +209,7 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 				await field();
 				navigation.goto.mockClear();
 				leaveFor();
-				await page.rerender({ params: {} });
+				await page.rerender({ params: inSaltRoad() });
 
 				returnToThePage();
 

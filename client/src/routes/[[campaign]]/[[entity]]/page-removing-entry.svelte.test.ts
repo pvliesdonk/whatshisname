@@ -10,7 +10,7 @@ import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { m } from '#lib/paraglide/messages.js';
 import { correctText, entry } from '../../../../tests/support/campaign.ts';
-import { leaveFor } from '../../../../tests/support/navigation.ts';
+import { inSaltRoad, leaveFor } from '../../../../tests/support/navigation.ts';
 import { loadAt, withJournal } from '../../../../tests/support/page.ts';
 import {
 	bothOf,
@@ -138,7 +138,7 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 
 			if (isBack) {
 				leaveFor();
-				await page.rerender({ params: {} });
+				await page.rerender({ params: inSaltRoad() });
 			} else (await asked()).close();
 
 			await vi.waitFor(() => {
@@ -147,7 +147,7 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 			expect(page.sent).toEqual([]);
 			expect(textOf(notebook)).toBe('Open again.');
 			expect(await screen.findByText(m.entry_correction_not_saved(named))).toBeTruthy();
-			if (isBack) await page.rerender({ params: { entity: 'inn' } });
+			if (isBack) await page.rerender({ params: inSaltRoad('inn') });
 			await chooseCorrect();
 			expect((await entryText()).value).toBe('');
 			await pressThere(m.correct_save());
@@ -365,8 +365,8 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 			);
 			await answer(m.remove_entry());
 			leaveFor();
-			await page.rerender({ params: {} });
-			await page.rerender({ params: { entity: 'ferryman' } });
+			await page.rerender({ params: inSaltRoad() });
+			await page.rerender({ params: inSaltRoad('ferryman') });
 			const other = await screen.findByRole('article', { name: 'Find the ferryman' });
 
 			arriving.resolve(undefined);

@@ -13,7 +13,7 @@ import { login } from '#lib/login.svelte.ts';
 import { newMention } from '#lib/new-mentions.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { correctText, entry, losingFirstAnswer } from '../../../../tests/support/campaign.ts';
-import { leaveFor, navigation } from '../../../../tests/support/navigation.ts';
+import { inSaltRoad, leaveFor, navigation } from '../../../../tests/support/navigation.ts';
 import {
 	bothTexts,
 	closeChoice,
@@ -149,7 +149,7 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 		});
 		await pressThere(m.correct_save());
 		leaveFor('ferryman');
-		await page.rerender({ params: { entity: 'ferryman' } });
+		await page.rerender({ params: inSaltRoad('ferryman') });
 		await screen.findByText(m.panel_no_entries());
 
 		isSaved = true;
@@ -327,9 +327,9 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 			await typeEntry('Dark by eight.');
 			await pressThere(m.correct_save());
 			leaveFor();
-			await page.rerender({ params: {} });
+			await page.rerender({ params: inSaltRoad() });
 			leaveFor('inn');
-			await page.rerender({ params: { entity: 'inn' } });
+			await page.rerender({ params: inSaltRoad('inn') });
 			await screen.findByText('Open again.');
 
 			answer.reject(new TypeError());
@@ -453,7 +453,7 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 
 		expect(await refused()).toBe(notSaved(m.correct_unconfirmed()));
 		expect((await entryText()).value).toBe('Dark by nine.');
-		expect(navigation.goto).toHaveBeenCalledExactlyOnceWith('#/inn');
+		expect(navigation.goto).toHaveBeenCalledExactlyOnceWith('#/salt-road/inn');
 		expect(screen.queryByText(m.entry_correction_waits({ number: 2 }))).toBeNull();
 		held.resolve(undefined);
 		await screen.findByText(/Written by Zoë and/);
@@ -542,7 +542,7 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 
 			if (isBack) {
 				leaveFor();
-				await page.rerender({ params: {} });
+				await page.rerender({ params: inSaltRoad() });
 			} else (await entrySheet()).close();
 
 			await noEntrySheet();

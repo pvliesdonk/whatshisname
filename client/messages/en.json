@@ -7,6 +7,7 @@
 	"campaign_try_again": "Try again",
 	"campaign_behind": "What others wrote lately may be missing here.",
 	"entity_not_there": "There is no entity to show at this address.",
+	"address_not_there": "There is no campaign or entity to show at this address.",
 	"entity_page_title": "{title} · {app}",
 	"server_asking": "Asking the server which version it runs…",
 	"server_version": "Server: {name} {version}",
