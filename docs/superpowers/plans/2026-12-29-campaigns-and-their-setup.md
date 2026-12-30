@@ -499,7 +499,7 @@ The campaign's name in the top bar opens the choice for a user with more than on
 
 ### 25a. feat(client): say that a campaign was archived when a save is refused
 
-Branch `feat/732-archived-refusal`. Refs #732.
+Branch `feat/732-archived-refusal`. Refs #732. Done: [#813](https://github.com/pvliesdonk/whatshisname/pull/813).
 
 A save that the server refuses with `campaign-archived` says why, keeps the text and reads the campaign again ([the look](../../design/look.md), Part of no campaign). The archived campaign still offers all that one in use does.
 
@@ -535,6 +535,7 @@ Bring back in the line of section 25. Files: `api/client.ts`, `campaign.svelte.t
 - **`changed-since`** comes only when it was brought back and archived again since the read (Proposal): the page reads again, says so, and leaves it to the user to choose Bring back again.
 - **Any other refusal, or no answer,** is said as for a move, with the same care for a login that is someone else's by now (`notTheirs`).
 - **What was kept for the campaign** is offered again where it was typed. The test of Review focus 3 from end to end is here.
+- **For the tests:** `losingFirstAnswer` in `client/tests/support/campaign.ts` still answers a repeat in an archived campaign, where the real server refuses it.
 
 ### 26. feat(client): open none of the campaigns when all are archived
 
