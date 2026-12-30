@@ -72,7 +72,7 @@ repeated here.
 
 - Covers: the `security` part of the generated OpenAPI, alternatives between schemes, `dependencies=` on the application and on routers compared with a Starlette middleware, dependency caching and order, walking the routes in a test, and a check that reads a path parameter.
 - Does not cover: token checking ([access tokens for programs](program-access-tokens.md)); Starlette's `AuthenticationMiddleware` ([its page](starlette-authentication.md)); the rest of the description ([FastAPI's OpenAPI](fastapi-openapi.md)).
-- Depended on by: `require_member` and `require_in_use` in `whatshisname.api.campaigns` and `require_admin` in `whatshisname.api.admins`, each a check on a router, and `tests/api/test_app.py`, `tests/api/test_route_errors.py` and `tests/api/test_who_may_ask.py`, which walk the routes. Informs the API design of issue #391.
+- Depended on by: `require_member`, `require_member_or_admin` and `require_in_use` in `whatshisname.api.campaigns` and `require_admin` in `whatshisname.api.admins`, each a check on a router, and `tests/api/test_app.py`, `tests/api/test_route_errors.py` and `tests/api/test_who_may_ask.py`, which walk the routes. Informs the API design of issue #391.
 
 Every observation was made on 22 December 2026 with small applications and
 `fastapi.testclient.TestClient` on the versions above.

@@ -26,7 +26,7 @@ if TYPE_CHECKING:
     from whatshisname.storage.users import NamedUser
 
 users_router = APIRouter(prefix="/users")
-"""The users to link in a campaign; ``campaign_router`` includes it."""
+"""The users to link in a campaign; ``member_or_admin_router`` includes it."""
 
 every_user_router = APIRouter(prefix="/admin/users")
 """Every user; ``admin_router`` includes it."""

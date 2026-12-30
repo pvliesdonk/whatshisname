@@ -195,7 +195,7 @@ Nextcloud's manual only a part was read.
 
 A member "need not ever log in" and "May be linked to one user", so a member
 without a user is part of the domain; as built, having a member in a campaign
-is the one permission the notebook has, and "**DM** (or GM) is not a concept"
+is what lets a user read and change it, an admin has its roster besides, and "**DM** (or GM) is not a concept"
 ([ontology](../ontology.md), The group). Until members can be added in the
 app, the operator writes them in a file, each with a name and a `subject`,
 "her identifier at the login service, never a username or an email address"
@@ -206,11 +206,10 @@ Who links a
 user to a member and who may make a campaign, the owner answered on
 27 December 2026 ([ontology](../ontology.md), Admin and Member; research issue
 [#328](https://github.com/pvliesdonk/whatshisname/issues/328)): any member or
-an admin links a user, and an admin makes a campaign. As built, a member links
-a user and an admin makes a campaign ([API](../api.md), Linking a user, and
-Making a campaign); that an admin links one in a campaign they are not part
-of, other than its first member as they make it, is not built
-([#731](https://github.com/pvliesdonk/whatshisname/issues/731)).
+an admin links a user, and an admin makes a campaign. That is
+built, for an admin in a campaign they are not part of too
+([API](../api.md), Linking a user, Making a campaign, and An admin and any
+campaign's roster).
 
 ## Not covered
 

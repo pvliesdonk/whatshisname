@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""The campaigns, and the router everything in a campaign hangs on."""
+"""The campaigns, and the two routers everything in a campaign hangs on."""
 
 import logging
 from typing import TYPE_CHECKING, Annotated, Final
@@ -38,6 +38,7 @@ from whatshisname.storage.entities import ChangedSinceError
 from whatshisname.storage.members import is_part_of
 from whatshisname.storage.reading import read_notebook
 from whatshisname.storage.sessions import find_sessions
+from whatshisname.storage.users import find_identity
 
 if TYPE_CHECKING:
     from sqlalchemy import Connection, RowMapping
@@ -78,12 +79,49 @@ def require_member(request: Request, campaign_id: CampaignId, database: Database
     with read_notebook(database) as reading:
         if is_part_of(reading.connection, campaign_id, user_id):
             return
+    raise _refusal_of_an_outsider(request)
+
+
+def require_member_or_admin(
+    request: Request, campaign_id: CampaignId, database: DatabaseDep
+) -> None:
+    """Let a request through from a user who is part of the campaign, and from an admin.
+
+    Anyone else is answered and logged as by ``require_member``, and so is an
+    admin who asks for a campaign that is not there. An admin whose own member
+    in the campaign is archived is let through as an admin.
+
+    Args:
+        request: The request, from a user who is logged in.
+        campaign_id: The campaign in the address.
+        database: The open database.
+
+    Raises:
+        HTTPException: There is no such campaign, or the user is neither part
+            of it nor an admin.
+    """
+    user_id = request.user.user_id
+    with read_notebook(database) as reading:
+        connection = reading.connection
+        if is_part_of(connection, campaign_id, user_id):
+            return
+        is_admin = request.app.state.admins.include(find_identity(connection, user_id))
+        if is_admin and find_campaign(connection, campaign_id) is not None:
+            return
+    raise _refusal_of_an_outsider(request)
+
+
+def _refusal_of_an_outsider(request: Request) -> HTTPException:
+    """Log a request in a campaign that is not its user's, and say that there is no such one."""
     # The path is decoded, so it could hold a line break.
     address = quote(request.scope["path"])
     _LOG.warning(
-        "Refused user %s, not part of the campaign: %s %s", user_id, request.method, address
+        "Refused user %s, not part of the campaign: %s %s",
+        request.user.user_id,
+        request.method,
+        address,
     )
-    raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_CAMPAIGN)
+    return HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_CAMPAIGN)
 
 
 def require_in_use(request: Request, campaign_id: CampaignId, database: DatabaseDep) -> None:
@@ -140,6 +178,17 @@ campaign_router = APIRouter(
 None changes anything while the campaign is archived.
 """
 
+member_or_admin_router = APIRouter(
+    prefix=campaign_router.prefix,
+    dependencies=[Depends(require_member_or_admin), Depends(require_in_use)],
+    responses=campaign_router.responses,
+)
+"""The routes in a campaign that are an admin's too, who need not be part of it.
+
+Everything else in a campaign hangs on ``campaign_router``. None of these
+changes anything while the campaign is archived either.
+"""
+
 
 @campaigns_router.get("")
 def read_campaigns(request: Request, database: DatabaseDep) -> Answer[list[Campaign]]:
@@ -156,7 +205,7 @@ def read_campaigns(request: Request, database: DatabaseDep) -> Answer[list[Campa
 def read_every_campaign(database: DatabaseDep) -> Answer[list[CampaignForAdmin]]:
     """Give every campaign of the notebook, the oldest first, with how many members it has.
 
-    The admin need not be part of any, and gets nothing else of them.
+    The admin need not be part of any, and gets nothing else of them here.
     """
     with read_notebook(database) as reading:
         campaigns = find_campaigns_with_member_counts(reading.connection)
