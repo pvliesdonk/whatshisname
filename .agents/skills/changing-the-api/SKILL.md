@@ -27,7 +27,7 @@ The client reaches the server only through types generated from the server's API
    - Export from there any type a page needs; other code does not import `openapi-fetch` or `generated/`, and lint refuses it.
    - A page gets its data in its load function, through the `fetch` SvelteKit hands it: `createApi({ baseUrl: apiBaseUrl(), fetch })`.
 6. When the route names something new in its address, query or body, give the generated tests one that exists: `docs/design/testing.md`, Tests generated from the API's description.
-7. Run `make check`; it includes `make contract`. Commit `schema.ts` with the server change, in the same pull request.
+7. Run `make contract`, and commit `schema.ts` with the server change, in the same pull request.
 
 ## When `make contract` fails
 

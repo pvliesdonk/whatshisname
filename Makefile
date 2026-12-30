@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
 
-# One documented way to run each gate, and all of them. `make check` is what
-# a change must pass before it is pushed.
+# One documented way to run each gate, and all of them. AGENTS.md ("Hard PR
+# Acceptance Gates") says before which pushes `make check` runs.
 #
 # Each gate has one target per side (`lint-server`, `lint-client`), which is
 # what CI runs, and one target for both (`lint`).
@@ -365,7 +365,7 @@ secrets: ## Scan the commits in SECRETS_RANGE for secrets (needs Docker)
 # runs a release of Mend's choosing; a custom manager in renovate.json5 moves
 # this line to each new minor or patch release on npm once it is three days
 # old, and offers a major one to the owner.
-RENOVATE_VERSION := 45.54.6
+RENOVATE_VERSION := 45.56.0
 check-renovate: ## Validate Renovate's settings in renovate.json5
 	npx --yes --package renovate@$(RENOVATE_VERSION) -- renovate-config-validator --strict
 

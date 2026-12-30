@@ -33,12 +33,14 @@ a feature, a bug or decay.
 |---|---|---|---|---|
 | Filed | Open, without the label `ready` | It meets the definition of ready | Agent labels it | `refining` |
 | Ready | Labelled `ready` | A pull request closes or refers to it | Agent | `shipping-prs` |
-| In progress | An open pull request closes or refers to it | The pull request that closes it merges | Owner merges | |
+| In progress | An open pull request closes or refers to it | The pull request that closes it merges into `main` | Owner merges | |
 | Done | Closed as completed | | | |
 
 - **Blocked is not a state.** GitHub's issue dependencies hold it. A `ready`
   issue can start when every blocker is closed, or is settled lower in the
-  same stack, or merged into the integration branch the work belongs to.
+  same stack, or merged into the integration branch the work belongs to. With
+  one subagent per pull request, the pull request directly below need only be
+  self-reviewed and pushed (the `stacking-prs` skill, step 2).
 - **On an integration branch an issue stays in progress** after the pull
   request that completes it merges there. The branch's final pull request
   lists it too, and the issue is done once that one merges into `main`.
@@ -61,23 +63,28 @@ nothing blocks them, also when their answer ships as a pull request. The
 |---|---|---|---|---|
 | Draft | GitHub's draft | The agent has finished: self-reviewed, pushed, CI green, title and body complete | Agent marks it ready for review | `shipping-prs` |
 | In review | Not a draft | It is settled | Agent | `shipping-prs` |
-| Settled | Every finding of the hosted review is fixed or answered, and CI is green on the latest commit | The owner merges | Owner | |
+| Settled | The hosted review has come, every finding of it but the nits is fixed or answered, and CI is green on the latest commit | It is merged | Owner into `main`, agent into an `integration/` branch | [integration branches](integration-branches.md), step 3 |
 
 - **A pull request from an `integration/` or `sync/` branch gets no hosted
   review.** It is settled on green CI and on the self-review that
   [integration branches](integration-branches.md) describes for it.
+- **When the hosted review never comes**, because its run failed or the pull
+  request changes the review workflow, green CI settles it (the `shipping-prs`
+  skill, step 6), and the owner merges it, also into an integration branch.
 - **A stack is settled** when every pull request in it is settled and GitHub
   lists them as one stack.
 - **A self-review that does not converge** leaves the pull request a draft, or
   unopened. The agent hands the remaining findings to the owner, as the
   `self-reviewing` skill says, and starts no pull request above it.
-- **When `main` moves, a settled pull request stays settled.** It is brought up
-  to date once, just before the owner merges: by the owner with GitHub's
-  "Rebase Stack" button, or by the agent when asked. A clean rebase needs
-  green CI and, when the agent pushes it, a new self-review record, but no
-  new hosted review. With an integration branch, `main` is merged in
-  before the final pull request merges, and earlier only to resolve a conflict
-  (`docs/contribute/integration-branches.md`).
+- **When `main` moves, a settled pull request stays settled**, and merges as it
+  is. Only a conflict with `main`, or a stack GitHub refuses to merge until it
+  is rebased, needs an update, once, just before the merge: by the owner
+  with GitHub's "Rebase Stack" button, or by the agent, when asked or when it
+  merges into an integration branch itself. A clean
+  rebase needs green CI and, when the agent pushes it, a new self-review
+  record, but no new hosted review.
+  [Integration branches](integration-branches.md), step 4, says when such a
+  branch takes `main` in.
 
 An issue is `ready`; a pull request is "ready for review". These are different
 things.
