@@ -31,9 +31,11 @@ from whatshisname.api.problems import (
     PROBLEM_MEDIA_TYPE,
     REQUEST_ID_REUSED,
     USER_HAS_A_MEMBER,
+    USERNAME_WAITED_FOR,
 )
 from whatshisname.storage.changes import record_change
 from whatshisname.storage.tables import CHANGE, LIST, MEMBER
+from whatshisname.storage.users import UserClaims, keep_claims
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -70,6 +72,7 @@ async def test_a_member_is_added_as_they_were_sent_without_a_user(
         "id": member["id"],
         "name": joost["name"],
         "user_id": None,
+        "waits_for": None,
         "archived": False,
     }
     [change] = rows(notebook, CHANGE)[before:]
@@ -305,6 +308,8 @@ async def test_another_member_puts_a_user_out_and_lets_them_in_again(
         ({"name": None}, ["name"]),
         ({"name": " "}, ["name"]),
         ({"user_id": "bram"}, ["user_id"]),
+        ({"waits_for": " \u001c"}, ["waits_for"]),
+        ({"waits_for": "bram", "user_id": str(uuid7())}, []),
         ({"archived": None}, ["archived"]),
         ({"archived": "true"}, ["archived"]),
         ({"name": "Joris", "campaign_id": str(uuid7())}, ["campaign_id"]),
@@ -314,6 +319,8 @@ async def test_another_member_puts_a_user_out_and_lets_them_in_again(
         "no name",
         "a blank name",
         "a user by name",
+        "a wait for a blank name",
+        "a user in two ways",
         "archived null",
         "archived a text",
         "a campaign",
@@ -359,6 +366,28 @@ async def test_an_addition_leaves_the_user_out_and_does_not_say_null(
 
     assert (refused.status_code, refused.json()["type"]) == (422, INVALID_REQUEST)
     assert [each["place"] for each in refused.json()["errors"]] == [["body", "user_id"]]
+
+
+@pytest.mark.parametrize(
+    ("said", "place"),
+    [
+        ({"waits_for": None}, ["waits_for"]),
+        ({"waits_for": "\u001f"}, ["waits_for"]),
+        ({"waits_for": "bram", "user_id": str(uuid7())}, []),
+    ],
+    ids=["null", "blank", "a user in two ways"],
+)
+async def test_an_addition_that_says_wrongly_who_the_user_is_is_refused(
+    writer: httpx2.AsyncClient,
+    roster: str,
+    joost: dict[str, Any],
+    said: dict[str, Any],
+    place: list[str],
+) -> None:
+    refused = await writer.post(roster, json={**joost, **said})
+
+    assert (refused.status_code, refused.json()["type"]) == (422, INVALID_REQUEST)
+    assert [each["place"] for each in refused.json()["errors"]] == [["body", *place]]
 
 
 async def test_what_an_unlinked_user_wrote_keeps_their_name(
@@ -514,3 +543,96 @@ async def test_a_link_that_meets_an_unlinking_is_refused_with_no_user_there(
 
     assert (refused.status_code, refused.json()["type"]) == (409, CHANGED_SINCE)
     assert refused.json()["data"] == {"user_id": None}
+
+
+async def test_a_member_waits_for_a_name_and_no_longer_when_it_is_taken_away(
+    writer: httpx2.AsyncClient, campaign_id: UUID, roster: str, joost: dict[str, Any]
+) -> None:
+    added = await writer.post(roster, json={**joost, "waits_for": " Joost "})
+    member = added.json()["data"]
+    address = f"{roster}/{member['id']}"
+
+    taken_away = await writer.patch(
+        address, json={"based_on": added.json()["position"], "waits_for": None}
+    )
+    another = await writer.patch(
+        address, json={"based_on": taken_away.json()["position"], "waits_for": "jdewit"}
+    )
+
+    assert (added.status_code, member["user_id"], member["waits_for"]) == (201, None, "Joost")
+    assert taken_away.json()["data"] == {**member, "waits_for": None}
+    assert another.json()["data"] == {**member, "waits_for": "jdewit"}
+    # Who had the member wait, and for whom, is in the history.
+    history = (await writer.get(f"/api/campaigns/{campaign_id}/changes")).json()["data"][:3]
+    assert [each["things"][0]["value"]["waits_for"] for each in history] == [
+        "jdewit",
+        None,
+        "Joost",
+    ]
+    assert [each["made_by"]["name"] for each in history] == ["Alice"] * 3
+
+
+async def test_a_name_that_a_user_has_already_links_them_at_once(
+    notebook: Database,
+    writer: httpx2.AsyncClient,
+    brams_phone: httpx2.AsyncClient,
+    roster: str,
+    added: dict[str, Any],
+) -> None:
+    bram, carla = (user_named(notebook, name) for name in ("bram", "carla"))
+    keep_claims(notebook, bram, UserClaims("Bram", "bram"))
+    keep_claims(notebook, carla, UserClaims("Carla", "carla"))
+
+    corrected = await writer.patch(
+        added["address"], json={"based_on": added["position"], "waits_for": " BRAM "}
+    )
+    carlas = {"request_id": str(uuid7()), "name": "Carla", "waits_for": "carla"}
+    new = await writer.post(roster, json=carlas)
+
+    assert corrected.json()["data"] == {**added["data"], "user_id": str(bram)}
+    assert (await brams_phone.get(roster)).status_code == 200
+    assert (new.status_code, new.json()["data"]["user_id"]) == (201, str(carla))
+    assert new.json()["data"]["waits_for"] is None
+
+
+async def test_a_name_another_member_waits_for_is_refused_with_that_member(
+    writer: httpx2.AsyncClient, roster: str, joost: dict[str, Any], added: dict[str, Any]
+) -> None:
+    waits = {**joost, "request_id": str(uuid7()), "waits_for": "bram"}
+    first = (await writer.post(roster, json=waits)).json()
+
+    for refused in (
+        await writer.post(roster, json={**waits, "request_id": str(uuid7())}),
+        await writer.patch(
+            added["address"], json={"based_on": added["position"], "waits_for": "Bram"}
+        ),
+    ):
+        assert refused.headers["content-type"] == PROBLEM_MEDIA_TYPE
+        assert refused.json() == {
+            "type": USERNAME_WAITED_FOR,
+            "title": "Another member of this campaign waits for that name",
+            "status": 409,
+            **first,
+        }
+
+
+async def test_a_name_taken_away_after_its_user_was_linked_leaves_the_user_and_shows_them(
+    notebook: Database,
+    writer: httpx2.AsyncClient,
+    campaign_id: UUID,
+    roster: str,
+    joost: dict[str, Any],
+) -> None:
+    read = (await writer.post(roster, json={**joost, "waits_for": "bram"})).json()
+    bram = user_named(notebook, "bram")
+    with record_change(notebook, user_id=None, campaign_id=campaign_id) as write:
+        write.change(MEMBER, {"id": UUID(read["data"]["id"]), "user_id": bram, "waits_for": None})
+    address = f"{roster}/{read['data']['id']}"
+
+    late = await writer.patch(address, json={"based_on": read["position"], "waits_for": None})
+    refused = await writer.patch(address, json={"based_on": read["position"], "waits_for": "carla"})
+
+    linked = {**read["data"], "user_id": str(bram), "waits_for": None}
+    assert (late.status_code, late.json()["data"]) == (200, linked)
+    assert (refused.status_code, refused.json()["type"]) == (409, CHANGED_SINCE)
+    assert refused.json()["data"] == {"user_id": str(bram), "waits_for": None}

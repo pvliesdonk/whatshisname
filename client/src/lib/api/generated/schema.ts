@@ -169,6 +169,7 @@ export interface paths {
          * @description Add a member to the campaign, once however often the request arrives.
          *
          *     With a user, that user is part of the campaign from their next request on.
+         *     With a name to wait for that a user has already, that is their user.
          */
         post: operations["add_member"];
         delete?: never;
@@ -194,7 +195,8 @@ export interface paths {
          * Correct Member
          * @description Rename a member of the campaign, link or unlink their user, archive them or bring them back.
          *
-         *     Nothing is saved when someone else changed one of the fields since the user read it.
+         *     Without a user they can wait for one who has not logged in yet. Nothing is
+         *     saved when someone else changed one of the fields since the user read it.
          */
         patch: operations["correct_member"];
         trace?: never;
@@ -977,6 +979,8 @@ export interface components {
          * @description A member of a campaign's, one of the group.
          *
          *     ``user_id`` is the user they log in as, null for a member without one.
+         *     ``waits_for`` is the ``preferred_username`` that a member without a user
+         *     waits for, null when they wait for none.
          */
         Member: {
             /**
@@ -988,12 +992,16 @@ export interface components {
             name: string;
             /** User Id */
             user_id: string | null;
+            /** Waits For */
+            waits_for: string | null;
             /** Archived */
             archived: boolean;
         };
         /**
          * MemberIsLinked
-         * @description A link of a member who is linked to another user, to unlink first. Nothing is saved.
+         * @description A link or a wait of a member who is linked to another user, to unlink first.
+         *
+         *     Nothing is saved.
          */
         MemberIsLinked: {
             /**
@@ -1013,6 +1021,7 @@ export interface components {
          * @description A member to add to the campaign's roster, with their user or without one.
          *
          *     ``name`` holds more than spaces. Another member may have the same name.
+         *     At most one of ``user_id`` and ``waits_for`` says who their user is.
          */
         MemberToAdd: {
             /**
@@ -1029,14 +1038,22 @@ export interface components {
              * @description The notebook's own identifier of the user to link them to, who is then part of the campaign. Left out for a member without a user
              */
             user_id?: string;
+            /**
+             * Waits For
+             * @description In place of user_id, the claim preferred_username of that user. When nobody has it yet, the member waits for it. Capitals and the spaces around it make no difference
+             */
+            waits_for?: string;
         };
         /**
          * MemberToCorrect
-         * @description What to correct about a member: at least one of ``name``, ``user_id`` and ``archived``.
+         * @description What to correct about a member: at least one of the fields beside ``based_on``.
          *
          *     ``user_id`` links the member to that user, who is part of the campaign as
          *     long as the member is not archived, and null unlinks the user they have,
-         *     who is out of it from their next request on. The other two cannot be null.
+         *     who is out of it from their next request on. ``waits_for`` links them to
+         *     the user with that ``preferred_username``, or has them wait for it when
+         *     nobody has it yet, and null has them wait for nobody. At most one of these
+         *     two is not null. ``name`` and ``archived`` cannot be null.
          *     ``archived`` true puts the member's user, if they have one, out of the
          *     campaign from their next request on, and false brings the member back.
          */
@@ -1053,18 +1070,28 @@ export interface components {
              * @description The notebook's own identifier of the user, or null for none
              */
             user_id?: string | null;
+            /**
+             * Waits For
+             * @description The claim preferred_username of the user, who need not have logged in yet, or null for none. Capitals and the spaces around it make no difference
+             */
+            waits_for?: string | null;
             /** Archived */
             archived?: boolean;
         };
         /**
          * MemberValue
-         * @description What was recorded of a member; ``user_id`` is null for one without a user.
+         * @description What was recorded of a member.
+         *
+         *     ``user_id`` is null for one without a user, and ``waits_for`` for one who
+         *     waited for no ``preferred_username``.
          */
         MemberValue: {
             /** Name */
             name: string;
             /** User Id */
             user_id: string | null;
+            /** Waits For */
+            waits_for: string | null;
             /** Archived */
             archived: boolean;
         };
@@ -1207,6 +1234,8 @@ export interface components {
             name?: string;
             /** User Id */
             user_id?: string | null;
+            /** Waits For */
+            waits_for?: string | null;
             /** Archived */
             archived?: boolean;
         };
@@ -1623,6 +1652,29 @@ export interface components {
             name: string | null;
             /** Preferred Username */
             preferred_username: string | null;
+        };
+        /**
+         * UsernameWaitedFor
+         * @description A wait for a name that another member of the campaign waits for. Nothing is saved.
+         *
+         *     ``data`` is the member who waits, archived or not, and ``position`` up to
+         *     which change that is true.
+         */
+        UsernameWaitedFor: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#username-waited-for";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+            /** Position */
+            position: string;
+            data: components["schemas"]["Member"];
         };
         /**
          * VersionInfo
@@ -2211,13 +2263,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["PlainProblem"] | components["schemas"]["NoSuchUser"];
                 };
             };
-            /** @description Another request with this request_id was saved before, and this is the member it added, or null when it added none or one in a campaign the user is not part of; or the user to link has a member in the campaign, and this is that one; nothing is saved */
+            /** @description Another request with this request_id was saved before, and this is the member it added, or null when it added none or one in a campaign the user is not part of; or the user to link has a member in the campaign, or another member waits for the same name, and this is that member; nothing is saved */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["RequestIdReused_Member_"] | components["schemas"]["UserHasAMember"];
+                    "application/problem+json": components["schemas"]["RequestIdReused_Member_"] | components["schemas"]["UserHasAMember"] | components["schemas"]["UsernameWaitedFor"];
                 };
             };
             /** @description Invalid request */
@@ -2301,13 +2353,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["PlainProblem"] | components["schemas"]["NoSuchUser"];
                 };
             };
-            /** @description A field to correct was changed after based_on; or the user to link has a member in the campaign, and this is that one; or the member is linked to another user, to unlink first; nothing is saved */
+            /** @description A field to correct was changed after based_on; or the user to link has a member in the campaign, or another member waits for the same name, and this is that member; or the member is linked to another user, to unlink first; nothing is saved */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ChangedSince_RefusedMemberFields_"] | components["schemas"]["UserHasAMember"] | components["schemas"]["MemberIsLinked"];
+                    "application/problem+json": components["schemas"]["ChangedSince_RefusedMemberFields_"] | components["schemas"]["UserHasAMember"] | components["schemas"]["UsernameWaitedFor"] | components["schemas"]["MemberIsLinked"];
                 };
             };
             /** @description Invalid request */

@@ -18,7 +18,7 @@ This page is also where the address in a problem's `type` leads. **Neither this 
 | `detail` | Left out unless there is more to say about this one occurrence, in English |
 
 - `title` and `detail` are for whoever builds a client. Each client writes the text its user reads.
-- **No error repeats what was sent**: `request-id-reused` shows only the entity that an earlier request of the same user added, wrote about, or corrected an entry of, or the member it added, as every read gives them, and only when that user is part of its campaign; `user-has-a-member` shows the member that the user has in the campaign of the address, whose members the user who asks can read; and `changed-since` and `session-moved-on` show what the notebook has now. And a failure of the server says nothing about itself: its traceback goes to the server's log only.
+- **No error repeats what was sent**: `request-id-reused` shows only the entity that an earlier request of the same user added, wrote about, or corrected an entry of, or the member it added, as every read gives them, and only when that user is part of its campaign; `user-has-a-member` shows the member that the user has in the campaign of the address, whose members the user who asks can read, and `username-waited-for` the member there who waits; and `changed-since` and `session-moved-on` show what the notebook has now. And a failure of the server says nothing about itself: its traceback goes to the server's log only.
 - A client ignores a member it does not know, and treats a `type` it does not know by its status.
 - Every problem carries `Cache-Control: no-store`, and keeps the header fields its error came with, such as the `Allow` of a 405. The answer to a `HEAD` request has the same status and header fields.
 
@@ -92,7 +92,7 @@ Two more members show what is there: `data` has each refused field with its valu
 }
 ```
 
-For a member `data` has those of `name`, `user_id` and `archived` that were refused ([API](api.md), Correcting a member); a `user_id` of null says that the member has no user now. For an entry it has the `text`, always, which is empty when the entry was emptied since ([API](api.md), Correcting an entry), and beside it `mentioned_entities`, the entities that this text mentions with their titles now ([API](api.md), A journal).
+For a member `data` has those of `name`, `user_id`, `waits_for` and `archived` that were refused ([API](api.md), Correcting a member); a `user_id` of null says that the member has no user now, and a `waits_for` of null that they wait for nobody. A link and a name to wait for take each other's place, so `data` can have one of these two that the correction did not name ([API](api.md), Waiting for a user). For an entry it has the `text`, always, which is empty when the entry was emptied since ([API](api.md), Correcting an entry), and beside it `mentioned_entities`, the entities that this text mentions with their titles now ([API](api.md), A journal).
 
 A client shows its user both texts and sends what they choose, with every field that is still to change, based on the `position` of the refusal: if someone changed a refused field once more in between, that is refused again. A field that was not refused can go with it: nobody had changed it up to that position, or it already had the value sent.
 
@@ -104,7 +104,7 @@ The notebook's own page does so in one sheet for all refused fields ([The look](
 
 ### user-has-a-member
 
-`https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#user-has-a-member`, status 409. The request links a member to a user who has a member in the campaign already, and a user has at most one there ([API](api.md), Linking a user). Nothing of the request is saved.
+`https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#user-has-a-member`, status 409. The request links a member to a user, by the `user_id` or by the `preferred_username` in `waits_for`, who has a member in the campaign already, and a user has at most one there ([API](api.md), Linking a user). Nothing of the request is saved.
 
 Two more fields show that member: `data`, the member as the campaign's members have them, archived or not, and `position`, up to which change that is true.
 
@@ -114,7 +114,7 @@ Two more fields show that member: `data`, the member as the campaign's members h
   "title": "The user has a member in this campaign",
   "status": 409,
   "position": "AAECAwQFBgcICQoLDA0ODwAAAAAAAAAH",
-  "data": { "id": "…", "name": "Bram", "user_id": "…", "archived": true }
+  "data": { "id": "…", "name": "Bram", "user_id": "…", "waits_for": null, "archived": true }
 }
 ```
 
@@ -122,7 +122,13 @@ A client can offer what its user is likely to want: to bring that member back wh
 
 ### member-is-linked
 
-`https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#member-is-linked`, status 409. The request links a member to a user, and the member is linked to another one ([API](api.md), Linking a user). Nothing of the request is saved. Linking someone in their place would put that other user out, so it takes a request of its own that says so: a correction with `user_id` null. Only a correction can answer it, since a new member has no user yet.
+`https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#member-is-linked`, status 409. The request links a member to a user, or has them wait for one, and the member is linked to another one ([API](api.md), Linking a user; Waiting for a user). Nothing of the request is saved. Linking someone in their place would put that other user out, so it takes a request that says so: a correction with `user_id` null. Only a correction can answer it, since a new member has no user yet.
+
+### username-waited-for
+
+`https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#username-waited-for`, status 409. The request has a member wait for a `preferred_username` that no user has yet, and another member of the campaign waits for it already, however its capitals are written ([API](api.md), Waiting for a user). A login could link only one of the two. Nothing of the request is saved.
+
+Two more fields show the member who waits: `data`, as the campaign's members have them, archived or not, and `position`, up to which change that is true. A client can offer to take the name away from that one first.
 
 ### saved-and-removed
 

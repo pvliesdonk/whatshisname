@@ -94,6 +94,8 @@ _CONFIG: Final = {
         "body.list_id": {"dictionary": "lists", "probability": 0.9},
         # Half of them, so that null, which unlinks, comes too.
         "body.user_id": {"dictionary": "users", "probability": 0.5},
+        # Else a made-up name, which nobody has: the member waits for it.
+        "body.waits_for": {"dictionary": "preferred_usernames", "probability": 0.3},
         "body.request_id": {"dictionary": "used_request_ids", "probability": 0.05},
         "body.based_on": {"dictionary": "positions", "probability": 0.9},
         "body.follows": {"dictionary": "sessions", "probability": 0.5},
@@ -130,8 +132,9 @@ def _query_names(case: _Case) -> set[str]:
 _BLANK_TO_ONE_OF_THE_TWO: Final = {
     "title": "\u0085\ufeff",
     "name": "\u0085\ufeff",
-    "preferred_username": "\u0085\ufeff",
-    # The server also takes these four for blank here (whatshisname.domain.entries).
+    # The server also takes the last four for blank in these: it asks str.strip.
+    "preferred_username": "\u0085\ufeff\u001c\u001d\u001e\u001f",
+    "waits_for": "\u0085\ufeff\u001c\u001d\u001e\u001f",
     "text": "\u0085\ufeff\u001c\u001d\u001e\u001f",
 }
 """The characters that are a space to only one of the description and the server, by the

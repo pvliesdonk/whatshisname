@@ -131,7 +131,9 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 				is_admin: false,
 				notebook_has_admin: false
 			};
-			notebook.members = [{ id: 'joost', name: 'Joost', user_id: 'user-joost', archived: false }];
+			notebook.members = [
+				{ id: 'joost', name: 'Joost', user_id: 'user-joost', waits_for: null, archived: false }
+			];
 
 			returnToThePage();
 

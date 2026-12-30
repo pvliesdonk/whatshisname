@@ -22,6 +22,7 @@ from whatshisname.api.problems import (
     NO_SUCH_USER,
     REQUEST_ID_REUSED,
     USER_HAS_A_MEMBER,
+    USERNAME_WAITED_FOR,
     ProblemError,
 )
 from whatshisname.api.reads import DatabaseDep, answer, position_from_text, position_text
@@ -37,6 +38,7 @@ from whatshisname.api.schemas import (
     RefusedMemberFields,
     RequestIdReused,
     UserHasAMember,
+    UsernameWaitedFor,
 )
 from whatshisname.api.writes import CANNOT_SAVE, saving, sent_request
 from whatshisname.storage.changes import RequestIdReusedError
@@ -49,6 +51,7 @@ from whatshisname.storage.members import (
     NoSuchMemberError,
     NoSuchUserError,
     UserHasAMemberError,
+    UsernameWaitedForError,
     find_member,
     find_member_added_by,
     find_members,
@@ -99,12 +102,13 @@ def read_members(campaign_id: CampaignId, database: DatabaseDep) -> Answer[list[
         },
         HTTP_409_CONFLICT: {
             "model": Annotated[
-                RequestIdReused[Member] | UserHasAMember, Field(discriminator="type")
+                RequestIdReused[Member] | UserHasAMember | UsernameWaitedFor,
+                Field(discriminator="type"),
             ],
             "description": "Another request with this request_id was saved before, and this is "
             "the member it added, or null when it added none or one in a campaign the user is "
-            "not part of; or the user to link has a member in the campaign, and this is that "
-            "one; nothing is saved",
+            "not part of; or the user to link has a member in the campaign, or another member "
+            "waits for the same name, and this is that member; nothing is saved",
         },
         HTTP_503_SERVICE_UNAVAILABLE: {"description": CANNOT_SAVE},
     },
@@ -119,14 +123,16 @@ def add_member(
     """Add a member to the campaign, once however often the request arrives.
 
     With a user, that user is part of the campaign from their next request on.
+    With a name to wait for that a user has already, that is their user.
     """
     user_id = request.user.user_id
     linked_to = new.user_id if "user_id" in new.model_fields_set else None
+    waits_for = new.waits_for if "waits_for" in new.model_fields_set else None
     try:
         with saving():
             added = save_member(
                 database,
-                NewMember(campaign_id, new.name, linked_to),
+                NewMember(campaign_id, new.name, linked_to, waits_for),
                 user_id=user_id,
                 request=sent_request(f"/campaigns/{campaign_id}/members", new),
             )
@@ -149,12 +155,16 @@ def add_member(
         },
         HTTP_409_CONFLICT: {
             "model": Annotated[
-                ChangedSince[RefusedMemberFields] | UserHasAMember | MemberIsLinked,
+                ChangedSince[RefusedMemberFields]
+                | UserHasAMember
+                | UsernameWaitedFor
+                | MemberIsLinked,
                 Field(discriminator="type"),
             ],
             "description": "A field to correct was changed after based_on; or the user to link "
-            "has a member in the campaign, and this is that one; or the member is linked to "
-            "another user, to unlink first; nothing is saved",
+            "has a member in the campaign, or another member waits for the same name, and this "
+            "is that member; or the member is linked to another user, to unlink first; nothing "
+            "is saved",
         },
         HTTP_503_SERVICE_UNAVAILABLE: {"description": CANNOT_SAVE},
     },
@@ -168,7 +178,8 @@ def correct_member(
 ) -> Answer[Member]:
     """Rename a member of the campaign, link or unlink their user, archive them or bring them back.
 
-    Nothing is saved when someone else changed one of the fields since the user read it.
+    Without a user they can wait for one who has not logged in yet. Nothing is
+    saved when someone else changed one of the fields since the user read it.
     """
     fields: dict[Correctable, str | UUID | bool | None] = {
         name: getattr(correction, name)
@@ -205,7 +216,7 @@ def _read_member(database: Database, campaign_id: UUID, member_id: UUID) -> Answ
 
 
 def _refusal_to_link(refused: LinkRefusedError) -> ProblemError:
-    """Say why a user cannot be linked to a member, and show the member that user has."""
+    """Say why a member cannot be linked or wait, and show the other member in the way."""
     if isinstance(refused, NoSuchUserError):
         return ProblemError(
             NoSuchUser(type=NO_SUCH_USER, title="There is no such user", status=HTTP_404_NOT_FOUND)
@@ -215,6 +226,16 @@ def _refusal_to_link(refused: LinkRefusedError) -> ProblemError:
             UserHasAMember(
                 type=USER_HAS_A_MEMBER,
                 title="The user has a member in this campaign",
+                status=HTTP_409_CONFLICT,
+                position=position_text(refused.position),
+                data=Member.model_validate(refused.member),
+            )
+        )
+    if isinstance(refused, UsernameWaitedForError):
+        return ProblemError(
+            UsernameWaitedFor(
+                type=USERNAME_WAITED_FOR,
+                title="Another member of this campaign waits for that name",
                 status=HTTP_409_CONFLICT,
                 position=position_text(refused.position),
                 data=Member.model_validate(refused.member),

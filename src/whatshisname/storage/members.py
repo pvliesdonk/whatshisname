@@ -3,7 +3,7 @@
 """The members of a campaign, who together are its roster."""
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Final, Literal
+from typing import TYPE_CHECKING, Any, Final, Literal, NamedTuple
 from uuid import UUID, uuid7
 
 from sqlalchemy import or_, select
@@ -12,6 +12,7 @@ from whatshisname.storage.changes import RequestAlreadySavedError, record_change
 from whatshisname.storage.entities import refuse_what_changed_since
 from whatshisname.storage.reading import read_position
 from whatshisname.storage.tables import MEMBER, MEMBER_VERSION, USER
+from whatshisname.storage.users import comparable_username, find_user_by_preferred_username
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -22,10 +23,10 @@ if TYPE_CHECKING:
     from whatshisname.storage.engines import Database
     from whatshisname.storage.reading import Position
 
-type Correctable = Literal["name", "user_id", "archived"]
+type Correctable = Literal["name", "user_id", "waits_for", "archived"]
 """The name of a field of a member that a correction may change."""
 
-CORRECTABLE: Final[tuple[Correctable, ...]] = ("name", "user_id", "archived")
+CORRECTABLE: Final[tuple[Correctable, ...]] = ("name", "user_id", "waits_for", "archived")
 """Each of those fields."""
 
 
@@ -34,15 +35,15 @@ class NoSuchMemberError(Exception):
 
 
 class LinkRefusedError(Exception):
-    """A user cannot be linked to a member of the campaign."""
+    """A member of the campaign cannot be linked to a user, or wait for one."""
 
 
 class NoSuchUserError(LinkRefusedError):
     """The notebook has no user with this identifier."""
 
 
-class UserHasAMemberError(LinkRefusedError):
-    """The user has a member in the campaign already, and has at most one.
+class AnotherMemberError(LinkRefusedError):
+    """Another member of the campaign is in the way.
 
     Attributes:
         member: That member, archived or not, as they are now.
@@ -56,13 +57,36 @@ class UserHasAMemberError(LinkRefusedError):
             member: The member.
             position: Up to which change it is as given.
         """
-        super().__init__("the user has a member in the campaign already")
+        super().__init__("another member of the campaign is in the way")
         self.member = member
         self.position = position
 
 
+class UserHasAMemberError(AnotherMemberError):
+    """The user has a member in the campaign already, and has at most one."""
+
+
+class UsernameWaitedForError(AnotherMemberError):
+    """Another member of the campaign waits for the same ``preferred_username``."""
+
+
 class MemberIsLinkedError(LinkRefusedError):
     """The member is linked to another user, who has to be unlinked first."""
+
+
+class Link(NamedTuple):
+    """Whom a member is linked to, or whom they wait for: one of the two, or neither.
+
+    The names are those of the columns of ``MEMBER``.
+
+    Attributes:
+        user_id: The user they are linked to.
+        waits_for: The ``preferred_username`` they wait for, which no user has
+            yet, without the spaces around it.
+    """
+
+    user_id: UUID | None = None
+    waits_for: str | None = None
 
 
 @dataclass(frozen=True)
@@ -73,11 +97,15 @@ class NewMember:
         campaign_id: The campaign whose roster they are added to.
         name: What to call them there, stored as it is.
         linked_to: The user they log in as; None for a member without one.
+        waits_for: In place of that, the ``preferred_username`` of the user
+            they log in as, not blank, whether anyone has it yet or not; None
+            for none.
     """
 
     campaign_id: UUID
     name: str
     linked_to: UUID | None = None
+    waits_for: str | None = None
 
 
 @dataclass(frozen=True)
@@ -101,8 +129,10 @@ class MemberCorrection:
         campaign_id: The campaign whose roster they are on.
         member_id: The member, who may be archived.
         fields: The new value of each field to correct, stored as it is; of
-            ``user_id``, the user to link or None to unlink the one they have,
-            and of ``archived``, whether they are no longer in use.
+            ``user_id``, the user to link or None to unlink the one they have;
+            of ``waits_for``, a ``preferred_username``, not blank, or None to
+            wait for nobody; and of ``archived``, whether they are no longer
+            in use. Of the first two at most one is not None.
         based_on: The position of what the user had read, or None, as in
             ``EntityCorrection``.
     """
@@ -116,7 +146,10 @@ class MemberCorrection:
 def add_member(
     database: Database, new: NewMember, *, user_id: UUID, request: SentRequest
 ) -> AddedMember:
-    """Add a member, with their user or without one, once however often the request arrives.
+    """Add a member, once however often the request arrives.
+
+    They have a user, wait for one, or neither. A name to wait for that a user
+    has already links them to that user.
 
     Args:
         database: The open database.
@@ -131,8 +164,8 @@ def add_member(
         RequestIdReusedError: Another request of the user's with the same
             identifier was saved; ``find_member_added_by`` finds the member it
             added, if any.
-        LinkRefusedError: The user cannot be linked, as in ``checked_link``.
-            Nobody is added.
+        LinkRefusedError: They cannot be linked or wait, as in
+            ``checked_link``. Nobody is added.
         sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
     """
     member_id = uuid7()
@@ -140,13 +173,14 @@ def add_member(
         with record_change(
             database, user_id=user_id, campaign_id=new.campaign_id, request=request
         ) as write:
+            link = find_link(write.connection, new.linked_to, new.waits_for)
             write.add(
                 MEMBER,
                 {
                     "id": member_id,
                     "campaign_id": new.campaign_id,
                     "name": new.name,
-                    **checked_link(write, new.campaign_id, new.linked_to),
+                    **checked_link(write, new.campaign_id, link),
                     "archived": 0,
                 },
             )
@@ -158,12 +192,16 @@ def add_member(
 
 
 def correct_member(database: Database, correction: MemberCorrection, *, user_id: UUID) -> None:
-    """Rename, link, unlink or archive a member or bring them back, or do none of it.
+    """Rename, link, unlink or archive a member, have them wait, or bring them back.
 
-    What is refused is decided in the database transaction of the write, and a
-    field that already has the value given is left at that, as in
-    ``correct_entity``. The user may be the member's own, also when no other
-    member of the campaign then has a user.
+    All of it is done or none. What is refused is decided in the database
+    transaction of the write, and a field that already has the value given is
+    left at that, as in ``correct_entity``. The user may be the member's own,
+    also when no other member of the campaign then has a user.
+
+    A link and a name to wait for take each other's place, so either makes
+    both fields different when the other is there. A name that a user has
+    already is a link to that user.
 
     Args:
         database: The open database.
@@ -177,8 +215,9 @@ def correct_member(database: Database, correction: MemberCorrection, *, user_id:
         ChangedSinceError: A field that would become different was changed
             since the user read it, or nobody can tell. Nothing is written, of
             the other fields either. It goes before the refusal of a link.
-        LinkRefusedError: The user cannot be linked, as in ``checked_link``.
-            Nothing is written then either.
+        LinkRefusedError: They cannot be linked or wait, as in
+            ``checked_link``. Nothing is written then either. A user they have
+            is replaced only when the correction unlinks that one as well.
         sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
     """
     campaign_id, member_id = correction.campaign_id, correction.member_id
@@ -187,58 +226,138 @@ def correct_member(database: Database, correction: MemberCorrection, *, user_id:
         if present is None:
             message = "the campaign has no such member"
             raise NoSuchMemberError(message)
+        fields = correction.fields
+        link = _link_asked_for(write.connection, fields)
+        left: dict[Correctable, Any] = dict(fields)
+        if link is not None:
+            left |= {"user_id": link.user_id, "waits_for": link.waits_for}
         differing: dict[str, Any] = {
-            name: value for name, value in correction.fields.items() if value != present[name]
+            name: value for name, value in left.items() if value != present[name]
         }
         if not differing:
             return
         refuse_what_changed_since(
             write.connection, MEMBER_VERSION, present, differing.keys(), correction.based_on
         )
-        if "user_id" in differing:
-            differing |= checked_link(
-                write, campaign_id, differing["user_id"], instead_of=present["user_id"]
-            )
+        if link is not None and not differing.keys().isdisjoint(link._fields):
+            unlinks = "user_id" in fields and fields["user_id"] is None
+            instead_of = None if unlinks else present["user_id"]
+            checked_link(write, campaign_id, link, member_id=member_id, instead_of=instead_of)
         write.change(MEMBER, {"id": member_id, **differing})
 
 
+def _link_asked_for(
+    connection: Connection, fields: Mapping[Correctable, str | UUID | bool | None]
+) -> Link | None:
+    """Find what a correction puts in the place of a member's link and of whom they wait for.
+
+    None when it puts nothing there: it leaves both alone, or takes away the
+    one it names, or both.
+    """
+    user_id: Any = fields.get("user_id")
+    waits_for: Any = fields.get("waits_for")
+    if user_id is None and waits_for is None:
+        return None
+    return find_link(connection, user_id, waits_for)
+
+
+def find_link(connection: Connection, user_id: UUID | None, waits_for: str | None) -> Link:
+    """Find what a member gets who is to be linked to a user, or to wait for a name.
+
+    A name that a user has means that user, whether or not whoever typed it
+    is shown them (the owner on #745, 29 December 2026). Whether it can be done is
+    for ``checked_link`` to say.
+
+    Args:
+        connection: That of the write that goes on to add or change the member.
+        user_id: The user to link; None for none.
+        waits_for: In place of that, a ``preferred_username`` as a person
+            typed it, not blank; None for none.
+
+    Returns:
+        A link to the user, or the name without the spaces around it, which
+        make no difference to whose it is. Capitals are kept as typed.
+    """
+    if waits_for is None:
+        return Link(user_id=user_id)
+    known = find_user_by_preferred_username(connection, waits_for)
+    if known is not None:
+        return Link(user_id=known.id)
+    return Link(waits_for=waits_for.strip())
+
+
 def checked_link(
-    write: Write, campaign_id: UUID, user_id: UUID | None, *, instead_of: UUID | None = None
-) -> dict[str, UUID | None]:
-    """Give what to write of a member to link them to a user, or refuse it.
+    write: Write,
+    campaign_id: UUID,
+    link: Link,
+    *,
+    member_id: UUID | None = None,
+    instead_of: UUID | None = None,
+) -> dict[str, UUID | str | None]:
+    """Give what to write of a member to link them to a user or have them wait, or refuse it.
 
     No other write comes between this and that one, so what it finds still holds.
 
     Args:
         write: The write that goes on to add or change the member.
         campaign_id: The campaign whose roster they are on.
-        user_id: The user to link, or None to leave the member without one.
-        instead_of: Another user, whom the member is linked to now, if any.
+        link: The user to link or the name to wait for, or neither, as
+            ``find_link`` gives it.
+        member_id: The member; None for one who is still to be added.
+        instead_of: Another user, whom the member is linked to now and whom
+            nobody asked to unlink, if any.
 
     Returns:
-        The columns of ``MEMBER`` that say whom they are linked to.
+        Both columns of ``MEMBER`` that say whom they are linked to or wait
+        for: a link takes the name away.
 
     Raises:
         NoSuchUserError: There is no such user.
-        UserHasAMemberError: The user has a member in the campaign. This is
-            said first when the member is linked too, since unlinking that
-            member would then put someone out for nothing.
+        UserHasAMemberError: The user has a member in the campaign.
+        UsernameWaitedForError: Another member there waits for the name. This
+            and the one before are said first when the member is linked too,
+            since unlinking that member would then put someone out for nothing.
         MemberIsLinkedError: The member is linked to ``instead_of``.
     """
-    if user_id is None:
-        return {"user_id": None}
-    if write.connection.scalar(select(USER.c.id).where(USER.c.id == user_id)) is None:
+    if link.user_id is not None:
+        _refuse_a_user_with_a_member(write.connection, campaign_id, link.user_id)
+    elif link.waits_for is not None:
+        _refuse_a_name_waited_for(write.connection, campaign_id, link.waits_for, member_id)
+    else:
+        return link._asdict()
+    if instead_of is not None:
+        message = "the member is linked to another user"
+        raise MemberIsLinkedError(message)
+    return link._asdict()
+
+
+def _refuse_a_user_with_a_member(connection: Connection, campaign_id: UUID, user_id: UUID) -> None:
+    """Raise when the user has a member in the campaign, or there is no such user."""
+    if connection.scalar(select(USER.c.id).where(USER.c.id == user_id)) is None:
         message = "the notebook has no such user"
         raise NoSuchUserError(message)
     # Archived or not: the user has at most one of either.
     theirs = select(MEMBER).where(MEMBER.c.campaign_id == campaign_id, MEMBER.c.user_id == user_id)
-    member = write.connection.execute(theirs).mappings().one_or_none()
+    member = connection.execute(theirs).mappings().one_or_none()
     if member is not None:
-        raise UserHasAMemberError(member, read_position(write.connection))
-    if instead_of is not None:
-        message = "the member is linked to another user"
-        raise MemberIsLinkedError(message)
-    return {"user_id": user_id}
+        raise UserHasAMemberError(member, read_position(connection))
+
+
+def _refuse_a_name_waited_for(
+    connection: Connection, campaign_id: UUID, waits_for: str, member_id: UUID | None
+) -> None:
+    """Raise when a member of the campaign other than this one waits for the name.
+
+    No key of the table holds this: SQLite would compare the names as they
+    were typed.
+    """
+    waiting = select(MEMBER).where(
+        MEMBER.c.campaign_id == campaign_id, MEMBER.c.waits_for.is_not(None)
+    )
+    for member in connection.execute(waiting).mappings().all():
+        same_name = comparable_username(member["waits_for"]) == comparable_username(waits_for)
+        if same_name and member["id"] != member_id:
+            raise UsernameWaitedForError(member, read_position(connection))
 
 
 def campaigns_of(user_id: UUID | ColumnElement[UUID]) -> Select[tuple[UUID]]:

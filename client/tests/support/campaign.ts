@@ -104,8 +104,8 @@ export function saltRoad(): Notebook {
 		journals: {},
 		sessions: [],
 		members: [
-			{ id: 'joost', name: 'Joost', user_id: null, archived: false },
-			{ id: 'zoe', name: 'Zoë', user_id: 'user-zoe', archived: false }
+			{ id: 'joost', name: 'Joost', user_id: null, waits_for: null, archived: false },
+			{ id: 'zoe', name: 'Zoë', user_id: 'user-zoe', waits_for: null, archived: false }
 		],
 		user: {
 			id: 'user-zoe',

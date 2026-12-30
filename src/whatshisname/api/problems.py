@@ -106,7 +106,12 @@ USER_HAS_A_MEMBER: Final = (
 MEMBER_IS_LINKED: Final = (
     "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#member-is-linked"
 )
-"""The type of a link of a member who is linked to another user. It never changes."""
+"""The type of a link or a wait of a member who is linked to another user. It never changes."""
+
+USERNAME_WAITED_FOR: Final = (
+    "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#username-waited-for"
+)
+"""The type of a wait for a name another member waits for. It never changes."""
 
 _SCHEMA_REF: Final = "#/components/schemas/"
 _FASTAPI_ERROR_SCHEMAS: Final = ("HTTPValidationError", "ValidationError")

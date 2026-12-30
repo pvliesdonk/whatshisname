@@ -131,7 +131,7 @@ async def test_a_user_found_by_that_name_has_the_member_they_are_here(
     assert alice["member"]["name"] == "Alice"
 
 
-@pytest.mark.parametrize("blank", ["", " "])
+@pytest.mark.parametrize("blank", ["", " ", "\u001c"])
 async def test_a_blank_preferred_username_is_refused(
     reader: httpx2.AsyncClient, address: str, blank: str
 ) -> None:

@@ -77,14 +77,14 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 		[
 			'no member is linked to the user',
 			[
-				{ id: 'joost', name: 'Joost', user_id: null, archived: false },
-				{ id: 'sanne', name: 'Sanne', user_id: 'user-sanne', archived: false }
+				{ id: 'joost', name: 'Joost', user_id: null, waits_for: null, archived: false },
+				{ id: 'sanne', name: 'Sanne', user_id: 'user-sanne', waits_for: null, archived: false }
 			]
 		],
 		[
 			// As the server's require_member has it (src/whatshisname/api/campaigns.py).
 			"the user's member is archived",
-			[{ id: 'zoe', name: 'Zoë', user_id: 'user-zoe', archived: true }]
+			[{ id: 'zoe', name: 'Zoë', user_id: 'user-zoe', waits_for: null, archived: true }]
 		]
 	])('gives no campaign, after reading it all once more, when %s', async (_, members) => {
 		const { paths, fetch } = watching({ ...saltRoad(), members });
