@@ -3,6 +3,8 @@ SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 SPDX-License-Identifier: MIT
 -->
 <script lang="ts">
+	// m3-svelte's state layer, the m3-layer class its own controls take.
+	import 'm3-svelte/etc/layer';
 	import iconExpand from '@ktibow/iconset-material-symbols/expand-more';
 	import iconMore from '@ktibow/iconset-material-symbols/more-vert';
 	import { Button, Icon, Menu } from 'm3-svelte';
@@ -10,7 +12,8 @@ SPDX-License-Identifier: MIT
 	import { m } from '#lib/paraglide/messages.js';
 
 	/**
-	 * The app's top bar: a title, then the session button, "Session N", when the
+	 * The app's top bar: a title, which is a button too when the caller says what
+	 * choosing it does, then the session button, "Session N", when the
 	 * caller gives a session, or "Start session N" for one that is not started yet,
 	 * and at its trailing edge a button that opens a menu the caller fills. The
 	 * menu is a popover (docs/design/reference/popover-menu.md): the browser
@@ -18,12 +21,15 @@ SPDX-License-Identifier: MIT
 	 */
 	let {
 		title,
+		onchoose,
 		session,
 		menuLabel,
 		menu
 	}: {
 		/** The bar's heading. */
 		title: string;
+		/** Opens the choice of another campaign than the one the title names; none while there is no other. */
+		onchoose?: (() => void) | undefined;
 		/**
 		 * The session the button names, whether it is one that is still to be
 		 * started, and what choosing the button does: open the session sheet.
@@ -37,10 +43,27 @@ SPDX-License-Identifier: MIT
 
 	const barId = $props.id();
 	const menuId = `${barId}-menu`;
+	const titleId = `${barId}-title`;
 </script>
 
 <header>
-	<h1 class="type-title-large">{title}</h1>
+	{#if onchoose}
+		<!-- Named by the title alone: what the button does is the button's name, not the heading's. -->
+		<h1 class="type-title-large" aria-labelledby={titleId}>
+			<button
+				type="button"
+				class="m3-layer"
+				aria-haspopup="dialog"
+				aria-label={m.campaign_choose({ name: title })}
+				onclick={onchoose}
+			>
+				<span id={titleId}>{title}</span>
+				<Icon icon={iconExpand} />
+			</button>
+		</h1>
+	{:else}
+		<h1 class="type-title-large">{title}</h1>
+	{/if}
 	{#if session}
 		<!-- One button for both, so that focus comes back to it from a sheet that
 		     started the session. -->
@@ -90,6 +113,36 @@ SPDX-License-Identifier: MIT
 		min-width: 0;
 		margin: 0;
 		overflow-wrap: anywhere;
+	}
+
+	/* The title stands where it does without a button: its padding goes into the bar's. */
+	h1 button {
+		box-sizing: border-box;
+		display: flex;
+		align-items: center;
+		gap: 0.25rem;
+		max-width: calc(100% + 0.5rem);
+		min-height: 3rem;
+		margin-inline-start: -0.5rem;
+		padding: 0 0.5rem;
+		border: none;
+		border-radius: var(--m3-shape-medium);
+		background: none;
+		color: inherit;
+		font: inherit;
+		letter-spacing: inherit;
+		text-align: start;
+		cursor: pointer;
+	}
+
+	h1 span {
+		min-width: 0;
+	}
+
+	h1 :global(svg) {
+		flex: none;
+		width: 1.5rem;
+		height: 1.5rem;
 	}
 
 	/* A popover is centred in the viewport by default; the menu opens under

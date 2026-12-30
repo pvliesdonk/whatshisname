@@ -2,6 +2,7 @@
 
 ## 2026-12-30
 
+- For #732: added to [holding a modal dialog open](closing-a-dialog.md) what becomes of the focus when an open dialog is taken out of the page, observed in headless Chromium 161 and WebKit 27.2. Its other claims were not read again, so its `verified` date stays.
 - For #732: [how a browser keeps text that is not saved](kept-text.md) names the module that keeps which campaign was open last. No claim about the subject was read again, so its `verified` date stays.
 - For #635: added to [moving between a screen and an entity's panel](sveltekit-hash-navigation.md) what SvelteKit shows at an address that no route has and at one whose percent signs do not decode, and that `goto` refuses the first, from the source of SvelteKit 3.7.0 and its page on errors, and observed in Chromium 161 and Playwright's WebKit. Its other claims were not read again, so its `verified` date stays. [Testing a static single-page app](sveltekit-static-testing.md) names the test of the error page.
 - For #805: [the sign-off page](github-squash-sign-off.md) says that the check leaves out commits that `main` has already. No claim about the subject was read again, so its `verified` date stays.

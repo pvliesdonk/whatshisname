@@ -68,6 +68,10 @@ SPDX-License-Identifier: MIT
 			element.removeEventListener('pointerdown', pressed);
 			element.removeEventListener('click', tapped);
 			stopFollowing();
+			// A sheet can go while it is open, as with the page it is on. In WebKit what came in the
+			// place of that page takes no focus until the styles are worked out without the sheet,
+			// which this has it do now (docs/design/reference/closing-a-dialog.md, Focus).
+			document.body.getBoundingClientRect();
 		};
 	}
 

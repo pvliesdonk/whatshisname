@@ -464,7 +464,7 @@ An address with more parts than the route knows shows a bare 404 today. It gets 
 
 ### 24a. feat(client): open the campaign that was open last
 
-Branch `feat/732-last-open`. Refs #732.
+Branch `feat/732-last-open`. Refs #732. Done: [#811](https://github.com/pvliesdonk/whatshisname/pull/811).
 
 At `#/`, and wherever an address names none of the user's campaigns, the one that was open last on this device opens when it is in use, and else the newest in use. It is kept per user (`src/lib/last-campaign.ts`).
 
@@ -474,6 +474,7 @@ At `#/`, and wherever an address names none of the user's campaigns, the one tha
 - **Who the user is** is asked before that choice, only when it depends on it: the address names none of theirs, and more than one is in use. It is one request more.
 - **A page goes by what it opened itself** (Proposal), so that it does not change campaign when another tab opens one.
 - **A link of the old form**, `#/<entity>`, leads nowhere once another campaign than its own opens by itself: "There is no campaign or entity to show at this address." It follows from the decisions, since the old form opens in the campaign the page opens.
+- **A step to `#/` in an open page** reads nothing: the open campaign stays, and its address takes the place of `#/` only at the next read.
 - **For section 24:** a campaign that was chosen needs nothing more to be the one that opens next time. `placeAt` gives the campaign only by what was open last when it is told that, as `CampaignReader` does; `CampaignPage.svelte` uses the rest of its answer.
 - **For section 26:** `toOpen` in `src/lib/address.ts` is where the first of the list opens while all are archived.
 - **For the browser tests:** `giveLowTide` in `client/e2e/campaign.ts` gives a campaign that is the newest, so it opens at `#/`. In the page's tests `keptKeys` gives what the browser keeps without the campaign that was open last, which every page keeps.
@@ -482,15 +483,17 @@ At `#/`, and wherever an address names none of the user's campaigns, the one tha
 
 Branch `feat/732-choose`. Refs #732.
 
-The campaign's name in the top bar opens the choice for a user with more than one, the archived ones apart.
+The campaign's name in the top bar opens the choice for a user with more than one, the archived ones apart ([the look](../../design/look.md), Choosing a campaign).
 
-- **A campaign the user is put out of** leaves the choice at the next read, and the page opens another as at `#/`. The component is then made anew, unlike when none is left; section 21b has where the focus goes and that no sheet opens by itself.
-- **A move under way** as the user chooses another campaign goes on, but what becomes of it goes unsaid, since the component that would say it went. Say it still, or decide that it stays so. The sheet that moves is held while it saves, so the bar is out of reach then: only a phone's second Back in a row, which closes any dialog, leads to it. `docs/design/look.md`, Part of no campaign, says today that it goes unsaid, for a start of a session too.
 - **As the canvas draws it** (`CampMain`, `CampChoose`, `TabletCampChoose`): the name with the arrow of the session button, in a button inside the heading. It opens a sheet "Campaigns", with a row for each campaign in use, the open one marked and with "Open now", then "Archived" as a heading over the others, and Close.
-- **The pattern** is `MoveEntitySheet.svelte` on `Sheet.svelte`: the same rows, in the same colours, and the focus on the marked one as it opens. Its styles are its own, so a second sheet with such rows takes them along or out: taking them out is a refactoring, and a pull request of its own.
-- **The files:** `TopBar.svelte`, a new sheet in `src/lib/view/`, and `CampaignPage.svelte`, which has the list in `CampaignContent.campaigns`. `dropSheets` there takes sheets off the page as the browser leads elsewhere.
-- **Where the sources differ:** the canvas draws the rows as buttons, and the look has rows that open something as links, so that they open in a new tab too. No source says in which order the campaigns stand, nor what the name is while another campaign is read or could not be: the bar has the notebook's name then, which is no campaign's.
-- **The quality floor** (`client/e2e/quality-floor.spec.ts`) gets the open choice as a state.
+- **The rows are links,** where the canvas draws buttons, since the look has rows that open something as links, so that they open in a new tab too. A tap on the open one only closes the sheet (Proposal).
+- **Newest first,** in each group (Proposal; no source says it): the newest is most likely the one played now and what opens by itself where none was open before, and the order does not change with what is open.
+- **A campaign the user is put out of** leaves the choice at the next read, the open choice included, and focus on its row goes to the open one's. When only one is left the choice goes with its button. When it was the open one, the page opens another as at `#/`, as section 21b has it.
+- **A move or a start of a session under way** as the user chooses another campaign goes on, and how it ended stays unsaid (Proposal): nothing typed can be lost by it, the first campaign is read afresh when it opens again, and the line would stand on another campaign's page. The sheet is held while it saves, so only a phone's second Back in a row, which closes any dialog, leads away from it.
+- **While another campaign is read or could not be,** the bar has the notebook's name, which is no campaign's, and no choice: Back leads to the first again, and Try again reads.
+- **For section 25:** the choice leads to an archived campaign, whose page has all that one in use has until then. Its name in the bar goes on opening the choice there.
+- **For section 26:** while all are archived the choice has only the group "Archived". `giveCampaigns` in `client/e2e/campaign.ts` gives a page's user more campaigns, archived ones too, without their parts.
+- **The styles of the rows** are in `CampaignsSheet.svelte` and, for buttons, in `MoveEntitySheet.svelte`. A third sheet with such rows is the moment to take them out, in a pull request of its own.
 
 ### 25. feat(client): read an archived campaign
 
