@@ -6,12 +6,12 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, Literal, NamedTuple
 from uuid import UUID, uuid7
 
-from sqlalchemy import or_, select
+from sqlalchemy import exists, or_, select
 
 from whatshisname.storage.changes import RequestAlreadySavedError, record_change
 from whatshisname.storage.entities import refuse_what_changed_since
 from whatshisname.storage.reading import read_position
-from whatshisname.storage.tables import CAMPAIGN, MEMBER, MEMBER_VERSION, USER
+from whatshisname.storage.tables import CAMPAIGN, CAMPAIGN_VERSION, MEMBER, MEMBER_VERSION, USER
 from whatshisname.storage.users import comparable_username, find_user_by_preferred_username
 
 if TYPE_CHECKING:
@@ -168,27 +168,44 @@ def add_member(
             ``checked_link``. Nobody is added.
         sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
     """
-    member_id = uuid7()
     try:
         with record_change(
             database, user_id=user_id, campaign_id=new.campaign_id, request=request
         ) as write:
-            link = find_link(write.connection, new.linked_to, new.waits_for)
-            write.add(
-                MEMBER,
-                {
-                    "id": member_id,
-                    "campaign_id": new.campaign_id,
-                    "name": new.name,
-                    **checked_link(write, new.campaign_id, link),
-                    "archived": 0,
-                },
-            )
+            member_id = write_new_member(write, new)
     except RequestAlreadySavedError as earlier:
         with database.reader.connect() as connection:
-            added = connection.scalars(_members_touched_by(earlier.number)).one()
+            added = connection.scalars(_members_added_by(earlier.number)).one()
             return AddedMember(added, already_saved=True)
     return AddedMember(member_id, already_saved=False)
+
+
+def write_new_member(write: Write, new: NewMember) -> UUID:
+    """Write a member who is not there yet, as part of a change.
+
+    Args:
+        write: The write that adds them, alone or together with their campaign.
+        new: The member.
+
+    Returns:
+        Their identifier.
+
+    Raises:
+        LinkRefusedError: They cannot be linked or wait, as in ``checked_link``.
+    """
+    member_id = uuid7()
+    link = find_link(write.connection, new.linked_to, new.waits_for)
+    write.add(
+        MEMBER,
+        {
+            "id": member_id,
+            "campaign_id": new.campaign_id,
+            "name": new.name,
+            **checked_link(write, new.campaign_id, link),
+            "archived": 0,
+        },
+    )
+    return member_id
 
 
 def correct_member(database: Database, correction: MemberCorrection, *, user_id: UUID) -> None:
@@ -547,15 +564,22 @@ def find_member_added_by(connection: Connection, change_number: int) -> RowMappi
 
     Returns:
         The member as they are now, in whichever campaign that is; None when
-        the request added something else.
+        the request added something else, a campaign with its first member
+        included.
 
     Raises:
         sqlalchemy.exc.MultipleResultsFound: The change touched several members.
     """
-    member = select(MEMBER).where(MEMBER.c.id.in_(_members_touched_by(change_number)))
+    member = select(MEMBER).where(MEMBER.c.id.in_(_members_added_by(change_number)))
     return connection.execute(member).mappings().one_or_none()
 
 
-def _members_touched_by(change_number: int) -> Select[UUID]:
-    """Select the identifiers of the members a change touched."""
-    return select(MEMBER_VERSION.c.id).where(MEMBER_VERSION.c.change_number == change_number)
+def _members_added_by(change_number: int) -> Select[UUID]:
+    """Select the identifiers of the members that the change made for a request touched.
+
+    None when the request made the campaign: that is what it added.
+    """
+    return select(MEMBER_VERSION.c.id).where(
+        MEMBER_VERSION.c.change_number == change_number,
+        ~exists().where(CAMPAIGN_VERSION.c.change_number == change_number),
+    )

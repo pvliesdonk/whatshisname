@@ -104,7 +104,14 @@ export interface paths {
          */
         get: operations["read_campaigns"];
         put?: never;
-        post?: never;
+        /**
+         * Make Campaign
+         * @description Make a campaign with five lists and its first member, once however often the request arrives.
+         *
+         *     That member's user alone is part of it: an admin who makes it for someone else is not.
+         *     The answer is the campaign as it was made, also when it was changed since.
+         */
+        post: operations["make_campaign"];
         delete?: never;
         options?: never;
         head?: never;
@@ -689,6 +696,23 @@ export interface components {
             archived?: boolean;
         };
         /**
+         * CampaignToMake
+         * @description A campaign to make, with its first member.
+         *
+         *     ``name`` holds more than spaces. Another campaign may have the same name.
+         */
+        CampaignToMake: {
+            /**
+             * Request Id
+             * Format: uuid
+             * @description A random UUID the client makes for what it has not saved yet, and keeps with it, also when that is edited, until a save is confirmed
+             */
+            request_id: string;
+            /** Name */
+            name: string;
+            first_member: components["schemas"]["FirstMember"];
+        };
+        /**
          * CampaignValue
          * @description What was recorded of a campaign.
          */
@@ -1015,6 +1039,28 @@ export interface components {
             session_id: string;
             /** Text */
             text: string;
+        };
+        /**
+         * FirstMember
+         * @description The first member of a campaign to make, with who their user is.
+         *
+         *     ``name`` holds more than spaces. Exactly one of ``user_id`` and
+         *     ``waits_for`` is there, so that somebody can get into the campaign.
+         */
+        FirstMember: {
+            /** Name */
+            name: string;
+            /**
+             * User Id
+             * Format: uuid
+             * @description The notebook's own identifier of the user to link them to, who is then part of the campaign
+             */
+            user_id?: string;
+            /**
+             * Waits For
+             * @description In place of user_id, the claim preferred_username of that user. When nobody has it yet, the member waits for it. Capitals and the spaces around it make no difference
+             */
+            waits_for?: string;
         };
         /**
          * Health
@@ -1349,8 +1395,8 @@ export interface components {
          */
         NotAnAdmin: {
             /**
-             * Type
-             * @constant
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
              */
             type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#not-an-admin";
             /** Title */
@@ -1484,6 +1530,23 @@ export interface components {
             waits_for?: string | null;
             /** Archived */
             archived?: boolean;
+        };
+        /** RequestIdReused[Campaign] */
+        RequestIdReused_Campaign_: {
+            /**
+             * Type
+             * @constant
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#request-id-reused";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+            /** Position */
+            position: string;
+            data: components["schemas"]["Campaign"] | null;
         };
         /** RequestIdReused[EntityWithJournal] */
         RequestIdReused_EntityWithJournal_: {
@@ -2021,8 +2084,8 @@ export interface components {
          */
         ForgedRequest: {
             /**
-             * Type
-             * @constant
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
              */
             type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#forged-request";
             /** Title */
@@ -2296,6 +2359,102 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["InvalidRequest"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+        };
+    };
+    make_campaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampaignToMake"];
+            };
+        };
+        responses: {
+            /** @description The same request made it before; this is the campaign as it was then */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer_Campaign_"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer_Campaign_"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["NotLoggedIn"];
+                };
+            };
+            /** @description Forged request, or: Not an admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ForgedRequest"] | components["schemas"]["NotAnAdmin"];
+                };
+            };
+            /** @description There is no such user to link; nothing is saved */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["NoSuchUser"];
+                };
+            };
+            /** @description Another request with this request_id was saved before, and this is the campaign it made, or null when it made none or one the user is not part of; nothing is saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["RequestIdReused_Campaign_"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidRequest"];
+                };
+            };
+            /** @description The notebook cannot save this right now; send the same request again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
             /** @description Any other error */

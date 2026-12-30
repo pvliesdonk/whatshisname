@@ -1,9 +1,9 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""The campaigns, and the one the notebook makes itself.
+"""The campaigns, those an admin makes and the one the notebook makes itself.
 
-What the first campaign starts with, and why, is in
-``docs/design/storage.md``, The first campaign.
+What a campaign starts with, and why, is in ``docs/design/storage.md``, A new
+campaign.
 """
 
 from dataclasses import dataclass
@@ -12,17 +12,23 @@ from uuid import uuid7
 
 from sqlalchemy import select
 
-from whatshisname.storage.changes import record_change
+from whatshisname.storage.changes import RequestAlreadySavedError, record_change
 from whatshisname.storage.entities import refuse_what_changed_since
-from whatshisname.storage.members import campaigns_of, link_all_who_wait
+from whatshisname.storage.members import (
+    NewMember,
+    campaigns_of,
+    link_all_who_wait,
+    write_new_member,
+)
 from whatshisname.storage.tables import CAMPAIGN, CAMPAIGN_VERSION, LIST
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
     from uuid import UUID
 
-    from sqlalchemy import Connection, RowMapping
+    from sqlalchemy import Connection, RowMapping, Select
 
+    from whatshisname.storage.changes import SentRequest, Write
     from whatshisname.storage.engines import Database
     from whatshisname.storage.reading import Position
 
@@ -39,7 +45,7 @@ _FIRST_LISTS: Final = (
     ("Lore & rumours", False),
     ("Loot", True),
 )
-"""The lists of the first campaign, in their order: the name, and whether it has a checkbox.
+"""The lists a campaign starts with, in their order: the name, and whether it has a checkbox.
 
 Written once. From then on they are the campaign's own, and no other code
 knows a list by its name.
@@ -56,6 +62,38 @@ class NoSuchCampaignError(Exception):
 
 class CampaignArchivedError(Exception):
     """The campaign is archived, and this does not bring it back."""
+
+
+@dataclass(frozen=True)
+class NewCampaign:
+    """What an admin says of a campaign they make.
+
+    Attributes:
+        name: What to call it, stored as it is.
+        first_member: What to call its first member, stored as it is.
+        linked_to: The user that member logs in as; None when ``waits_for``
+            says who they are.
+        waits_for: In place of that, the user's ``preferred_username``, not
+            blank, whether anyone has it yet or not.
+    """
+
+    name: str
+    first_member: str
+    linked_to: UUID | None
+    waits_for: str | None
+
+
+@dataclass(frozen=True)
+class MadeCampaign:
+    """What became of a request to make a campaign.
+
+    Attributes:
+        campaign_id: The campaign.
+        already_saved: Whether an earlier arrival of the same request made it.
+    """
+
+    campaign_id: UUID
+    already_saved: bool
 
 
 @dataclass(frozen=True)
@@ -97,22 +135,76 @@ def make_first_campaign(database: Database, name: str | None) -> None:
         if name is None:
             message = "there is no campaign yet, and no name for the first one"
             raise NoCampaignNameError(message)
-        write.add(
-            CAMPAIGN,
-            {"id": campaign_id, "name": name, "archived": 0, "first_session_number": 1},
-        )
-        for place, (list_name, has_checkbox) in enumerate(_FIRST_LISTS, start=1):
-            write.add(
-                LIST,
-                {
-                    "id": uuid7(),
-                    "campaign_id": campaign_id,
-                    "name": list_name,
-                    "place": place,
-                    "has_checkbox": int(has_checkbox),
-                    "archived": 0,
-                },
+        write_new_campaign(write, campaign_id, name)
+
+
+def make_campaign(
+    database: Database, new: NewCampaign, *, user_id: UUID, request: SentRequest
+) -> MadeCampaign:
+    """Make a campaign with its lists and its first member, once however often the request arrives.
+
+    All of it is one change, in the new campaign's own history. Another
+    campaign may have the same name.
+
+    Args:
+        database: The open database.
+        new: The campaign.
+        user_id: The user who makes it. That they are an admin is for the
+            caller to know.
+        request: What recognises the request when it arrives again.
+
+    Returns:
+        The campaign, and whether it was there already.
+
+    Raises:
+        RequestIdReusedError: Another request of the user's with the same
+            identifier was saved; ``find_campaign_made_by`` finds the campaign
+            it made, if any.
+        NoSuchUserError: There is no such user to link the first member to.
+            Nothing is made. ``checked_link`` refuses nothing else here, where
+            nobody else is a member.
+        sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
+    """
+    campaign_id = uuid7()
+    try:
+        with record_change(
+            database, user_id=user_id, campaign_id=campaign_id, request=request
+        ) as write:
+            write_new_campaign(write, campaign_id, new.name)
+            write_new_member(
+                write, NewMember(campaign_id, new.first_member, new.linked_to, new.waits_for)
             )
+    except RequestAlreadySavedError as earlier:
+        with database.reader.connect() as connection:
+            made = connection.scalars(_campaigns_made_by(earlier.number)).one()
+            return MadeCampaign(made, already_saved=True)
+    return MadeCampaign(campaign_id, already_saved=False)
+
+
+def write_new_campaign(write: Write, campaign_id: UUID, name: str) -> None:
+    """Write a campaign as each one starts, as part of a change in its own history.
+
+    It has the five lists of the notebook, a first session numbered 1, and
+    nobody in it.
+
+    Args:
+        write: The write that makes it.
+        campaign_id: The identifier it gets.
+        name: What to call it.
+    """
+    write.add(CAMPAIGN, {"id": campaign_id, "name": name, "archived": 0, "first_session_number": 1})
+    for place, (list_name, has_checkbox) in enumerate(_FIRST_LISTS, start=1):
+        write.add(
+            LIST,
+            {
+                "id": uuid7(),
+                "campaign_id": campaign_id,
+                "name": list_name,
+                "place": place,
+                "has_checkbox": int(has_checkbox),
+                "archived": 0,
+            },
+        )
 
 
 def correct_campaign(database: Database, correction: CampaignCorrection, *, user_id: UUID) -> None:
@@ -207,3 +299,48 @@ def find_campaign(connection: Connection, campaign_id: UUID) -> RowMapping | Non
         .mappings()
         .one_or_none()
     )
+
+
+def find_campaign_as_made(connection: Connection, campaign_id: UUID) -> RowMapping:
+    """Find a campaign as the change that made it left it, whatever became of it since.
+
+    Args:
+        connection: What to read with.
+        campaign_id: Its identifier.
+
+    Returns:
+        Its first version, with the ``change_number`` of that change.
+
+    Raises:
+        sqlalchemy.exc.NoResultFound: There never was such a campaign.
+    """
+    versions = select(CAMPAIGN_VERSION).where(CAMPAIGN_VERSION.c.id == campaign_id)
+    first = versions.order_by(CAMPAIGN_VERSION.c.change_number).limit(1)
+    return connection.execute(first).mappings().one()
+
+
+def find_campaign_made_by(connection: Connection, change_number: int) -> RowMapping | None:
+    """Find the campaign a request made, by the change that was made for it.
+
+    Args:
+        connection: What to read with.
+        change_number: The number of the change, made for a request with a
+            ``request_id``.
+
+    Returns:
+        The campaign as it is now, with its identifier as its ``campaign_id``
+        too, as everything in a campaign has it; None when the request added
+        something else.
+    """
+    made = select(CAMPAIGN, CAMPAIGN.c.id.label("campaign_id")).where(
+        CAMPAIGN.c.id.in_(_campaigns_made_by(change_number))
+    )
+    return connection.execute(made).mappings().one_or_none()
+
+
+def _campaigns_made_by(change_number: int) -> Select[UUID]:
+    """Select the identifier of the campaign that the change made for a request touched.
+
+    Only making one touches a campaign with a ``request_id``: a correction has none.
+    """
+    return select(CAMPAIGN_VERSION.c.id).where(CAMPAIGN_VERSION.c.change_number == change_number)

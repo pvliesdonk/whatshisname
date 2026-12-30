@@ -12,7 +12,7 @@ from whatshisname.domain.text import comparable_name
 from whatshisname.storage.changes import RequestAlreadySavedError, record_change
 from whatshisname.storage.entities import NoSuchListError, refuse_what_changed_since
 from whatshisname.storage.reading import read_position
-from whatshisname.storage.tables import LIST, LIST_VERSION
+from whatshisname.storage.tables import CAMPAIGN_VERSION, LIST, LIST_VERSION
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -314,10 +314,7 @@ def find_list_added_by(connection: Connection, change_number: int) -> RowMapping
 
     Returns:
         The list as it is now, in whichever campaign that is; None when the
-        request added something else.
-
-    Raises:
-        sqlalchemy.exc.MultipleResultsFound: The change added several lists.
+        request added something else, a campaign with its lists included.
     """
     added = select(LIST).where(LIST.c.id.in_(_lists_added_by(change_number)))
     return connection.execute(added).mappings().one_or_none()
@@ -326,10 +323,12 @@ def find_list_added_by(connection: Connection, change_number: int) -> RowMapping
 def _lists_added_by(change_number: int) -> Select[UUID]:
     """Select the identifiers of the lists that began with a change.
 
-    Not of every list it touched: adding one moves the archived ones up.
+    Not of every list it touched: adding one moves the archived ones up. None
+    when it made the campaign, which begins with several.
     """
     before = LIST_VERSION.alias()
     return select(LIST_VERSION.c.id).where(
         LIST_VERSION.c.change_number == change_number,
         ~exists().where(before.c.id == LIST_VERSION.c.id, before.c.change_number < change_number),
+        ~exists().where(CAMPAIGN_VERSION.c.change_number == change_number),
     )

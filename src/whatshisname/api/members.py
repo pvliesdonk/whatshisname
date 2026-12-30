@@ -148,7 +148,7 @@ def add_member(
             show=lambda _connection, member: Member.model_validate(member),
         ) from earlier
     except LinkRefusedError as refused:
-        raise _refusal_to_link(refused) from refused
+        raise refusal_to_link(refused) from refused
     if added.already_saved:
         response.status_code = HTTP_200_OK
     return _read_member(database, campaign_id, added.member_id)
@@ -209,7 +209,7 @@ def correct_member(
         refused = RefusedMemberFields.model_validate(changed.present)
         raise refusal_to_overwrite(changed, refused) from changed
     except LinkRefusedError as refusal:
-        raise _refusal_to_link(refusal) from refusal
+        raise refusal_to_link(refusal) from refusal
     return _read_member(database, campaign_id, member_id)
 
 
@@ -224,8 +224,15 @@ def _read_member(database: Database, campaign_id: UUID, member_id: UUID) -> Answ
         return answer(reading.position, Member.model_validate(member))
 
 
-def _refusal_to_link(refused: LinkRefusedError) -> ProblemError:
-    """Say why a member cannot be linked or wait, and show the other member in the way."""
+def refusal_to_link(refused: LinkRefusedError) -> ProblemError:
+    """Say why a member cannot be linked or wait, and show the other member in the way.
+
+    Args:
+        refused: The refusal, as storage gives it.
+
+    Returns:
+        The problem to answer with.
+    """
     if isinstance(refused, NoSuchUserError):
         return ProblemError(
             NoSuchUser(type=NO_SUCH_USER, title="There is no such user", status=HTTP_404_NOT_FOUND)

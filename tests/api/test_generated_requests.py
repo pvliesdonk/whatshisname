@@ -99,6 +99,12 @@ _CONFIG: Final[dict[str, Any]] = {
         "body.user_id": {"dictionary": "users", "probability": 0.5},
         # Else a made-up name, which nobody has: the member waits for it.
         "body.waits_for": {"dictionary": "preferred_usernames", "probability": 0.3},
+        # As of a member who is added.
+        "body.first_member.user_id": {"dictionary": "users", "probability": 0.5},
+        "body.first_member.waits_for": {
+            "dictionary": "preferred_usernames",
+            "probability": 0.3,
+        },
         "body.request_id": {"dictionary": "used_request_ids", "probability": 0.05},
         "body.based_on": {"dictionary": "positions", "probability": 0.9},
         "body.follows": {"dictionary": "sessions", "probability": 0.5},
@@ -189,8 +195,10 @@ def _is_judged_by_the_description(_context: object, case: _Case) -> bool:
 
 
 def _bodies(case: _Case) -> list[dict[str, Any]]:
-    """What can have a text: the body, and an entity's first entry inside it."""
-    bodies = [case.body, case.body.get("first_entry")] if isinstance(case.body, dict) else []
+    """What can have a text or a name: the body, and a first entry or a first member inside it."""
+    if not isinstance(case.body, dict):
+        return []
+    bodies = [case.body, case.body.get("first_entry"), case.body.get("first_member")]
     return [body for body in bodies if isinstance(body, dict)]
 
 

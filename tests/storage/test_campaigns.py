@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""The campaign the notebook makes itself, what records it, and correcting a campaign."""
+"""The campaign the notebook makes itself, making one, what records it, and correcting one."""
 
 from __future__ import annotations
 
@@ -13,17 +13,29 @@ from sqlalchemy import event
 from sqlalchemy.exc import IntegrityError
 
 from tests.support.campaigns import add_another_campaign, add_member
-from tests.support.database import rows
+from tests.support.database import a_request, rows
+from whatshisname.storage import members as storage_members
 from whatshisname.storage.campaigns import (
     CampaignArchivedError,
     CampaignCorrection,
+    NewCampaign,
     NoCampaignNameError,
     NoSuchCampaignError,
     correct_campaign,
+    find_campaign_as_made,
+    find_campaign_made_by,
+    make_campaign,
     make_first_campaign,
 )
 from whatshisname.storage.changes import record_change
-from whatshisname.storage.entities import ChangedSinceError
+from whatshisname.storage.entities import (
+    ChangedSinceError,
+    NewEntity,
+    add_entity,
+    find_entity_written_by,
+)
+from whatshisname.storage.lists import NewList, add_list, find_list_added_by
+from whatshisname.storage.members import NewMember, NoSuchUserError, find_member_added_by
 from whatshisname.storage.reading import read_notebook
 from whatshisname.storage.tables import (
     CAMPAIGN,
@@ -43,10 +55,38 @@ if TYPE_CHECKING:
 
 pytestmark = pytest.mark.medium
 
+MADE_WITH_IT = (CHANGE, CAMPAIGN, LIST, MEMBER)
+"""The tables that making a campaign writes a row in, but for the versions."""
+
 
 def without_ids(row: dict[str, Any]) -> dict[str, Any]:
     """A row without the identifiers, which differ in every notebook."""
     return {name: value for name, value in row.items() if name not in {"id", "campaign_id"}}
+
+
+@pytest.fixture
+def anna(database: Database) -> UUID:
+    """A user."""
+    return find_or_add_user(database, issuer="https://login.example.org", subject="a")
+
+
+@pytest.fixture
+def sea(anna: UUID) -> NewCampaign:
+    """What an admin says of The Salt Sea, whose first member is Anna."""
+    return NewCampaign("The Salt Sea", "Anna", linked_to=anna, waits_for=None)
+
+
+def found_by_the_last_change(database: Database) -> list[str]:
+    """Each kind of thing that the last change is found to have added for its request."""
+    number = rows(database, CHANGE)[-1]["number"]
+    finders = {
+        "campaign": find_campaign_made_by,
+        "member": find_member_added_by,
+        "list": find_list_added_by,
+        "entity": find_entity_written_by,
+    }
+    with database.reader.connect() as connection:
+        return [kind for kind, find in finders.items() if find(connection, number) is not None]
 
 
 def test_the_first_campaign_has_its_name_and_five_lists(database: Database) -> None:
@@ -125,6 +165,108 @@ def test_one_that_is_cut_off_leaves_nothing_and_is_made_whole_the_next_time(
     assert len(rows(database, LIST)) == 5
 
 
+def test_making_a_campaign_is_one_change_of_the_admins_with_what_the_first_one_has(
+    database: Database, anna: UUID
+) -> None:
+    make_first_campaign(database, "The Salt Road")
+    before = len(rows(database, CHANGE))
+
+    # The name of another is no obstacle.
+    new = NewCampaign("The Salt Road", "Anna", linked_to=anna, waits_for=None)
+    made = make_campaign(database, new, user_id=anna, request=a_request())
+
+    first, second = rows(database, CAMPAIGN)
+    assert (second["id"], without_ids(second)) == (made.campaign_id, without_ids(first))
+    lists: dict[UUID, list[dict[str, Any]]] = {first["id"]: [], second["id"]: []}
+    for each in rows(database, LIST):
+        lists[each["campaign_id"]].append(without_ids(each))
+    assert lists[second["id"]] == lists[first["id"]]
+    [member] = rows(database, MEMBER)
+    assert member["campaign_id"] == made.campaign_id
+    [change] = rows(database, CHANGE)[before:]
+    assert (change["campaign_id"], change["user_id"]) == (made.campaign_id, anna)
+    versions = [rows(database, each) for each in (CAMPAIGN_VERSION, LIST_VERSION, MEMBER_VERSION)]
+    by_it = [
+        sum(each["change_number"] == change["number"] for each in versions_of_one)
+        for versions_of_one in versions
+    ]
+    assert by_it == [1, 5, 1]
+
+
+def test_the_same_request_again_makes_no_second_campaign(
+    database: Database, anna: UUID, sea: NewCampaign
+) -> None:
+    request = a_request()
+    made = make_campaign(database, sea, user_id=anna, request=request)
+    before = [rows(database, table) for table in MADE_WITH_IT]
+
+    again = make_campaign(database, sea, user_id=anna, request=request)
+
+    assert (made.already_saved, again) == (False, replace(made, already_saved=True))
+    assert [rows(database, table) for table in MADE_WITH_IT] == before
+
+
+def test_a_first_member_of_a_user_there_is_not_leaves_nothing_and_its_request_id_free(
+    database: Database, anna: UUID, sea: NewCampaign
+) -> None:
+    before = [rows(database, table) for table in MADE_WITH_IT]
+    request = a_request()
+
+    with pytest.raises(NoSuchUserError):
+        make_campaign(database, replace(sea, linked_to=uuid7()), user_id=anna, request=request)
+
+    assert [rows(database, table) for table in MADE_WITH_IT] == before
+    assert not make_campaign(database, sea, user_id=anna, request=request).already_saved
+
+
+def test_a_campaign_as_made_is_not_what_it_became(
+    database: Database, anna: UUID, sea: NewCampaign
+) -> None:
+    made = make_campaign(database, sea, user_id=anna, request=a_request()).campaign_id
+    number = rows(database, CHANGE)[-1]["number"]
+    with record_change(database, user_id=None, campaign_id=made) as write:
+        write.change(CAMPAIGN, {"id": made, "name": "The Sea", "archived": 1})
+
+    with database.reader.connect() as connection:
+        as_made = find_campaign_as_made(connection, made)
+        now = find_campaign_made_by(connection, number)
+
+    assert (as_made["name"], as_made["archived"], as_made["change_number"]) == (
+        "The Salt Sea",
+        0,
+        number,
+    )
+    assert now is not None
+    assert (now["name"], now["archived"], now["campaign_id"]) == ("The Sea", 1, made)
+
+
+def test_a_request_that_made_a_campaign_is_found_to_have_added_that_alone(
+    database: Database, anna: UUID, sea: NewCampaign
+) -> None:
+    make_campaign(database, sea, user_id=anna, request=a_request())
+
+    assert found_by_the_last_change(database) == ["campaign"]
+
+
+def test_a_request_that_added_something_in_a_campaign_is_found_to_have_made_none(
+    database: Database, anna: UUID, sea: NewCampaign
+) -> None:
+    campaign_id = make_campaign(database, sea, user_id=anna, request=a_request()).campaign_id
+
+    storage_members.add_member(
+        database, NewMember(campaign_id, "Joost"), user_id=anna, request=a_request()
+    )
+    assert found_by_the_last_change(database) == ["member"]
+
+    ships = NewList(campaign_id, "Ships", has_checkbox=False)
+    its_list = add_list(database, ships, user_id=anna, request=a_request()).list_id
+    assert found_by_the_last_change(database) == ["list"]
+
+    mill = NewEntity(campaign_id, its_list, "Mill", "")
+    add_entity(database, mill, user_id=anna, request=a_request())
+    assert found_by_the_last_change(database) == ["entity"]
+
+
 def test_no_change_touches_a_campaign_other_than_its_own(database: Database) -> None:
     make_first_campaign(database, "The Salt Road")
     [campaign] = rows(database, CAMPAIGN)
@@ -139,12 +281,6 @@ def test_no_change_touches_a_campaign_other_than_its_own(database: Database) -> 
                 write.change(table, {"id": row["id"], "name": "Renamed"})
 
     assert len(rows(database, CHANGE)) == 1
-
-
-@pytest.fixture
-def anna(database: Database) -> UUID:
-    """A user."""
-    return find_or_add_user(database, issuer="https://login.example.org", subject="a")
 
 
 @pytest.fixture
