@@ -268,6 +268,10 @@ passing.
   while `make check` runs: both write `client/.svelte-kit/output`.
   `BROWSER_TEST_ARGS` passes arguments on to Playwright: one project
   (`--project=phone`), one file, or fewer workers (`--workers=4`).
+- `make test-browser-isolated` runs Chromium's part of them, on Linux, in a
+  network that Docker does not change. Use it when containers may start or stop
+  during the run, or when a failed test's trace has
+  `net::ERR_NETWORK_CHANGED`.
 - `make coverage` holds the floors of section 8; `make check` runs every
   gate but the browser tests.
 - One size: `uv run pytest -m small`; in `client/`,
