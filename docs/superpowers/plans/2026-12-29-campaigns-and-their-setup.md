@@ -583,7 +583,7 @@ The `CampaignReader`, what is typed (`KeptCampaigns`) and the load function move
 
 ### 28b. fix(client): let a campaign's page come back as it was left
 
-Branch `refactor/733-page-comes-back`. Refs #733.
+Branch `refactor/733-page-comes-back`. Refs #733. Done: [#824](https://github.com/pvliesdonk/whatshisname/pull/824).
 
 The page of a campaign is made anew when the user comes back to it, from another campaign and, from section 28 on, from the roster. It then shows what they left, and what became of a save that was under way.
 
