@@ -7,7 +7,9 @@
 import { createApi } from '#lib/api/client.ts';
 import { CampaignReader } from '#lib/campaign.svelte.ts';
 import { CampaignSessions } from '#lib/campaign-sessions.svelte.ts';
+import { LastCampaign } from '#lib/last-campaign.ts';
 import { ShownCampaign } from '#lib/shown-campaign.svelte.ts';
+import { refused } from './storage.ts';
 
 /**
  * Reads the campaign of a server, and gives what the page makes of it.
@@ -19,7 +21,7 @@ import { ShownCampaign } from '#lib/shown-campaign.svelte.ts';
  */
 export async function readCampaign(fetch: (request: Request) => Promise<Response>) {
 	const api = createApi({ baseUrl: 'http://api.test', fetch });
-	const reader = new CampaignReader(api, () => ({}));
+	const reader = new CampaignReader(api, () => ({}), new LastCampaign(refused));
 	await reader.read();
 	const shown = new ShownCampaign(() => reader.open.content);
 	const sessions = new CampaignSessions(

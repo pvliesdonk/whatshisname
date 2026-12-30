@@ -15,6 +15,7 @@ import { inSaltRoad, leaveFor } from '../../../../tests/support/navigation.ts';
 import {
 	bothTexts,
 	closeChoice,
+	keptKeys,
 	noChoice,
 	notSaved,
 	savedVersion,
@@ -119,7 +120,7 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			expect(noChoice()).toBeNull();
 			expect(sent).toHaveLength(2);
 			expect(within(screen.getByRole('article')).queryByRole('alert')).toBeNull();
-			expect(Object.keys(localStorage)).toEqual([]);
+			expect(keptKeys()).toEqual([]);
 			expect(document.activeElement).toBe(await field());
 		});
 
@@ -236,7 +237,7 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 		it('goes from the screen when another tab chose, and does not come back by itself', async () => {
 			await changeAfterLoss();
 			await bothTexts();
-			const [key = ''] = Object.keys(localStorage);
+			const [key = ''] = keptKeys();
 			const kept = localStorage.getItem(key) ?? '';
 			vi.spyOn(document, 'hasFocus').mockReturnValue(false);
 

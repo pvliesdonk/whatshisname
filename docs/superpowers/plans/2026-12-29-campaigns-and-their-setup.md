@@ -1,11 +1,11 @@
 # Campaigns and their setup: plan
 
-Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues in 49 pull requests, one of them the fix of #763 that section 33 begins with. Sections 1 to 22b were one stack, merged into the integration branch on 30 December 2026; from section 23 on each issue has a stack of its own (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
+Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues in 50 pull requests, one of them the fix of #763 that section 33 begins with. Sections 1 to 22b were one stack, merged into the integration branch on 30 December 2026; from section 23 on each issue has a stack of its own (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
 
 - **The integration branch** is `integration/campaigns-and-their-setup` ([how](../../contribute/integration-branches.md)). It is the base of section 1 and of the first section of each later stack; every other section's base is the branch of the section above it on this page.
-- **The stacks from section 23 on:** 23 to 26 ([#732](https://github.com/pvliesdonk/whatshisname/issues/732), with 23b for [#635](https://github.com/pvliesdonk/whatshisname/issues/635)), 27 to 32 ([#733](https://github.com/pvliesdonk/whatshisname/issues/733)), the fix of [#763](https://github.com/pvliesdonk/whatshisname/issues/763), 33 to 39 ([#734](https://github.com/pvliesdonk/whatshisname/issues/734)), 40 to 42 ([#735](https://github.com/pvliesdonk/whatshisname/issues/735)), and 43 and 44 ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)). The agent merges each into the integration branch once every pull request in it is settled, and the next starts from there.
+- **The stacks from section 23 on:** 23 to 26 ([#732](https://github.com/pvliesdonk/whatshisname/issues/732), with 24a, and with 23b for [#635](https://github.com/pvliesdonk/whatshisname/issues/635)), 27 to 32 ([#733](https://github.com/pvliesdonk/whatshisname/issues/733)), the fix of [#763](https://github.com/pvliesdonk/whatshisname/issues/763), 33 to 39 ([#734](https://github.com/pvliesdonk/whatshisname/issues/734)), 40 to 42 ([#735](https://github.com/pvliesdonk/whatshisname/issues/735)), and 43 and 44 ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)). The agent merges each into the integration branch once every pull request in it is settled, and the next starts from there.
 - **The order** follows GitHub's issue dependencies, with one more that they do not have: the choice of a campaign (#732) stands on archiving one (#728), whose Bring back it shows.
-- **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it: section 16 became 16a and 16b, section 23 became 21b, 23 and 23b, the first of them before section 22, which needs to know the open campaign, and section 22 became 22 and 22b. The numbers after them stayed.
+- **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it: section 16 became 16a and 16b, section 23 became 21b, 23 and 23b, the first of them before section 22, which needs to know the open campaign, section 22 became 22 and 22b, and section 24 became 24a and 24. The numbers after them stayed.
 - **One subagent builds each pull request** and answers its hosted review. The next one starts once the one below is self-reviewed and pushed, and is pushed once that one is settled.
 - **A section is marked done in the pull request above it,** the last of a stack in the first of the next stack. The builder adds "For later sections" where it settled something a later one needs.
 - **Every section ends with the same task**: run the gates and the `self-reviewing` skill, against the pull request's base, as `AGENTS.md`, "Hard PR Acceptance Gates", says (gate 7 for the browser tests), fix or justify every finding, wait until the pull request below is settled, push, open the pull request as a draft on its base, add it to its stack from the second one on (`gh stack link --base integration/campaigns-and-their-setup`), and take it through the `shipping-prs` skill, steps 5 and 6, until it is settled.
@@ -462,14 +462,35 @@ An address with more parts than the route knows shows a bare 404 today. It gets 
 - **For tests that replace `goto`:** Vitest hides a rejection from a promise that a `vi.fn` returns; `layout.svelte.test.ts` shows a way round.
 - **An address whose percent signs do not decode** still shows a blank page: [#810](https://github.com/pvliesdonk/whatshisname/issues/810), outside this milestone's sections.
 
+### 24a. feat(client): open the campaign that was open last
+
+Branch `feat/732-last-open`. Refs #732.
+
+At `#/`, and wherever an address names none of the user's campaigns, the one that was open last on this device opens when it is in use, and else the newest in use. It is kept per user (`src/lib/last-campaign.ts`).
+
+- **The newest** is the last of the server's list that is in use: a campaign's answer has no moment of its own, and the API promises the order in which they were made (`docs/design/api.md`, Resources).
+- **What was open last** is noted once a campaign was read, an archived one too. That one does not open by itself while another is in use, so the newest in use does (the decision's "if that one is archived").
+- **While all are archived** the first of the list opens, as before, until section 26.
+- **Who the user is** is asked before that choice, only when it depends on it: the address names none of theirs, and more than one is in use. It is one request more.
+- **A page goes by what it opened itself** (Proposal), so that it does not change campaign when another tab opens one.
+- **A link of the old form**, `#/<entity>`, leads nowhere once another campaign than its own opens by itself: "There is no campaign or entity to show at this address." It follows from the decisions, since the old form opens in the campaign the page opens.
+- **For section 24:** a campaign that was chosen needs nothing more to be the one that opens next time. `placeAt` gives the campaign only by what was open last when it is told that, as `CampaignReader` does; `CampaignPage.svelte` uses the rest of its answer.
+- **For section 26:** `toOpen` in `src/lib/address.ts` is where the first of the list opens while all are archived.
+- **For the browser tests:** `giveLowTide` in `client/e2e/campaign.ts` gives a campaign that is the newest, so it opens at `#/`. In the page's tests `keptKeys` gives what the browser keeps without the campaign that was open last, which every page keeps.
+
 ### 24. feat(client): choose between campaigns
 
 Branch `feat/732-choose`. Refs #732.
 
-The campaign's name in the top bar opens the choice for a user with more than one, the archived ones apart. Which campaign was open last is kept on the device per user. At `#/` that one opens when it is in use, and else the newest in use.
+The campaign's name in the top bar opens the choice for a user with more than one, the archived ones apart.
 
 - **A campaign the user is put out of** leaves the choice at the next read, and the page opens another as at `#/`. The component is then made anew, unlike when none is left; section 21b has where the focus goes and that no sheet opens by itself.
-- **A move under way** as the user chooses another campaign goes on, but what becomes of it goes unsaid, since the component that would say it went. Say it still, or decide that it stays so.
+- **A move under way** as the user chooses another campaign goes on, but what becomes of it goes unsaid, since the component that would say it went. Say it still, or decide that it stays so. The sheet that moves is held while it saves, so the bar is out of reach then: only a phone's second Back in a row, which closes any dialog, leads to it. `docs/design/look.md`, Part of no campaign, says today that it goes unsaid, for a start of a session too.
+- **As the canvas draws it** (`CampMain`, `CampChoose`, `TabletCampChoose`): the name with the arrow of the session button, in a button inside the heading. It opens a sheet "Campaigns", with a row for each campaign in use, the open one marked and with "Open now", then "Archived" as a heading over the others, and Close.
+- **The pattern** is `MoveEntitySheet.svelte` on `Sheet.svelte`: the same rows, in the same colours, and the focus on the marked one as it opens. Its styles are its own, so a second sheet with such rows takes them along or out: taking them out is a refactoring, and a pull request of its own.
+- **The files:** `TopBar.svelte`, a new sheet in `src/lib/view/`, and `CampaignPage.svelte`, which has the list in `CampaignContent.campaigns`. `dropSheets` there takes sheets off the page as the browser leads elsewhere.
+- **Where the sources differ:** the canvas draws the rows as buttons, and the look has rows that open something as links, so that they open in a new tab too. No source says in which order the campaigns stand, nor what the name is while another campaign is read or could not be: the bar has the notebook's name then, which is no campaign's.
+- **The quality floor** (`client/e2e/quality-floor.spec.ts`) gets the open choice as a state.
 
 ### 25. feat(client): read an archived campaign
 

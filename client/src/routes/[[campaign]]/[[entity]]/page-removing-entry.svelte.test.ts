@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { m } from '#lib/paraglide/messages.js';
 import { correctText, entry } from '../../../../tests/support/campaign.ts';
 import { inSaltRoad, leaveFor } from '../../../../tests/support/navigation.ts';
-import { loadAt, withJournal } from '../../../../tests/support/page.ts';
+import { keptKeys, loadAt, withJournal } from '../../../../tests/support/page.ts';
 import {
 	bothOf,
 	chooseCorrect,
@@ -91,7 +91,7 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 			expect(screen.queryByRole('button', ofSecond)).toBeNull();
 			expect(await said()).toBe(gone);
 			expect(document.activeElement).toBe(screen.getByRole('article'));
-			expect(localStorage).toHaveLength(0);
+			expect(keptKeys()).toHaveLength(0);
 			// Until the user goes on.
 			await fireEvent.click(
 				screen.getByRole('button', { name: m.entry_correct_session({ number: 1 }) })
@@ -234,7 +234,7 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 				expect(textOf(notebook)).toBeUndefined();
 				expect(await said()).toBe(gone);
 				expect(document.activeElement).toBe(screen.getByRole('article'));
-				expect(localStorage).toHaveLength(0);
+				expect(keptKeys()).toHaveLength(0);
 			});
 
 			it('stays as they made it when the user chooses that', async () => {
@@ -247,7 +247,7 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 				await showsText('Sold.');
 				expect(sent).toHaveLength(1);
 				expect(await said()).toBe('');
-				expect(localStorage).toHaveLength(0);
+				expect(keptKeys()).toHaveLength(0);
 			});
 
 			it('can have a text after all, which is then saved', async () => {
@@ -319,13 +319,13 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 				expect(screen.queryByRole('dialog')).toBeNull();
 			});
 			expect(await said()).toBe(gone);
-			expect(localStorage).toHaveLength(0);
+			expect(keptKeys()).toHaveLength(0);
 		});
 
 		it('is not removed when another tab typed on in it, whose text shows', async () => {
 			const { sent } = await emptyIt(withJournal());
 			await asked();
-			const key = localStorage.key(0) ?? '';
+			const key = keptKeys()[0] ?? '';
 			const kept = JSON.parse(localStorage.getItem(key) ?? '') as object;
 			localStorage.setItem(key, JSON.stringify({ ...kept, words: { text: 'Dark by eight.' } }));
 
@@ -372,7 +372,7 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 			arriving.resolve(undefined);
 
 			await vi.waitFor(() => {
-				expect(localStorage).toHaveLength(0);
+				expect(keptKeys()).toHaveLength(0);
 			});
 			await tick();
 			expect(other.textContent).not.toContain(gone);

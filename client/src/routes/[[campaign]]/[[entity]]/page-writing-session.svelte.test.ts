@@ -13,7 +13,12 @@ import { m } from '#lib/paraglide/messages.js';
 import { addSession, type Notebook } from '../../../../tests/support/campaign.ts';
 import { standInForDialogs } from '../../../../tests/support/dialog.ts';
 import { inSaltRoad, leaveFor } from '../../../../tests/support/navigation.ts';
-import { notSaved, returnToThePage, withJournal } from '../../../../tests/support/page.ts';
+import {
+	keptKeys,
+	notSaved,
+	returnToThePage,
+	withJournal
+} from '../../../../tests/support/page.ts';
 import {
 	alert,
 	duringSession2,
@@ -103,7 +108,7 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			const notebook = withJournal();
 			open(notebook);
 			await fireEvent.click(await asksFor(2));
-			expect(localStorage).toHaveLength(1);
+			expect(keptKeys()).toHaveLength(1);
 			notebook.user = {
 				id: 'user-joost',
 				name: 'Joost',
@@ -119,7 +124,7 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			returnToThePage();
 
 			expect(await asksFor(2)).toBeTruthy();
-			expect(localStorage).toHaveLength(0);
+			expect(keptKeys()).toHaveLength(0);
 		});
 
 		it('keeps the answer while it is open in a browser that refuses storage', async () => {

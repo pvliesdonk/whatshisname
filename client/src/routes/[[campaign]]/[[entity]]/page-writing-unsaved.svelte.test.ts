@@ -14,6 +14,7 @@ import { m } from '#lib/paraglide/messages.js';
 import { entry, serving } from '../../../../tests/support/campaign.ts';
 import { inSaltRoad, leaveFor } from '../../../../tests/support/navigation.ts';
 import {
+	keptKeys,
 	notSaved,
 	renameInn,
 	returnToThePage,
@@ -180,7 +181,7 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 
 			expect(await screen.findByText(m.in_no_campaign())).toBeTruthy();
 			expect(screen.queryByText('Dark by nine.')).toBeNull();
-			expect(localStorage).toHaveLength(1);
+			expect(keptKeys()).toHaveLength(1);
 		});
 
 		it('leaves the screen when the user logs out, and stays in the browser', async () => {
@@ -193,7 +194,7 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 
 			expect(screen.queryByRole('textbox', { name: m.bar_label() })).toBeNull();
 			expect(screen.queryByText(m.text_not_saved({ title: 'The Bitter Cup' }))).toBeNull();
-			expect(localStorage).toHaveLength(1);
+			expect(keptKeys()).toHaveLength(1);
 		});
 
 		it('shows a mention by its title in the bar, writes nothing back by itself, and sends it as one', async () => {
@@ -230,7 +231,7 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			await press(m.text_throw_away());
 			expect(screen.queryByText(m.text_left_over({ title: 'The Bitter Cup' }))).toBeNull();
 			expect(document.activeElement).toBe(screen.getByRole('main'));
-			expect(localStorage).toHaveLength(0);
+			expect(keptKeys()).toHaveLength(0);
 		});
 
 		it('is said not to be kept in a browser that refuses, and is saved all the same', async () => {
@@ -276,7 +277,7 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 				silent ? new Promise(() => undefined) : server(request)
 			);
 			await type('Dark');
-			const key = localStorage.key(0) ?? '';
+			const key = keptKeys()[0] ?? '';
 			localStorage.setItem(key, (localStorage.getItem(key) ?? '').replace('Dark', 'Dark by nine.'));
 			silent = true;
 
@@ -295,7 +296,7 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 					saves = false;
 					renameInn(notebook, 'The Sweet Cup');
 					notebook.journals['inn'] = [entry(2, 'Dark by nine.')];
-					const key = localStorage.key(0) ?? '';
+					const key = keptKeys()[0] ?? '';
 					localStorage.removeItem(key);
 					window.dispatchEvent(new StorageEvent('storage', { key, newValue: null }));
 				}
@@ -321,7 +322,7 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			renameInn(notebook, 'The Sweet Cup');
 
 			returnToThePage();
-			const key = localStorage.key(0) ?? '';
+			const key = keptKeys()[0] ?? '';
 			const there = (localStorage.getItem(key) ?? '').replace('Dark', 'Dark by nine.');
 			localStorage.setItem(key, there);
 
@@ -333,7 +334,7 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			open(withJournal());
 			await type('Dark');
 			vi.spyOn(document, 'hasFocus').mockReturnValue(false);
-			const key = localStorage.key(0) ?? '';
+			const key = keptKeys()[0] ?? '';
 			const newValue = (localStorage.getItem(key) ?? '').replace('Dark', 'Dark by nine.');
 			localStorage.setItem(key, newValue);
 

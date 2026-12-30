@@ -52,7 +52,8 @@ export async function addressOf(page: Page, entity?: string): Promise<string> {
 
 /**
  * Makes this page's user part of a second campaign too, Low Tide, which comes after the server's
- * and has one list, one entity and no session. To be called after what gives the parts of a campaign.
+ * and has one list, one entity and no session. As the newest it opens where an address names no
+ * campaign, unless the server's was open last. To be called after what gives the parts of a campaign.
  *
  * @returns The entity's address, as `addressOf` gives one, and its title.
  */
