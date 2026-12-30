@@ -637,6 +637,8 @@ Eight files and about 500 new lines with styles and comments, beside about 100 t
 
 Branch `feat/733-keep-member-name`. Refs #733.
 
+Done: [#826](https://github.com/pvliesdonk/whatshisname/pull/826).
+
 What the sheet of section 29 stands on, without a screen: the call that adds a member, and the name that is typed, with its `request_id`, until the server has it.
 
 - **The browser keeps the name with its `request_id`** (Proposal), as a fifth kind beside those of `kept-texts.svelte.ts`. [The look](../../design/look.md) promises of what is typed in a sheet that it is there after a reload, a closed tab and logging in again, and logging in loads the page afresh. Without the `request_id`, a save whose answer was lost would then add the member twice.
