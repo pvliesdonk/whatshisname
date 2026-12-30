@@ -493,6 +493,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Every Campaign
+         * @description Give every campaign of the notebook, the oldest first, with how many members it has.
+         *
+         *     The admin need not be part of any, and gets nothing else of them.
+         */
+        get: operations["read_every_campaign"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -580,6 +602,16 @@ export interface components {
              */
             position: string;
             data: components["schemas"]["Session"];
+        };
+        /** Answer[list[CampaignForAdmin]] */
+        Answer_list_CampaignForAdmin__: {
+            /**
+             * Position
+             * @description Up to which change the data is true: a text to keep and hand back, not to read
+             */
+            position: string;
+            /** Data */
+            data: components["schemas"]["CampaignForAdmin"][];
         };
         /** Answer[list[Campaign]] */
         Answer_list_Campaign__: {
@@ -672,6 +704,29 @@ export interface components {
             first_session_number: number;
             /** Next Session Number */
             next_session_number: number;
+        };
+        /**
+         * CampaignForAdmin
+         * @description What an admin sees of a campaign, whether they are part of it or not.
+         *
+         *     ``members`` is how many members it has that are not archived, and
+         *     ``linked_members`` how many of those have a user: when it is 0, nobody can
+         *     open the campaign.
+         */
+        CampaignForAdmin: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Archived */
+            archived: boolean;
+            /** Members */
+            members: number;
+            /** Linked Members */
+            linked_members: number;
         };
         /**
          * CampaignToCorrect
@@ -4058,6 +4113,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Answer_list_UserWithName__"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["NotLoggedIn"];
+                };
+            };
+            /** @description Not an admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["NotAnAdmin"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidRequest"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+        };
+    };
+    read_every_campaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer_list_CampaignForAdmin__"];
                 };
             };
             /** @description Not logged in */

@@ -93,6 +93,21 @@ class Campaign(BaseModel):
     next_session_number: int
 
 
+class CampaignForAdmin(BaseModel):
+    """What an admin sees of a campaign, whether they are part of it or not.
+
+    ``members`` is how many members it has that are not archived, and
+    ``linked_members`` how many of those have a user: when it is 0, nobody can
+    open the campaign.
+    """
+
+    id: UUID
+    name: str
+    archived: bool
+    members: int
+    linked_members: int
+
+
 class List(BaseModel):
     """A list of a campaign's. The lists come in the order of their ``place``."""
 

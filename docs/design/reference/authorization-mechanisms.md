@@ -254,9 +254,10 @@ research issue [#328](https://github.com/pvliesdonk/whatshisname/issues/328)
 on 27 December 2026 and approved the model that follows (the
 [model page](../../superpowers/specs/2026-12-27-who-may-do-what.md); decision
 [0020](../../decisions/0020-campaigns-apart-admin-above.md)); of the
-admin, only the setting that names them is built, `GET /api/me`, which tells a
+admin, these are built: the setting that names them, `GET /api/me`, which tells a
 user whether they are one, and `require_admin` in `src/whatshisname/api/admins.py`,
-a dependency on the router for what only an admin may do, which has no route yet.
+a dependency on the router for what only an admin may do, with the routes there
+([API](../api.md), What only an admin may do).
 
 ## Not covered
 

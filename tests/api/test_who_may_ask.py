@@ -103,6 +103,7 @@ OUTSIDE_A_CAMPAIGN: Final[dict[Kind, dict[str, str]]] = {
         "GET /api/campaigns": "gives only the campaigns the user is part of",
     },
     Kind.FOR_ADMINS: {
+        "GET /api/admin/campaigns": "every campaign by its name, also one the admin is not part of",
         "GET /api/admin/users": "every user, also for a campaign that is still to be made",
         "POST /api/campaigns": "makes a campaign, which nobody is part of before",
     },

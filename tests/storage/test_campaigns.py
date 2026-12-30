@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""The campaign the notebook makes itself, making one, what records it, and correcting one."""
+"""The campaign the notebook makes itself, making one, what records it, correcting one, and all."""
 
 from __future__ import annotations
 
@@ -24,6 +24,7 @@ from whatshisname.storage.campaigns import (
     correct_campaign,
     find_campaign_as_made,
     find_campaign_made_by,
+    find_campaigns_with_member_counts,
     make_campaign,
     make_first_campaign,
 )
@@ -466,3 +467,26 @@ def test_bringing_back_that_is_refused_links_nobody(
         correct_campaign(database, replace(renaming, fields={"archived": False}), user_id=anna)
 
     assert [each["user_id"] for each in rows(database, MEMBER)] == [None]
+
+
+def test_every_campaign_comes_with_how_many_members_it_has_and_how_many_have_a_user(
+    database: Database, anna: UUID
+) -> None:
+    bram = find_or_add_user(database, issuer="https://login.example.org", subject="b")
+    played, waiting, empty = (add_another_campaign(database) for _ in range(3))
+    # One user in two campaigns, one who was put out, one without a user and one who waits.
+    add_member(database, played, name="Anna", user_id=anna, archived=0)
+    add_member(database, played, name="Bram", user_id=bram, archived=0)
+    add_member(database, played, name="Cleo", user_id=None, archived=0)
+    add_member(database, played, name="Dirk", user_id=None, archived=1)
+    add_member(database, waiting, name="Anna", user_id=anna, archived=1)
+    add_member(database, waiting, name="Emma", user_id=None, waits_for="emma", archived=0)
+
+    with read_notebook(database) as reading:
+        campaigns = find_campaigns_with_member_counts(reading.connection)
+
+    assert [(each["id"], each["members"], each["linked_members"]) for each in campaigns] == [
+        (played, 3, 2),
+        (waiting, 1, 0),
+        (empty, 0, 0),
+    ]

@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, Literal
 from uuid import uuid7
 
-from sqlalchemy import select
+from sqlalchemy import and_, func, select
 
 from whatshisname.storage.changes import RequestAlreadySavedError, record_change
 from whatshisname.storage.entities import refuse_what_changed_since
@@ -20,7 +20,7 @@ from whatshisname.storage.members import (
     link_all_who_wait,
     write_new_member,
 )
-from whatshisname.storage.tables import CAMPAIGN, CAMPAIGN_VERSION, LIST
+from whatshisname.storage.tables import CAMPAIGN, CAMPAIGN_VERSION, LIST, MEMBER
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -268,6 +268,38 @@ def find_campaigns(connection: Connection) -> Sequence[RowMapping]:
         The campaigns in the order they were made, which their identifiers have.
     """
     return connection.execute(select(CAMPAIGN).order_by(CAMPAIGN.c.id)).mappings().all()
+
+
+def find_campaigns_with_member_counts(connection: Connection) -> Sequence[RowMapping]:
+    """Find every campaign by its name, with how many members it has.
+
+    Nothing else of a campaign is read: an admin, whom this is for, need not
+    be part of it.
+
+    Args:
+        connection: What to read with.
+
+    Returns:
+        Of each campaign its ``id``, ``name`` and ``archived``; ``members``,
+        how many it has that are not archived; and ``linked_members``, how
+        many of those have a user. In the order they were made, which their
+        identifiers have.
+    """
+    in_use = and_(MEMBER.c.campaign_id == CAMPAIGN.c.id, MEMBER.c.archived == 0)
+    campaigns = (
+        select(
+            CAMPAIGN.c.id,
+            CAMPAIGN.c.name,
+            CAMPAIGN.c.archived,
+            # A count of a column leaves the nulls out: a campaign without members has one row.
+            func.count(MEMBER.c.id).label("members"),
+            func.count(MEMBER.c.user_id).label("linked_members"),
+        )
+        .outerjoin(MEMBER, in_use)
+        .group_by(CAMPAIGN.c.id)
+        .order_by(CAMPAIGN.c.id)
+    )
+    return connection.execute(campaigns).mappings().all()
 
 
 def find_campaigns_of(connection: Connection, user_id: UUID) -> Sequence[RowMapping]:

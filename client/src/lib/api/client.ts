@@ -275,7 +275,7 @@ export function readCurrentUser(api: Api, signal?: AbortSignal): Promise<Answer<
 	return answerOf(api.GET('/api/me', { signal: signal ?? null }));
 }
 
-/** Ask the server for every campaign, the oldest first. */
+/** Ask the server for the campaigns the user is part of, the oldest first. */
 export function readCampaigns(api: Api): Promise<Answer<Read<Campaign[]>>> {
 	return answerOf(api.GET('/api/campaigns'));
 }
