@@ -6,9 +6,9 @@ description: >-
 
 # Stacking pull requests
 
-A stack is a chain of dependent pull requests, each based on the branch of the one below it, that GitHub lists as one stack and the owner merges at once. Chained bases alone are not a stack: until the chain is linked, each PR above the bottom one merges into the branch below it, not into `main` (`docs/design/reference/github-stacks.md`).
+A stack is a chain of dependent pull requests, each based on the branch of the one below it, that GitHub lists as one stack and that merges at once. Chained bases alone are not a stack: until the chain is linked, each PR above the bottom one merges into the branch below it, not into `main` (`docs/design/reference/github-stacks.md`).
 
-Build a stack planned at more than three PRs, one that is only part of a feature, or one for a milestone whose features must reach `main` together, on an integration branch instead of `main` (`docs/contribute/integration-branches.md`).
+`AGENTS.md`, "PR Discipline", says when a stack goes on an integration branch instead of `main`; when you cannot tell yet whether three PRs will hold the whole of the work, use an integration branch. There, a stack holds one issue: merge it before you start the next issue that needs it (`docs/contribute/integration-branches.md`, step 3).
 
 ## 1. Plan the stack before the first edit
 
@@ -68,8 +68,11 @@ gh pr edit <PR above it> --base main
 
 After a squash merge, never rebase onto `main` without `--onto`: git replays the merged commits and conflicts with their squash. If `origin/<merged-branch>` is gone or no longer at the merged tip, pass the merged PR's last commit instead: `gh pr view <merged PR> --json headRefOid --jq .headRefOid`.
 
-## 5. Hand the stack to the owner
+## 5. Merge the stack, or hand it to the owner
 
-When every PR is settled and GitHub lists them all as one stack, tell the owner that the whole stack can be merged at once, from the top PR, with a squash merge: `main` and `integration/*` also allow a merge commit, which is not for a stack (`docs/contribute/repository-protection.md`). Never merge any of it yourself, with `gh stack merge` either. After a stack on an integration branch has merged, go on with the final PR (`docs/contribute/integration-branches.md`).
+A stack merges once every PR in it is settled and GitHub lists them all as one stack: whole, from the top PR, with a squash merge. `main` and `integration/*` also allow a merge commit, which is not for a stack (`docs/contribute/repository-protection.md`).
 
-A stack need not be up to date with the branch it is based on (`main` or `integration/<name>`). When it conflicts with that branch, or GitHub refuses the merge until it is rebased, say that the stack needs one rebase first: the owner clicks "Rebase Stack" on the website, or asks you for it. When asked, run `git fetch origin <base> && git rebase --update-refs origin/<base>` from the top branch, or `gh stack rebase`, push as in step 4, and wait for green CI. The PRs stay settled and get no new hosted review (`docs/contribute/lifecycle.md`, "Pull request").
+- **On an integration branch**, merge it yourself, then go on with the final PR and the next issue (`docs/contribute/integration-branches.md`, steps 2 and 3).
+- **On `main`**, tell the owner that the whole stack can be merged. Never merge any of it yourself, with `gh stack merge` either.
+
+A stack need not be up to date with the branch it is based on (`main` or `integration/<name>`). When it conflicts with that branch, or GitHub refuses the merge until it is rebased, it needs one rebase first. On `main`, say so: the owner clicks "Rebase Stack" on the website, or asks you for it. On an integration branch, or when asked, run `git fetch origin <base> && git rebase --update-refs origin/<base>` from the top branch, or `gh stack rebase`, push as in step 4, and wait for green CI. The PRs stay settled and get no new hosted review (`docs/contribute/lifecycle.md`, "Pull request").
