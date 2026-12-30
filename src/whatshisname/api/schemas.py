@@ -41,7 +41,7 @@ class User(BaseModel):
     is given to that user only. ``preferred_username`` is the claim of that
     name at their last login, null when there is none. ``is_admin`` says
     whether the operator named them as an admin, and ``notebook_has_admin``
-    whether the operator named anyone, also someone who has not logged in yet.
+    whether any user is one: someone named who has not logged in yet is not.
     """
 
     id: UUID

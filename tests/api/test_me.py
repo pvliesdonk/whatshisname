@@ -83,16 +83,33 @@ async def test_without_an_admin_named_nobody_is_one(notebook_client: httpx2.Asyn
     assert (me["is_admin"], me["notebook_has_admin"]) == (False, False)
 
 
-async def test_a_user_who_is_no_admin_is_told_that_there_is_one_who_never_logged_in(
+async def test_the_notebook_has_an_admin_from_the_first_login_of_one_who_is_named(
     monkeypatch: pytest.MonkeyPatch, database: Database
 ) -> None:
     monkeypatch.delenv(CLIENT_DIR_VARIABLE, raising=False)
     app = create_app(HeaderLogin(), database, Admins(HEADER_ISSUER, frozenset({"zoe"})))
     transport = httpx2.ASGITransport(app=app)
     async with httpx2.AsyncClient(transport=transport, base_url="http://testserver") as http:
+        # Zoë is named and no user yet, which is also what a mistyped subject looks like.
+        before = (await http.get("/api/me", headers={"x-test-user": "anna"})).json()
+        zoe = (await http.get("/api/me", headers={"x-test-user": "zoe"})).json()
+        after = (await http.get("/api/me", headers={"x-test-user": "anna"})).json()
+
+    assert [me["notebook_has_admin"] for me in (before, zoe, after)] == [False, True, True]
+    assert after["is_admin"] is False
+
+
+async def test_another_login_services_user_with_an_admins_subject_does_not_count(
+    monkeypatch: pytest.MonkeyPatch, database: Database
+) -> None:
+    monkeypatch.delenv(CLIENT_DIR_VARIABLE, raising=False)
+    find_or_add_user(database, issuer=HEADER_ISSUER, subject="zoe")
+    app = create_app(HeaderLogin(), database, Admins(ISSUER, frozenset({"zoe"})))
+    transport = httpx2.ASGITransport(app=app)
+    async with httpx2.AsyncClient(transport=transport, base_url="http://testserver") as http:
         anna = (await http.get("/api/me", headers={"x-test-user": "anna"})).json()
 
-    assert (anna["is_admin"], anna["notebook_has_admin"]) == (False, True)
+    assert anna["notebook_has_admin"] is False
 
 
 async def test_a_user_without_a_preferred_username_is_told_there_is_none(

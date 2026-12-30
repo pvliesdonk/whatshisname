@@ -145,7 +145,7 @@ A table `user_claims`, one row per user: `user_id`, `name`, `preferred_username`
 
 Branch `feat/743-own-username`. Refs #743.
 
-`/api/me` gains `preferred_username`, null when there is none, and `notebook_has_admin`: whether the setting names anyone, not whether that user has logged in.
+`/api/me` gains `preferred_username`, null when there is none, and `notebook_has_admin`: whether any user is an admin, not whether the setting names anyone. A named subject that no user has is no admin yet, and may be a typing mistake, which a user who is part of no campaign has to be able to help correct.
 
 ### 7. feat(api): list the users a member can link
 

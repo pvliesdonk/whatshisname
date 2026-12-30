@@ -61,10 +61,3 @@ def test_only_the_named_subject_of_the_same_login_service_is_an_admin(
     identity: Identity, *, is_admin: bool
 ) -> None:
     assert Admins(ISSUER, frozenset({"Anna"})).include(identity) is is_admin
-
-
-@pytest.mark.parametrize(
-    ("value", "named"), [("anna", True), (" ", False)], ids=["somebody", "nobody"]
-)
-def test_the_admins_say_whether_the_setting_names_anyone(value: str, *, named: bool) -> None:
-    assert load_admins({ADMINS_VARIABLE: value}, ISSUER).name_anyone is named
