@@ -1,10 +1,10 @@
 # Campaigns and their setup: plan
 
-Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues as one stack of 45 pull requests (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
+Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues as one stack of 48 pull requests (the `stacking-prs` skill), one of them the fix of #763 that section 33 begins with. What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
 
 - **The integration branch** is `integration/campaigns-and-their-setup` ([how](../../contribute/integration-branches.md)). It is the base of section 1; every other section's base is the branch of the section above it on this page.
 - **The order** follows GitHub's issue dependencies, with one more that they do not have: the choice of a campaign (#732) stands on archiving one (#728), whose Bring back it shows.
-- **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it: section 16 became 16a and 16b, and the numbers after it stayed.
+- **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it: section 16 became 16a and 16b, and section 23 became 21b, 23 and 23b, the first of them before section 22, which needs to know the open campaign. The numbers after them stayed.
 - **One subagent builds each pull request** and answers its hosted review. The next one starts when it is settled.
 - **A section is marked done in the pull request above it.** The builder adds "For later sections" where it settled something a later one needs.
 - **Every section ends with the same task**: pass the gates in `AGENTS.md`, run `make test-browser` where gate 7 asks for it (CI does not run it on this branch), run the `self-reviewing` skill against the pull request's base, fix or justify every finding, push, open the pull request as a draft on its base, add it to the stack (`gh stack link --base integration/campaigns-and-their-setup`), and take it through the `shipping-prs` skill, steps 5 and 6, until it is settled.
@@ -380,13 +380,27 @@ The correction of a campaign moves to that router: `name` and `archived` are an 
 
 ### 21. refactor(client): give a campaign's page a component of its own
 
-Branch `refactor/732-campaign-page`. Refs #732.
+Branch `refactor/732-campaign-page`. Refs #732. Done: [#790](https://github.com/pvliesdonk/whatshisname/pull/790).
 
 What `[[entity]]/+page.svelte` does for one campaign moves to `src/lib/CampaignPage.svelte`. The route keeps what stands outside a campaign and gives it to the component: the menu with the login and logging out, what a user reads who is part of none, and what is typed and not saved (`KeptTyped`). No behaviour changes. `git diff -C` shows the component as a copy of the route with its few changes.
 
-- **The component is not given the campaign yet.** It reads it itself, the first of the user's list, and one instance lives as long as the page, also while the user is part of none: that is found by the same read. Section 23 gives it the campaign.
+- **The component is not given the campaign yet.** It reads it itself, the first of the user's list, and one instance lives as long as the page, also while the user is part of none: that is found by the same read. Section 21b gives it the campaign.
 - **Nothing at module level belongs to a campaign.** What outlasts a component is `KeptTyped`, which the route holds, so that a text in a browser that refuses to keep it is not lost with the component, and the answer to which session, in the browser: section 22 keeps both apart by campaign.
 - **The page's tests stay beside the route,** since each renders it at an address.
+- **For section 21b:** do not make the component anew when the first campaign becomes known, or an open menu and the focus go.
+- **For section 22:** two things carry over from one campaign to the next: `KeptTyped` and the browser's `whatshisname.session-answer`.
+- **For section 23:** `onNavigate` runs in the component that goes, not in the one that comes, so it must not read its old campaign again. `resolve('/[[entity]]', ...)` stands twice in `CampaignPage.svelte`, and `to.params.entity` once.
+- **For section 24:** when the user is put out of one campaign with another left, the component is made anew, so the focus and "no sheet opens by itself" need work there. What becomes of a move under way is said by the component that went.
+
+### 21b. refactor(client): give the campaign's page its campaign
+
+Branch `refactor/732-campaign-prop`. Refs #732.
+
+The route reads the list of campaigns, and the page still opens the first one, at the address it has today.
+
+- **The component gets the campaign as a prop** (left by section 21). The route reads the list of campaigns, and who the user is when it is empty, and `CampaignReader` reads the parts of the one it is given (Proposal). What one read does today stays: a part that is refused as not there has the list read once more and never a third time, Try again and each return read the list too, and a failure of either shows as one.
+- **The component is made anew when another campaign takes the place of the one it shows,** so that its reader, sheets, choice and opening start afresh. It is not when the first campaign becomes known, or an open menu and the focus would go with it.
+- **Being put out keeps the component,** as `page-put-out.svelte.test.ts` holds: while the user is part of none it stays on the campaign it had, so that the focus goes to its `main`, and, since it opens once, no sheet opens by itself when they are back in that campaign.
 
 ### 22. feat(client): keep what is typed with its campaign
 
@@ -399,16 +413,19 @@ What the phone keeps names its campaign: texts, corrections, what the sheet behi
 
 ### 23. feat(client): name the campaign in an address
 
-Branch `feat/732-address`. Refs #732. Closes #635.
+Branch `feat/732-address`. Refs #732.
 
 The route becomes `[[campaign]]/[[entity]]`, with the first three rows of the addresses above. Rows, mentions and the way back use the new form. The page opens the campaign that the address names. The [reference](../../design/reference/sveltekit-hash-navigation.md) knows one optional parameter and not two in a row: this section adds that to it first (the `researching-references` skill).
 
-- **An address that names nothing here**, a campaign the user is not part of included, shows the campaign the page opens, with "There is no entity to show at this address." or its like for a campaign, the same for one that does not exist. A longer address gets an error page of ours with a way back.
+- **An address that names nothing here**, a campaign the user is not part of included, shows the campaign the page opens, with "There is no entity to show at this address." or its like for a campaign, the same for one that does not exist.
 - **The old form** is told apart by not being a campaign of the user's.
-- **The component gets the campaign as a prop** (left by section 21). The route reads the list of campaigns, and who the user is when it is empty, and `CampaignReader` reads the parts of the one it is given (Proposal). What one read does today stays: a part that is refused as not there has the list read once more and never a third time, Try again and each return read the list too, and a failure of either shows as one.
-- **The component is made anew when another campaign takes the place of the one it shows,** so that its reader, sheets, choice and opening start afresh. It is not when the first campaign becomes known, or an open menu and the focus would go with it.
-- **Being put out keeps the component,** as `page-put-out.svelte.test.ts` holds: while the user is part of none it stays on the campaign it had, so that the focus goes to its `main`, and, since it opens once, no sheet opens by itself when they are back in that campaign.
 - **A step to another campaign's address** runs the `onNavigate` of the component that goes and not of the one that comes. The first must not read its campaign again for it.
+
+### 23b. fix(client): answer an address that is too long with a page of ours
+
+Branch `fix/635-long-address`. Closes #635.
+
+An address with more parts than the route knows shows a bare 404 today. It gets an error page of ours with a way back.
 
 ### 24. feat(client): choose between campaigns
 
@@ -416,7 +433,7 @@ Branch `feat/732-choose`. Refs #732.
 
 The campaign's name in the top bar opens the choice for a user with more than one, the archived ones apart. Which campaign was open last is kept on the device per user. At `#/` that one opens when it is in use, and else the newest in use.
 
-- **A campaign the user is put out of** leaves the choice at the next read, and the page opens another as at `#/`. The component is then made anew, unlike when none is left (section 23). So the new one gives the focus to its `main` when what had it went with the old one, and no sheet opens by itself, in that campaign or when the user is back in the first (Proposal).
+- **A campaign the user is put out of** leaves the choice at the next read, and the page opens another as at `#/`. The component is then made anew, unlike when none is left (section 21b). So the new one gives the focus to its `main` when what had it went with the old one, and no sheet opens by itself, in that campaign or when the user is back in the first (Proposal).
 - **A move under way** as the user chooses another campaign goes on, but what becomes of it is said by the component that went. Say it still, or decide that it goes unsaid.
 
 ### 25. feat(client): read an archived campaign
