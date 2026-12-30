@@ -238,6 +238,7 @@ tests. How the tool behaves, and what it reports wrongly, is in its
   `default` answer, which takes any status, so a check of the project's own
   looks for the number. Two are not listed: the 405 to a method the operation
   does not have, and FastAPI's 400 to a body whose bytes are not text
+  or that has a number of more digits than Python reads
   ([Errors](errors.md)).
 - **A check is left out only for the answer that needs it**, with the reason
   beside it: a 410 for an unknown position, in the history. Three kinds of

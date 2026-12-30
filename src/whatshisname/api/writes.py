@@ -11,14 +11,20 @@ from typing import TYPE_CHECKING, Final, Literal
 from fastapi import HTTPException
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.exc import TimeoutError as NoConnectionError
-from starlette.status import HTTP_503_SERVICE_UNAVAILABLE
+from starlette.status import HTTP_409_CONFLICT, HTTP_503_SERVICE_UNAVAILABLE
 
+from whatshisname.api.problems import CHANGED_SINCE, ProblemError
+from whatshisname.api.reads import position_text
+from whatshisname.api.schemas import ChangedSince
 from whatshisname.storage.changes import SentRequest
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
+    from pydantic import BaseModel
+
     from whatshisname.api.schemas import Addition, EntryToCorrect
+    from whatshisname.storage.entities import ChangedSinceError
 
 CANNOT_SAVE: Final = "The notebook cannot save this right now; send the same request again"
 
@@ -66,3 +72,24 @@ def saving() -> Iterator[None]:
         # The error names the statement, and not what it was given.
         _LOG.warning("A user's change could not be saved.", exc_info=True)
         raise HTTPException(HTTP_503_SERVICE_UNAVAILABLE, CANNOT_SAVE) from error
+
+
+def refusal_to_overwrite(changed: ChangedSinceError, refused: BaseModel) -> ProblemError:
+    """Refuse a correction, and show what it would have overwritten.
+
+    Args:
+        changed: The refusal, as storage gives it.
+        refused: The refused fields, as the answer shows them.
+
+    Returns:
+        The problem to answer with.
+    """
+    return ProblemError(
+        ChangedSince(
+            type=CHANGED_SINCE,
+            title="What the correction would overwrite was changed after based_on",
+            status=HTTP_409_CONFLICT,
+            position=position_text(changed.position),
+            data=refused,
+        )
+    )

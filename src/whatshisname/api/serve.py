@@ -381,8 +381,8 @@ def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.r
     except NoCampaignNameError as error:
         message = (
             f"whatshisname: {FIRST_CAMPAIGN_VARIABLE} is not set, and there is no campaign yet. "
-            "The server makes the first one and needs a name for it, which nothing can change "
-            "yet; README.md, The first campaign"
+            "The server makes the first one and needs a name for it; README.md, "
+            "The first campaign"
         )
         raise SystemExit(message) from error
     except TemporaryRosterError as error:

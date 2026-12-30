@@ -8,18 +8,38 @@ from urllib.parse import quote
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Request
-from starlette.status import HTTP_404_NOT_FOUND
+from starlette.status import HTTP_404_NOT_FOUND, HTTP_409_CONFLICT, HTTP_503_SERVICE_UNAVAILABLE
 
-from whatshisname.api.reads import DatabaseDep, answer
-from whatshisname.api.schemas import Answer, Campaign, List
+from whatshisname.api.reads import DatabaseDep, answer, position_from_text
+from whatshisname.api.schemas import (
+    Answer,
+    Campaign,
+    CampaignToCorrect,
+    ChangedSince,
+    List,
+    RefusedCampaignFields,
+)
+from whatshisname.api.writes import CANNOT_SAVE, refusal_to_overwrite, saving
 from whatshisname.domain.sessions import next_session_number
-from whatshisname.storage.campaigns import find_campaign, find_campaigns_of, find_lists
+from whatshisname.storage.campaigns import (
+    CORRECTABLE,
+    CampaignCorrection,
+    NoSuchCampaignError,
+    find_campaign,
+    find_campaigns_of,
+    find_lists,
+)
+from whatshisname.storage.campaigns import correct_campaign as save_correction
+from whatshisname.storage.entities import ChangedSinceError
 from whatshisname.storage.members import is_part_of
 from whatshisname.storage.reading import read_notebook
 from whatshisname.storage.sessions import find_sessions
 
 if TYPE_CHECKING:
     from sqlalchemy import Connection, RowMapping
+
+    from whatshisname.storage.campaigns import Correctable
+    from whatshisname.storage.engines import Database
 
 _LOG: Final = logging.getLogger(__name__)
 
@@ -87,9 +107,49 @@ def read_campaigns(request: Request, database: DatabaseDep) -> Answer[list[Campa
 @campaign_router.get("")
 def read_campaign(campaign_id: CampaignId, database: DatabaseDep) -> Answer[Campaign]:
     """Give one campaign."""
-    with read_notebook(database) as reading:
-        campaign = existing_campaign(reading.connection, campaign_id)
-        return answer(reading.position, _with_next_session_number(reading.connection, campaign))
+    return _read_campaign(database, campaign_id)
+
+
+@campaign_router.patch(
+    "",
+    responses={
+        HTTP_409_CONFLICT: {
+            "model": ChangedSince[RefusedCampaignFields],
+            "description": "A field to correct was changed after based_on; nothing is saved",
+        },
+        HTTP_503_SERVICE_UNAVAILABLE: {"description": CANNOT_SAVE},
+    },
+)
+def correct_campaign(
+    campaign_id: CampaignId,
+    correction: CampaignToCorrect,
+    request: Request,
+    database: DatabaseDep,
+) -> Answer[Campaign]:
+    """Rename a campaign, or give its first session another number, which every other one follows.
+
+    Nothing is saved when someone else changed one of the fields since the
+    user read it.
+    """
+    fields: dict[Correctable, str | int] = {
+        name: getattr(correction, name)
+        for name in CORRECTABLE
+        if name in correction.model_fields_set
+    }
+    based_on = position_from_text(correction.based_on)
+    try:
+        with saving():
+            save_correction(
+                database,
+                CampaignCorrection(campaign_id, fields, based_on),
+                user_id=request.user.user_id,
+            )
+    except NoSuchCampaignError as error:
+        raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_CAMPAIGN) from error
+    except ChangedSinceError as changed:
+        refused = RefusedCampaignFields.model_validate(changed.present)
+        raise refusal_to_overwrite(changed, refused) from changed
+    return _read_campaign(database, campaign_id)
 
 
 @campaign_router.get("/lists")
@@ -99,6 +159,13 @@ def read_lists(campaign_id: CampaignId, database: DatabaseDep) -> Answer[list[Li
         existing_campaign(reading.connection, campaign_id)
         lists = [List.model_validate(each) for each in find_lists(reading.connection, campaign_id)]
         return answer(reading.position, lists)
+
+
+def _read_campaign(database: Database, campaign_id: UUID) -> Answer[Campaign]:
+    """Answer with a campaign as it is now."""
+    with read_notebook(database) as reading:
+        campaign = existing_campaign(reading.connection, campaign_id)
+        return answer(reading.position, _with_next_session_number(reading.connection, campaign))
 
 
 def _with_next_session_number(connection: Connection, campaign: RowMapping) -> Campaign:

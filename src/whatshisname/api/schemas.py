@@ -403,6 +403,34 @@ Title = Annotated[str, Field(pattern=r"\S")]
 MemberName = Annotated[str, Field(pattern=r"\S")]
 """A member's name as a user gives it: not blank, and otherwise anything, as a title."""
 
+CampaignName = Annotated[str, Field(pattern=r"\S")]
+"""A campaign's name as a user gives it: not blank, and otherwise anything, as a title."""
+
+HIGHEST_FIRST_SESSION_NUMBER: Final = 1_000_000
+"""What a user can number a campaign's first session with at most.
+
+More than any group needs, and so low that the number of no later session can
+come near 2**53, above which a client in JavaScript reads another number than
+was sent. SQLite holds none of 2**63 or more.
+"""
+
+
+def _written_as_a_number(value: object) -> object:
+    """Refuse what Pydantic would take for a number without its being one in JSON.
+
+    Not with ``strict``, which also refuses 7.0: JSON Schema counts that as an integer.
+    """
+    if isinstance(value, bool | str):
+        message = "not a number"
+        raise ValueError(message)  # noqa: TRY004 - Pydantic catches no TypeError
+    return value
+
+
+FirstSessionNumber = Annotated[
+    int, Field(ge=0, le=HIGHEST_FIRST_SESSION_NUMBER), BeforeValidator(_written_as_a_number)
+]
+"""The number of a campaign's first session as a user gives it: 0 or more."""
+
 
 def _not_blank(preferred_username: str) -> str:
     """Refuse a name of only the control characters U+001C to U+001F.
@@ -535,6 +563,29 @@ class MemberToCorrect(Correction):
         """Refuse a correction that names a user in two ways."""
         if self.user_id is not None and self.waits_for is not None:
             message = "both user_id and waits_for"
+            raise ValueError(message)
+        return self
+
+
+class CampaignToCorrect(Correction):
+    """What to correct about a campaign: at least one of the fields beside ``based_on``.
+
+    ``first_session_number`` is the number of the campaign's first session,
+    from which every other session's number is counted. Neither can be null.
+    """
+
+    # Something beside based_on, as for a member.
+    model_config = ConfigDict(json_schema_extra={"minProperties": 2})
+
+    # The defaults are never read: only what was sent is corrected.
+    name: CampaignName = Field(default="", json_schema_extra=_without_default)
+    first_session_number: FirstSessionNumber = Field(default=0, json_schema_extra=_without_default)
+
+    @model_validator(mode="after")
+    def _has_something_to_correct(self) -> Self:
+        """Refuse a correction that names no field."""
+        if self.model_fields_set <= {"based_on"}:
+            message = "neither name nor first_session_number"
             raise ValueError(message)
         return self
 
@@ -795,6 +846,16 @@ class RefusedMemberFields(BaseModel):
     user_id: UUID | None = Field(default=None, json_schema_extra=_without_default)
     waits_for: str | None = Field(default=None, json_schema_extra=_without_default)
     archived: bool = Field(default=False, json_schema_extra=_without_default)
+
+
+class RefusedCampaignFields(BaseModel):
+    """The fields of a campaign that a correction was refused for, each as it is now.
+
+    A field that is left out was not refused.
+    """
+
+    name: str = Field(default="", json_schema_extra=_without_default)
+    first_session_number: int = Field(default=0, json_schema_extra=_without_default)
 
 
 class RefusedEntryFields(BaseModel):

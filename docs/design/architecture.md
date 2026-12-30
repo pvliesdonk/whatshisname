@@ -42,6 +42,7 @@ Only `whatshisname.api` may import `whatshisname.storage`. The import rule for `
 | `GET /api/me` | `{"id": "<uuid>", "name": "<name>", "subject": "<subject>", "preferred_username": "<the claim, or null>", "is_admin": <true or false>, "notebook_has_admin": <true or false>}`: who the user asking is, and whether they are an admin, to that user only, and whether the notebook has an admin, to every user ([Login](login.md), Telling the client) |
 | `GET /api/version` | `{"name": "Whatshisname", "version": "<package version>"}`, the version read from the installed package's metadata |
 | `GET /api/campaigns` and below | The campaigns, their lists, members, sessions and entities, the users to link to a member, one entity with its journal, the entities whose title matches what is typed, and the history of a campaign and of an entity: [API](api.md) |
+| `PATCH /api/campaigns/{campaign_id}` | Renames a campaign, or gives its first session another number: [API](api.md), Correcting a campaign |
 | `POST /api/campaigns/{campaign_id}/entities` | Adds an entity, and its first entry when it has one: [API](api.md), A route that writes and An entity with its first entry |
 | `POST /api/campaigns/{campaign_id}/entities/{entity_id}/journal/append` | Adds text to an entity's entry for a session, and starts that session when it has to: [API](api.md), Adding text to a journal |
 | `PATCH /api/campaigns/{campaign_id}/entities/{entity_id}` | Corrects an entity's title or summary, or moves it to another list: [API](api.md), Changing |
