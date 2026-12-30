@@ -285,12 +285,17 @@ Branch `feat/729-correct-list`. Refs #729. Done: [#767](https://github.com/pvlie
 
 ### 15. feat(api): move a list among the campaign's lists
 
-Branch `feat/729-move-list`. Refs #729.
+Branch `feat/729-move-list`. Refs #729. Done: [#769](https://github.com/pvliesdonk/whatshisname/pull/769).
 
 `place` joins the correction. Proposal: a new place and not the whole order, since the screen moves a list one step at a time.
 
 - **The places** run from 1 without a gap, the lists in use first and the archived ones after them. A move takes the lists between along, in the same change.
 - **A place** outside those of the lists in use is a 422, as is any place for an archived list. Two moves at once: the second gets `changed-since` when its list has shifted.
+- **For section 16, a repeated move:** a move to the last place is saved and its answer is lost, the list is archived and keeps that place, and the request comes again. It gets a 422, where Changing: `based_on` in [the API page](../../design/api.md) promises 200 for a repeat. Decide or document it.
+- **For section 16, a place that is gone:** once lists can be archived, a list that did not shift can find the place asked for gone because another one was archived. That is a 422 and not `changed-since`.
+- **For section 16, the code:** `_make_room_at(write, place, others)` in `storage/lists.py` numbers the other lists and leaves one place free among those in use, so it can serve bringing a list back. Archiving needs the list itself after those in use. What `archived` together with `place` means is still to decide.
+- **For section 16, the generated tests:** `known_notebook.py` has twenty lists to correct. `_checks_that_do_not_know` counts all of them as in use, so its bound is too high once a generated request archives one.
+- **For section 37:** the client has the generated types only. After a move it reads the lists again.
 
 ### 16. feat(api): archive a list
 
