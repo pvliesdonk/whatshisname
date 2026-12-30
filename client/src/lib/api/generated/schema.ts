@@ -166,7 +166,9 @@ export interface paths {
         put?: never;
         /**
          * Add Member
-         * @description Add a member without a user to the campaign, once however often the request arrives.
+         * @description Add a member to the campaign, once however often the request arrives.
+         *
+         *     With a user, that user is part of the campaign from their next request on.
          */
         post: operations["add_member"];
         delete?: never;
@@ -190,7 +192,7 @@ export interface paths {
         head?: never;
         /**
          * Correct Member
-         * @description Rename a member of the campaign, archive them, or bring an archived one back.
+         * @description Rename a member of the campaign, link or unlink their user, archive them or bring them back.
          *
          *     Nothing is saved when someone else changed one of the fields since the user read it.
          */
@@ -614,8 +616,8 @@ export interface components {
         /** ChangedSince[RefusedMemberFields] */
         ChangedSince_RefusedMemberFields_: {
             /**
-             * Type
-             * @constant
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
              */
             type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#changed-since";
             /** Title */
@@ -908,7 +910,7 @@ export interface components {
          * Member
          * @description A member of a campaign's, one of the group.
          *
-         *     ``user_id`` is the user they log in as, null for a member who never does.
+         *     ``user_id`` is the user they log in as, null for a member without one.
          */
         Member: {
             /**
@@ -924,8 +926,25 @@ export interface components {
             archived: boolean;
         };
         /**
+         * MemberIsLinked
+         * @description A link of a member who is linked to another user, to unlink first. Nothing is saved.
+         */
+        MemberIsLinked: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#member-is-linked";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+        };
+        /**
          * MemberToAdd
-         * @description A member to add to the campaign's roster, without a user.
+         * @description A member to add to the campaign's roster, with their user or without one.
          *
          *     ``name`` holds more than spaces. Another member may have the same name.
          */
@@ -938,11 +957,20 @@ export interface components {
             request_id: string;
             /** Name */
             name: string;
+            /**
+             * User Id
+             * Format: uuid
+             * @description The notebook's own identifier of the user to link them to, who is then part of the campaign. Left out for a member without a user
+             */
+            user_id?: string;
         };
         /**
          * MemberToCorrect
-         * @description What to correct about a member: ``name``, ``archived`` or both, and neither can be null.
+         * @description What to correct about a member: at least one of ``name``, ``user_id`` and ``archived``.
          *
+         *     ``user_id`` links the member to that user, who is part of the campaign as
+         *     long as the member is not archived, and null unlinks the user they have,
+         *     who is out of it from their next request on. The other two cannot be null.
          *     ``archived`` true puts the member's user, if they have one, out of the
          *     campaign from their next request on, and false brings the member back.
          */
@@ -954,12 +982,17 @@ export interface components {
             based_on: string;
             /** Name */
             name?: string;
+            /**
+             * User Id
+             * @description The notebook's own identifier of the user, or null for none
+             */
+            user_id?: string | null;
             /** Archived */
             archived?: boolean;
         };
         /**
          * MemberValue
-         * @description What was recorded of a member; ``user_id`` is null for one who never logs in.
+         * @description What was recorded of a member; ``user_id`` is null for one without a user.
          */
         MemberValue: {
             /** Name */
@@ -984,6 +1017,23 @@ export interface components {
             /** Title */
             title: string;
         };
+        /**
+         * NoSuchUser
+         * @description A link of a member to a user the notebook does not have. Nothing is saved.
+         */
+        NoSuchUser: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#no-such-user";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+        };
         /** Page[Change] */
         Page_Change_: {
             /**
@@ -998,6 +1048,23 @@ export interface components {
              * @description What to ask for the next page with, as cursor and without after; null on the last page
              */
             next: string | null;
+        };
+        /**
+         * PlainProblem
+         * @description An error that says no more than its status.
+         */
+        PlainProblem: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "about:blank";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
         };
         /**
          * PositionUnknown
@@ -1055,6 +1122,8 @@ export interface components {
         RefusedMemberFields: {
             /** Name */
             name?: string;
+            /** User Id */
+            user_id?: string | null;
             /** Archived */
             archived?: boolean;
         };
@@ -1078,8 +1147,8 @@ export interface components {
         /** RequestIdReused[Member] */
         RequestIdReused_Member_: {
             /**
-             * Type
-             * @constant
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
              */
             type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#request-id-reused";
             /** Title */
@@ -1403,6 +1472,29 @@ export interface components {
             is_admin: boolean;
         };
         /**
+         * UserHasAMember
+         * @description A link of a member to a user who has one in the campaign. Nothing is saved.
+         *
+         *     ``data`` is the member the user has, archived or not, and ``position`` up
+         *     to which change that is true.
+         */
+        UserHasAMember: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#user-has-a-member";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+            /** Position */
+            position: string;
+            data: components["schemas"]["Member"];
+        };
+        /**
          * VersionInfo
          * @description Which software is answering, and which version of it.
          */
@@ -1460,23 +1552,6 @@ export interface components {
             detail?: string;
             /** Errors */
             errors: components["schemas"]["Mistake"][];
-        };
-        /**
-         * PlainProblem
-         * @description An error that says no more than its status.
-         */
-        PlainProblem: {
-            /**
-             * Type
-             * @constant
-             */
-            type: "about:blank";
-            /** Title */
-            title: string;
-            /** Status */
-            status: number;
-            /** Detail */
-            detail?: string;
         };
         /**
          * NotLoggedIn
@@ -1997,22 +2072,22 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ForgedRequest"];
                 };
             };
-            /** @description There is no such campaign */
+            /** @description There is no such campaign, or no such user to link; nothing is saved */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["PlainProblem"];
+                    "application/problem+json": components["schemas"]["PlainProblem"] | components["schemas"]["NoSuchUser"];
                 };
             };
-            /** @description Another request with this request_id was saved before, and this is the member it added, or null when it added none or one in a campaign the user is not part of; nothing is saved */
+            /** @description Another request with this request_id was saved before, and this is the member it added, or null when it added none or one in a campaign the user is not part of; or the user to link has a member in the campaign, and this is that one; nothing is saved */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["RequestIdReused_Member_"];
+                    "application/problem+json": components["schemas"]["RequestIdReused_Member_"] | components["schemas"]["UserHasAMember"];
                 };
             };
             /** @description Invalid request */
@@ -2087,22 +2162,22 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ForgedRequest"];
                 };
             };
-            /** @description There is no such campaign, or no such member */
+            /** @description There is no such campaign, no such member, or no such user to link; nothing is saved */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["PlainProblem"];
+                    "application/problem+json": components["schemas"]["PlainProblem"] | components["schemas"]["NoSuchUser"];
                 };
             };
-            /** @description A field to correct was changed after based_on; nothing is saved */
+            /** @description A field to correct was changed after based_on; or the user to link has a member in the campaign, and this is that one; or the member is linked to another user, to unlink first; nothing is saved */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ChangedSince_RefusedMemberFields_"];
+                    "application/problem+json": components["schemas"]["ChangedSince_RefusedMemberFields_"] | components["schemas"]["UserHasAMember"] | components["schemas"]["MemberIsLinked"];
                 };
             };
             /** @description Invalid request */

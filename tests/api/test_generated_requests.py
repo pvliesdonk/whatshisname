@@ -67,6 +67,7 @@ _CONFIG: Final = {
         },
         "entries": {"values": [str(entry_id) for entry_id in known.ENTRY_IDS]},
         "members": {"values": [str(member_id) for member_id in known.MEMBER_IDS]},
+        "users": {"values": [str(user_id) for user_id in known.USER_IDS]},
         "used_request_ids": {"values": [str(known.USED_REQUEST_ID)]},
         "positions": {
             "values": [known.POSITION] * 4 + [known.EARLIER_POSITION, known.FOREIGN_POSITION]
@@ -88,6 +89,8 @@ _CONFIG: Final = {
         "path.entry_id": {"dictionary": "entries", "probability": 0.9},
         "path.member_id": {"dictionary": "members", "probability": 0.9},
         "body.list_id": {"dictionary": "lists", "probability": 0.9},
+        # Half of them, so that null, which unlinks, comes too.
+        "body.user_id": {"dictionary": "users", "probability": 0.5},
         "body.request_id": {"dictionary": "used_request_ids", "probability": 0.05},
         "body.based_on": {"dictionary": "positions", "probability": 0.9},
         "body.follows": {"dictionary": "sessions", "probability": 0.5},

@@ -1,11 +1,11 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""What the database holds of a campaign's members, and adding and correcting one."""
+"""What the database holds of a campaign's members, and adding, correcting and linking one."""
 
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid7
 
 import pytest
@@ -21,15 +21,19 @@ from whatshisname.storage.entities import (
     find_entity_written_by,
 )
 from whatshisname.storage.members import (
+    LinkRefusedError,
     MemberCorrection,
+    MemberIsLinkedError,
     NewMember,
     NoSuchMemberError,
+    NoSuchUserError,
+    UserHasAMemberError,
     add_member,
     correct_member,
     find_member_added_by,
     is_part_of,
 )
-from whatshisname.storage.reading import read_notebook
+from whatshisname.storage.reading import read_notebook, read_position
 from whatshisname.storage.tables import CAMPAIGN, CHANGE, LIST, MEMBER, MEMBER_VERSION
 from whatshisname.storage.users import find_or_add_user
 
@@ -220,3 +224,149 @@ def test_what_was_let_through_before_its_user_was_put_out_is_still_saved(
     correct_member(database, joost, user_id=anna)
 
     assert [each["name"] for each in rows(database, MEMBER)] == ["Joris"]
+
+
+@pytest.fixture
+def bram(database: Database) -> UUID:
+    """Another user."""
+    return find_or_add_user(database, issuer="https://login.example.org", subject="b")
+
+
+def _linked(correction: MemberCorrection, user_id: UUID | None) -> MemberCorrection:
+    """The correction that links this user in place of what it did, or unlinks with None."""
+    return replace(correction, fields={"user_id": user_id})
+
+
+def _now(database: Database, correction: MemberCorrection) -> MemberCorrection:
+    """The correction by someone who has read what is there now."""
+    with read_notebook(database) as reading:
+        return replace(correction, based_on=reading.position)
+
+
+def _users(database: Database) -> list[UUID | None]:
+    """Whom each member is linked to, in the order they were added."""
+    return [each["user_id"] for each in rows(database, MEMBER)]
+
+
+def test_a_member_is_added_with_their_user_as_one_change(
+    database: Database, campaign_id: UUID, anna: UUID, bram: UUID
+) -> None:
+    before = len(rows(database, CHANGE))
+
+    new = NewMember(campaign_id, "Bram", linked_to=bram)
+    add_member(database, new, user_id=anna, request=a_request())
+
+    assert _users(database) == [bram]
+    assert [each["user_id"] for each in rows(database, CHANGE)[before:]] == [anna]
+    with database.reader.connect() as connection:
+        assert is_part_of(connection, campaign_id, bram)
+
+
+def test_a_repeat_of_an_addition_with_a_user_finds_the_member_and_is_not_refused(
+    database: Database, campaign_id: UUID, anna: UUID, bram: UUID
+) -> None:
+    new, request = NewMember(campaign_id, "Bram", linked_to=bram), a_request()
+    first = add_member(database, new, user_id=anna, request=request)
+
+    again = add_member(database, new, user_id=anna, request=request)
+
+    assert (again.member_id, again.already_saved) == (first.member_id, True)
+
+
+def test_a_user_is_unlinked_and_linked_to_another_member(
+    database: Database, joost: MemberCorrection, anna: UUID, bram: UUID
+) -> None:
+    correct_member(database, _linked(joost, bram), user_id=anna)
+    assert _users(database) == [bram]
+
+    joost = _now(database, joost)
+    correct_member(database, _linked(joost, None), user_id=anna)
+    assert _users(database) == [None]
+
+    add_member(
+        database,
+        NewMember(joost.campaign_id, "Bram", linked_to=bram),
+        user_id=anna,
+        request=a_request(),
+    )
+    assert _users(database) == [None, bram]
+
+
+def test_a_user_with_a_member_in_another_campaign_is_linked_here_too(
+    database: Database, joost: MemberCorrection, anna: UUID, bram: UUID
+) -> None:
+    elsewhere = uuid7()
+    with record_change(database, user_id=None, campaign_id=elsewhere) as write:
+        campaign = {"id": elsewhere, "name": "Another", "archived": 0, "first_session_number": 1}
+        write.add(CAMPAIGN, campaign)
+    new = NewMember(elsewhere, "Bram", linked_to=bram)
+    add_member(database, new, user_id=anna, request=a_request())
+
+    correct_member(database, _linked(joost, bram), user_id=anna)
+
+    assert _users(database) == [bram, bram]
+
+
+def _assert_refused(
+    database: Database, refusal: type[LinkRefusedError], correction: MemberCorrection
+) -> LinkRefusedError:
+    """Hold that neither an addition nor a correction links this user, and give the last refusal."""
+    before = rows(database, CHANGE)
+    linked_to: Any = correction.fields["user_id"]
+    new = NewMember(correction.campaign_id, "Again", linked_to)
+    maker = uuid7()
+    with pytest.raises(refusal):
+        add_member(database, new, user_id=maker, request=a_request())
+    # The name goes with the link: it is not saved by itself.
+    both = replace(correction, fields={**correction.fields, "name": "Again"})
+    with pytest.raises(refusal) as refused:
+        correct_member(database, both, user_id=maker)
+    assert rows(database, CHANGE) == before
+    return refused.value
+
+
+def test_a_user_there_is_not_is_refused(database: Database, joost: MemberCorrection) -> None:
+    _assert_refused(database, NoSuchUserError, _linked(joost, uuid7()))
+
+
+@pytest.mark.parametrize("archived", [0, 1])
+def test_a_user_with_a_member_in_the_campaign_is_refused_with_that_one(
+    database: Database, joost: MemberCorrection, anna: UUID, bram: UUID, archived: int
+) -> None:
+    # Joost is linked too, to anna; that bram has a member is said first.
+    brams = {"id": uuid7(), "name": "Bram", "user_id": bram, "archived": archived}
+    with record_change(database, user_id=None, campaign_id=joost.campaign_id) as write:
+        write.add(MEMBER, {**brams, "campaign_id": joost.campaign_id})
+        write.change(MEMBER, {"id": joost.member_id, "user_id": anna})
+
+    refused = _assert_refused(database, UserHasAMemberError, _now(database, _linked(joost, bram)))
+
+    assert isinstance(refused, UserHasAMemberError)
+    assert dict(refused.member) == {**brams, "campaign_id": joost.campaign_id}
+    with database.reader.connect() as connection:
+        assert refused.position == read_position(connection)
+
+
+def test_a_member_who_is_linked_is_refused_another_user_and_keeps_their_own(
+    database: Database, joost: MemberCorrection, anna: UUID, bram: UUID
+) -> None:
+    correct_member(database, _linked(joost, anna), user_id=anna)
+    joost, before = _now(database, joost), rows(database, CHANGE)
+
+    with pytest.raises(MemberIsLinkedError):
+        correct_member(database, _linked(joost, bram), user_id=anna)
+    correct_member(database, _linked(joost, anna), user_id=anna)
+
+    assert _users(database) == [anna]
+    assert rows(database, CHANGE) == before
+
+
+def test_a_link_changed_since_is_said_before_why_the_new_one_is_refused(
+    database: Database, joost: MemberCorrection, anna: UUID, bram: UUID
+) -> None:
+    correct_member(database, _linked(joost, anna), user_id=anna)
+
+    for user_id in (bram, uuid7()):
+        with pytest.raises(ChangedSinceError) as refused:
+            correct_member(database, _linked(joost, user_id), user_id=anna)
+        assert refused.value.present == {"user_id": anna}

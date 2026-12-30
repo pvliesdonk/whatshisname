@@ -18,7 +18,7 @@ This page is also where the address in a problem's `type` leads. **Neither this 
 | `detail` | Left out unless there is more to say about this one occurrence, in English |
 
 - `title` and `detail` are for whoever builds a client. Each client writes the text its user reads.
-- **No error repeats what was sent**: `request-id-reused` shows only the entity that an earlier request of the same user added, wrote about, or corrected an entry of, or the member it added, as every read gives them, and only when that user is part of its campaign; and `changed-since` and `session-moved-on` what the notebook has now. And a failure of the server says nothing about itself: its traceback goes to the server's log only.
+- **No error repeats what was sent**: `request-id-reused` shows only the entity that an earlier request of the same user added, wrote about, or corrected an entry of, or the member it added, as every read gives them, and only when that user is part of its campaign; `user-has-a-member` shows the member that the user has in the campaign of the address, whose members the user who asks can read; and `changed-since` and `session-moved-on` show what the notebook has now. And a failure of the server says nothing about itself: its traceback goes to the server's log only.
 - A client ignores a member it does not know, and treats a `type` it does not know by its status.
 - Every problem carries `Cache-Control: no-store`, and keeps the header fields its error came with, such as the `Allow` of a 405. The answer to a `HEAD` request has the same status and header fields.
 
@@ -92,11 +92,37 @@ Two more members show what is there: `data` has each refused field with its valu
 }
 ```
 
-For a member `data` has the `name`, `archived` or both ([API](api.md), Correcting a member). For an entry it has the `text`, always, which is empty when the entry was emptied since ([API](api.md), Correcting an entry), and beside it `mentioned_entities`, the entities that this text mentions with their titles now ([API](api.md), A journal).
+For a member `data` has those of `name`, `user_id` and `archived` that were refused ([API](api.md), Correcting a member); a `user_id` of null says that the member has no user now. For an entry it has the `text`, always, which is empty when the entry was emptied since ([API](api.md), Correcting an entry), and beside it `mentioned_entities`, the entities that this text mentions with their titles now ([API](api.md), A journal).
 
 A client shows its user both texts and sends what they choose, with every field that is still to change, based on the `position` of the refusal: if someone changed a refused field once more in between, that is refused again. A field that was not refused can go with it: nobody had changed it up to that position, or it already had the value sent.
 
 The notebook's own page does so in one sheet for all refused fields ([The look](look.md), The panel, When a correction meets another). By itself it sends a correction once more, based on the `position` of the refusal, when its user knows each value in `data`: they began from it, chose to replace it, or sent it themselves in a try whose answer was lost.
+
+### no-such-user
+
+`https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#no-such-user`, status 404. The request links a member to a user, by the `user_id` in its body, and the notebook has no user with that identifier: nobody who has logged in has it ([API](api.md), Linking a user). Nothing of the request is saved. It has a type of its own so that a client can tell it from the 404 of a campaign or a member there is not.
+
+### user-has-a-member
+
+`https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#user-has-a-member`, status 409. The request links a member to a user who has a member in the campaign already, and a user has at most one there ([API](api.md), Linking a user). Nothing of the request is saved.
+
+Two more fields show that member: `data`, the member as the campaign's members have them, archived or not, and `position`, up to which change that is true.
+
+```json
+{
+  "type": "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#user-has-a-member",
+  "title": "The user has a member in this campaign",
+  "status": 409,
+  "position": "AAECAwQFBgcICQoLDA0ODwAAAAAAAAAH",
+  "data": { "id": "…", "name": "Bram", "user_id": "…", "archived": true }
+}
+```
+
+A client can offer what its user is likely to want: to bring that member back when they are archived, or to unlink the user from them first.
+
+### member-is-linked
+
+`https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#member-is-linked`, status 409. The request links a member to a user, and the member is linked to another one ([API](api.md), Linking a user). Nothing of the request is saved. Linking someone in their place would put that other user out, so it takes a request of its own that says so: a correction with `user_id` null. Only a correction can answer it, since a new member has no user yet.
 
 ### saved-and-removed
 
@@ -120,7 +146,7 @@ The client shows its user that session. When they still want to start the next o
 
 Every operation has a `default` answer, `PlainProblem`, whose `type` is always `about:blank`: an error the operation does not list by its status says no more than that status. An error with a type of its own is listed by its status, with a model that fixes the `type`, so that a client can tell the types apart by checking it. Every operation lists `InvalidRequest` as its 422, which the router they all hang on declares, in place of FastAPI's `HTTPValidationError`, which the description no longer holds (`describe_problems`).
 
-The refusals are given in front of the routes, where FastAPI does not see them, so `describe_problems` adds them from what the refusals are decided by: `NotLoggedIn` as the 401 of every operation whose path is not in `OPEN_PATHS`, and `ForgedRequest` as the 403 of every operation whose method is not in `SAFE_METHODS`. A new route therefore has them without naming them. The [API design](../superpowers/specs/2026-12-23-api-design.md), section 9, has a dependency on each route declare them; in FastAPI a dependency can declare how to log in but not an answer, so that dependency waits for the second way to log in ([#278](https://github.com/pvliesdonk/whatshisname/issues/278)). An error a route lists itself without a body, such as the logout's 404, is described as a `PlainProblem`. One with a type of its own is given as the route's `model`, such as `RequestIdReused[EntityWithJournal]`, `ChangedSince[RefusedEntityFields]` or `SavedAndRemoved`, and is moved from `application/json`, where FastAPI puts a model, to `application/problem+json`. Two types at one status, as the 409 of adding an entity or a text has, are given as a union told apart by `type`, which is described as a `oneOf`. A 403 a route lists itself, as the admin's routes do with `NotAnAdmin`, stands beside `ForgedRequest` in such a `oneOf` when the method is not in `SAFE_METHODS`, and alone otherwise. The 401 above replaces any a route lists itself: the first route with yet another 401 needs it added there.
+The refusals are given in front of the routes, where FastAPI does not see them, so `describe_problems` adds them from what the refusals are decided by: `NotLoggedIn` as the 401 of every operation whose path is not in `OPEN_PATHS`, and `ForgedRequest` as the 403 of every operation whose method is not in `SAFE_METHODS`. A new route therefore has them without naming them. The [API design](../superpowers/specs/2026-12-23-api-design.md), section 9, has a dependency on each route declare them; in FastAPI a dependency can declare how to log in but not an answer, so that dependency waits for the second way to log in ([#278](https://github.com/pvliesdonk/whatshisname/issues/278)). An error a route lists itself without a body, such as the logout's 404, is described as a `PlainProblem`. One with a type of its own is given as the route's `model`, such as `RequestIdReused[EntityWithJournal]`, `ChangedSince[RefusedEntityFields]` or `SavedAndRemoved`, and is moved from `application/json`, where FastAPI puts a model, to `application/problem+json`. Several types at one status, as the 409 of adding an entity or a text has, are given as a union told apart by `type`, which is described as a `oneOf`. A `PlainProblem` can be one of them, as in the 404 of adding and of correcting a member, beside `NoSuchUser`. A 403 a route lists itself, as the admin's routes do with `NotAnAdmin`, stands beside `ForgedRequest` in such a `oneOf` when the method is not in `SAFE_METHODS`, and alone otherwise. The 401 above replaces any a route lists itself: the first route with yet another 401 needs it added there.
 
 `tests/api/test_route_errors.py` walks every route, asks each one without a login, as another site would, with a query parameter it cannot know, and as a user who is part of the campaign, and fails when it takes that parameter, when an answer is not a problem the description names for it, when an operation lists an error that is no problem, or when a route is in neither the description nor that test's list of exceptions. It asks a read and a change made for the test in the same way, with the check of the admin's routes, for as long as the server has none.
 

@@ -94,11 +94,16 @@ Branch `feat/727-add-member`. Refs #727. Done: [#750](https://github.com/pvliesd
 
 ### 3. feat(api): correct a member
 
-Branch `feat/727-correct-member`. Refs #727.
+Branch `feat/727-correct-member`. Refs #727. Done: [#752](https://github.com/pvliesdonk/whatshisname/pull/752).
 
 `PATCH /api/campaigns/{campaign_id}/members/{member_id}` with `based_on` and at least one of `name` and `archived`; `changed-since` per field, with `refuse_what_changed_since`. Archiving puts the member's user out at their next request, also when that is the user who asks, and also when nobody is left.
 
 - **An archived member can be corrected** like any other; bringing back is `archived: false`.
+- **For sections 4 and 9:** a new field of a member goes into `CORRECTABLE` and `Correctable` in `storage/members.py`, and into `MemberToCorrect` and `RefusedMemberFields`. `minProperties` still holds; the message and the docstring of the validator name the fields. `correct_member` has its open `Write`, where a link can be checked.
+- **For section 4:** [the API page](../../design/api.md) (Adding a member, Correcting a member, Who may read and change a campaign), the ontology (Member, Open) and the threat model say that nothing links a user.
+- **For sections 11 and 14:** `correct_member` is the pattern. A correction with no field is a 422 for a member, said by `minProperties`, since an `anyOf` makes the client's type `unknown`; for an entity it is a 200, and the API page says that they differ. A campaign and a list do as a member does.
+- **For section 19:** the API page and the threat model say that nothing in the notebook brings back the last member who was put out, until #731. Correct both there.
+- **For section 43:** until the roster file goes, each start gives a member it lists the file's name again.
 
 ### 4. feat(api): link a user to a member
 

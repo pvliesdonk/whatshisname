@@ -93,6 +93,21 @@ SESSION_MOVED_ON: Final = (
 )
 """The type of a start after which the campaign has moved on. It never changes."""
 
+NO_SUCH_USER: Final = (
+    "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#no-such-user"
+)
+"""The type of a link to a user there is not. It never changes."""
+
+USER_HAS_A_MEMBER: Final = (
+    "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#user-has-a-member"
+)
+"""The type of a link to a user who has a member in the campaign. It never changes."""
+
+MEMBER_IS_LINKED: Final = (
+    "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#member-is-linked"
+)
+"""The type of a link of a member who is linked to another user. It never changes."""
+
 _SCHEMA_REF: Final = "#/components/schemas/"
 _FASTAPI_ERROR_SCHEMAS: Final = ("HTTPValidationError", "ValidationError")
 

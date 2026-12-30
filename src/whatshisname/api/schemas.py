@@ -101,7 +101,7 @@ class List(BaseModel):
 class Member(BaseModel):
     """A member of a campaign's, one of the group.
 
-    ``user_id`` is the user they log in as, null for a member who never does.
+    ``user_id`` is the user they log in as, null for a member without one.
     """
 
     id: UUID
@@ -238,7 +238,7 @@ class ListValue(BaseModel):
 
 
 class MemberValue(BaseModel):
-    """What was recorded of a member; ``user_id`` is null for one who never logs in."""
+    """What was recorded of a member; ``user_id`` is null for one without a user."""
 
     name: str
     user_id: UUID | None
@@ -429,8 +429,11 @@ class EntityToCorrect(Correction):
 
 
 class MemberToCorrect(Correction):
-    """What to correct about a member: ``name``, ``archived`` or both, and neither can be null.
+    """What to correct about a member: at least one of ``name``, ``user_id`` and ``archived``.
 
+    ``user_id`` links the member to that user, who is part of the campaign as
+    long as the member is not archived, and null unlinks the user they have,
+    who is out of it from their next request on. The other two cannot be null.
     ``archived`` true puts the member's user, if they have one, out of the
     campaign from their next request on, and false brings the member back.
     """
@@ -440,6 +443,11 @@ class MemberToCorrect(Correction):
 
     # The defaults are never read: only what was sent is corrected.
     name: MemberName = Field(default="", json_schema_extra=_without_default)
+    user_id: UUID | None = Field(
+        default=None,
+        description="The notebook's own identifier of the user, or null for none",
+        json_schema_extra=_without_default,
+    )
     # Strict, since Pydantic would also take a text or a number for one.
     archived: bool = Field(default=False, strict=True, json_schema_extra=_without_default)
 
@@ -447,7 +455,7 @@ class MemberToCorrect(Correction):
     def _has_something_to_correct(self) -> Self:
         """Refuse a correction that names no field."""
         if self.model_fields_set <= {"based_on"}:
-            message = "neither name nor archived"
+            message = "none of name, user_id and archived"
             raise ValueError(message)
         return self
 
@@ -576,12 +584,19 @@ class TextToAdd(Addition, TextForSession):
 
 
 class MemberToAdd(Addition):
-    """A member to add to the campaign's roster, without a user.
+    """A member to add to the campaign's roster, with their user or without one.
 
     ``name`` holds more than spaces. Another member may have the same name.
     """
 
     name: MemberName
+    # The default is never read: only a user that was sent is.
+    user_id: UUID = Field(
+        default=UUID(int=0),
+        description="The notebook's own identifier of the user to link them to, who is then "
+        "part of the campaign. Left out for a member without a user",
+        json_schema_extra=_without_default,
+    )
 
 
 class EntityToAdd(Addition):
@@ -680,6 +695,7 @@ class RefusedMemberFields(BaseModel):
     """
 
     name: str = Field(default="", json_schema_extra=_without_default)
+    user_id: UUID | None = Field(default=None, json_schema_extra=_without_default)
     archived: bool = Field(default=False, json_schema_extra=_without_default)
 
 
@@ -707,6 +723,36 @@ class ChangedSince[Fields](Problem):
     ]
     position: str
     data: Fields
+
+
+class NoSuchUser(Problem):
+    """A link of a member to a user the notebook does not have. Nothing is saved."""
+
+    type: Literal[
+        "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#no-such-user"
+    ]
+
+
+class UserHasAMember(Problem):
+    """A link of a member to a user who has one in the campaign. Nothing is saved.
+
+    ``data`` is the member the user has, archived or not, and ``position`` up
+    to which change that is true.
+    """
+
+    type: Literal[
+        "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#user-has-a-member"
+    ]
+    position: str
+    data: Member
+
+
+class MemberIsLinked(Problem):
+    """A link of a member who is linked to another user, to unlink first. Nothing is saved."""
+
+    type: Literal[
+        "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#member-is-linked"
+    ]
 
 
 class SavedAndRemoved(Problem):
