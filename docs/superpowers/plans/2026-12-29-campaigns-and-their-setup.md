@@ -77,13 +77,20 @@ A change and an entry get their name from the member the user had in the campaig
 
 ### 2. feat(api): add a member to a campaign
 
-Branch `feat/727-add-member`. Refs #727.
+Branch `feat/727-add-member`. Refs #727. Done: [#750](https://github.com/pvliesdonk/whatshisname/pull/750).
 
 `POST /api/campaigns/{campaign_id}/members` with `request_id` and `name`. Two members may share a name.
 
 - **`request-id-reused` learns of other kinds here.** `find_entity_written_by` raises when the earlier change touched no entity. Proposal: `data` holds what the earlier request added when that is of the kind the refused route adds and the user is part of its campaign, and is null otherwise. Sections 13 and 17 use the same for a list and a campaign.
 - **Two pull requests** if it passes five source files: what `request-id-reused` learns first, then the route.
 - **Tests:** a member's `request_id` sent again with an entity, with a text and with a correction that adds entities, and an entity's sent again with a member.
+- **For sections 3 and 4:** `members_router` in `api/members.py` has the roster's routes; `campaign_router` includes it. [The API page](../../design/api.md) (Adding a member; Who may read and change a campaign), the ontology (Member) and the threat model (what users cannot expect) say that a member can be added and not linked, renamed or archived: each section corrects its part.
+- **For sections 4 and 9:** `MemberToAdd` and `NewMember` have a name only. `sent_request` leaves out what was not sent, so an optional field changes no request that is still being repeated.
+- **For sections 13 and 17:** a `find_<kind>_added_by` gives None for another kind, and the route refuses with what it finds. `_refusal_of_another` is in `api/entities.py` and in `api/members.py`: share it when the third comes.
+- **For section 13:** the description of `Addition.request_id` speaks of "the text it has not saved yet": word it for anything that is added.
+- **For sections 13 and 17:** the generated tests leave out a `name` that is blank to only one of the description and the server, as they do a title.
+- **For section 17:** `find_member_added_by` finds any member that a requested change touched, so a change that makes a campaign with its first member would be shown as that member.
+- **For section 43:** while the roster file exists, someone who is added without a user and then listed in the file gets a second member, since the file matches by user only.
 
 ### 3. feat(api): correct a member
 

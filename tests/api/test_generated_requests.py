@@ -66,6 +66,7 @@ _CONFIG: Final = {
             + [str(entity_id) for entity_id in known.ENTITY_IDS]
         },
         "entries": {"values": [str(entry_id) for entry_id in known.ENTRY_IDS]},
+        "members": {"values": [str(member_id) for member_id in known.MEMBER_IDS]},
         "used_request_ids": {"values": [str(known.USED_REQUEST_ID)]},
         "positions": {
             "values": [known.POSITION] * 4 + [known.EARLIER_POSITION, known.FOREIGN_POSITION]
@@ -85,6 +86,7 @@ _CONFIG: Final = {
         "path.campaign_id": {"dictionary": "campaigns", "probability": 0.9},
         "path.entity_id": {"dictionary": "entities", "probability": 0.9},
         "path.entry_id": {"dictionary": "entries", "probability": 0.9},
+        "path.member_id": {"dictionary": "members", "probability": 0.9},
         "body.list_id": {"dictionary": "lists", "probability": 0.9},
         "body.request_id": {"dictionary": "used_request_ids", "probability": 0.05},
         "body.based_on": {"dictionary": "positions", "probability": 0.9},

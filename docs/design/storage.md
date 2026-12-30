@@ -187,7 +187,7 @@ Two people may correct one thing at the same moment, and neither may lose text w
 5. **With an unknown position every field that is left is refused**, since nobody can tell what the user had seen. `Position.knows` decides: one of another generation (The generation, above) is unknown, and so is one with a number that was never handed out. Text that is no position at all comes in as none, and is unknown too.
 6. When a field is refused, nothing of the correction is saved: `ChangedSinceError` has the value now of each refused field and the position of those values. Otherwise the fields that differ are one change.
 
-Steps 4 to 6 up to the refusal are `refuse_what_changed_since` there, which every correction uses: that of an entity and that of an entry.
+Steps 4 to 6 up to the refusal are `refuse_what_changed_since` there, which every correction uses: that of an entity, that of an entry and that of a member. `correct_member(database, correction, user_id=...)` in `whatshisname.storage.members` goes in this order too, for a member's name and whether they are archived, without the third step; a member the campaign does not have is `NoSuchMemberError`, and `tests/storage/test_members.py` has its tests. It does not look at who asks, so a correction by a user who was put out a moment before is saved ([API](api.md), Who may read and change a campaign).
 
 The writer's database transaction holds every other write off from its start, so nothing comes between the comparison and the write, and the second of two corrections at the same moment sees the first. `tests/storage/test_entities.py` has each of these.
 

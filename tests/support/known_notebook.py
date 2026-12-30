@@ -70,6 +70,13 @@ SESSION_ID: Final = _known(6, 1)
 USED_REQUEST_ID: Final = _known(4, 1)
 """The ``request_id`` Alice added the first of them with."""
 
+MEMBER_IDS: Final = tuple(_known(5, number) for number in range(2, 22))
+"""The members of ``CAMPAIGN_ID`` without a user, of whom the first is archived.
+
+Many, as of the entries. Alice's own member is not among them: whoever archives
+that one gets nothing but 404s from then on.
+"""
+
 _GENERATION: Final = bytes(range(16))
 
 _LATEST: Final = 79
@@ -133,11 +140,12 @@ def _add_campaigns(database: Database, alice: UUID) -> None:
             )
             _add_list(write, campaign_id, list_id)
     with record_change(database, user_id=None, campaign_id=CAMPAIGN_ID) as write:
-        for number, (name, user_id) in enumerate((("Alice", alice), ("Bram", None)), start=1):
+        members = ((_known(5, 1), "Alice", alice), *((each, "Bram", None) for each in MEMBER_IDS))
+        for member_id, name, user_id in members:
             write.add(
                 MEMBER,
                 {
-                    "id": _known(5, number),
+                    "id": member_id,
                     "campaign_id": CAMPAIGN_ID,
                     "name": name,
                     "user_id": user_id,
@@ -233,7 +241,7 @@ def _change_some(database: Database, guest: UUID) -> None:
     """Change one of each kind, the entity as a user without a member."""
     changed: tuple[tuple[UUID | None, Table, dict[str, object]], ...] = (
         (None, CAMPAIGN, {"id": CAMPAIGN_ID, "archived": 1}),
-        (None, MEMBER, {"id": _known(5, 2), "archived": 1}),
+        (None, MEMBER, {"id": MEMBER_IDS[0], "archived": 1}),
         (None, SESSION, {"id": SESSION_ID, "title": "The road north"}),
         (None, ENTRY, {"id": ENTRY_IDS[0], "text": "He asked for Aldric."}),
         (guest, ENTITY, {"id": CORRECTED_ENTITY_ID, "parent_id": ENTITY_IDS[0], "deleted": 1}),

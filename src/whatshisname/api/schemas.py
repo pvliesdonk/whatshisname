@@ -428,6 +428,30 @@ class EntityToCorrect(Correction):
     )
 
 
+class MemberToCorrect(Correction):
+    """What to correct about a member: ``name``, ``archived`` or both, and neither can be null.
+
+    ``archived`` true puts the member's user, if they have one, out of the
+    campaign from their next request on, and false brings the member back.
+    """
+
+    # Something beside based_on. With an anyOf the client's generated type is ``unknown``.
+    model_config = ConfigDict(json_schema_extra={"minProperties": 2})
+
+    # The defaults are never read: only what was sent is corrected.
+    name: MemberName = Field(default="", json_schema_extra=_without_default)
+    # Strict, since Pydantic would also take a text or a number for one.
+    archived: bool = Field(default=False, strict=True, json_schema_extra=_without_default)
+
+    @model_validator(mode="after")
+    def _has_something_to_correct(self) -> Self:
+        """Refuse a correction that names no field."""
+        if self.model_fields_set <= {"based_on"}:
+            message = "neither name nor archived"
+            raise ValueError(message)
+        return self
+
+
 class SessionToStart(RequestBody):
     """A start of the session that follows another. The server decides which session it means."""
 
@@ -647,6 +671,16 @@ class RefusedEntityFields(BaseModel):
     title: str = Field(default="", json_schema_extra=_without_default)
     summary: str = Field(default="", json_schema_extra=_without_default)
     list_id: UUID = Field(default=UUID(int=0), json_schema_extra=_without_default)
+
+
+class RefusedMemberFields(BaseModel):
+    """The fields of a member that a correction was refused for, each as it is now.
+
+    A field that is left out was not refused.
+    """
+
+    name: str = Field(default="", json_schema_extra=_without_default)
+    archived: bool = Field(default=False, json_schema_extra=_without_default)
 
 
 class RefusedEntryFields(BaseModel):
