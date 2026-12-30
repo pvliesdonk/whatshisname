@@ -11,7 +11,7 @@ import { campaignIn } from '#lib/kept-texts.svelte.ts';
 import { KeptTyped, type AnyWaiting } from '#lib/kept-typed.ts';
 import { UnsavedEntity } from '#lib/new-entity.svelte.ts';
 
-/** What is typed of every kind, as each kind keeps it. */
+/** What is typed on the campaign's page of every kind, as each kind keeps it: not the member that is being added. */
 export type KeptStores = Pick<KeptTyped, 'texts' | 'sheets' | 'entities' | 'entries'>;
 
 /** Something kept of which some or all is left over where the user is now. */

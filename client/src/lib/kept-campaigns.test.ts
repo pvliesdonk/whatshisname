@@ -184,6 +184,7 @@ describe('what is typed in a campaign', { tags: ['small'] }, () => {
 
 	it.each([
 		['whatshisname.low-tide.text.user-zoe.inn', 'low-tide'],
+		['whatshisname.low-tide.member.user-zoe.new', 'low-tide'],
 		['whatshisname.low-tide.text.user-joost.inn', undefined],
 		['whatshisname.text.user-zoe.inn', undefined],
 		['another.low-tide.text.user-zoe.inn', undefined]

@@ -8,6 +8,7 @@
 import {
 	KeptCorrections,
 	KeptEntryCorrections,
+	KeptMembers,
 	KeptSheets,
 	KeptTexts,
 	lastTyped,
@@ -28,6 +29,8 @@ export class KeptTyped {
 	readonly entities: KeptCorrections;
 	/** The corrections of entries. */
 	readonly entries: KeptEntryCorrections;
+	/** The member that is being added. */
+	readonly members: KeptMembers;
 
 	/** The campaign's id; none for what names no campaign. */
 	readonly campaign: string | undefined;
@@ -42,6 +45,7 @@ export class KeptTyped {
 		this.sheets = new KeptSheets(storage, campaign);
 		this.entities = new KeptCorrections(storage, campaign);
 		this.entries = new KeptEntryCorrections(storage, campaign);
+		this.members = new KeptMembers(storage, campaign);
 	}
 
 	/** Whether anything that a user typed waits here. */
@@ -49,7 +53,7 @@ export class KeptTyped {
 		return this.#all.some((kept) => kept.waitingOf(user).length > 0);
 	}
 
-	/** Moves what a user typed to a campaign's, where it belongs there and there is a place for it. */
+	/** Moves what a user typed to a campaign's, where it belongs there and there is a place for it. A member always named its campaign. */
 	moveTo(into: KeptTyped, user: string, belongs: (waiting: AnyWaiting) => boolean): void {
 		this.texts.moveTo(into.texts, user, belongs);
 		this.sheets.moveTo(into.sheets, user, belongs);
@@ -79,12 +83,12 @@ export class KeptTyped {
 		};
 	}
 
-	/** Where a user typed last, as far as this page knows; `undefined` with nothing to go on with. */
+	/** Where a user typed last on the campaign's page, as far as this page knows; `undefined` with nothing to go on with. */
 	lastOf(user: string): TypedIn | undefined {
 		return lastTyped(user, this.texts, this.sheets, this.entities, this.entries);
 	}
 
 	get #all() {
-		return [this.texts, this.sheets, this.entities, this.entries];
+		return [this.texts, this.sheets, this.entities, this.entries, this.members];
 	}
 }

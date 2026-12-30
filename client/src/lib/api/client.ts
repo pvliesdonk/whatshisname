@@ -41,6 +41,10 @@ export type TextToAdd = Pick<components['schemas']['TextToAdd'], 'request_id' | 
 export type EntityToAdd = Omit<components['schemas']['EntityToAdd'], 'first_entry'> & {
 	readonly first_entry?: { readonly text: string } & SessionOfText;
 };
+/** A member to add to a campaign, by the name the campaign has for them. */
+export type MemberToAdd = Readonly<
+	Pick<components['schemas']['MemberToAdd'], 'request_id' | 'name'>
+>;
 /** What can be corrected of an entity: only the fields that a correction is about. */
 export type EntityFields = Readonly<components['schemas']['RefusedEntityFields']>;
 /** The fields to correct, and the position of the read that the user started from. */
@@ -165,6 +169,15 @@ export type CorrectEntryFailure =
  * and archived again after `based_on` (docs/design/errors.md, changed-since).
  */
 export type BringBackFailure = Failure | { reason: 'changed-since' };
+
+/**
+ * Why a member was not added: a failure any call can have, or an earlier request with this
+ * `request_id` and another name was saved after all. It added `saved`, as they are now, or
+ * something of a campaign that the user is not part of, which is all that is said of it
+ * (docs/design/errors.md, request-id-reused).
+ */
+export type AddMemberFailure =
+	Failure | { reason: 'saved-before'; saved: Member } | { reason: 'saved-elsewhere' };
 
 /** The session a start means, and whether it was there before the start arrived. */
 export interface StartedSession {
@@ -472,6 +485,32 @@ export function addEntity(
 			signal: AbortSignal.timeout(SAVE_TIMEOUT)
 		}),
 		refusalToAdd
+	);
+}
+
+/** The refusals that adding a member has beside those of any call. */
+function refusalToAddMember(error: unknown): Exclude<AddMemberFailure, Failure> | undefined {
+	if (!isProblem<components['schemas']['RequestIdReused_Member_']>(error, REQUEST_ID_REUSED))
+		return undefined;
+	return error.data ? { reason: 'saved-before', saved: error.data } : { reason: 'saved-elsewhere' };
+}
+
+/**
+ * Ask the server to add a member to a campaign (docs/design/api.md, Adding a member). The same
+ * request can be sent again after any failure: it adds the member once, however often it arrives.
+ */
+export function addMember(
+	api: Api,
+	campaign: string,
+	member: MemberToAdd
+): Promise<Answer<Read<Member>, AddMemberFailure>> {
+	return answerOf(
+		api.POST('/api/campaigns/{campaign_id}/members', {
+			params: { path: { campaign_id: campaign } },
+			body: member,
+			signal: AbortSignal.timeout(SAVE_TIMEOUT)
+		}),
+		refusalToAddMember
 	);
 }
 

@@ -28,6 +28,7 @@ import {
 	type EntityToAdd,
 	type User,
 	addEntity,
+	addMember,
 	addText,
 	bringCampaignBack,
 	correctEntity,
@@ -523,6 +524,53 @@ describe('addEntity', { tags: ['small'] }, () => {
 		clock.abort(new DOMException('signal timed out', 'TimeoutError'));
 
 		expect(await answer).toEqual({ ok: false, reason: 'unreachable' });
+		expect(timeout).toHaveBeenCalledExactlyOnceWith(SAVE_TIMEOUT);
+		timeout.mockRestore();
+	});
+});
+
+describe('addMember', { tags: ['small'] }, () => {
+	const toAdd = { request_id: '3f0c9a52-6a0e-4f0f-9d0e-2f1f6f0c5f3e', name: ' Noor' };
+	const noor = { id: 'noor', name: 'Noor', user_id: null, waits_for: null, archived: false };
+	const add = (fetch: (request: Request) => Promise<Response>) =>
+		addMember(createApi({ baseUrl: BASE, fetch }), 'salt-road', toAdd);
+
+	it.each([201, 200])('posts the name as it is, and gives the member of a %i', async (status) => {
+		const body = { position: 'p', data: noor };
+		const server = answering(() => Response.json(body, { status }));
+
+		expect(await add(server.fetch)).toEqual({ ok: true, value: body });
+
+		const [request] = server.requests;
+		expect([request?.method, request?.url]).toEqual([
+			'POST',
+			'http://api.test/api/campaigns/salt-road/members'
+		]);
+		expect(await request?.json()).toEqual(toAdd);
+	});
+
+	it.each([
+		[
+			'an earlier try with another name was saved',
+			() => savedBefore(noor),
+			{ reason: 'saved-before', saved: noor }
+		],
+		[
+			'an earlier try saved something else, or elsewhere',
+			() => savedBefore(null),
+			{ reason: 'saved-elsewhere' }
+		],
+		['the campaign is archived', campaignArchived, { reason: 'campaign-archived' }],
+		['the user was put out', noSuchCampaign, { reason: 'status', status: 404 }]
+	])('says when %s', async (_, response, failure) => {
+		expect(await add(answering(response).fetch)).toEqual({ ok: false, ...failure });
+	});
+
+	it('waits no longer than a save may take', async () => {
+		const timeout = vi.spyOn(AbortSignal, 'timeout');
+
+		await add(answering(() => Response.json({ position: 'p', data: noor })).fetch);
+
 		expect(timeout).toHaveBeenCalledExactlyOnceWith(SAVE_TIMEOUT);
 		timeout.mockRestore();
 	});
