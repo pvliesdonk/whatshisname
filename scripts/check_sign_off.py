@@ -10,8 +10,7 @@ records the author of a commit made through its API, and Renovate writes its
 sign-off as fixed text, so the two addresses may be written differently (#138).
 
 Merge commits are skipped. GitHub's "Update branch" writes one with no
-sign-off, and with the up-to-date rule on ``main`` that happens often; the
-commits it brings in are already on ``main``. Pull requests are
+sign-off; the commits it brings in are already on ``main``. Pull requests are
 squash-merged, and GitHub carries the commits' sign-offs into the squash
 commit (docs/design/reference/github-squash-sign-off.md). An integration
 branch's final pull request is merged with a merge commit instead; the

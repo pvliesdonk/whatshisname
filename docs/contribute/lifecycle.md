@@ -73,13 +73,13 @@ nothing blocks them, also when their answer ships as a pull request. The
 - **A self-review that does not converge** leaves the pull request a draft, or
   unopened. The agent hands the remaining findings to the owner, as the
   `self-reviewing` skill says, and starts no pull request above it.
-- **When `main` moves, a settled pull request stays settled.** It is brought up
-  to date once, just before the owner merges: by the owner with GitHub's
-  "Rebase Stack" button, or by the agent when asked. A clean rebase needs
-  green CI and, when the agent pushes it, a new self-review record, but no
-  new hosted review. With an integration branch, `main` is merged in
-  before the final pull request merges, and earlier only to resolve a conflict
-  (`docs/contribute/integration-branches.md`).
+- **When `main` moves, a settled pull request stays settled**, and merges as it
+  is. Only a conflict with `main`, or a stack GitHub refuses to merge until it
+  is rebased, needs an update, once, just before the owner merges: by the owner
+  with GitHub's "Rebase Stack" button, or by the agent when asked. A clean
+  rebase needs green CI and, when the agent pushes it, a new self-review
+  record, but no new hosted review. When an integration branch takes `main` in:
+  [integration branches](integration-branches.md), step 4.
 
 An issue is `ready`; a pull request is "ready for review". These are different
 things.

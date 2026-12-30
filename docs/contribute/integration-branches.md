@@ -11,10 +11,9 @@ optional. Most work merges straight to `main`.
 
 Reach for one for a stack planned at more than three pull requests, and for a
 milestone whose features must reach `main` together. A shorter stack goes
-straight onto `main`. Without one, a long stack conflicts with the protection
-rules: `main` requires an up-to-date branch, so every merge to `main` (a
-Renovate update, say) puts the whole stack behind, and bringing it up to date
-rewrites every branch, with a CI run and a new self-review record for each.
+straight onto `main`. Without one, a conflict with `main` means a rebase of the
+stack, which rewrites every branch, with a CI run and a new self-review record
+for each. An integration branch takes one merge instead.
 
 Reach for one as well for a second stream of an agent's own work. An agent
 keeps one pull request, or one stack, that it built itself open to `main` at a
@@ -90,8 +89,11 @@ How GitHub and git behave here, with sources:
     what a pull request leaves out, closes that issue too: write "#N stays
     open" instead.
 
-4. **Merge `main` in; never rebase.** Bring `main` into the integration
-   branch at the end, and earlier only to resolve a conflict, through a pull
+4. **Merge `main` in when needed; never rebase.** Bring `main` into the
+   integration branch to resolve a conflict, and before the browser run of
+   step 5 when `main` gained changes to `client/`, `src/` or `uv.lock` that the
+   branch lacks, so that the run tests what will merge. What `main` gains after
+   that run sends the branch back only for a conflict. It goes through a pull
    request of its own:
 
     ```bash
@@ -128,12 +130,11 @@ How GitHub and git behave here, with sources:
 
 5. **Finish with a merge commit.** Before merging the final pull request,
    check that no child pull request is still open: once the merged branch is
-   deleted, GitHub retargets open children to `main`. The `main` ruleset
-   requires the final pull request to be up to date with `main`, so merge
-   `main` in first, as in step 4. Then run `make test-browser` on the branch,
-   as it will merge: for most children this is the first run. Repair a break
-   with a further pull request into the branch, which restacks nothing; to find
-   the child that brought it, run the failing test on the children's commits.
+   deleted, GitHub retargets open children to `main`. Merge `main` in first
+   when step 4 asks for it. Then run `make test-browser` on the branch: for
+   most children this is the first run. Repair a break with a further pull
+   request into the branch, which restacks nothing; to find the child that
+   brought it, run the failing test on the children's commits.
    Run `make test-browser` again after a repair. Once that run and the final pull request's CI are green and it is
    self-reviewed as below, the owner merges it with **Create a merge commit**,
    never with squash.
@@ -176,7 +177,8 @@ its way in. It is settled on green CI and on a self-review (the
 
 - **Semantic conflicts.** Changes on `main` that merged cleanly but break an
   assumption the stack or milestone relies on. The final pull request's CI is the
-  mechanical check; the self-review is the other.
+  mechanical check, against `main` as it was when that run started; the
+  self-review is the other.
 - **The stack or milestone as a whole.** Whether the children fit together, and whether
   docs, configuration and migration notes describe the finished result
   rather than an intermediate step.
