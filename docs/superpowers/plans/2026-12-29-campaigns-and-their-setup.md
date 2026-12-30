@@ -424,7 +424,7 @@ What the phone keeps names its campaign: texts, corrections, what the sheet behi
 
 ### 22b. feat(client): keep the answer to which session with its campaign
 
-Branch `feat/732-answer-by-campaign`. Refs #732.
+Branch `feat/732-answer-by-campaign`. Refs #732. Done: [#803](https://github.com/pvliesdonk/whatshisname/pull/803).
 
 The answer to which session (`whatshisname.session-answer`) is kept per campaign. The way the answer itself is stored stays as it is: #763 changes that (section 33).
 
