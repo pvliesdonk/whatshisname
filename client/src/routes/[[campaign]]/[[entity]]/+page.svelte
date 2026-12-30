@@ -36,9 +36,10 @@ SPDX-License-Identifier: MIT
 		if (!login.ended) void reader.read();
 	});
 
-	// An address that leads to another campaign takes the open one off the page at once, together
-	// with the address, and not once the other was read: until then it would stand at an address
-	// that is not its own. Also when a read finds only later that the user is part of that one.
+	// An address that leads to another campaign, or to none since all are archived, takes the open
+	// one off the page at once, together with the address, and not once the other was read: until
+	// then it would stand at an address that is not its own. Also when a read finds only later that
+	// the user is part of that one.
 	$effect.pre(() => {
 		if (!reader.leadsElsewhere(params)) return;
 		untrack(() => {
@@ -51,7 +52,7 @@ SPDX-License-Identifier: MIT
 	let logOutProblem: string | undefined = $state();
 </script>
 
-<!-- A page of its own for each campaign, so that no sheet, text or line of one is there over another. -->
+<!-- A page of its own for each campaign, and for the list of archived ones, so that no sheet, text or line of one is there over another. -->
 {#key reader.open}
 	<CampaignPage {params} {reader} campaign={reader.open} {kept} {logOutProblem}>
 		{#snippet menu(menuId: string)}

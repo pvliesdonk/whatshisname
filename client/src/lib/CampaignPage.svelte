@@ -18,6 +18,7 @@ SPDX-License-Identifier: MIT
 	import MainScreen from '#lib/view/MainScreen.svelte';
 	import MoveEntitySheet from '#lib/view/MoveEntitySheet.svelte';
 	import NewEntitySheet from '#lib/view/NewEntitySheet.svelte';
+	import NoneInUse from '#lib/view/NoneInUse.svelte';
 	import SessionSheet from '#lib/view/SessionSheet.svelte';
 	import TopBar from '#lib/view/TopBar.svelte';
 	import WhatWaits from '#lib/view/WhatWaits.svelte';
@@ -61,7 +62,8 @@ SPDX-License-Identifier: MIT
 	 * A campaign's page: its lists at #/<its id>, and at #/<its id>/<an entity's id> that
 	 * entity's panel too: one page at both addresses, which MainAndPanel lays out. It stays
 	 * while the user is part of none, so that what they typed is there to read. Another campaign
-	 * gets a page of its own, so nothing that is open or said here is about two of them.
+	 * gets a page of its own, so nothing that is open or said here is about two of them. So does the
+	 * list of the user's campaigns, in place of the lists while all are archived.
 	 */
 	let {
 		params,
@@ -234,6 +236,8 @@ SPDX-License-Identifier: MIT
 	const isArchived = $derived(content?.campaign.archived ?? false);
 	/** The user, while they are part of no campaign, so that there is none to show. */
 	const outsider = $derived(login.loggedOut ? undefined : own.outsider);
+	/** The user and their campaigns, while none is open because all are archived. */
+	const noneInUse = $derived(login.loggedOut ? undefined : own.noneInUse);
 
 	/** What the page says was done last, until the user goes on. */
 	const lastDone = new LastDone(() => content);
@@ -314,6 +318,10 @@ SPDX-License-Identifier: MIT
 			});
 	});
 	$effect(() => {
+		const read = own.noneInUse;
+		if (read) untrack(() => void keptOfAll.refresh(read));
+	});
+	$effect(() => {
 		const inNone = own.outsider;
 		if (inNone)
 			untrack(() => {
@@ -361,7 +369,7 @@ SPDX-License-Identifier: MIT
 		for (const typed of [text, unsaved?.toSave]) typed?.settleSession();
 	}
 
-	const user = $derived(content?.user.id ?? outsider?.id);
+	const user = $derived(content?.user.id ?? noneInUse?.user.id ?? outsider?.id);
 	/** What this user typed in it, also while the sheet is closed: ＋ brings it back. */
 	const unsaved = $derived(user === undefined ? undefined : kept.sheets.waitingFor(user));
 	/** Shows and reads again what an answer to something that was to be added tells. */
@@ -512,7 +520,7 @@ SPDX-License-Identifier: MIT
 		},
 		{
 			get user() {
-				return outsider?.id;
+				return noneInUse?.user.id ?? outsider?.id;
 			},
 			get entities() {
 				return own.lostEntities;
@@ -693,7 +701,7 @@ SPDX-License-Identifier: MIT
 		content,
 		entries,
 		behind: reader.failed,
-		read: own.content ?? own.outsider
+		read: own.content ?? own.noneInUse ?? own.outsider
 	});
 	$effect.pre(() => {
 		if (!shownNow.read || login.loggedOut) return;
@@ -810,7 +818,9 @@ SPDX-License-Identifier: MIT
 	}
 
 	/** Whether the page has nothing to show, or a read that failed to make good, until the read under way ends. */
-	const saysReading = $derived(!content && !reader.failure && (!outsider || reader.failed));
+	const saysReading = $derived(
+		!content && !reader.failure && (!(noneInUse ?? outsider) || reader.failed)
+	);
 </script>
 
 {#snippet tryAgain()}
@@ -910,7 +920,7 @@ SPDX-License-Identifier: MIT
 	{#snippet main(shown: Entity | undefined)}
 		<!-- Takes focus when a read took away what had it, so a keyboard and a
 		     screen reader go on from there; it is no control, so it takes no ring. -->
-		<main bind:this={mainElement} class={{ scrolls: outsider }} tabindex="-1">
+		<main bind:this={mainElement} class={{ scrolls: noneInUse ?? outsider }} tabindex="-1">
 			{#if logOutProblem}
 				<p class="notice" role="alert">{logOutProblem}</p>
 			{/if}
@@ -918,7 +928,7 @@ SPDX-License-Identifier: MIT
 			<div aria-live="polite">
 				{#if saysReading && !login.ended}
 					<p class="notice">{m.campaign_reading()}</p>
-				{:else if content && (named !== undefined || place.isElsewhere) && !shown && !reader.failed}
+				{:else if (content ?? noneInUse) && (named !== undefined || place.isElsewhere) && !shown && !reader.failed}
 					<!-- Another user can have added it a moment ago, so not before a read has
 					     looked. After one that failed, the line above everything says what may
 					     be missing. Also of an entity in an archived list, which no screen shows.
@@ -963,6 +973,9 @@ SPDX-License-Identifier: MIT
 					<p class="notice" role="alert">{m.campaign_not_read()} {whyFailed(reader.failure)}</p>
 				{/if}
 				<div class="again">{@render tryAgain()}</div>
+			{/if}
+			{#if noneInUse}
+				<NoneInUse campaigns={noneInUse.campaigns} href={addressOfCampaign} />
 			{/if}
 			{#if outsider && !login.ended}
 				{@render outside(outsider)}

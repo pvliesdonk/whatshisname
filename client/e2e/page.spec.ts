@@ -3209,6 +3209,69 @@ for (const { where, size } of [
 		}
 	);
 
+test(
+	'the list of a user whose campaigns are all archived leads to one, and Back leads to the list, also after a reload',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const { name } = await servedCampaign(page.request);
+		await giveArchived(page, [{ id: 'winter', name: 'Winter at Karst' }]);
+		await page.goto('/');
+		const told = page.getByRole('region', { name: m.none_in_use() });
+		await told.getByRole('link', { name }).focus();
+
+		await page.keyboard.press('Enter');
+
+		await expect(archivedLine(page)).toBeVisible();
+		expect(new URL(page.url()).hash).toBe(await addressOf(page));
+		await expect(page.getByRole('main')).toBeFocused();
+		await page.goBack();
+		await expect(told).toBeVisible();
+		await expect(archivedLine(page)).toHaveCount(0);
+		await expect(page.getByRole('main')).toBeFocused();
+		// Though that one was open last.
+		await page.reload();
+		await expect(told.getByRole('link')).toHaveCount(2);
+		expect(new URL(page.url()).hash).toBe('');
+	}
+);
+
+for (const { where, size } of [
+	{ where: 'on a phone', size: undefined },
+	{ where: 'in a low window', size: { width: 640, height: 200 } },
+	{ where: 'on a tablet', size: { width: 1280, height: 800 } }
+])
+	test(
+		`what a user reads whose campaigns are all archived stands under the top bar ${where}, and each can be reached`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			if (size) await page.setViewportSize(size);
+			const others = Array.from({ length: 20 }, (_, at) => ({
+				id: `winter-${String(at)}`,
+				name: `Winter${'winter'.repeat(at)}`
+			}));
+			await giveArchived(page, others);
+			await page.goto('/');
+			const told = page.getByRole('region', { name: m.none_in_use() });
+			await expect(told).toBeVisible();
+
+			const [bar, block] = [await page.getByRole('banner').boundingBox(), await told.boundingBox()];
+			if (!bar || !block) throw new Error('the top bar or what it tells has no box');
+			expect(block.y).toBeCloseTo(bar.y + bar.height, 0);
+			// The server's own is the oldest, and so the last.
+			const last = told.getByRole('link').last();
+			await last.scrollIntoViewIfNeeded();
+			await expect(last).toBeInViewport({ ratio: 1 });
+			expect(
+				await page.evaluate(() => {
+					const { scrollWidth, scrollHeight, clientWidth, clientHeight } = document.documentElement;
+					const main = document.querySelector('main');
+					const fits = main !== null && main.scrollWidth <= main.clientWidth;
+					return fits && scrollWidth <= clientWidth && scrollHeight <= clientHeight;
+				})
+			).toBe(true);
+		}
+	);
+
 /** The line that says that the campaign is archived, with its button, where `within` has it. */
 const archivedLine = (within: Page | Locator) =>
 	within.getByText(m.campaign_archived()).locator('../..');
@@ -3265,7 +3328,7 @@ for (const { where, size } of [
 			if (size) await page.setViewportSize(size);
 			await giveSessions(page, [latestSession(3)]);
 			await giveArchived(page);
-			await page.goto('/');
+			await page.goto(`/${await addressOf(page)}`);
 			const line = archivedLine(page);
 			await expect(line).toBeVisible();
 
@@ -3309,11 +3372,11 @@ test(
 	}
 );
 
-for (const { where, address, shows } of [
-	{ where: 'on the lists', address: '/', shows: (page: Page) => page.getByRole('main') },
+for (const { where, entity, shows } of [
+	{ where: 'on the lists', entity: undefined, shows: (page: Page) => page.getByRole('main') },
 	{
 		where: 'in the panel over them',
-		address: '/#/ferryman',
+		entity: 'ferryman',
 		shows: (page: Page) => page.getByRole('article')
 	}
 ])
@@ -3325,7 +3388,7 @@ for (const { where, address, shows } of [
 			await giveArchived(page);
 			await answerBringBack(page, (route) => bringBack(page, route));
 			await page.goto('about:blank');
-			await page.goto(address);
+			await page.goto(`/${await addressOf(page, entity)}`);
 			// The panel has the line of the lists behind it, out of reach.
 			const button = page.getByRole('button', { name: m.campaign_bring_back() });
 			await button.focus();

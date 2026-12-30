@@ -6,7 +6,7 @@
 // that has its entity or its list. How it is kept: kept-typed.ts and kept-texts.svelte.ts.
 
 import { SvelteMap } from 'svelte/reactivity';
-import type { CampaignContent } from '#lib/campaign.svelte.ts';
+import type { CampaignContent, NoneInUse } from '#lib/campaign.svelte.ts';
 import { campaignIn } from '#lib/kept-texts.svelte.ts';
 import { KeptTyped, type AnyWaiting } from '#lib/kept-typed.ts';
 import { UnsavedEntity } from '#lib/new-entity.svelte.ts';
@@ -25,9 +25,10 @@ export interface LeftIn {
 export interface KeptHere extends KeptStores, Pick<KeptTyped, 'lastOf' | 'campaign'> {
 	/**
 	 * What is left over beside what was typed in this campaign: what names no campaign and has
-	 * no other to wait for, or all there is while the user is part of none.
+	 * no other to wait for, or all there is while the user is part of none. While none is open
+	 * because all are archived it is only the first, since the rest waits in its campaign.
 	 *
-	 * @param content - The campaign; none while the user is part of none.
+	 * @param content - The campaign; none while none is open.
 	 */
 	readonly leftBeside: (content: CampaignContent | undefined) => readonly LeftIn[];
 }
@@ -46,9 +47,12 @@ function isAbout(ids: readonly string[], { entity, text }: AnyWaiting): boolean 
 	return ids.includes(writingOn.entity.id) || ids.includes(writingOn.entity.list_id);
 }
 
-/** The ids of what a page shows of a campaign. */
-function idsShown({ lists, entities }: CampaignContent): readonly string[] {
-	return [...lists.data, ...entities.data].map(({ id }) => id);
+/** A user's campaigns as they were read, with what the page shows of the open one, if any is. */
+type CampaignsRead = NoneInUse & Partial<Pick<CampaignContent, 'campaign' | 'lists' | 'entities'>>;
+
+/** The ids of what a page shows of the open campaign. */
+function idsShown({ lists, entities }: CampaignsRead): readonly string[] {
+	return [...(lists?.data ?? []), ...(entities?.data ?? [])].map(({ id }) => id);
 }
 
 /** Keeps what each user typed and has not saved, for each campaign apart, also in an earlier page. */
@@ -94,7 +98,10 @@ export class KeptCampaigns {
 	 * What is typed in the campaign that a page has open, by its id each time it is asked for.
 	 * Nothing can be typed there before that is known.
 	 */
-	at(open: { readonly id: string | undefined }): KeptHere {
+	at(open: {
+		readonly id: string | undefined;
+		readonly noneInUse?: NoneInUse | undefined;
+	}): KeptHere {
 		const here = () => (open.id === undefined ? this.#unnamed : this.in(open.id));
 		return {
 			get campaign() {
@@ -113,24 +120,27 @@ export class KeptCampaigns {
 				return here().entries;
 			},
 			lastOf: (user) => here().lastOf(user),
-			leftBeside: (content) =>
-				content
-					? [{ kept: this.#unnamed, isLeft: (waiting) => this.#isStray(waiting, content) }]
-					: this.#all.map((kept) => ({ kept, isLeft: () => true }))
+			leftBeside: (content) => {
+				const read = content ?? open.noneInUse;
+				return read
+					? [{ kept: this.#unnamed, isLeft: (waiting) => this.#isStray(waiting, read) }]
+					: this.#all.map((kept) => ({ kept, isLeft: () => true }));
+			}
 		};
 	}
 
 	/**
-	 * Takes up what the browser keeps of a campaign's user, once that campaign was read.
+	 * Takes up what the browser keeps of a user, once their campaigns were read, with the open one
+	 * if any is.
 	 *
 	 * @returns When everything that names no campaign has gone to its own, as far as could be read.
 	 */
-	async refresh(content: CampaignContent): Promise<void> {
-		const { campaign, campaigns, user } = content;
-		this.in(campaign.id).refresh(user.id);
+	async refresh(read: CampaignsRead): Promise<void> {
+		const { campaign, campaigns, user } = read;
+		if (campaign) this.in(campaign.id).refresh(user.id);
 		this.#unnamed.refresh(user.id);
 		// What is this campaign's goes there at once, so that the page can open on it.
-		this.#moveTo(campaign.id, idsShown(content), user.id);
+		if (campaign) this.#moveTo(campaign.id, idsShown(read), user.id);
 		if (!this.#unnamed.hasAnyOf(user.id)) return;
 		await Promise.all(campaigns.map(({ id }) => this.#findIn(id, user.id)));
 	}
@@ -187,15 +197,15 @@ export class KeptCampaigns {
 	}
 
 	/**
-	 * Whether something that names no campaign is left over in this one: it is about something here
+	 * Whether something that names no campaign is left over where the user is: it is about something here
 	 * and could not be moved, or about nothing in any of the user's campaigns. While one of those
 	 * was not read it may be that one's, and nothing is said.
 	 */
-	#isStray(waiting: AnyWaiting, content: CampaignContent): boolean {
-		if (isAbout(idsShown(content), waiting)) return true;
-		return content.campaigns.every(({ id }) => {
+	#isStray(waiting: AnyWaiting, read: CampaignsRead): boolean {
+		if (isAbout(idsShown(read), waiting)) return true;
+		return read.campaigns.every(({ id }) => {
 			const ids = this.#ids.get(id);
-			return ids && (id === content.campaign.id || !isAbout(ids, waiting));
+			return ids && (id === read.campaign?.id || !isAbout(ids, waiting));
 		});
 	}
 

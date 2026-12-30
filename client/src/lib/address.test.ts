@@ -52,10 +52,10 @@ describe('placeAt', { tags: ['small'] }, () => {
 			expect(placeAt({ campaign: 'gone', entity: 'inn' }, all, last).campaign?.id).toBe(id);
 		});
 
-		it('leads to the first while none is in use', () => {
+		it('leads to none while none is in use, also when one of them was open last', () => {
 			const none = [{ ...saltRoad, archived: true }, archived];
 
-			expect(placeAt({}, none, 'karst').campaign?.id).toBe('salt-road');
+			expect(placeAt({}, none, 'karst').campaign).toBeUndefined();
 		});
 	});
 

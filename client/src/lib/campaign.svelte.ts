@@ -53,15 +53,24 @@ export function takesEntries(latest: Session, now: Date): boolean {
 	return latest.asks_from !== null && now.getTime() < Date.parse(latest.asks_from);
 }
 
-/** What a read finds: the campaign, or the user, when they are part of none. */
-type Found =
-	| { readonly content: CampaignContent; readonly outsider?: undefined }
-	| { readonly content?: undefined; readonly outsider: User };
+/** A user whose campaigns are all archived, so that none opens by itself. */
+export type NoneInUse = Pick<CampaignContent, 'user' | 'campaigns'>;
+
+/** What a read finds: one of these. */
+interface Found {
+	/** The campaign that the address leads to. */
+	readonly content?: CampaignContent;
+	/** The user, when they are part of no campaign. */
+	readonly outsider?: User;
+	/** The user and their campaigns, when all are archived and the address names none of them. */
+	readonly noneInUse?: NoneInUse;
+}
 
 /**
  * What the reads gave of the campaign that is open: one object for as long as that is the same
  * campaign, also before it is known and while the user is part of none. Another campaign gets one
- * of its own, and this one then stays as it is, so whoever holds it never sees another's parts.
+ * of its own, as does the list of a user's campaigns once this one gives way to that, and this one
+ * then stays as it is, so whoever holds it never sees another's parts.
  */
 export class OpenCampaign {
 	/** Whether the page opened with it, and no other campaign was open before. */
@@ -70,6 +79,8 @@ export class OpenCampaign {
 	content: CampaignContent | undefined = $state.raw();
 	/** The user, when the last read that did not fail found them part of no campaign. */
 	outsider: User | undefined = $state.raw();
+	/** What the last read that did not fail found when it opened none, because all the user's campaigns are archived. */
+	noneInUse: NoneInUse | undefined = $state.raw();
 	/**
 	 * The entities of the campaign that `outsider` was part of, as this page last read them, for
 	 * the titles in what they typed. None of a campaign that another user saw here.
@@ -87,18 +98,20 @@ export class OpenCampaign {
 		this.id = id;
 	}
 
-	/** Whether what a read found is of another campaign than this one. */
-	isOtherThan({ content }: Found): boolean {
-		return content !== undefined && this.id !== undefined && content.campaign.id !== this.id;
+	/** Whether what a read found is of another campaign than this one, or that this one is not to be open. */
+	isOtherThan({ content, noneInUse }: Found): boolean {
+		if (this.id === undefined) return false;
+		return noneInUse !== undefined || (content !== undefined && content.campaign.id !== this.id);
 	}
 
 	/** Take what a read found, of this campaign or of none. */
-	take({ content, outsider }: Found): void {
+	take({ content, outsider, noneInUse }: Found): void {
 		const before = this.content?.user ?? this.outsider;
 		const known = this.content?.entities.data ?? this.lostEntities;
 		this.lostEntities = outsider && outsider.id === before?.id ? known : [];
 		this.content = content;
 		this.outsider = outsider;
+		this.noneInUse = noneInUse;
 		this.id ??= content?.campaign.id;
 	}
 
@@ -121,7 +134,7 @@ function inUse(campaign: Campaign, id: string): Campaign {
 
 /** Reads the campaign that the address leads the user to. */
 export class CampaignReader {
-	/** What the reads gave of it. Another object only once another campaign was read, or the address leads to another. */
+	/** What the reads gave of it. Another object only once another campaign was read, or none is to be open any more, or the address leads elsewhere. */
 	open: OpenCampaign = $state.raw(new OpenCampaign(true));
 	/** Every campaign of the user's, as the last read that did not fail found them, but for one brought back since. */
 	campaigns: readonly Campaign[] = $state.raw([]);
@@ -158,13 +171,15 @@ export class CampaignReader {
 		return placeAt(address, this.campaigns, last).campaign;
 	}
 
-	/** Whether an address leads to another campaign than the open one, as far as the user's campaigns are known. */
+	/**
+	 * Whether an address leads to another campaign than the open one, or from that one to none since
+	 * all are archived, as far as the user's campaigns are known.
+	 */
 	leadsElsewhere(address: Address): boolean {
-		const campaign = this.#campaignAt(address);
-		return campaign !== undefined && campaign.id !== this.open.id;
+		return this.campaigns.length > 0 && this.#campaignAt(address)?.id !== this.open.id;
 	}
 
-	/** Open the campaign that an address leads to, in the place of the open one. It is still to be read. */
+	/** Open what an address leads to, a campaign or none, in the place of the open one. It is still to be read. */
 	goTo(address: Address): void {
 		this.open = new OpenCampaign(false, this.#campaignAt(address)?.id);
 		this.failure = undefined;
@@ -200,8 +215,9 @@ export class CampaignReader {
 	#take(found: Found): void {
 		if (this.open.isOtherThan(found)) this.open = new OpenCampaign(false);
 		this.open.take(found);
-		this.campaigns = found.content?.campaigns ?? [];
-		this.#user = found.content?.user.id;
+		const known = found.content ?? found.noneInUse;
+		this.campaigns = known?.campaigns ?? [];
+		this.#user = known?.user.id;
 		if (found.content) this.#last.opened(found.content.user.id, found.content.campaign.id);
 	}
 }
@@ -247,12 +263,19 @@ async function readOnce(
 	const { position, data } = campaigns.value;
 	const opened = await readLastOpened(api, placeAt(address(), data), data, last);
 	if (!opened.ok) return opened;
-	// The list holds only the campaigns that the user is part of, so one with none
-	// says that they are part of none.
 	const { campaign } = placeAt(address(), data, opened.value);
 	if (campaign) return readPartsOf(api, campaign, { position, data });
 	const user = await readCurrentUser(api);
-	return user.ok ? { ok: true, value: { outsider: user.value } } : user;
+	if (!user.ok) return user;
+	// The list holds only the campaigns that the user is part of, so one with none
+	// says that they are part of none.
+	const isOutsider = data.length === 0;
+	return {
+		ok: true,
+		value: isOutsider
+			? { outsider: user.value }
+			: { noneInUse: { user: user.value, campaigns: data } }
+	};
 }
 
 /**

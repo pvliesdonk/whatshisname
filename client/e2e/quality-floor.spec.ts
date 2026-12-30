@@ -215,8 +215,18 @@ const JUST_OPENED: State[] = [
 	}
 ];
 
-/** What an archived campaign shows, on a phone and on a tablet. */
+/** What an archived campaign shows, and what a user reads who has no other, on a phone and on a tablet. */
 const ARCHIVED: State[] = [
+	{
+		name: 'the list of a user whose campaigns are all archived, at an address that leads nowhere',
+		reach: async (page) => {
+			await giveArchived(page, [{ id: 'winter', name: 'Winter at Karst' }]);
+			await page.goto('/#/nobody');
+			await expect(page.getByRole('region', { name: m.none_in_use() })).toBeVisible();
+			await expect(page.getByText(m.address_not_there())).toBeVisible();
+			await atRest(page);
+		}
+	},
 	{
 		name: 'the lists of an archived campaign',
 		reach: async (page) => {

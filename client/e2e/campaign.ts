@@ -177,14 +177,24 @@ export async function giveSessions(
 	await page.route('**/api/campaigns', (route) => route.fulfill({ json: campaigns }));
 }
 
-/** Has the server answer this page from now on as when someone archived its campaign. To be called after `giveSessions`. */
-export async function giveArchived(page: Page): Promise<void> {
+/**
+ * Has the server answer this page from now on as when someone archived its campaign. To be called after `giveSessions`.
+ *
+ * @param others - Archived campaigns that its user is part of too, which come after the server's, without their parts.
+ */
+export async function giveArchived(
+	page: Page,
+	others: readonly Pick<Schemas['Campaign'], 'id' | 'name'>[] = []
+): Promise<void> {
 	const { position, data } = (await (
 		await page.request.get('/api/campaigns')
 	).json()) as Schemas['Answer_list_Campaign__'];
 	const json: Schemas['Answer_list_Campaign__'] = {
 		position,
-		data: data.map((each) => ({ ...each, archived: true }))
+		data: [
+			...data,
+			...others.map((each) => ({ ...each, first_session_number: 1, next_session_number: 1 }))
+		].map((each) => ({ ...each, archived: true }))
 	};
 	await page.route('**/api/campaigns', (route) => route.fulfill({ json }));
 }

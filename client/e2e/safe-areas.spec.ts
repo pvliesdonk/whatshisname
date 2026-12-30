@@ -8,6 +8,7 @@
 import { m } from '#lib/paraglide/messages.js';
 import { expect, test, type Page } from '@playwright/test';
 import {
+	addressOf,
 	giveArchived,
 	giveEntities,
 	giveSessions,
@@ -213,7 +214,7 @@ test(
 		test.skip(browserName !== 'chromium', CHROMIUM_ONLY);
 		await giveFerryman(page);
 		await giveArchived(page);
-		await page.goto('/#/ferryman');
+		await page.goto(`/${await addressOf(page, 'ferryman')}`);
 		await withSafeAreas(page, PORTRAIT);
 		// The words, their column, and the line across the panel.
 		const line = page.getByRole('article').getByText(m.campaign_archived()).locator('../..');

@@ -229,6 +229,33 @@ describe('what was kept before it named its campaign', { tags: ['small'] }, () =
 		}
 	);
 
+	it.each(KINDS)(
+		'is looked for in each campaign while none is open, and else left over: %s',
+		async (kind) => {
+			typing[kind](before());
+			const page = loaded();
+			const { user: zoe, campaigns } = await read('low-tide');
+			const noneInUse = { user: zoe, campaigns };
+			const leftOver = () => {
+				const [beside] = page.all.at({ id: undefined, noneInUse }).leftBeside(undefined);
+				return [...(beside?.kept[kind].waitingOf(user) ?? [])].filter((waiting) =>
+					beside?.isLeft(waiting)
+				);
+			};
+			page.readIds.mockResolvedValue([]);
+
+			await page.all.refresh(noneInUse);
+			expect(leftOver()).toHaveLength(1);
+			const later = loaded();
+			await later.all.refresh(noneInUse);
+
+			// It waits in its own, of which nothing is left over here.
+			expect(waits(later.saltRoad)).toEqual(KINDS.map((each) => (each === kind ? 1 : 0)));
+			expect(later.all.at({ id: undefined, noneInUse }).leftBeside(undefined)).toHaveLength(1);
+			expect(waits(later.all.at({ id: undefined, noneInUse }))).toEqual([0, 0, 0, 0]);
+		}
+	);
+
 	it('goes with the list of a sheet that was archived since', async () => {
 		typing.sheets(before(), inn, 'rumours');
 		const page = loaded();
