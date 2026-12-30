@@ -1,6 +1,6 @@
 # API
 
-What the routes under `/api` share, and the resources they serve. It is the built part of the [API design](../superpowers/specs/2026-12-23-api-design.md) (decisions [0015](../decisions/0015-api-resources.md), [0016](../decisions/0016-writes-that-meet-and-repeat.md) and [0018](../decisions/0018-shape-of-a-change.md)): reading, the history too, adding an entity, with a first entry or without one, and correcting one, its list included, adding text to its journal, correcting an entry there, starting a session, by itself or with a text, adding a member and correcting one, the users to link to one, adding a list, and correcting, archiving and bringing back a campaign. What fails is in [Errors](errors.md), who may ask in [Login](login.md). The shapes themselves are in the API's description (`/api/openapi.json`, or `/api/docs` for a person), which the client's types are made from ([Architecture](architecture.md), Contract between server and client).
+What the routes under `/api` share, and the resources they serve. It is the built part of the [API design](../superpowers/specs/2026-12-23-api-design.md) (decisions [0015](../decisions/0015-api-resources.md), [0016](../decisions/0016-writes-that-meet-and-repeat.md) and [0018](../decisions/0018-shape-of-a-change.md)): reading, the history too, adding an entity, with a first entry or without one, and correcting one, its list included, adding text to its journal, correcting an entry there, starting a session, by itself or with a text, adding a member and correcting one, the users to link to one, adding a list and correcting one, and correcting, archiving and bringing back a campaign. What fails is in [Errors](errors.md), who may ask in [Login](login.md). The shapes themselves are in the API's description (`/api/openapi.json`, or `/api/docs` for a person), which the client's types are made from ([Architecture](architecture.md), Contract between server and client).
 
 ## Resources
 
@@ -31,6 +31,7 @@ What the routes under `/api` share, and the resources they serve. It is the buil
 | `/api/campaigns/{campaign_id}` | Renames a campaign, gives its first session another number, which every other session's follows, archives the campaign or brings it back: `based_on` and one or more of `name`, `first_session_number` and `archived` (Correcting a campaign, below) |
 | `/api/campaigns/{campaign_id}/entities/{entity_id}` | Corrects an entity's `title` or its `summary`, or moves it to another list, `list_id`: `based_on` and the fields it changes, one or more (Changing: `based_on`, below) |
 | `/api/campaigns/{campaign_id}/entries/{entry_id}` | Replaces the text of an entry in an entity's journal, for any session, or empties the entry, and adds the new entities that the text mentions: `based_on`, `text`, `new_entities` with a `request_id` (Correcting an entry, below) |
+| `/api/campaigns/{campaign_id}/lists/{list_id}` | Renames a list, or sets whether it has a checkbox: `based_on` and one or both of `name` and `has_checkbox` (Correcting a list, below) |
 | `/api/campaigns/{campaign_id}/members/{member_id}` | Renames a member, links or unlinks their user, has them wait for one, archives them or brings them back: `based_on` and one or more of `name`, `user_id`, `waits_for` and `archived` (Correcting a member, below) |
 
 The client reads the campaigns, the lists, the entities, the members and the sessions ([The look](look.md), Main screen and The session sheet), and one entity for its journal ([The look](look.md), The panel), adds entities, adds text to an entity's journal, also with the start of a session ([The look](look.md), The panel and The sheet), starts sessions, asks for the titles that match while one is typed ([The look](look.md), The sheet) and after an `@` in a text (there, The popup after an @), corrects an entity's title and summary, moves one to another list, and corrects or empties an entry ([The look](look.md), The panel). It uses none of the others yet.
@@ -258,7 +259,7 @@ def add_entity(campaign_id: CampaignId, new: EntityToAdd, request: Request, ...)
 ```
 
 - **It says what makes it safe** to meet another write and to arrive twice, in its body (decision [0016](../decisions/0016-writes-that-meet-and-repeat.md)): `request_id` when it adds something, `based_on` when it changes something, `follows` when it starts a session. One that does two of these has both.
-- **Its body is a `RequestBody`** (`whatshisname.api.schemas`), which refuses a field it does not know; one that adds something is an `Addition`, which has the `request_id`, such as `EntityToAdd`, `TextToAdd`, `MemberToAdd` and `ListToAdd`, one that changes something a `Correction`, which has the `based_on`, such as `CampaignToCorrect`, `EntityToCorrect` and `EntryToCorrect`, and the one that starts a session `SessionToStart`. That one is also the `start` inside a text. A text for an entry is a `TextWithMentions`, each of whose `new_entities` is an `EntityToMention`. An `EntryToCorrect` is one, and so is a text for a session, a `TextForSession`: a `TextToAdd`, or the `first_entry` of an `EntityToAdd`.
+- **Its body is a `RequestBody`** (`whatshisname.api.schemas`), which refuses a field it does not know; one that adds something is an `Addition`, which has the `request_id`, such as `EntityToAdd`, `TextToAdd`, `MemberToAdd` and `ListToAdd`, one that changes something a `Correction`, which has the `based_on`, such as `CampaignToCorrect`, `ListToCorrect`, `EntityToCorrect` and `EntryToCorrect`, and the one that starts a session `SessionToStart`. That one is also the `start` inside a text. A text for an entry is a `TextWithMentions`, each of whose `new_entities` is an `EntityToMention`. An `EntryToCorrect` is one, and so is a text for a session, a `TextForSession`: a `TextToAdd`, or the `first_entry` of an `EntityToAdd`.
 - **The write is a function of `whatshisname.storage`**, with the user of the login session as the one who made the change. What the request names in the notebook, such as a list, a session or an entry, is looked at there, in the database transaction of the write.
 - **It answers with the envelope and the resource as it now is**, read after the write in a database transaction of its own. The `position` can so be later than the write's own change, and is true of what is given.
 - **`saving()`** (`whatshisname.api.writes`) answers 503 when SQLite says it cannot do the write now, or no connection comes free: mostly because another write held the database for longer than ten seconds, or its disk is full. The log gets the error, with the statement that failed and nothing of what was sent. Anything else that goes wrong is a 500. After either, and after no answer at all, the client can send the same request again.
@@ -297,7 +298,7 @@ def add_entity(campaign_id: CampaignId, new: EntityToAdd, request: Request, ...)
 
 ### Adding a list
 
-`POST /api/campaigns/{campaign_id}/lists` adds a list to the campaign, by its `name` and whether it has a checkbox, `has_checkbox`. Whoever is part of the campaign may ([#729](https://github.com/pvliesdonk/whatshisname/issues/729)). Renaming a list, moving it, archiving it and changing its checkbox are not built yet.
+`POST /api/campaigns/{campaign_id}/lists` adds a list to the campaign, by its `name` and whether it has a checkbox, `has_checkbox`. Whoever is part of the campaign may ([#729](https://github.com/pvliesdonk/whatshisname/issues/729)). Moving a list and archiving it are not built yet.
 
 - **It stands last of the lists in use.** The archived ones come after those, and each goes one place on in the same change. The request names no place; one that does is a 422.
 - **No two lists in use in a campaign have one name.** The second is refused as [`list-name-taken`](errors.md#list-name-taken), with the list that has the name. Capitals and the spaces around a name make no difference, and accents do: "loot" is taken by Loot. The name of an archived list is free, and so is one in another campaign.
@@ -332,7 +333,7 @@ def add_entity(campaign_id: CampaignId, new: EntityToAdd, request: Request, ...)
 ### Changing: `based_on`
 
 - **It is the `position` of the read the user started from**, or of the answer to their last save. Without it the request is refused.
-- **Only the fields to change are sent.** One that is left out stays as it is. No field of an entity can be emptied with null: a title is never empty, a summary is emptied with an empty text, and every entity is in a list. A correction of an entity that names no field asks for nothing, and gets 200 like any other that leaves nothing to change; one of a campaign or of a member has to name one (Correcting a campaign, Correcting a member, below).
+- **Only the fields to change are sent.** One that is left out stays as it is. No field of an entity can be emptied with null: a title is never empty, a summary is emptied with an empty text, and every entity is in a list. A correction of an entity that names no field asks for nothing, and gets 200 like any other that leaves nothing to change; one of a campaign, of a list or of a member has to name one (Correcting a campaign, Correcting a list, Correcting a member, below).
 - **It is refused per field**, as [`changed-since`](errors.md#changed-since), when a field it would make different was changed after `based_on`, one that was changed and changed back included. Two people who correct the title and the summary of one entity do not meet, nor do two of whom one moves it. Nothing of a refused correction is saved. What counts, and in what order, is in [Storage](storage.md), A correction that meets another.
 - **A field that already has the value sent is no conflict** and changes nothing. So a correction whose answer was lost can be sent again: it gets 200 with the entity as it now is, and no second change is recorded.
 - **With an unknown position every field that differs is refused**, with a 409 like any other: the server cannot tell what the user had seen.
@@ -351,6 +352,19 @@ def add_entity(campaign_id: CampaignId, new: EntityToAdd, request: Request, ...)
 - **`archived` true archives the campaign**, alone or with another field in one change. From then on every change in it is refused (An archived campaign, above). Whoever is part of it stays so, and `/api/campaigns` goes on giving it.
 - **`archived` false brings it back, and goes alone.** With another field beside it, it is refused as `campaign-archived` while the campaign is archived. Based on a read from before the archiving, it is refused as `changed-since`, like any other field. In a campaign that is in use it changes nothing, and links nobody.
 - **Bringing it back links who waits**, in the same change: each member who waits for a name that a user has by then (Waiting for a user, below).
+
+### Correcting a list
+
+`PATCH /api/campaigns/{campaign_id}/lists/{list_id}` takes `based_on` and at least one of `name` and `has_checkbox`, for which everything under Changing: `based_on`, above, holds. Whoever is part of the campaign may correct any list of it ([#729](https://github.com/pvliesdonk/whatshisname/issues/729)).
+
+- **It is answered with the list** as the campaign's lists have it, with 200.
+- **A correction with neither field is a 422**, with the place `["body"]`, said by `minProperties` as for a member (Correcting a member, below). Null for either is a 422 too, and so is a `has_checkbox` that is not true or false.
+- **A `name` is as for an addition**, and is refused in the same way, as [`list-name-taken`](errors.md#list-name-taken), when another list in use has it (Adding a list, above). The list's own name is no obstacle, so its capitals and the spaces around it can be corrected.
+- **[`changed-since`](errors.md#changed-since) goes first**: when someone changed a field to correct and the new name is taken too, the answer says only the former.
+- **An archived list is corrected like any other**, and may get a name that a list in use has: only the names of lists in use have to differ.
+- **`has_checkbox` changes the list alone.** No entity in it is written, so what is recorded of them stays when the checkbox goes, and is there when it comes back ([ontology](ontology.md), Done). Whether an entity is done is not recorded yet.
+- **The place of a list and whether it is archived are not corrected here yet**; a request that names `place` or `archived` is a 422.
+- **A list the campaign does not have is a 404** with the `detail` "There is no such list in this campaign", the same for one of another campaign.
 
 ### Correcting an entry
 

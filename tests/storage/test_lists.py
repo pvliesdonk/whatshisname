@@ -1,31 +1,47 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""What the database holds of a campaign's lists, and adding one.
+"""What the database holds of a campaign's lists, adding one and correcting one.
 
 The lists a campaign begins with are in ``test_campaigns.py``.
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from dataclasses import replace
+from typing import TYPE_CHECKING, Any
+from uuid import uuid7
 
 import pytest
 
-from tests.support.campaigns import add_another_campaign
+from tests.support.campaigns import add_another_campaign, add_entity_in
 from tests.support.database import a_request, rows
 from whatshisname.storage.campaigns import make_first_campaign
 from whatshisname.storage.changes import RequestIdReusedError, SentRequest, record_change
-from whatshisname.storage.entities import NewEntity, add_entity
+from whatshisname.storage.entities import (
+    ChangedSinceError,
+    NewEntity,
+    NoSuchListError,
+    add_entity,
+)
 from whatshisname.storage.lists import (
+    ListCorrection,
     ListNameTakenError,
     NewList,
     add_list,
+    correct_list,
     find_list_added_by,
     find_lists,
 )
 from whatshisname.storage.members import NewMember, add_member
-from whatshisname.storage.reading import read_position
-from whatshisname.storage.tables import CAMPAIGN, CHANGE, LIST, LIST_VERSION
+from whatshisname.storage.reading import read_notebook, read_position
+from whatshisname.storage.tables import (
+    CAMPAIGN,
+    CHANGE,
+    ENTITY,
+    ENTITY_VERSION,
+    LIST,
+    LIST_VERSION,
+)
 from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
@@ -204,3 +220,159 @@ def test_what_a_request_added_is_no_list_when_it_is_something_else(
     with database.reader.connect() as connection:
         for change in rows(database, CHANGE)[-2:]:
             assert find_list_added_by(connection, change["number"]) is None
+
+
+def list_named(database: Database, name: str) -> dict[str, Any]:
+    """The one list of this name, as it is now."""
+    [found] = [each for each in rows(database, LIST) if each["name"] == name]
+    return found
+
+
+def read_now(database: Database, called: str, **fields: object) -> ListCorrection:
+    """A correction of the list that is called this by someone who has read what is there now."""
+    of = list_named(database, called)
+    named: Any = fields
+    with read_notebook(database) as reading:
+        return ListCorrection(of["campaign_id"], of["id"], named, reading.position)
+
+
+@pytest.fixture
+def renaming(database: Database, campaign_id: UUID) -> ListCorrection:
+    """Quests gets another name; nothing of it is saved yet."""
+    correction = read_now(database, "Quests", name=" Errands ")
+    assert correction.campaign_id == campaign_id
+    return correction
+
+
+def test_a_correction_changes_only_the_field_it_names_as_one_change(
+    database: Database, renaming: ListCorrection, anna: UUID
+) -> None:
+    quests = list_named(database, "Quests")
+    before = len(rows(database, CHANGE))
+
+    correct_list(database, renaming, user_id=anna)
+    correct_list(database, replace(renaming, fields={"has_checkbox": False}), user_id=anna)
+
+    changes = rows(database, CHANGE)[before:]
+    assert [(each["campaign_id"], each["user_id"]) for each in changes] == [
+        (renaming.campaign_id, anna)
+    ] * 2
+    # From one read: the two do not meet.
+    renamed, unchecked = changes
+    after = {**quests, "name": " Errands "}
+    assert [
+        each
+        for each in rows(database, LIST_VERSION)
+        if each["change_number"] in {renamed["number"], unchecked["number"]}
+    ] == [
+        {**after, "change_number": renamed["number"], "removed": 0},
+        {**after, "has_checkbox": 0, "change_number": unchecked["number"], "removed": 0},
+    ]
+
+
+def test_a_checkbox_that_goes_and_comes_back_leaves_the_entities_as_they_were(
+    database: Database, campaign_id: UUID, anna: UUID
+) -> None:
+    mill = add_entity_in(database, campaign_id)
+    [of] = [each["list_id"] for each in rows(database, ENTITY) if each["id"] == mill]
+    assert of == list_named(database, "Quests")["id"]
+    before = rows(database, ENTITY), rows(database, ENTITY_VERSION)
+
+    for has_checkbox in (False, True):
+        correct_list(
+            database, read_now(database, "Quests", has_checkbox=has_checkbox), user_id=anna
+        )
+        assert list_named(database, "Quests")["has_checkbox"] == int(has_checkbox)
+        assert (rows(database, ENTITY), rows(database, ENTITY_VERSION)) == before
+
+
+def test_a_correction_that_arrives_twice_succeeds_and_changes_nothing(
+    database: Database, renaming: ListCorrection, anna: UUID
+) -> None:
+    correct_list(database, renaming, user_id=anna)
+    before = rows(database, CHANGE)
+
+    correct_list(database, renaming, user_id=anna)
+
+    assert rows(database, CHANGE) == before
+
+
+def test_a_field_changed_since_is_refused_with_its_value_now_before_a_name_that_is_taken(
+    database: Database, renaming: ListCorrection, anna: UUID
+) -> None:
+    correct_list(database, renaming, user_id=anna)
+    before = rows(database, CHANGE)
+
+    both = replace(renaming, fields={"name": "Places", "has_checkbox": False})
+    with pytest.raises(ChangedSinceError) as refused:
+        correct_list(database, both, user_id=anna)
+
+    assert refused.value.present == {"name": " Errands "}
+    assert rows(database, CHANGE) == before
+
+
+def test_the_name_of_another_list_in_use_is_refused_with_that_list_and_nothing_is_saved(
+    database: Database, renaming: ListCorrection, anna: UUID
+) -> None:
+    before = rows(database, CHANGE)
+
+    both = replace(renaming, fields={"name": " pLACES", "has_checkbox": False})
+    with pytest.raises(ListNameTakenError) as refused:
+        correct_list(database, both, user_id=anna)
+
+    assert dict(refused.value.list_in_use) == list_named(database, "Places")
+    with database.reader.connect() as connection:
+        assert refused.value.position == read_position(connection)
+    assert rows(database, CHANGE) == before
+
+
+def test_its_own_name_in_other_capitals_and_that_of_an_archived_list_are_free(
+    database: Database, campaign_id: UUID, anna: UUID
+) -> None:
+    archive_the_last_two(database, campaign_id)
+
+    for called, name in (("Quests", "QUESTS "), ("Places", "loot")):
+        correct_list(database, read_now(database, called, name=name), user_id=anna)
+
+    names = [name for _, name in names_in_order(database, campaign_id)]
+    assert names == ["QUESTS ", "loot", "People & things", "Lore & rumours", "Loot"]
+
+
+def test_an_archived_list_is_corrected_like_any_other_and_may_have_a_name_in_use(
+    database: Database, campaign_id: UUID, anna: UUID
+) -> None:
+    archive_the_last_two(database, campaign_id)
+    loot = list_named(database, "Loot")
+
+    correct_list(
+        database, read_now(database, "Loot", name="Quests", has_checkbox=False), user_id=anna
+    )
+
+    [now] = [each for each in rows(database, LIST) if each["id"] == loot["id"]]
+    assert now == {**loot, "name": "Quests", "has_checkbox": 0}
+
+
+def test_a_list_that_made_room_for_another_since_can_still_be_renamed(
+    database: Database, campaign_id: UUID, anna: UUID
+) -> None:
+    archive_the_last_two(database, campaign_id)
+    renaming = read_now(database, "Loot", name="Treasure")
+    ships = NewList(campaign_id, "Ships", has_checkbox=False)
+    add_list(database, ships, user_id=anna, request=a_request())
+
+    correct_list(database, renaming, user_id=anna)
+
+    assert names_in_order(database, campaign_id)[-1] == (6, "Treasure")
+
+
+def test_there_is_nothing_to_correct_of_a_list_the_campaign_does_not_have(
+    database: Database, renaming: ListCorrection, anna: UUID
+) -> None:
+    elsewhere = add_another_campaign(database, 1)
+    before = rows(database, CHANGE)
+
+    for wrong in (replace(renaming, list_id=uuid7()), replace(renaming, campaign_id=elsewhere)):
+        with pytest.raises(NoSuchListError):
+            correct_list(database, wrong, user_id=anna)
+
+    assert rows(database, CHANGE) == before

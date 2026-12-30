@@ -2,24 +2,45 @@
 # SPDX-License-Identifier: MIT
 """The routes of a campaign's lists (``docs/design/api.md``)."""
 
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
+from uuid import UUID
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, HTTPException, Path, Request, Response
 from pydantic import Field
 from starlette.status import (
     HTTP_200_OK,
     HTTP_201_CREATED,
+    HTTP_404_NOT_FOUND,
     HTTP_409_CONFLICT,
     HTTP_503_SERVICE_UNAVAILABLE,
 )
 
 from whatshisname.api.campaigns import CampaignId, existing_campaign
+from whatshisname.api.entities import NO_SUCH_LIST
 from whatshisname.api.problems import LIST_NAME_TAKEN, ProblemError
-from whatshisname.api.reads import DatabaseDep, answer, position_text
-from whatshisname.api.schemas import Answer, List, ListNameTaken, ListToAdd, RequestIdReused
-from whatshisname.api.writes import CANNOT_SAVE, refusal_of_another, saving, sent_request
+from whatshisname.api.reads import DatabaseDep, answer, position_from_text, position_text
+from whatshisname.api.schemas import (
+    Answer,
+    ChangedSince,
+    List,
+    ListNameTaken,
+    ListToAdd,
+    ListToCorrect,
+    RefusedListFields,
+    RequestIdReused,
+)
+from whatshisname.api.writes import (
+    CANNOT_SAVE,
+    refusal_of_another,
+    refusal_to_overwrite,
+    saving,
+    sent_request,
+)
 from whatshisname.storage.changes import RequestIdReusedError
+from whatshisname.storage.entities import ChangedSinceError, NoSuchListError
 from whatshisname.storage.lists import (
+    CORRECTABLE,
+    ListCorrection,
     ListNameTakenError,
     NewList,
     find_list,
@@ -27,7 +48,15 @@ from whatshisname.storage.lists import (
     find_lists,
 )
 from whatshisname.storage.lists import add_list as save_list
+from whatshisname.storage.lists import correct_list as save_correction
 from whatshisname.storage.reading import read_notebook
+
+if TYPE_CHECKING:
+    from whatshisname.storage.engines import Database
+    from whatshisname.storage.lists import Correctable
+
+ListId = Annotated[UUID, Path()]
+"""A list's identifier, from the address only, as ``CampaignId`` is."""
 
 lists_router = APIRouter(prefix="/lists")
 """The lists; ``campaign_router`` includes it."""
@@ -92,8 +121,61 @@ def add_list(
         raise _refusal_of_a_name(taken) from taken
     if added.already_saved:
         response.status_code = HTTP_200_OK
+    return _read_list(database, campaign_id, added.list_id)
+
+
+@lists_router.patch(
+    "/{list_id}",
+    responses={
+        HTTP_404_NOT_FOUND: {"description": "There is no such campaign, or no such list"},
+        HTTP_409_CONFLICT: {
+            "model": Annotated[
+                ChangedSince[RefusedListFields] | ListNameTaken, Field(discriminator="type")
+            ],
+            "description": "A field to correct was changed after based_on; or another list in "
+            "use has the name, and this is that list; nothing is saved",
+        },
+        HTTP_503_SERVICE_UNAVAILABLE: {"description": CANNOT_SAVE},
+    },
+)
+def correct_list(
+    campaign_id: CampaignId,
+    list_id: ListId,
+    correction: ListToCorrect,
+    request: Request,
+    database: DatabaseDep,
+) -> Answer[List]:
+    """Rename a list of the campaign, or set whether it has a checkbox.
+
+    Nothing is saved when someone else changed one of the fields since the user read it.
+    """
+    fields: dict[Correctable, str | bool] = {
+        name: getattr(correction, name)
+        for name in CORRECTABLE
+        if name in correction.model_fields_set
+    }
+    based_on = position_from_text(correction.based_on)
+    try:
+        with saving():
+            save_correction(
+                database,
+                ListCorrection(campaign_id, list_id, fields, based_on),
+                user_id=request.user.user_id,
+            )
+    except NoSuchListError as error:
+        raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_LIST) from error
+    except ChangedSinceError as changed:
+        refused = RefusedListFields.model_validate(changed.present)
+        raise refusal_to_overwrite(changed, refused) from changed
+    except ListNameTakenError as taken:
+        raise _refusal_of_a_name(taken) from taken
+    return _read_list(database, campaign_id, list_id)
+
+
+def _read_list(database: Database, campaign_id: UUID, list_id: UUID) -> Answer[List]:
+    """Answer with a list that was just saved, as it is now."""
     with read_notebook(database) as reading:
-        saved = find_list(reading.connection, campaign_id, added.list_id)
+        saved = find_list(reading.connection, campaign_id, list_id)
         return answer(reading.position, List.model_validate(saved))
 
 
