@@ -134,7 +134,7 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 - Belongs to: one roster.
 - May be linked to one user; a user has at most one member in a campaign.
 - A user has a member in a campaign before they first write there what the group writes, so that every such write has a member's name. An admin's change to a roster, or to a campaign's name or archiving, may have none.
-- Whoever is part of the campaign, or an admin, adds a member and links a user to one, chosen from a list or by their exact `preferred_username`. A member can wait for a `preferred_username` that no user has yet: the first user who logs in with it is linked (the owner, 29 December 2026, decision [0021](../decisions/0021-users-found-by-name.md)). As built, a member can wait, and a login does not link them yet ([#745](https://github.com/pvliesdonk/whatshisname/issues/745)).
+- Whoever is part of the campaign, or an admin, adds a member and links a user to one, chosen from a list or by their exact `preferred_username`. A member can wait for a `preferred_username` that no user has yet: the first user who logs in with it is linked (the owner, 29 December 2026, decision [0021](../decisions/0021-users-found-by-name.md)).
 - The same one: it stays itself through a rename.
 - Avoid: player (a member may run the game), roster member.
 

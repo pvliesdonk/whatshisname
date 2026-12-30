@@ -58,11 +58,13 @@ from whatshisname.api.login_sessions import (
 from whatshisname.api.problems import plain_problem, problem_response
 from whatshisname.storage.changes import wall_clock
 from whatshisname.storage.login_sessions import LoginSessions
+from whatshisname.storage.members import find_campaigns_waiting_for, link_who_waits
 from whatshisname.storage.users import UserClaims, find_or_add_user, keep_claims
 
 if TYPE_CHECKING:
     from collections.abc import Callable
     from datetime import datetime
+    from uuid import UUID
 
     from authlib.integrations.starlette_client import StarletteOAuth2App
     from fastapi import FastAPI
@@ -466,11 +468,38 @@ class OidcRoutes:
         )
 
     def _log_in(self, login_sessions: LoginSessions, identity: _Identity) -> str:
-        """Find or add who logged in, keep the names they came with, and begin a login session."""
+        """Find or add who logged in, keep their names, link who waits for them, begin a session.
+
+        The names are kept first: a member who is to wait from then on finds
+        the user by them, so nobody is left waiting for a user who is here.
+        """
         database = login_sessions.database
         user_id = find_or_add_user(database, issuer=identity.issuer, subject=identity.subject)
         keep_claims(database, user_id, identity.claims, clock=self.login.login_session_clock)
+        if identity.claims.preferred_username is not None:
+            _link_who_waits(database, user_id, identity.claims.preferred_username)
         return login_sessions.begin(user_id=user_id, name=identity.name)
+
+
+def _link_who_waits(database: Database, user_id: UUID, preferred_username: str) -> None:
+    """Link the members who wait for the name someone logged in with, in every campaign.
+
+    One that cannot be linked now stops neither the login nor the others: they
+    go on waiting, and the next login tries again.
+    """
+    try:
+        with database.reader.connect() as connection:
+            campaigns = find_campaigns_waiting_for(connection, preferred_username)
+    except SQLAlchemyError:
+        _LOG.warning("Who waits for a user at their login could not be read.", exc_info=True)
+        return
+    for campaign_id in campaigns:
+        try:
+            link_who_waits(
+                database, campaign_id, user_id=user_id, preferred_username=preferred_username
+            )
+        except SQLAlchemyError:
+            _LOG.warning("A member who waits was not linked at a login.", exc_info=True)
 
 
 class _RefusedError(Exception):
