@@ -242,8 +242,8 @@ tests. How the tool behaves, and what it reports wrongly, is in its
   ([Errors](errors.md)).
 - **A check is left out only for the answer that needs it**, with the reason
   beside it: a 410 for an unknown position, in the history, and a 422 for a
-  place after the last list in use, whose number the description does not
-  know. Three kinds of
+  correction of a list with a place, since the description does not know how
+  many lists are in use, nor whether that one is. Three kinds of
   request are not sent, since the description cannot say whether they fit:
   `after` together with `cursor`, a title or a name, one to look for or to wait for too, of nothing but characters that
   JavaScript and the server do not agree are spaces, and one key for two of

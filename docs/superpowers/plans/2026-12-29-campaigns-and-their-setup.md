@@ -313,7 +313,7 @@ Branch `feat/729-refuse-archived-list`. Refs #729. Done: [#778](https://github.c
 
 Branch `feat/729-archive-list`. Closes #729.
 
-`archived` joins the correction. An archived list goes to the end; one brought back stands last of those in use, and is refused with `list-name-taken` when its name was taken meanwhile.
+`archived` joins the correction. An archived list goes to the end of those in use, before the ones archived earlier; one brought back stands last of those in use, and is refused with `list-name-taken` when its name was taken meanwhile.
 
 - **`last-list-in-use`** when no other list is in use.
 - **A repeated move:** a `place` equal to the one the list has is left as it is, also for an archived list, as any other field is. So a move to the last place whose answer was lost gets its 200 when the list was archived since. Any other place for an archived list stays refused. This changes what section 15 documents and tests ("its own too").

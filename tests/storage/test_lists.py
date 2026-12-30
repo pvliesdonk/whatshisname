@@ -24,6 +24,7 @@ from whatshisname.storage.entities import (
     add_entity,
 )
 from whatshisname.storage.lists import (
+    LastListInUseError,
     ListCorrection,
     ListNameTakenError,
     NewList,
@@ -74,7 +75,7 @@ def names_in_order(database: Database, campaign_id: UUID) -> list[tuple[int, str
 
 
 def archive_the_last_two(database: Database, campaign_id: UUID) -> None:
-    """Archive Lore & rumours and Loot, which nothing in the notebook does yet."""
+    """Archive Lore & rumours and Loot past the correction, at the places they have."""
     with record_change(database, user_id=None, campaign_id=campaign_id) as write:
         for each in rows(database, LIST):
             if each["name"] in {"Lore & rumours", "Loot"}:
@@ -500,8 +501,8 @@ def test_a_place_that_no_list_in_use_has_is_refused(
     assert rows(database, CHANGE) == before
 
 
-@pytest.mark.parametrize("place", [1, 5])
-def test_an_archived_list_is_given_no_place_not_even_its_own(
+@pytest.mark.parametrize("place", [1, 4])
+def test_an_archived_list_is_given_no_other_place(
     database: Database, campaign_id: UUID, anna: UUID, place: int
 ) -> None:
     archive_the_last_two(database, campaign_id)
@@ -509,6 +510,21 @@ def test_an_archived_list_is_given_no_place_not_even_its_own(
 
     with pytest.raises(NoSuchPlaceError):
         correct_list(database, read_now(database, "Loot", place=place), user_id=anna)
+
+    assert rows(database, CHANGE) == before
+
+
+@pytest.mark.usefixtures("campaign_id")
+def test_a_repeated_move_to_the_last_place_changes_nothing_when_the_list_was_archived_since(
+    database: Database, anna: UUID
+) -> None:
+    correct_list(database, read_now(database, "Loot", archived=True), user_id=anna)
+    to_the_last = read_now(database, "Quests", place=4)
+    correct_list(database, to_the_last, user_id=anna)
+    correct_list(database, read_now(database, "Quests", archived=True), user_id=anna)
+    before = rows(database, CHANGE)
+
+    correct_list(database, to_the_last, user_id=anna)
 
     assert rows(database, CHANGE) == before
 
@@ -524,6 +540,17 @@ def test_whoever_read_before_the_list_shifted_is_told_that_and_not_that_the_plac
         correct_list(database, to_the_last, user_id=anna)
 
     assert refused.value.present == {"place": 2}
+
+
+@pytest.mark.usefixtures("campaign_id")
+def test_a_place_that_went_with_another_list_is_refused_to_a_list_that_did_not_shift(
+    database: Database, anna: UUID
+) -> None:
+    to_the_last = read_now(database, "Quests", place=5)
+    correct_list(database, read_now(database, "Loot", archived=True), user_id=anna)
+
+    with pytest.raises(NoSuchPlaceError):
+        correct_list(database, to_the_last, user_id=anna)
 
 
 def test_a_move_leaves_the_places_from_1_without_a_gap_whatever_they_were(
@@ -558,3 +585,193 @@ def test_there_is_nothing_to_correct_of_a_list_the_campaign_does_not_have(
             correct_list(database, wrong, user_id=anna)
 
     assert rows(database, CHANGE) == before
+
+
+def in_use(database: Database) -> list[str]:
+    """The names of the lists in use, in the order of their places."""
+    found = [each for each in rows(database, LIST) if not each["archived"]]
+    return [each["name"] for each in sorted(found, key=lambda each: each["place"])]
+
+
+def test_an_archived_list_goes_right_after_those_in_use_in_one_change(
+    database: Database, campaign_id: UUID, anna: UUID
+) -> None:
+    correct_list(database, read_now(database, "Loot", archived=True), user_id=anna)
+    places = list_named(database, "Places")
+    changes = len(rows(database, CHANGE))
+
+    correct_list(database, read_now(database, "Places", archived=True), user_id=anna)
+
+    assert in_use(database) == ["Quests", "People & things", "Lore & rumours"]
+    assert order_of(database, campaign_id) == [*in_use(database), "Places", "Loot"]
+    [change] = rows(database, CHANGE)[changes:]
+    assert change["user_id"] == anna
+    touched = [
+        each for each in rows(database, LIST_VERSION) if each["change_number"] == change["number"]
+    ]
+    assert {each["name"] for each in touched} == {"Places", "People & things", "Lore & rumours"}
+    assert list_named(database, "Places") == {**places, "place": 4, "archived": 1}
+
+
+def test_archiving_a_list_and_bringing_it_back_leave_its_entities_as_they_were(
+    database: Database, campaign_id: UUID, anna: UUID
+) -> None:
+    add_entity_in(database, campaign_id)
+    before = rows(database, ENTITY), rows(database, ENTITY_VERSION)
+    assert before[0][0]["list_id"] == list_named(database, "Quests")["id"]
+
+    for archived in (True, False):
+        correct_list(database, read_now(database, "Quests", archived=archived), user_id=anna)
+        assert (rows(database, ENTITY), rows(database, ENTITY_VERSION)) == before
+
+
+@pytest.mark.parametrize(
+    ("fields", "after"),
+    [
+        ({}, ["Quests", "Places", "People & things", "Loot"]),
+        ({"place": 1}, ["Loot", "Quests", "Places", "People & things"]),
+        ({"place": 4}, ["Quests", "Places", "People & things", "Loot"]),
+    ],
+    ids=["last by itself", "at the first place", "at the one after the last"],
+)
+def test_a_list_brought_back_stands_last_of_those_in_use_or_at_the_place_given(
+    database: Database, campaign_id: UUID, anna: UUID, fields: dict[str, Any], after: list[str]
+) -> None:
+    archive_the_last_two(database, campaign_id)
+
+    correct_list(database, read_now(database, "Loot", archived=False, **fields), user_id=anna)
+
+    assert in_use(database) == after
+    assert order_of(database, campaign_id) == [*after, "Lore & rumours"]
+
+
+@pytest.mark.parametrize(
+    ("called", "fields"),
+    [
+        # It has that place among the archived ones, and four are in use then.
+        ("Loot", {"archived": False, "place": 5}),
+        ("Quests", {"archived": True, "place": 1}),
+    ],
+    ids=["brought back at a place after the last", "archived with a place"],
+)
+def test_its_own_place_is_refused_to_a_list_that_cannot_keep_it(
+    database: Database, campaign_id: UUID, anna: UUID, called: str, fields: dict[str, Any]
+) -> None:
+    archive_the_last_two(database, campaign_id)
+    before = rows(database, CHANGE)
+
+    with pytest.raises(NoSuchPlaceError):
+        correct_list(database, read_now(database, called, **fields), user_id=anna)
+
+    assert rows(database, CHANGE) == before
+
+
+@pytest.mark.usefixtures("campaign_id")
+def test_a_list_that_shifted_since_can_still_be_archived(database: Database, anna: UUID) -> None:
+    archiving = read_now(database, "Quests", archived=True)
+    correct_list(database, read_now(database, "Loot", place=1), user_id=anna)
+
+    correct_list(database, archiving, user_id=anna)
+
+    assert in_use(database) == ["Loot", "Places", "People & things", "Lore & rumours"]
+
+
+def test_a_list_that_shifted_since_is_brought_back_without_a_place_and_not_with_one(
+    database: Database, campaign_id: UUID, anna: UUID
+) -> None:
+    archive_the_last_two(database, campaign_id)
+    alone = read_now(database, "Lore & rumours", archived=False)
+    at_a_place = replace(alone, fields={"archived": False, "place": 1})
+    correct_list(database, read_now(database, "Loot", archived=False), user_id=anna)
+
+    with pytest.raises(ChangedSinceError) as refused:
+        correct_list(database, at_a_place, user_id=anna)
+    correct_list(database, alone, user_id=anna)
+
+    assert refused.value.present == {"place": 5}
+    assert in_use(database)[-2:] == ["Loot", "Lore & rumours"]
+
+
+@pytest.mark.parametrize("archived", [True, False], ids=["archived", "brought back"])
+def test_archiving_or_bringing_back_that_arrives_twice_changes_nothing(
+    database: Database, campaign_id: UUID, anna: UUID, *, archived: bool
+) -> None:
+    archive_the_last_two(database, campaign_id)
+    called, place = ("Quests", {}) if archived else ("Loot", {"place": 2})
+    correction = read_now(database, called, archived=archived, **place)
+    correct_list(database, correction, user_id=anna)
+    before = rows(database, CHANGE)
+
+    correct_list(database, correction, user_id=anna)
+
+    assert rows(database, CHANGE) == before
+
+
+def test_the_last_list_in_use_is_not_archived(database: Database, anna: UUID) -> None:
+    add_another_campaign(database, 1, 2)
+    correct_list(database, read_now(database, "List 2", archived=True), user_id=anna)
+    before = rows(database, CHANGE)
+
+    with pytest.raises(LastListInUseError):
+        correct_list(
+            database, read_now(database, "List 1", archived=True, name="Ships"), user_id=anna
+        )
+
+    assert rows(database, CHANGE) == before
+
+
+@pytest.mark.parametrize(
+    ("fields", "holder"),
+    [
+        ({}, "LOOT "),
+        ({"name": "quests"}, "Quests"),
+    ],
+    ids=["its own", "a new one"],
+)
+def test_a_list_is_not_brought_back_with_a_name_that_is_taken(
+    database: Database, campaign_id: UUID, anna: UUID, fields: dict[str, Any], holder: str
+) -> None:
+    correct_list(database, read_now(database, "Loot", archived=True), user_id=anna)
+    correct_list(database, read_now(database, "Places", name="LOOT "), user_id=anna)
+    before = rows(database, CHANGE)
+
+    with pytest.raises(ListNameTakenError) as refused:
+        correct_list(database, read_now(database, "Loot", archived=False, **fields), user_id=anna)
+
+    assert dict(refused.value.list_in_use) == list_named(database, holder)
+    assert rows(database, CHANGE) == before
+    # With a name of its own it comes back, in one change.
+    treasure = read_now(database, "Loot", archived=False, name="Treasure")
+    correct_list(database, treasure, user_id=anna)
+    assert len(rows(database, CHANGE)) == len(before) + 1
+    assert order_of(database, campaign_id)[-1] == "Treasure"
+
+
+def test_a_list_is_archived_with_a_name_that_another_in_use_has(
+    database: Database, campaign_id: UUID, anna: UUID
+) -> None:
+    quests = list_named(database, "Quests")
+
+    correct_list(database, read_now(database, "Quests", archived=True, name="Loot"), user_id=anna)
+
+    assert order_of(database, campaign_id)[-1] == "Loot"
+    [now] = [each for each in rows(database, LIST) if each["id"] == quests["id"]]
+    assert (now["name"], now["archived"]) == ("Loot", 1)
+
+
+@pytest.mark.usefixtures("campaign_id")
+@pytest.mark.parametrize(
+    "fields",
+    [{"place": 9, "name": "Quests"}, {"name": "Quests"}],
+    ids=["a place that is not there", "a name that is taken"],
+)
+def test_whoever_read_before_the_list_was_archived_is_told_that_first(
+    database: Database, anna: UUID, fields: dict[str, Any]
+) -> None:
+    bringing_back = read_now(database, "Loot", archived=False, **fields)
+    correct_list(database, read_now(database, "Loot", archived=True), user_id=anna)
+
+    with pytest.raises(ChangedSinceError) as refused:
+        correct_list(database, bringing_back, user_id=anna)
+
+    assert refused.value.present == {"archived": 1}

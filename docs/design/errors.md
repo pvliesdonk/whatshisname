@@ -66,7 +66,7 @@ One more member, `errors`, lists each mistake:
 
 - `place` leads to the mistake: the part of the request (`body`, `query`, `path`, `header` or `cookie`), then names and, in a list, positions counted from 0. For a body that is not JSON, the number after `body` is the character where reading it stopped.
 - `kind` is [Pydantic's name](https://docs.pydantic.dev/latest/errors/validation_errors/) for what is wrong, such as `missing`, `string_type` or `json_invalid`. The names come from the library, so an update of it can change one.
-- Neither holds a value that was sent. A blank text that only the server's own rule finds has the `kind` of the pattern, `string_pattern_mismatch` ([API](api.md), Adding text to a journal), also in an entity's first entry. A text and `new_entities` that do not name the same new entities have the `kind` `value_error`, with the place of the object that has both. So does a `place` that no list in use has, or any for an archived list, with the place `["body", "place"]` ([API](api.md), Correcting a list). A field the description does not know is named in `place`, by the name it was sent under, so that a typing mistake shows. Pydantic's own message is left out, since it can quote the value.
+- Neither holds a value that was sent. A blank text that only the server's own rule finds has the `kind` of the pattern, `string_pattern_mismatch` ([API](api.md), Adding text to a journal), also in an entity's first entry. A text and `new_entities` that do not name the same new entities have the `kind` `value_error`, with the place of the object that has both. So does a `place` that no list in use can have, or another than its own for an archived list, with the place `["body", "place"]`; a `place` for a list to archive has the place `["body"]` ([API](api.md), Correcting a list). A field the description does not know is named in `place`, by the name it was sent under, so that a typing mistake shows. Pydantic's own message is left out, since it can quote the value.
 
 ### request-id-reused
 
@@ -92,7 +92,7 @@ Two more members show what is there: `data` has each refused field with its valu
 }
 ```
 
-For a campaign `data` has those of `name`, `first_session_number` and `archived` that were refused ([API](api.md), Correcting a campaign). For a list it has those of `name`, `place` and `has_checkbox` that were refused; its place also changes when another list moves ([API](api.md), Correcting a list). For a member it has those of `name`, `user_id`, `waits_for` and `archived` that were refused ([API](api.md), Correcting a member); a `user_id` of null says that the member has no user now, and a `waits_for` of null that they wait for nobody. A link and a name to wait for take each other's place, so `data` can have one of these two that the correction did not name ([API](api.md), Waiting for a user). For an entry it has the `text`, always, which is empty when the entry was emptied since ([API](api.md), Correcting an entry), and beside it `mentioned_entities`, the entities that this text mentions with their titles now ([API](api.md), A journal).
+For a campaign `data` has those of `name`, `first_session_number` and `archived` that were refused ([API](api.md), Correcting a campaign). For a list it has those of `name`, `place`, `has_checkbox` and `archived` that were refused; its place also changes when another list is moved, archived or brought back, or when a list is added ([API](api.md), Correcting a list). For a member it has those of `name`, `user_id`, `waits_for` and `archived` that were refused ([API](api.md), Correcting a member); a `user_id` of null says that the member has no user now, and a `waits_for` of null that they wait for nobody. A link and a name to wait for take each other's place, so `data` can have one of these two that the correction did not name ([API](api.md), Waiting for a user). For an entry it has the `text`, always, which is empty when the entry was emptied since ([API](api.md), Correcting an entry), and beside it `mentioned_entities`, the entities that this text mentions with their titles now ([API](api.md), A journal).
 
 A client shows its user both texts and sends what they choose, with every field that is still to change, based on the `position` of the refusal: if someone changed a refused field once more in between, that is refused again. A field that was not refused can go with it: nobody had changed it up to that position, or it already had the value sent.
 
@@ -138,7 +138,7 @@ It comes before most of what else could be wrong with the request, so it does no
 
 ### list-name-taken
 
-`https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#list-name-taken`, status 409. The request gives a list a name that another list in use in the campaign has ([API](api.md), Adding a list, Correcting a list). Nothing of the request is saved.
+`https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#list-name-taken`, status 409. The request gives a list a name that another list in use in the campaign has ([API](api.md), Adding a list, Correcting a list). It is also the answer when an archived list is brought back and its name was taken meanwhile. Nothing of the request is saved.
 
 Two more fields show the list that has the name: `data`, as the campaign's lists have it, and `position`, up to which change that is true.
 
@@ -171,6 +171,10 @@ Two more fields show the list: `data`, as the campaign's lists have it, and `pos
 ```
 
 It is shown because one request can name several lists, and `data` says which of them it is: the first archived one that the server came to, so that another can be refused next. A client keeps what its user typed and asks for another list. A request that adds something can be sent with that and the same `request_id`.
+
+### last-list-in-use
+
+`https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#last-list-in-use`, status 409. The request archives the one list of the campaign that is in use, and a campaign keeps at least one ([API](api.md), Correcting a list). Nothing of the request is saved. A client can say that another list has to be added or brought back first, and reads the lists again, since someone else can have archived the others.
 
 ### saved-and-removed
 

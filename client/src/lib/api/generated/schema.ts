@@ -180,10 +180,11 @@ export interface paths {
         head?: never;
         /**
          * Correct List
-         * @description Rename a list of the campaign, move it among those in use, or set whether it has a checkbox.
+         * @description Rename a list, move it, set whether it has a checkbox, archive it or bring it back.
          *
-         *     A move takes the lists between along. Nothing is saved when someone else
-         *     changed one of the fields since the user read it.
+         *     A move takes the lists between along. An archived list keeps its entities.
+         *     Nothing is saved when someone else changed one of the fields since the user
+         *     read it.
          */
         patch: operations["correct_list"];
         trace?: never;
@@ -1027,6 +1028,23 @@ export interface components {
             status: "up";
         };
         /**
+         * LastListInUse
+         * @description Archiving the one list in use, of which a campaign keeps at least one. Nothing is saved.
+         */
+        LastListInUse: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#last-list-in-use";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+        };
+        /**
          * List
          * @description A list of a campaign's. The lists come in the order of their ``place``.
          */
@@ -1118,9 +1136,13 @@ export interface components {
          *
          *     No other list in use has the same ``name``, whatever its capitals and the
          *     spaces around it; an archived list can have any. ``place`` is one of those
-         *     of the lists in use, from 1 to as many as there are, and the lists between
-         *     move along; an archived list cannot be given one. ``has_checkbox`` false
-         *     changes nothing about the entities in the list. None of the three can be null.
+         *     of the lists in use, from 1 to as many as there are with this one, and the
+         *     lists between move along; an archived list cannot be given another than it
+         *     has.
+         *     ``has_checkbox`` false changes nothing about the entities in the list.
+         *     ``archived`` true puts the list after those in use, so it goes without a
+         *     ``place``, and false brings it back, at ``place`` or else last of those in
+         *     use. None of the four can be null.
          */
         ListToCorrect: {
             /**
@@ -1134,6 +1156,8 @@ export interface components {
             place?: number;
             /** Has Checkbox */
             has_checkbox?: boolean;
+            /** Archived */
+            archived?: boolean;
         };
         /**
          * ListValue
@@ -1442,6 +1466,8 @@ export interface components {
             place?: number;
             /** Has Checkbox */
             has_checkbox?: boolean;
+            /** Archived */
+            archived?: boolean;
         };
         /**
          * RefusedMemberFields
@@ -2638,13 +2664,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
-            /** @description The campaign is archived, or: A field to correct was changed after based_on; or another list in use has the name, and this is that list; nothing is saved */
+            /** @description The campaign is archived, or: A field to correct was changed after based_on; or the list to archive is the only one in use; or another list in use has the name, and this is that list; nothing is saved */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["CampaignArchived"] | components["schemas"]["ChangedSince_RefusedListFields_"] | components["schemas"]["ListNameTaken"];
+                    "application/problem+json": components["schemas"]["CampaignArchived"] | components["schemas"]["ChangedSince_RefusedListFields_"] | components["schemas"]["LastListInUse"] | components["schemas"]["ListNameTaken"];
                 };
             };
             /** @description Invalid request */
