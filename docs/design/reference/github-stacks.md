@@ -33,6 +33,10 @@ sources:
     title: "GitHub Stacked PRs: Merge API"
     resource: https://github.com/github/gh-stack/blob/80b6d6e910cc1b7eaa26b961d7721ade21084fed/docs/src/content/docs/reference/merge-api.md
     accessed: 2026-12-22
+  - id: rest-description
+    title: "GitHub's OpenAPI description of its REST API"
+    resource: https://github.com/github/rest-api-description/blob/969698b2f8d0d511d3ed208a3868d0772d4f5df6/descriptions/api.github.com/api.github.com.json
+    accessed: 2026-12-30
   - id: cli
     title: "GitHub Stacked PRs: CLI reference"
     resource: https://github.com/github/gh-stack/blob/80b6d6e910cc1b7eaa26b961d7721ade21084fed/docs/src/content/docs/reference/cli.md
@@ -65,7 +69,7 @@ The documentation read here is the source of the `gh-stack` documentation site, 
 
 - Covers: how a chain becomes a stack, the REST calls, what the extension's commands do, merging, rebasing and CI.
 - Does not cover: local work with `gh stack` (adding, moving and reordering layers), webhooks, merge queues, which `main` does not use.
-- Depended on by: `.agents/skills/stacking-prs/SKILL.md`.
+- Depended on by: `.agents/skills/stacking-prs/SKILL.md`, `docs/contribute/integration-branches.md`.
 - Not pinned: no test here can open or merge a pull request.
 
 ## Claims
@@ -100,12 +104,14 @@ The documentation read here is the source of the `gh-stack` documentation site, 
 - After a partial merge, GitHub points the lowest unmerged pull request at the trunk and rebases the remaining branches. [source: faq] [observed: stack 64: #62 merged at 15:44:37, #63's base changed at 15:44:38 and its branch was force-pushed at 15:44:41]
 - Every pull request being merged must meet the rules of the stack's base, and the history must be linear from the trunk up. [source: faq] Rules cannot be bypassed. [source: faq] The same page says that auto-merge is not available for stacks, but GitHub enabled it on stack 402. [observed: `auto_merge` was set on #411, the top one, on 2026-12-22] It was turned off again before CI was green, so what it merges was not seen.
 - `gh stack merge` merges the whole stack, or up to the pull request it is given. It asks first in an interactive terminal, unless given `--yes`; in any other it merges without asking. [source: cli] Where it does not ask and has no pull request to stop at, it refuses when one in the stack is a draft or closed, and names the highest one below it. The interactive picker offers only the ones below. [source: merge-go]
-- The older merge calls, REST and GraphQL, do not merge a stack. `PUT .../pulls/{number}/merge-async` does, and `gh stack merge` uses it. Without a `merge_method` it makes a merge commit, and a `pending` answer has to be polled, because the rules are checked only when the merge runs. [source: merge-api] `main` allowed squash merges only until #665. [observed: `gh api repos/pvliesdonk/whatshisname/rules/branches/main`, 2026-12-22] Its ruleset now allows a merge commit too, for an integration branch's final pull request, so a stack merged without naming the squash method can put a merge commit on `main`; the `merge-method` job then fails there ([integration branches](../../contribute/integration-branches.md)). Not tried here, because merging is the owner's.
+- The older merge calls, REST and GraphQL, do not merge a stack. `PUT .../pulls/{number}/merge-async` does, and `gh stack merge` uses it. Without a `merge_method` it makes a merge commit, and a `pending` answer has to be polled, because the rules are checked only when the merge runs. [source: merge-api] `main` allowed squash merges only until #665. [observed: `gh api repos/pvliesdonk/whatshisname/rules/branches/main`, 2026-12-22] Its ruleset now allows a merge commit too, for an integration branch's final pull request, so a stack merged without naming the squash method can put a merge commit on `main`; the `merge-method` job then fails there ([integration branches](../../contribute/integration-branches.md)). Not tried here yet: only the owner merges into `main`, and agents have merged into an integration branch themselves only since #801.
+- `merge-async` works on a single pull request too, and on a stack takes along every open one below. `sha` must be the head commit of the pull request it is called on, and a push between the request and the merge cancels it. `bypass_rules` asks to bypass rules the caller may bypass. A new request answers `202` with a `uuid`; `GET .../pulls/{number}/merge-async/{uuid}` gives the result for 24 hours: `pending`, then `merged`, `enqueued` (in a merge queue, not merged) or `failed`, with the reason. A closed or draft pull request is refused at once with `400`. [source: rest-description]
 - A closed pull request in the middle blocks every one above it. [source: faq]
 
 ### Rebasing and CI
 
 - When `main` or a lower branch has moved, "Rebase Stack" in the merge box rebases every unmerged branch, bottom first, onto the latest trunk and force-pushes them. CI runs again on each. [source: ui]
+- A stack that is behind `main` can still merge. [observed: the bottom pull requests #457, #593, #644 and #666 merged one to three commits behind `main`, from their commits on GitHub, 2026-12-30]
 - When `main` moves, the whole stack is behind, not only the bottom pull request. [observed: after #404 merged, `mergeable_state` was `behind` on every pull request of stack 402]
 - The documentation says that commits made by that rebase are not signed. [source: ui] The ones GitHub made on stack 402 are, by GitHub itself. [observed: `verification` is valid on six of them, such as 77fd8ff, with GitHub as committer, 2026-12-22] `main`'s ruleset does not ask for signatures. [observed: the same call for `main`'s rules] The `Signed-off-by` line is part of the message and survives. [observed: #63's commit bcfd370, written by GitHub's rebase after the partial merge]
 - `gh stack rebase` does the same locally, signs as git is set up to, and leaves pushing to `gh stack push`. [source: ui] [source: cli] With `--no-trunk` it only rebases the stack's branches onto each other: it fetches nothing and leaves the trunk out. [source: cli]
@@ -115,7 +121,7 @@ The documentation read here is the source of the `gh-stack` documentation site, 
 
 ## Where this project departs from the subject
 
-- The extension's documentation offers merging part of a stack. Here the owner merges the whole stack at once, when every layer is settled (`docs/superpowers/specs/2026-12-22-work-lifecycle-design.md`, section 5).
+- The extension's documentation offers merging part of a stack. Here a stack merges whole, when every layer is settled (`docs/superpowers/specs/2026-12-22-work-lifecycle-design.md`, section 5): by the owner into `main`, by the agent into an integration branch ([integration branches](../../contribute/integration-branches.md), step 3).
 - `submit --open` is not used: a pull request leaves draft only when it is finished (`shipping-prs`, "Mark it ready for review").
 
 ## Not covered

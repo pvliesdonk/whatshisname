@@ -50,9 +50,12 @@ final pull request, which takes a merge commit
 approving review, because there is no second person to give one; the
 maintainer merges. The one exception is Renovate's non-major dependency
 updates, which merge themselves once CI passes (`renovate.json5`). The
-maintainer alone merges every other pull request. An agent marks its own
-pull request ready for review once it is finished
-(`docs/contribute/lifecycle.md`).
+maintainer alone merges every other pull request into `main`. An agent marks
+its own pull request ready for review once it is finished
+(`docs/contribute/lifecycle.md`), and merges it into an integration branch
+itself once it is settled (`docs/contribute/integration-branches.md`); that
+work reaches `main` only when the maintainer merges the branch's final pull
+request.
 
 ## Known gaps
 

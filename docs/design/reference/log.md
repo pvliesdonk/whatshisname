@@ -2,10 +2,13 @@
 
 ## 2026-12-30
 
+- For #805: [the sign-off page](github-squash-sign-off.md) says that the check leaves out commits that `main` has already. No claim about the subject was read again, so its `verified` date stays.
 - For #732: [moving between a screen and an entity's panel](sveltekit-hash-navigation.md) names the component that shows the front page's campaign now. No claim about the subject was read again, so its `verified` date stays.
 - For #731: [models of who may do what](access-control-guidance.md), [what the standards, Authelia, FastAPI and Python libraries offer](authorization-mechanisms.md), [shared checks in FastAPI](fastapi-shared-checks.md) and [who may do what in comparable applications](membership-in-comparable-apps.md) say that an admin reads and changes the roster of any campaign, and renames, archives and brings back any. No claim about the subject was read again, so the `verified` dates stay.
 - For #731: [models of who may do what](access-control-guidance.md) and [what the standards, Authelia, FastAPI and Python libraries offer](authorization-mechanisms.md) say that there are routes only an admin may ask. No claim about the subject was read again, so the `verified` dates stay.
 - For #730: [who may do what in comparable applications](membership-in-comparable-apps.md) says what of this project's answers is built now: a member links a user, and an admin makes a campaign. No claim about the subject was read again, so its `verified` date stays.
+- For #801: added to [how GitHub stacks pull requests](github-stacks.md) the parameters and results of the asynchronous merge call, from GitHub's OpenAPI description; it was not tried. Added to [the sign-off page](github-squash-sign-off.md) who the author of a squash commit is, observed on #122 and #793. Their other claims were not read again, so their `verified` dates stay.
+- For #796: added to [GitHub repository rulesets](github-rulesets.md) what OpenSSF Scorecard and the Best Practices badge say about a branch being up to date before it merges, from Scorecard's check documentation and the badge's criteria files; to [Renovate](renovate.md) how it decides which branches to rebase, from its source; and to [how GitHub stacks pull requests](github-stacks.md) that a stack behind `main` has merged. Their other claims were not read again, so their `verified` dates stay.
 
 ## 2026-12-29
 

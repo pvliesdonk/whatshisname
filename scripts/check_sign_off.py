@@ -10,18 +10,23 @@ records the author of a commit made through its API, and Renovate writes its
 sign-off as fixed text, so the two addresses may be written differently (#138).
 
 Merge commits are skipped. GitHub's "Update branch" writes one with no
-sign-off, and with the up-to-date rule on ``main`` that happens often; the
-commits it brings in are already on ``main``. Pull requests are
+sign-off; the commits it brings in are already on ``main``. Pull requests are
 squash-merged, and GitHub carries the commits' sign-offs into the squash
 commit (docs/design/reference/github-squash-sign-off.md). An integration
 branch's final pull request is merged with a merge commit instead; the
 commits it brings to ``main`` are such squash commits, and are checked on
 that pull request.
 
+A pull request that merges ``main`` into an integration branch brings in
+commits that ``main`` has already. ``--not-on`` leaves those out: they were
+checked on their own pull request, and this one cannot change them. The author
+GitHub gave such a squash commit may not be the one who signed off (#805).
+
 Three ways to run it, one per place it is checked:
 
-- ``python -m scripts.check_sign_off origin/main..HEAD``: the commits of a
-  range (``make sign-off``, CI's ``Sign-off`` job).
+- ``python -m scripts.check_sign_off BASE..HEAD --not-on origin/main``: the
+  commits of a range that ``main`` lacks (``make sign-off``, CI's ``Sign-off``
+  job). A branch that git does not know fails the check.
 - ``python -m scripts.check_sign_off --hook``: the commits a push sends that
   no remote branch has yet, read from the lines git gives a pre-push hook on
   stdin (``lefthook.yml``).
@@ -120,7 +125,8 @@ def read_commits(revisions: Sequence[str]) -> list[Commit]:
     Raises:
         subprocess.CalledProcessError: git could not list them.
     """
-    done = _git("log", "--no-merges", _FORMAT, *revisions)
+    # The last argument keeps git from taking a name for a file, and leaving commits out by it.
+    done = _git("log", "--no-merges", _FORMAT, *revisions, "--")
     done.check_returncode()
     return parse_log(done.stdout)
 
@@ -209,10 +215,15 @@ def main(
     parser = argparse.ArgumentParser(prog="python -m scripts.check_sign_off")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("range", nargs="?", help="the commits to check, e.g. origin/main..HEAD")
+    parser.add_argument(
+        "--not-on", metavar="BRANCH", help="leave out the commits of the range that BRANCH has"
+    )
     mode.add_argument("--hook", action="store_true", help="read a pre-push hook's lines on stdin")
     mode.add_argument("--message", metavar="FILE", help="check the commit message in FILE")
     try:
         args = parser.parse_args(argv)
+        if args.not_on is not None and args.range is None:
+            parser.error("--not-on goes with a range")
     except SystemExit as exit_:
         return 2 if exit_.code else 0
     if args.message is not None:
@@ -223,7 +234,8 @@ def main(
             return 0
         # What the push sends that no remote branch has yet.
         return _check_revisions([*tips, "--not", "--remotes"], read)
-    return _check_revisions([args.range], read)
+    left_out = [] if args.not_on is None else ["--not", args.not_on]
+    return _check_revisions([args.range, *left_out], read)
 
 
 if __name__ == "__main__":

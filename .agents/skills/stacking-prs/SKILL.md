@@ -1,29 +1,32 @@
 ---
 name: stacking-prs
 description: >-
-  Use when work ships as several dependent pull requests: when asked to build stacked PRs or a stack, or when sizing a change splits it into more than one PR. Sets the plan's shape, the rule that each PR is settled before the next one starts, how the chain becomes a GitHub stack with or without the gh-stack extension, and the restack after a lower PR changes.
+  Use when work ships as several dependent pull requests: when asked to build stacked PRs or a stack, or when sizing a change splits it into more than one PR. Sets the plan's shape, when the next PR may start and when it may be pushed, how the chain becomes a GitHub stack with or without the gh-stack extension, and the restack after a lower PR changes.
 ---
 
 # Stacking pull requests
 
-A stack is a chain of dependent pull requests, each based on the branch of the one below it, that GitHub lists as one stack and the owner merges at once. Chained bases alone are not a stack: until the chain is linked, each PR above the bottom one merges into the branch below it, not into `main` (`docs/design/reference/github-stacks.md`).
+A stack is a chain of dependent pull requests, each based on the branch of the one below it, that GitHub lists as one stack and that merges at once. Chained bases alone are not a stack: until the chain is linked, each PR above the bottom one merges into the branch below it, not into `main` (`docs/design/reference/github-stacks.md`).
 
-Build a stack planned at more than three PRs, or one for a milestone whose features must reach `main` together, on an integration branch instead of `main` (`docs/contribute/integration-branches.md`). The same goes for a stack that would stand beside a pull request `AGENTS.md`, "PR Discipline", counts.
+`AGENTS.md`, "PR Discipline", says when a stack goes on an integration branch instead of `main`; when you cannot tell yet whether three PRs will hold the whole of the work, use an integration branch. There, a stack holds one issue: merge it before you start the next issue that needs it (`docs/contribute/integration-branches.md`, step 3).
 
 ## 1. Plan the stack before the first edit
 
 - Write the implementation plan with one section per PR, bottom first. Head each section with the PR's title, its branch, and its base: `main` or the integration branch the plan names for the bottom PR, the branch below for every other.
 - Size each PR by the `shipping-prs` skill's "Size the change before coding" step.
-- End every PR's section with this task: pass the gates in `AGENTS.md`, run the `self-reviewing` skill against the PR's base, fix or justify every finding, push, open the PR as a draft with the section's base, add it to the stack from the second PR on (step 3), and take it through the `shipping-prs` skill, steps 5 and 6, until it is settled.
-- Mark a section done in the plan once its PR is settled. After a compaction, re-read the plan and resume at the first section not done.
+- End every PR's section with this task: run the gates and the `self-reviewing` skill, against the PR's base, as `AGENTS.md`, "Hard PR Acceptance Gates", says, fix or justify every finding, wait until the PR below is settled, push, open the PR as a draft with the section's base, add it to the stack from the second PR on (step 3), and take it through the `shipping-prs` skill, steps 5 and 6, until it is settled.
+- Mark a section started when its builder starts, and done once its PR is settled. After a compaction, re-read the plan and resume at the first section not done.
 
-## 2. Build one PR at a time
+## 2. Build from the bottom up
 
-- Create a PR's branch only when the PR below is settled (the `shipping-prs` skill, step 6), and branch it from that PR's pushed branch. While the hosted review or CI below still runs, wait: start no work on the next PR, on a local branch either.
-- With one subagent per PR, the same gate holds. The session that started them keeps the plan, waits for CI and the hosted review, sends each finding to the subagent that built that PR, and starts the next subagent once the PR is settled.
+- **With one subagent per PR**, start the next subagent once the PR below is self-reviewed and pushed, on a branch from that pushed branch and in a git worktree of its own. It need not wait for CI and the hosted review below, because the self-review leaves only a low chance of a change, and the subagent that built that PR still has the context to make it.
+- **Push a PR only once the PR below is settled** (the `shipping-prs` skill, step 6), because a change below costs a restack and a full CI run for every PR already pushed above it, and no CI run for a local branch. So at most one PR below is unsettled.
+- **When the PR below gains a commit before you push**, rebase your local branch on its pushed branch before your own self-review and full gate, so that both judge what you will push. When they ran already, rebase and run the review again; the full gate only after a conflict.
+- **Building the stack alone, without subagents**, start the next PR only when the current one is settled, not on a local branch either, because once you have built a second you can no longer answer the review of the first.
+- The session that started the subagents keeps the plan, waits for CI and the hosted review, sends each finding to the subagent that built that PR, and tells the subagent above when the PR below gained a commit and when it is settled.
 - Run the `self-reviewing` skill on each PR against its own base. A plan executor's own review step does not replace it, and one review over the whole stack is not a review of any PR in it.
 - Write `Stacked on #<PR below>` in each PR body. Close each issue from the PR that completes it, and write `Refs #<issue>` in the PRs before that one. A stack on an integration branch writes them the same way, and the final PR lists every `Closes` line as well.
-- When a lower PR needs a change, commit it on that PR's branch, restack (step 4), and run `self-reviewing` again on each PR above before you push it: the `self-review` hook keys its record by commit, and a restack rewrites every commit above.
+- When a lower PR needs a change, commit it on that PR's branch, restack the pushed PRs above (step 4), and run `self-reviewing` again on each of them before you push it: the `self-review` hook keys its record by commit, and a restack rewrites every commit above.
 
 ## 3. Make the chain a GitHub stack
 
@@ -47,11 +50,11 @@ Then check that `gh api repos/OWNER/REPO/pulls/<PR> --jq .stack` names the stack
 
 ## 4. Restack
 
-When a lower PR's branch gained commits, restack with `gh stack rebase --no-trunk`, which leaves the stack's base out of it, where the extension works. Otherwise use git, from the top branch of the stack: `git rebase --update-refs <that branch>`, which moves every branch in between along with the top one.
+This step is for PRs that are pushed already; a local branch above them follows step 2 and stays unpushed. When a lower PR's branch gained commits, restack with `gh stack rebase --no-trunk`, which leaves the stack's base out of it, where the extension works. Otherwise use git, from the top branch of the stack: `git rebase --update-refs <that branch>`, which moves every branch in between along with the top one. It skips, without an error, a branch that is checked out in another worktree: detach those worktrees first (`git -C <worktree> switch --detach`), and switch them back to their branch after.
 
-Then push each restacked branch, bottom first, each after its `self-reviewing` run: `git push --force-with-lease origin <branch>`.
+Then push each restacked branch, bottom first, each after its `self-reviewing` run: `git push --force-with-lease origin <branch>`. A branch restacked without conflicts needs no full gate first, because CI runs it on the push.
 
-When `main` moved, leave the stack as it is until every PR in it is settled (step 5). A stack on an integration branch is not restacked when `main` moves, in step 5 either.
+When the branch the stack is based on moved, leave the stack as it is. Only a conflict with it, or GitHub refusing the merge, calls for a rebase, and only once every PR in the stack is settled (step 5). A stack on an integration branch is not restacked when `main` moves.
 
 ### Recovery
 
@@ -65,8 +68,11 @@ gh pr edit <PR above it> --base main
 
 After a squash merge, never rebase onto `main` without `--onto`: git replays the merged commits and conflicts with their squash. If `origin/<merged-branch>` is gone or no longer at the merged tip, pass the merged PR's last commit instead: `gh pr view <merged PR> --json headRefOid --jq .headRefOid`.
 
-## 5. Hand the stack to the owner
+## 5. Merge the stack, or hand it to the owner
 
-When every PR is settled and GitHub lists them all as one stack, tell the owner that the whole stack can be merged at once, from the top PR, with a squash merge: `main` and `integration/*` also allow a merge commit, which is not for a stack (`docs/contribute/repository-protection.md`). Never merge any of it yourself, with `gh stack merge` either. After a stack on an integration branch has merged, go on with the final PR (`docs/contribute/integration-branches.md`).
+A stack merges once every PR in it is settled and GitHub lists them all as one stack: whole, from the top PR, with a squash merge. `main` and `integration/*` also allow a merge commit, which is not for a stack (`docs/contribute/repository-protection.md`).
 
-If the branch the stack is based on (`main` or `integration/<name>`) moved, say that the stack needs one rebase first: the owner clicks "Rebase Stack" on the website, or asks you for it. When asked, run `git fetch origin <base> && git rebase --update-refs origin/<base>` from the top branch, or `gh stack rebase`, push as in step 4, and wait for green CI. The PRs stay settled and get no new hosted review (`docs/contribute/lifecycle.md`, "Pull request").
+- **On an integration branch**, merge it yourself, then go on with the final PR and the next issue (`docs/contribute/integration-branches.md`, steps 2 and 3).
+- **On `main`**, tell the owner that the whole stack can be merged. Never merge any of it yourself, with `gh stack merge` either.
+
+A stack need not be up to date with the branch it is based on (`main` or `integration/<name>`). When it conflicts with that branch, or GitHub refuses the merge until it is rebased, it needs one rebase first. On `main`, say so: the owner clicks "Rebase Stack" on the website, or asks you for it. On an integration branch, or when asked, run `git fetch origin <base> && git rebase --update-refs origin/<base>` from the top branch, or `gh stack rebase`, push as in step 4, and wait for green CI. The PRs stay settled and get no new hosted review (`docs/contribute/lifecycle.md`, "Pull request").

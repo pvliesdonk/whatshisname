@@ -327,14 +327,15 @@ jobs:
     # A squash merge carries the sign-offs into its commit, and a merge
     # commit brings in commits checked here, so a push to main has nothing
     # new to check and the job is skipped there; ci-success allows that by
-    # name. Merge commits are skipped (scripts/check_sign_off.py says why).
+    # name. Merge commits, and commits that main has already, are skipped
+    # (scripts/check_sign_off.py says why).
     if: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          # The check reads every commit of the pull request.
+          # The check reads every commit of the pull request, and origin/main.
           fetch-depth: 0
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
@@ -465,9 +466,9 @@ jobs:
     name: Browser tests (client)
     # Large tests run after merge (owner, #406): on a push to main and on a
     # manual run. A break they find on main fails CI Success there, which
-    # keeps the image from being published. Before a push that reaches what
-    # they exercise, AGENTS.md asks for them locally. Renovate's pull requests
-    # run them too: their non-major updates merge unread once CI Success
+    # keeps the image from being published. AGENTS.md (Hard PR Acceptance
+    # Gates, 7) says when to run them locally before the merge. Renovate's
+    # pull requests run them too: their non-major updates merge unread once CI Success
     # passes (threat model, T11), and nobody runs them locally. Renovate's is
     # recognised as Claude's review skip recognises it (claude-code-review.yml):
     # opened by renovate[bot] from a branch named renovate/..., which guards

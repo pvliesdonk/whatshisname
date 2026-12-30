@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
 
-# One documented way to run each gate, and all of them. `make check` is what
-# a change must pass before it is pushed.
+# One documented way to run each gate, and all of them. AGENTS.md ("Hard PR
+# Acceptance Gates") says before which pushes `make check` runs.
 #
 # Each gate has one target per side (`lint-server`, `lint-client`), which is
 # what CI runs, and one target for both (`lint`).
@@ -172,10 +172,13 @@ pr-title: ## Check that PR_TITLE is a Conventional Commit subject (CI runs it on
 
 .PHONY: sign-off
 # The commits a sign-off check reads: by default, those on this branch and
-# not on main, as for the secret scan. CI passes the pull request's range.
-SIGN_OFF_RANGE ?= $(shell git rev-parse --verify -q origin/main >/dev/null && echo origin/main || echo main)..HEAD
-sign-off: ## Check that every commit in SIGN_OFF_RANGE is signed off by its author (CI runs it on pull requests)
-	uv run python -m scripts.check_sign_off "$(SIGN_OFF_RANGE)"
+# not on main, as for the secret scan. CI passes the pull request's range,
+# which holds commits of main when the pull request merges main into an
+# integration branch: those were checked before they got there (#805).
+SIGN_OFF_MAIN = $(shell git rev-parse --verify -q origin/main >/dev/null && echo origin/main || echo main)
+SIGN_OFF_RANGE ?= $(SIGN_OFF_MAIN)..HEAD
+sign-off: ## Check that every commit in SIGN_OFF_RANGE that main lacks is signed off by its author (CI runs it on pull requests)
+	uv run python -m scripts.check_sign_off "$(SIGN_OFF_RANGE)" --not-on "$(SIGN_OFF_MAIN)"
 
 .PHONY: merge-method
 merge-method: ## Check that each merge commit in BEFORE..AFTER came from an integration branch (CI runs it on a push to main; needs gh and REPO=owner/name)
@@ -365,7 +368,7 @@ secrets: ## Scan the commits in SECRETS_RANGE for secrets (needs Docker)
 # runs a release of Mend's choosing; a custom manager in renovate.json5 moves
 # this line to each new minor or patch release on npm once it is three days
 # old, and offers a major one to the owner.
-RENOVATE_VERSION := 45.54.6
+RENOVATE_VERSION := 45.56.0
 check-renovate: ## Validate Renovate's settings in renovate.json5
 	npx --yes --package renovate@$(RENOVATE_VERSION) -- renovate-config-validator --strict
 
