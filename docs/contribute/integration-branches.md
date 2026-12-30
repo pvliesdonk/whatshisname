@@ -1,26 +1,26 @@
 ---
-description: "How to run a stack, a milestone or a second stream of work on an integration branch and bring it to main in one pull request."
+description: "How to run a stack or a milestone on an integration branch and bring it to main in one pull request."
 kind: how-to
 ---
 
 # Integration Branches
 
 An integration branch parks the pull requests of a stack or a milestone until
-the whole is done, then brings it to `main` in one pull request. It is
-optional. Most work merges straight to `main`.
+the whole is done, then brings it to `main` in one pull request. So `main`
+never holds half a feature.
 
-Reach for one for a stack planned at more than three pull requests, and for a
-milestone whose features must reach `main` together. A shorter stack goes
-straight onto `main`. Without one, a conflict with `main` means a rebase of the
-stack, which rewrites every branch, with a CI run and a new self-review record
-for each. An integration branch takes one merge instead.
+Use one for work that takes several pull requests: a stack planned at more than
+three, a milestone whose features must reach `main` together, and pull requests
+of one feature that merge one by one. Two kinds of work go straight to `main`:
 
-Reach for one as well for a second stream of an agent's own work. An agent
-keeps one pull request, or one stack, that it built itself open to `main` at a
-time; `AGENTS.md`, "PR Discipline", has the rule, its reasons and which pull
-requests count. Each further stream of its own work gets an integration branch
-of its own, whether it is a stack or a single pull request, and what this page
-says of a stack holds for it.
+- A single pull request.
+- One stack of at most three that holds the whole of the work. The owner merges
+  it at once, so it leaves no half feature either, and an integration branch
+  would add a final pull request, a CI run and a browser run to it.
+
+A long stack gains a second thing. A conflict with `main` would mean a rebase
+that rewrites every branch, with a CI run and a new self-review record for each;
+an integration branch takes one merge instead.
 
 ## What this repository provides
 
