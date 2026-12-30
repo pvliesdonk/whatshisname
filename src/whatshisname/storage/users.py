@@ -104,6 +104,9 @@ def keep_claims(
         sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
     """
     with database.writer.begin() as connection:
+        # The writer lets one write in at a time, and both statements are in
+        # this one database transaction: no login comes between them, and
+        # when the insert fails the row of the login before stays.
         connection.execute(delete(USER_CLAIMS).where(USER_CLAIMS.c.user_id == user_id))
         # The clock is read inside the write, so moments follow its order.
         connection.execute(
