@@ -685,6 +685,8 @@ The sheet with a name. Its line for the user comes with section 31. A failed sav
 
 Branch `feat/733-keep-member-correction`. Refs #733.
 
+Done: [#828](https://github.com/pvliesdonk/whatshisname/pull/828).
+
 What the sheet of section 30b stands on, without a screen: the call that corrects a member's name, and the name that is typed, with what the user began from, until the server has it.
 
 - **It is a correction like that of an entity:** `UnsavedMemberCorrection` (`src/lib/member-correction.svelte.ts`) is a third class on `UnsavedFields`, with the one field `name`. A lost answer, a `changed-since` with both versions, a reload, a new login and another tab are then as they are for a title. `UnsavedFields` gets the kind of answer as a parameter, since this one is answered with a member and not with an entity.
