@@ -60,7 +60,7 @@ The gates:
    - On a PR to `main` or higher in a stack on it, an integration branch's final PR aside, run them before a push whose changes reach `client/`, `src/` or `uv.lock`, because the next run is after the merge.
    - On a PR to an integration branch or higher in its stack, run them before a push whose changes reach `client/`, the generated `client/src/lib/api/generated/schema.ts` aside, which holds only types and which `make contract` checks. For everything else they run once, on the integration branch before its final PR merges (`docs/contribute/integration-branches.md`, step 5), where a further PR repairs a break and nothing needs a restack.
 
-   Never run them while `make check` runs: both write `client/.svelte-kit/output`.
+   Never run them while `make check` runs: both write `client/.svelte-kit/output`. On a Linux machine where Docker containers may start or stop during the run, run `make test-browser-isolated` for Chromium and then `make test-browser BROWSER_TEST_ARGS="--project=iphone"` for WebKit, since each start or stop can fail Chromium's requests.
 
 A review from another workflow (a plan executor's reviewer, a code-review skill or command) does not replace the `self-reviewing` skill; run the skill as well.
 

@@ -85,11 +85,19 @@ test-server: ## Run the server's tests with coverage
 test-client: ## Run the client's tests
 	cd client && npm test
 
-.PHONY: test-browser
+.PHONY: test-browser test-browser-isolated
 # Passed on to Playwright: --project=phone, --shard=1/3, a file's name.
 BROWSER_TEST_ARGS ?=
 test-browser: ## Run the browser tests: the built page and the server, at the root and under a path prefix, in Chromium on an Android phone and WebKit on an iPhone (BROWSER_TEST_ARGS="--project=phone" runs a part)
 	cd client && npm run test:browser -- $(BROWSER_TEST_ARGS)
+# Chromium drops requests, those to this machine too, when a container starts or
+# stops (docs/design/reference/playwright-browser-tests.md, Chromium and the
+# machine's network). A network namespace of its own has only a loopback interface,
+# so uv works offline there, and WebKit's container, on the host's network, is
+# left out.
+test-browser-isolated: ## Run the browser tests of Chromium alone, on Linux, in a network that Docker does not change; run WebKit's with test-browser and BROWSER_TEST_ARGS="--project=iphone"
+	cd client && UV_OFFLINE=1 WEBKIT_IN_DOCKER= unshare --user --map-current-user --net --keep-caps \
+		sh -c 'ip link set lo up && exec npm run test:browser -- --project=phone "$$@"' sh $(BROWSER_TEST_ARGS)
 
 .PHONY: coverage coverage-server coverage-client
 coverage: coverage-server coverage-client ## Hold the coverage floors on both sides
