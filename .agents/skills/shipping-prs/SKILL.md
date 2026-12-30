@@ -80,8 +80,9 @@ The numbers and their sources: `docs/design/reference/pull-request-size.md`.
 ### 4. Open the pull request as a draft
 
 Open the PR in the same repo as its issue, always as a draft, then follow
-`CONTRIBUTING.md`'s "Pull requests" section: pass the gates and run the
-`self-reviewing` skill first, and fill every section of the PR template.
+`CONTRIBUTING.md`'s "Pull requests" section: first run the gates and the
+`self-reviewing` skill that `AGENTS.md`, "Hard PR Acceptance Gates", asks of
+the push, and fill every section of the PR template.
 
 Pick the base branch before creating the PR: when the work belongs to a
 stack, a milestone or a second stream of your own that runs on an integration
@@ -104,8 +105,8 @@ A PR is settled when every finding of the hosted review is fixed or answered
 and CI is green on the latest commit.
 
 - **Wait for the hosted review**, then fix or answer every finding in a
-  reply, nits included. A fix goes through the gates and the
-  `self-reviewing` skill again.
+  reply, nits included. A fix is a push like any other: `AGENTS.md`, "Hard PR
+  Acceptance Gates", says what it needs first.
 - **Expect `Ready to merge` at once.** The hosted review is not a second
   opinion: `Actions required` means the self-review missed something.
 - **One hosted review per PR.** Ask for another, with an `@claude` mention,

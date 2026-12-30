@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
 
-# One documented way to run each gate, and all of them. `make check` is what
-# a change must pass before it is pushed.
+# One documented way to run each gate, and all of them. AGENTS.md ("Hard PR
+# Acceptance Gates") says before which pushes `make check` runs.
 #
 # Each gate has one target per side (`lint-server`, `lint-client`), which is
 # what CI runs, and one target for both (`lint`).
