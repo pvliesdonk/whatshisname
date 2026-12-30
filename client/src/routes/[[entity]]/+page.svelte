@@ -7,10 +7,10 @@ SPDX-License-Identifier: MIT
 	import AccountMenu from '#lib/view/AccountMenu.svelte';
 	import CampaignPage from '#lib/CampaignPage.svelte';
 	import NotInRoster from '#lib/view/NotInRoster.svelte';
-	import { CampaignReader } from '#lib/campaign.svelte.ts';
+	import { CampaignReader, readIdsOf } from '#lib/campaign.svelte.ts';
 	import { createApi, logOut, type User } from '#lib/api/client.ts';
 	import { apiBaseUrl } from '#lib/config.ts';
-	import { KeptTyped } from '#lib/kept-typed.ts';
+	import { KeptCampaigns } from '#lib/kept-campaigns.svelte.ts';
 	import { endLogin, endLoginByLoggingOut, login } from '#lib/login.svelte.ts';
 	import type { PageProps } from './$types';
 
@@ -19,8 +19,11 @@ SPDX-License-Identifier: MIT
 	let { data, params }: PageProps = $props();
 
 	const api = createApi({ baseUrl: apiBaseUrl(), onLoginEnded: endLogin });
-	/** What each user typed and has not saved, also in an earlier page. */
-	const kept = new KeptTyped(() => localStorage);
+	/** What each user typed and has not saved, in each campaign, also in an earlier page. */
+	const kept = new KeptCampaigns(
+		() => localStorage,
+		(campaign) => readIdsOf(api, campaign)
+	);
 	onMount(() => kept.followTabs(window));
 
 	// Read here and not in the load function, so that the page can read it again

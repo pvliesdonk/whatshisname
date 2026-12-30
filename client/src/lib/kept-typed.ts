@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// All that is typed on the main page and not saved, as one: the page takes it up from the browser,
-// and follows other tabs, for every kind at once. How each kind is kept is kept-texts.svelte.ts's.
+// All that is typed in a campaign and not saved, as one: it is taken up from the browser, and
+// follows other tabs, for every kind at once. How each kind is kept is kept-texts.svelte.ts's, and
+// which campaign's is taken up kept-campaigns.svelte.ts's.
 
 import {
 	KeptCorrections,
@@ -10,10 +11,14 @@ import {
 	KeptSheets,
 	KeptTexts,
 	lastTyped,
-	type TypedIn
+	type TypedIn,
+	type Waiting
 } from '#lib/kept-texts.svelte.ts';
 
-/** Keeps what each user typed and has not saved, also in an earlier page, until it is saved. */
+/** Something of any kind that waits to be saved. */
+export type AnyWaiting = Pick<Waiting<unknown>, 'entity' | 'text'>;
+
+/** Keeps what each user typed in a campaign and has not saved, also in an earlier page, until it is saved. */
 export class KeptTyped {
 	/** The texts for entities' journals. */
 	readonly texts: KeptTexts;
@@ -24,12 +29,32 @@ export class KeptTyped {
 	/** The corrections of entries. */
 	readonly entries: KeptEntryCorrections;
 
-	/** @param storage - Gives the browser's storage, which may refuse. */
-	constructor(storage: () => Storage) {
-		this.texts = new KeptTexts(storage);
-		this.sheets = new KeptSheets(storage);
-		this.entities = new KeptCorrections(storage);
-		this.entries = new KeptEntryCorrections(storage);
+	/** The campaign's id; none for what names no campaign. */
+	readonly campaign: string | undefined;
+
+	/**
+	 * @param storage - Gives the browser's storage, which may refuse.
+	 * @param campaign - The campaign's id; none for what names no campaign.
+	 */
+	constructor(storage: () => Storage, campaign?: string) {
+		this.campaign = campaign;
+		this.texts = new KeptTexts(storage, campaign);
+		this.sheets = new KeptSheets(storage, campaign);
+		this.entities = new KeptCorrections(storage, campaign);
+		this.entries = new KeptEntryCorrections(storage, campaign);
+	}
+
+	/** Whether anything that a user typed waits here. */
+	hasAnyOf(user: string): boolean {
+		return this.#all.some((kept) => kept.waitingOf(user).length > 0);
+	}
+
+	/** Moves what a user typed to a campaign's, where it belongs there and there is a place for it. */
+	moveTo(into: KeptTyped, user: string, belongs: (waiting: AnyWaiting) => boolean): void {
+		this.texts.moveTo(into.texts, user, belongs);
+		this.sheets.moveTo(into.sheets, user, belongs);
+		this.entities.moveTo(into.entities, user, belongs);
+		this.entries.moveTo(into.entries, user, belongs);
 	}
 
 	/** Takes up what the browser keeps of a user, once a read said who is logged in. */

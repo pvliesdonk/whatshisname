@@ -36,7 +36,7 @@ SPDX-License-Identifier: MIT
 	import { endLogin, login, onShownAgain } from '#lib/login.svelte.ts';
 	import type { UnsavedEntity } from '#lib/new-entity.svelte.ts';
 	import { JournalReader } from '#lib/journal.svelte.ts';
-	import type { KeptTyped } from '#lib/kept-typed.ts';
+	import type { KeptCampaigns } from '#lib/kept-campaigns.svelte.ts';
 	import { LastDone } from '#lib/last-done.svelte.ts';
 	import { MoveSheetState } from '#lib/move-sheet.svelte.ts';
 	import type { EntityMove } from '#lib/move.svelte.ts';
@@ -73,8 +73,8 @@ SPDX-License-Identifier: MIT
 		reader: CampaignReader;
 		/** What it read of this page's campaign. The same one for as long as this component is there. */
 		campaign: OpenCampaign;
-		/** What each user typed and has not saved, also in an earlier page. The same one for as long as the page is there. */
-		kept: KeptTyped;
+		/** What each user typed and has not saved, in each campaign, also in an earlier page. The same one for as long as the page is there. */
+		kept: KeptCampaigns;
 		/** The content of the top bar's menu, given the menu's id. */
 		menu: Snippet<[menuId: string]>;
 		/** What went wrong with logging out, said above the lists. */
@@ -90,8 +90,10 @@ SPDX-License-Identifier: MIT
 	});
 	// Always the same ones, so nothing that is made with them below has to follow them. What goes
 	// on once this component has gone, as a save does, goes on with its own campaign.
-	const kept = untrack(() => keptTyped);
 	const own = untrack(() => given);
+	const keptOfAll = untrack(() => keptTyped);
+	/** What is typed in this campaign and not saved. */
+	const kept = keptOfAll.at(own);
 	/**
 	 * Whether this component has gone, as when another campaign took this one's place. A save can
 	 * still end then, and has nothing left to show or to read for. No state, so that nothing that
@@ -153,7 +155,7 @@ SPDX-License-Identifier: MIT
 	// the user returns to it and when they open an entity, until Live between devices.
 	onMount(() =>
 		onShownAgain(document, () => {
-			if (user !== undefined) kept.showAgain(user);
+			if (user !== undefined) keptOfAll.showAgain(user);
 			read();
 		})
 	);
@@ -252,7 +254,7 @@ SPDX-License-Identifier: MIT
 		const read = own.content;
 		if (read)
 			untrack(() => {
-				kept.refresh(read.user.id);
+				void keptOfAll.refresh(read);
 				void opening.goOn(read);
 			});
 	});
@@ -260,7 +262,7 @@ SPDX-License-Identifier: MIT
 		const inNone = own.outsider;
 		if (inNone)
 			untrack(() => {
-				kept.refresh(inNone.id);
+				keptOfAll.refreshAll(inNone.id);
 				leaveCampaign();
 			});
 	});
@@ -293,7 +295,7 @@ SPDX-License-Identifier: MIT
 	/** The sheet of ＋. */
 	const addSheet: AddSheetState = new AddSheetState(
 		shownCampaign,
-		kept.sheets,
+		kept,
 		{ sessions, after: afterAdding, lastDone },
 		api,
 		{

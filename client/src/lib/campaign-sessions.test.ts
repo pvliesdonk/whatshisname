@@ -26,14 +26,16 @@ function read(
 	latestSession: Session | undefined,
 	{ next = (latestSession?.number ?? 0) + 1 } = {}
 ): CampaignContent {
+	const campaign = {
+		id: 'salt-road',
+		name: 'The Salt Road',
+		archived: false,
+		first_session_number: 1,
+		next_session_number: next
+	};
 	return {
-		campaign: {
-			id: 'salt-road',
-			name: 'The Salt Road',
-			archived: false,
-			first_session_number: 1,
-			next_session_number: next
-		},
+		campaign,
+		campaigns: [campaign],
 		lists: { position: 'p', data: [] },
 		entities: { position: 'p', data: [] },
 		latestSession,

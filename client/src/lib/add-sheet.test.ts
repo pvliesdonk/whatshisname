@@ -69,7 +69,13 @@ async function sheetOver(
 		choice
 	};
 	const after = new AfterAdding(sessions, { showJournal, read: page.read });
-	const sheet = new AddSheetState(shown, kept, { sessions, after, lastDone }, api, page);
+	const sheet = new AddSheetState(
+		shown,
+		{ sheets: kept },
+		{ sessions, after, lastDone },
+		api,
+		page
+	);
 	/** Opens the sheet over the quests, with this title typed. */
 	const type = (title: string): UnsavedEntity => {
 		sheet.open('quests', undefined);

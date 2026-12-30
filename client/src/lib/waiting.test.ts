@@ -6,12 +6,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { entry, saltRoad, serving } from '../../tests/support/campaign.ts';
 import { readCampaign } from '../../tests/support/read-campaign.ts';
-import {
-	KeptCorrections,
-	KeptEntryCorrections,
-	KeptSheets,
-	KeptTexts
-} from './kept-texts.svelte.ts';
+import type { CampaignContent } from './campaign.svelte.ts';
+import { KeptCampaigns } from './kept-campaigns.svelte.ts';
+import { KeptTyped } from './kept-typed.ts';
 import { m } from './paraglide/messages.js';
 import { ShownCampaign } from './shown-campaign.svelte.ts';
 import { Waiting, type OpenPanel, type TypingSheets } from './waiting.svelte.ts';
@@ -22,6 +19,18 @@ const position = 'position-1';
 const inn = { user, entity: 'inn', title: 'The Cup' };
 /** Is there, in a list that is not shown. */
 const well = { user, entity: 'well', title: 'The well' };
+
+/** What the browser keeps for Zoë, taken up in the campaign that was read, or in none. */
+async function keptFor(content: CampaignContent | undefined): Promise<KeptCampaigns> {
+	const campaigns = new KeptCampaigns(
+		() => sessionStorage,
+		() => Promise.resolve([])
+	);
+	campaigns.in('salt-road');
+	if (content) await campaigns.refresh(content);
+	else campaigns.refreshAll(user);
+	return campaigns;
+}
 
 /** What waits for Zoë while no panel and no sheet is open, unless a test opens one. */
 async function waitingFor({
@@ -35,19 +44,16 @@ async function waitingFor({
 } = {}) {
 	const read = await readCampaign(serving(saltRoad()));
 	const entities = read.shown.content?.entities.data ?? [];
+	const inNone = isPutOut ? { user, entities } : { user: undefined, entities: [] };
 	const shown = isPutOut ? new ShownCampaign(() => undefined) : read.shown;
-	const kept = {
-		texts: new KeptTexts(() => sessionStorage),
-		sheets: new KeptSheets(() => sessionStorage),
-		entities: new KeptCorrections(() => sessionStorage),
-		entries: new KeptEntryCorrections(() => sessionStorage)
-	};
+	const campaigns = await keptFor(isPutOut ? undefined : read.shown.content);
+	const kept = campaigns.in('salt-road');
 	const waiting = new Waiting(
 		shown,
-		kept,
+		campaigns.at({ id: 'salt-road' }),
 		{ add: { inSheet: undefined }, correct: { inSheet: undefined }, ...sheets },
 		{ entity: undefined, journal: undefined, correctsEntries: true, ...panel },
-		{ user: isPutOut ? user : undefined, entities: isPutOut ? entities : [] }
+		inNone
 	);
 
 	function writeOn(place: typeof inn) {
@@ -110,8 +116,8 @@ describe('what is typed and not saved', { tags: ['small'] }, () => {
 			return idsOf([...waiting.notSaved, ...waiting.leftOver]);
 		};
 
-		expect(await over('inn')).toEqual(['text-well']);
-		expect(await over('well')).toEqual(['text-inn', 'text-well']);
+		expect(await over('inn')).toEqual(['text-salt-road-well']);
+		expect(await over('well')).toEqual(['text-inn', 'text-salt-road-well']);
 	});
 
 	it('shows a title without a summary as one line, of a correction that is left over', async () => {
@@ -119,6 +125,55 @@ describe('what is typed and not saved', { tags: ['small'] }, () => {
 		correct(well);
 
 		expect(waiting.leftOver.map(({ words }) => words)).toEqual(['The Mug']);
+	});
+});
+
+describe('what names no campaign', { tags: ['small'] }, () => {
+	/** Has a build of before keep something of each kind about an entity. */
+	function typedBefore(place: typeof inn): void {
+		const before = new KeptTyped(() => sessionStorage);
+		before.texts.of(place).text = 'Ask @[e:ferryman].';
+		const correction = before.entities.of(place);
+		correction.begin({ position, title: 'The Cup', summary: '' });
+		correction.title = 'The Mug';
+		const entry = before.entries.of({ ...place, entry: 'entry-2', session: 2 });
+		entry.begin({ position, text: 'Open.' });
+		entry.text = 'Burned down.';
+		const sheet = before.sheets.ofUser(user);
+		sheet.title = 'The Old Mill';
+	}
+	const title = 'The Harbour';
+	const words = [
+		[m.text_unplaced({ title }), 'Ask @Find the ferryman.'],
+		[m.correction_unplaced({ title }), 'The Mug'],
+		[m.entry_correction_unplaced({ title, number: 2 }), 'Burned down.'],
+		[m.sheet_left_over(), 'The Old Mill']
+	];
+
+	it.each([
+		['of whom no campaign has it', false],
+		['who is part of none', true]
+	])('is left over for a user %s, without a word on where it went', async (_, isPutOut) => {
+		typedBefore({ user, entity: 'harbour', title });
+
+		const { waiting } = await waitingFor({ isPutOut });
+
+		expect(waiting.leftOver.map(({ about, words }) => [about, words])).toEqual(words);
+		for (const each of waiting.leftOver) each.empty();
+		expect(waiting.leftOver).toEqual([]);
+		expect(sessionStorage).toHaveLength(0);
+	});
+
+	it('is left over beside one in its campaign, each by an id of its own', async () => {
+		typedBefore(well);
+		new KeptTyped(() => sessionStorage, 'salt-road').texts.of(well).text = 'Dark by nine.';
+
+		const { waiting } = await waitingFor();
+
+		const ids = idsOf(waiting.leftOver);
+		expect(ids).toContain('text-salt-road-well');
+		expect(ids).toContain('text-unnamed-well');
+		expect(new Set(ids).size).toBe(ids.length);
 	});
 });
 
