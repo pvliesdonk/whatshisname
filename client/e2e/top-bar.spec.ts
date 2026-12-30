@@ -9,7 +9,7 @@ import { expect, test } from '@playwright/test';
 import { servedCampaign, TESTS_USER } from './campaign.ts';
 
 test(
-	'the menu opens from the top bar and holds who is logged in, the version and Log out',
+	'the menu opens from the top bar and holds the link to the roster above who is logged in, the version and Log out',
 	{ tag: '@large' },
 	async ({ page, request }) => {
 		const campaign = await servedCampaign(request);
@@ -22,7 +22,16 @@ test(
 
 		await expect(name).toBeVisible();
 		await expect(page.getByRole('status')).toHaveText(/^Server: Whatshisname /);
-		await expect(page.getByRole('button', { name: m.log_out() })).toBeVisible();
+		const logOut = page.getByRole('button', { name: m.log_out() });
+		await expect(logOut).toBeVisible();
+		const roster = page.getByRole('link', { name: m.roster() });
+		await expect(roster).toHaveAttribute('href', new RegExp(`#/${campaign.id}/roster$`));
+		const tops = await Promise.all(
+			[roster, name, page.getByRole('status'), logOut].map(
+				async (each) => (await each.boundingBox())?.y ?? 0
+			)
+		);
+		expect(tops).toEqual(tops.toSorted((one, other) => one - other));
 	}
 );
 
@@ -30,11 +39,16 @@ test(
 	'Escape closes the menu and gives focus back to its button',
 	{ tag: '@large' },
 	async ({ page }) => {
+		const { name } = await servedCampaign(page.request);
 		await page.goto('/');
+		// The menu has the link once the campaign was read.
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
 		const menuButton = page.getByRole('button', { name: m.menu() });
 		await menuButton.focus();
 		await page.keyboard.press('Enter');
 		await expect(page.getByRole('button', { name: m.log_out() })).toBeVisible();
+		await page.keyboard.press('Tab');
+		await expect(page.getByRole('link', { name: m.roster() })).toBeFocused();
 		await page.keyboard.press('Tab');
 		await expect(page.getByRole('button', { name: m.log_out() })).toBeFocused();
 

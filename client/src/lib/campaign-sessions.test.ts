@@ -39,6 +39,7 @@ function read(
 		campaignsPosition: 'p',
 		lists: { position: 'p', data: [] },
 		entities: { position: 'p', data: [] },
+		members: { position: 'p', data: [] },
 		latestSession,
 		user: {
 			id: 'user-zoe',

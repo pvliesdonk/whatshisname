@@ -18,13 +18,14 @@ import {
 	type Entity,
 	type Failure,
 	type List,
+	type Member,
 	type Read,
 	type Session,
 	type User
 } from '#lib/api/client.ts';
 import type { LastCampaign } from '#lib/last-campaign.ts';
 
-/** A campaign with what is in it, the lists and the entities each with their own read's position, and its user, who is part of it. */
+/** A campaign with what is in it, the lists, the entities and the members each with their own read's position, and its user, who is part of it. */
 export interface CampaignContent {
 	readonly campaign: Campaign;
 	/** The lists in use, in the campaign's order: the archived ones are left out. */
@@ -33,6 +34,8 @@ export interface CampaignContent {
 	readonly entities: Read<readonly Entity[]>;
 	/** The last in the campaign's order of sessions; none while the campaign has no session. */
 	readonly latestSession: Session | undefined;
+	/** The campaign's roster, in the server's order: as the members were added, the archived ones too. */
+	readonly members: Read<readonly Member[]>;
 	/** Who the server took this page's user for. */
 	readonly user: User;
 	/** Every campaign that the user is part of, this one and the archived ones too. */
@@ -349,6 +352,7 @@ async function readPartsOf(
 				lists: inUse,
 				entities: entities.value,
 				latestSession: sessions.value.data.at(-1),
+				members: members.value,
 				user: user.value,
 				campaigns: campaigns.data,
 				campaignsPosition: campaigns.position

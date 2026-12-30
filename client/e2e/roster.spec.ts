@@ -1,0 +1,263 @@
+// SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+// SPDX-License-Identifier: MIT
+
+// A campaign's roster in a browser: the way there and back, with the focus and what is typed, and
+// where all of it stands. When it shows, and what it says:
+// src/routes/[[campaign]]/roster/roster.svelte.test.ts.
+
+import { m } from '#lib/paraglide/messages.js';
+import { expect, test, type Page, type Route } from '@playwright/test';
+import { entry } from '../tests/support/campaign.ts';
+import {
+	addressOf,
+	answerBringBack,
+	answerText,
+	bringBack,
+	giveArchived,
+	giveEntities,
+	giveMembers,
+	giveSessions,
+	latestSession,
+	putOut,
+	refuseToKeep,
+	returnToPage,
+	servedCampaign
+} from './campaign.ts';
+
+const roster = (page: Page) => page.getByRole('main', { name: m.roster() });
+const mill = (page: Page) => page.getByRole('article', { name: 'The Old Mill' });
+const field = (page: Page) => mill(page).getByRole('textbox', { name: m.bar_label() });
+const hashOf = (page: Page) => new URL(page.url()).hash;
+
+/** Goes to the roster by the menu of the campaign's page. */
+async function chooseRoster(page: Page): Promise<void> {
+	await page.getByRole('button', { name: m.menu() }).click();
+	await page.getByRole('link', { name: m.roster() }).click();
+	await expect(roster(page)).toBeFocused();
+}
+
+/** Gives the campaign the Old Mill, in session 3, and opens it. */
+async function openOldMill(page: Page) {
+	const [list] = (await servedCampaign(page.request)).lists;
+	const entity = {
+		id: 'old-mill',
+		list_id: list.id,
+		title: 'The Old Mill',
+		summary: '',
+		latest_session_number: null
+	};
+	await giveEntities(page, [entity]);
+	await giveSessions(page, [latestSession(3)]);
+	await page.goto(`/${await addressOf(page, 'old-mill')}`);
+	await expect(field(page)).toBeVisible();
+	return entity;
+}
+
+test(
+	'the menu leads to the roster, and its Back and the browser lead there and back, with the focus on what shows',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await giveMembers(page);
+		const lists = await addressOf(page);
+		const { name } = await servedCampaign(page.request);
+		await page.goto(`/${lists}`);
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
+		await chooseRoster(page);
+		expect(hashOf(page)).toBe(`${lists}/roster`);
+		await expect(page).toHaveTitle('Roster · Whatshisname');
+		const steps = await page.evaluate(() => history.length);
+
+		await roster(page).getByRole('button', { name: m.screen_back() }).click();
+
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
+		await expect(page.getByRole('main')).toBeFocused();
+		expect(hashOf(page)).toBe(lists);
+		await page.goForward();
+		await expect(roster(page)).toBeFocused();
+		await page.goBack();
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
+		await expect(page.getByRole('main')).toBeFocused();
+		expect(await page.evaluate(() => history.length)).toBe(steps);
+	}
+);
+
+test(
+	"Back on the roster that the notebook opened on shows the campaign's page, in the roster's place in the history",
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.goto(`/${await addressOf(page, 'roster')}`);
+		await expect(roster(page)).toBeFocused();
+		const steps = await page.evaluate(() => history.length);
+
+		await page.getByRole('button', { name: m.screen_back() }).click();
+
+		await expect(roster(page)).toHaveCount(0);
+		await expect(page.getByRole('main')).toBeFocused();
+		expect(hashOf(page)).toBe(await addressOf(page));
+		expect(await page.evaluate(() => history.length)).toBe(steps);
+	}
+);
+
+test.describe('beside the list', () => {
+	// Where the menu can be reached while a panel is open.
+	test.use({ viewport: { width: 1280, height: 800 } });
+
+	test(
+		'a text that is typed is there after a look at the roster, in a browser that keeps nothing',
+		{ tag: '@large' },
+		async ({ page }) => {
+			await refuseToKeep(page);
+			await openOldMill(page);
+			await field(page).fill('The wheel turned.');
+
+			await chooseRoster(page);
+			await page.getByRole('button', { name: m.screen_back() }).click();
+
+			await expect(mill(page)).toBeFocused();
+			await expect(field(page)).toHaveValue('The wheel turned.');
+		}
+	);
+
+	for (const { where, keepsNothing } of [
+		{ where: 'in a browser that keeps it', keepsNothing: false },
+		{ where: 'in one that keeps nothing', keepsNothing: true }
+	])
+		test(
+			`a text whose save ends during a look at the roster is in the journal after it, ${where}`,
+			{ tag: '@large' },
+			async ({ page }) => {
+				if (keepsNothing) await refuseToKeep(page);
+				const entity = await openOldMill(page);
+				const sent = Promise.withResolvers<Route>();
+				await answerText(page, (route) => {
+					sent.resolve(route);
+				});
+				await field(page).fill('The wheel turned.');
+				await page.getByRole('button', { name: m.bar_send() }).click();
+				const route = await sent.promise;
+				await chooseRoster(page);
+
+				const data = {
+					...entity,
+					latest_session_number: 3,
+					journal: [entry(3, 'The wheel turned.')]
+				};
+				await page.route('**/api/campaigns/*/entities/old-mill', (read) =>
+					read.fulfill({ json: { position: 'a-position', data } })
+				);
+				const read = page.waitForResponse('**/api/campaigns/*/members');
+				await route.fulfill({
+					json: { position: 'a-position', data, session: latestSession(3), session_started: false }
+				});
+				await read;
+				await expect(roster(page)).toBeFocused();
+				await page.goBack();
+
+				await expect(mill(page).getByText('The wheel turned.')).toBeVisible();
+				await expect(field(page)).toHaveValue('');
+			}
+		);
+});
+
+test(
+	'someone who is put out while they look at the roster sees it no more, and has the focus on what they read',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await giveMembers(page);
+		await page.goto(`/${await addressOf(page, 'roster')}`);
+		await expect(page.getByText('Sanne')).toBeVisible();
+		await putOut(page);
+
+		await returnToPage(page);
+
+		await expect(page.getByRole('region', { name: m.in_no_campaign() })).toBeVisible();
+		await expect(page.getByText('Sanne')).toHaveCount(0);
+		await expect(page.getByRole('main')).toBeFocused();
+	}
+);
+
+test(
+	"the address of another campaign's roster shows no members, and says that nothing is there",
+	{ tag: '@large' },
+	async ({ page }) => {
+		await giveMembers(page);
+		for (const address of ['#/ember-coast/roster', '#/roster']) {
+			await page.goto('about:blank');
+			await page.goto(`/${address}`);
+
+			await expect(page.getByText(m.address_not_there())).toBeVisible();
+			await expect(roster(page)).toHaveCount(0);
+			await expect(page.getByText('Sanne')).toHaveCount(0);
+			expect(hashOf(page)).toBe(address);
+		}
+	}
+);
+
+test(
+	"Bring back on an archived campaign's roster gives its focus to the roster, which says that the campaign is in use",
+	{ tag: '@large' },
+	async ({ page }) => {
+		await giveMembers(page);
+		await giveArchived(page);
+		await answerBringBack(page, (route) => bringBack(page, route));
+		await page.goto(`/${await addressOf(page, 'roster')}`);
+		await expect(page.getByText(m.campaign_archived())).toBeVisible();
+		await page.getByRole('button', { name: m.campaign_bring_back() }).focus();
+
+		await page.keyboard.press('Enter');
+
+		await expect(page.getByText(m.campaign_brought_back())).toBeVisible();
+		await expect(page.getByText(m.campaign_archived())).toHaveCount(0);
+		await expect(roster(page)).toBeFocused();
+		await expect(page.getByText('Sanne')).toBeVisible();
+	}
+);
+
+for (const { where, size, column } of [
+	{ where: 'on a phone', size: { width: 412, height: 915 }, column: { x: 0, width: 412 } },
+	{ where: 'on a tablet', size: { width: 1280, height: 800 }, column: { x: 320, width: 640 } }
+])
+	test(
+		`the roster stands in its column ${where}, under a bar and a line across the window, and all of it can be reached`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.setViewportSize(size);
+			await giveMembers(page, [
+				'Wolfeschlegelsteinhausenbergerdorff'.repeat(4),
+				...Array.from({ length: 20 }, (_, at) => `Guest ${String(at)}`)
+			]);
+			await giveArchived(page);
+			await page.goto(`/${await addressOf(page, 'roster')}`);
+			await expect(roster(page)).toBeVisible();
+
+			const bar = await roster(page).locator('header').boundingBox();
+			// The words, their column, and the line.
+			const line = await page.getByText(m.campaign_archived()).locator('../..').boundingBox();
+			if (!bar || !line) throw new Error('the bar or the line has no box');
+			expect(line.y).toBeCloseTo(bar.y + bar.height, 0);
+			// Beside a scroll bar, in a browser that gives one a place of its own.
+			const within = await roster(page).evaluate((main) => main.clientWidth);
+			expect([bar.width, line.width]).toEqual([within, within]);
+			const rows = page.getByRole('listitem');
+			const row = await rows.first().boundingBox();
+			expect(row?.x).toBeCloseTo(column.x - (size.width - within) / 2, 0);
+			expect(row?.width).toBeCloseTo(Math.min(column.width, within), 0);
+			expect(row?.height).toBeCloseTo(60, 0);
+			const [last, back] = [
+				page.getByText('Ruben'),
+				page.getByRole('button', { name: m.screen_back(), exact: true })
+			];
+			for (const reached of [last, back]) {
+				await reached.scrollIntoViewIfNeeded();
+				await expect(reached).toBeInViewport({ ratio: 1 });
+			}
+			expect(
+				await page.evaluate(() => {
+					const { scrollWidth, scrollHeight, clientWidth, clientHeight } = document.documentElement;
+					const main = document.querySelector('main');
+					const fits = main !== null && main.scrollWidth <= main.clientWidth;
+					return fits && scrollWidth <= clientWidth && scrollHeight <= clientHeight;
+				})
+			).toBe(true);
+		}
+	);

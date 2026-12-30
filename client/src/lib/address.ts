@@ -5,7 +5,8 @@
 // and #/<an entity's id>, the form of before 30 December 2026. The router cannot tell the second
 // from the last (docs/design/reference/sveltekit-hash-navigation.md, Two optional parameters in a
 // row); the campaigns the user is part of can. Of any other campaign nothing is asked, so that
-// nothing says whether it exists.
+// nothing says whether it exists. The roster's address, #/<a campaign's id>/roster, is a route of
+// its own, which has `roster` looked up here as the last part while there is no roster to show.
 
 import type { Campaign } from '#lib/api/client.ts';
 

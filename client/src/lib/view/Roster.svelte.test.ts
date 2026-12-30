@@ -1,0 +1,50 @@
+// SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+// SPDX-License-Identifier: MIT
+
+// @vitest-environment jsdom
+
+import { render, screen } from '@testing-library/svelte';
+import { describe, expect, it } from 'vitest';
+import type { Member } from '#lib/api/client.ts';
+import Roster from './Roster.svelte';
+
+const member = (name: string, more: Partial<Member> = {}): Member => ({
+	id: name,
+	name,
+	user_id: null,
+	waits_for: null,
+	archived: false,
+	...more
+});
+
+/** The rows for these members, as `user-anna` reads them. */
+function rowsOf(members: readonly Member[]) {
+	render(Roster, { props: { members, user: 'user-anna' } });
+	return screen
+		.getAllByRole('listitem')
+		.map((row) => row.textContent.trim().replaceAll(/\s+/g, ' '));
+}
+
+describe('the rows of a roster', { tags: ['medium'] }, () => {
+	it('have the members in their order, each with what is not as with most', () => {
+		expect(
+			rowsOf([
+				member('Mei', { waits_for: 'mei.lin' }),
+				member('Bram', { user_id: 'user-bram' }),
+				member('Anna', { user_id: 'user-anna' }),
+				member('Sanne')
+			])
+		).toEqual(['Mei · Not logged in yet', 'Bram', 'Anna · You', 'Sanne · No user linked']);
+	});
+
+	it('say the same of archived members', () => {
+		const archived = true;
+		expect(
+			rowsOf([
+				member('Ruben', { archived }),
+				member('Joost', { archived, user_id: 'user-joost' }),
+				member('Mei', { archived, waits_for: 'mei.lin' })
+			])
+		).toEqual(['Ruben · No user linked', 'Joost', 'Mei · Not logged in yet']);
+	});
+});

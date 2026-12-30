@@ -11,6 +11,7 @@ import {
 	addressOf,
 	giveArchived,
 	giveEntities,
+	giveMembers,
 	giveSessions,
 	latestSession,
 	servedCampaign
@@ -226,6 +227,31 @@ test(
 				return (box?.y ?? 0) + (box?.height ?? 0);
 			})
 			.toBeCloseTo(height - PORTRAIT.bottom, 0);
+	}
+);
+
+test(
+	'the roster scrolls below the status bar, and its end keeps clear of the home indicator',
+	{ tag: '@large' },
+	async ({ page, browserName }) => {
+		// Skipped in WebKit, which has no DevTools protocol in Playwright: see CHROMIUM_ONLY.
+		test.skip(browserName !== 'chromium', CHROMIUM_ONLY);
+		await giveMembers(
+			page,
+			Array.from({ length: 20 }, (_, at) => `Guest ${String(at)}`)
+		);
+		await page.goto(`/${await addressOf(page, 'roster')}`);
+		const main = page.getByRole('main', { name: m.roster() });
+		await expect(main).toBeVisible();
+		await withSafeAreas(page, PORTRAIT);
+
+		await expect.poll(async () => (await main.boundingBox())?.y).toBeCloseTo(PORTRAIT.top, 0);
+		await main.evaluate((element) => {
+			element.scrollTop = element.scrollHeight;
+		});
+		const last = await page.getByRole('listitem').last().boundingBox();
+		const height = page.viewportSize()?.height ?? 0;
+		expect((last?.y ?? 0) + (last?.height ?? 0)).toBeLessThanOrEqual(height - PORTRAIT.bottom);
 	}
 );
 
