@@ -649,6 +649,8 @@ What the sheet of section 29 stands on, without a screen: the call that adds a m
 
 Branch `feat/733-add-member`. Refs #733.
 
+Done: [#827](https://github.com/pvliesdonk/whatshisname/pull/827).
+
 The sheet with a name. Its line for the user comes with section 31. A failed save keeps what was typed and sends the same `request_id`. Section 29a has the call and what is typed; this one is the screen.
 
 - **The drawings** are `RosterAdd` and `RosterAddDark` for the sheet, `Roster`, `TabletRoster` and their dark ones for the button, and `SheetNotSaved` for a save that failed. The button "Add a member" is tonal, 44 px high, at the left, with 12 px above it and 16 px beside it, below the rows of the members in use and above "Archived". The sheet has the heading "Add a member", one filled field "Name" with the focus, and Cancel and Add at the right of its foot. Its lines "User" and "Characters" are section 31's and another milestone's: leave them out.
@@ -674,6 +676,10 @@ The sheet with a name. Its line for the user comes with section 31. A failed sav
 - **The documents:** `look.md`, The roster ("changes none of them"), with its paragraph on the tests, and Part of no campaign; `api.md`, what the client uses; under Member and Open in `ontology.md`; `RosterPage.svelte`'s row in `architecture.md` ("It saves nothing else") and `UnsavedMember`'s ("No screen shows it yet"); in `threat-model.md` the row of the name ("No screen types one yet"), what the browser keeps under Today, and what is not sent as someone else (T21); and `README.md`, "Temporary: the campaign's members" and what the app does. The file is still needed: a member added here is linked to nobody until section 31.
 - **Browser tests:** adding a member on a phone and on a tablet, with the focus and the live region; a save that fails, then Retry; a reload with a name typed; the safe areas; and the quality floor for the open sheet and for one that was not saved. `giveMembers` in `client/e2e/campaign.ts` answers every method on `/members` with the list, so an add would get the list back: answer by method, as `answerCorrection` does.
 - **Component tests:** `serving` in `client/tests/support/campaign.ts` adds a member, knows a repeat and refuses another name with the same `request_id`, and `losingFirstAnswer` loses the first answer.
+- **For section 30b:** `MemberSheet`'s `unsaved` prop has the type `UnsavedMember`, to be widened for a correction; its heading and "Add" are fixed in the component.
+- **For the browser tests of sections 30b, 30 and 31:** `giveMembers` in `client/e2e/campaign.ts` answers GET only, and `answerMember` and `addMember` answer the POST; another method needs a helper of its own.
+- **For section 31:** the README, the look (Adding a member) and the ontology say that a member added in the app is linked to nobody.
+- **For all that follow:** `RosterPage.seeThrough(change)` wraps a save that may outlast the screen, and `LastDone.sayMemberAdded` is the pattern for what the roster says.
 
 ### 30. feat(client): correct a member
 
