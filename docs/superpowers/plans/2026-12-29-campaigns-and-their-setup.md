@@ -697,6 +697,8 @@ What the sheet of section 30b stands on, without a screen: the call that correct
 
 Branch `feat/733-correct-member`. Refs #733.
 
+Done: [#829](https://github.com/pvliesdonk/whatshisname/pull/829).
+
 The pencil in each row, and the sheet behind it with the name. Section 30a has the call and what is typed; this one is the screen.
 
 - **The drawings** are `RosterMember` and its dark one for the sheet, `Roster`, `TabletRoster` and their dark ones for the pencil. The pencil is a button at the end of each row of the members in use, named "Edit Joost", with the icon that Edit has in an entity's panel. It is 44 px and in the accent, as every icon button of the app, where the canvas draws 48 px in grey. The archived members have none, as drawn: they have Bring back (section 30). The sheet has the heading "Edit member", the field "Name" with the focus, and Cancel and Save at the right of its foot. Its lines "User" and "Characters", and Archive at the left of the foot, are section 31's, another milestone's and section 30's: leave them out.
