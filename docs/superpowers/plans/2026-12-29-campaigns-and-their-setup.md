@@ -470,13 +470,12 @@ At `#/`, and wherever an address names none of the user's campaigns, the one tha
 
 - **The newest** is the last of the server's list that is in use: a campaign's answer has no moment of its own, and the API promises the order in which they were made (`docs/design/api.md`, Resources).
 - **What was open last** is noted once a campaign was read, an archived one too. That one does not open by itself while another is in use, so the newest in use does (the decision's "if that one is archived").
-- **While all are archived** the first of the list opens, as before, until section 26.
+- **While all are archived** none opens (section 26).
 - **Who the user is** is asked before that choice, only when it depends on it: the address names none of theirs, and more than one is in use. It is one request more.
 - **A page goes by what it opened itself** (Proposal), so that it does not change campaign when another tab opens one.
 - **A link of the old form**, `#/<entity>`, leads nowhere once another campaign than its own opens by itself: "There is no campaign or entity to show at this address." It follows from the decisions, since the old form opens in the campaign the page opens.
 - **A step to `#/` in an open page** reads nothing: the open campaign stays, and its address takes the place of `#/` only at the next read.
 - **For section 24:** a campaign that was chosen needs nothing more to be the one that opens next time. `placeAt` gives the campaign only by what was open last when it is told that, as `CampaignReader` does; `CampaignPage.svelte` uses the rest of its answer.
-- **For section 26:** `toOpen` in `src/lib/address.ts` is where the first of the list opens while all are archived.
 - **For the browser tests:** `giveLowTide` in `client/e2e/campaign.ts` gives a campaign that is the newest, so it opens at `#/`. In the page's tests `keptKeys` gives what the browser keeps without the campaign that was open last, which every page keeps.
 
 ### 24. feat(client): choose between campaigns
@@ -525,7 +524,6 @@ The line "This campaign is archived. Nothing in it can be changed.", without Bri
 - **The quality floor** gets an archived campaign as a state.
 - **What stays is what showed before** (Proposal): `StaysOpen` in `client/src/lib/stays-open.svelte.ts` remembers the text in the open panel's bar at each read, so that a text that was left, or that waits from an earlier page, does not come up in an archived campaign. A field that is emptied there goes at the next read, not under the user's hands.
 - **For section 25b:** the line is `ArchivedLine.svelte`, twice on the page on a phone with a panel open, of which one is out of sight. Its height already has room for a button. Once a read finds the campaign in use all is offered again, so Bring back needs only that read. In a browser test, `giveArchived` in `client/e2e/campaign.ts` archives the page's campaign; call it after `giveSessions`.
-- **For section 26:** while all are archived the first of them still opens, to read only, and says that it is archived.
 
 ### 25b. feat(client): bring an archived campaign back
 
@@ -549,6 +547,16 @@ Bring back in the line of section 25. Files: `api/client.ts`, `campaign.svelte.t
 Branch `feat/732-none-in-use`. Closes #732.
 
 "None of your campaigns is in use" over the list of them. None opens by itself, also not the last one open on this device.
+
+- **A read has a third outcome,** `noneInUse` in `client/src/lib/campaign.svelte.ts`: the user and their campaigns, beside the campaign's content and `outsider`. `CampaignPage.svelte` shows it, with `view/NoneInUse.svelte`.
+- **At an address that names no campaign of the user's** the list shows under the line that says so (Proposal), so a link of the old form, `#/<entity>`, leads there too while all are archived.
+- **The way back** to the list is the browser's Back or `#/`, since the canvas draws no control for it. With one archived campaign there is none in the page itself.
+- **The last campaign, archived while it is open,** stays where the address names it. Elsewhere the list takes its place, with an open sheet, and the text is kept (Proposal).
+- **The order** is newest first, as in the choice of a campaign (Proposal).
+- **When the login ends by itself** the list stays, as a campaign does; logging out takes it off (Proposal).
+- **For section 27:** `NotInRoster.svelte` is still for a user who is part of no campaign alone. A user whose campaigns are all archived is part of them, and never gets it.
+- **For sections 33 and 34:** archiving the last campaign in use from a screen at its own address leaves it open, to read only.
+- **For the browser tests:** `giveArchived(page, others)` in `client/e2e/campaign.ts` archives the page's campaign and gives its user more archived ones. A test that wants the campaign has to open it at `addressOf`, since `#/` has the list.
 
 ## The roster's screen (#733)
 

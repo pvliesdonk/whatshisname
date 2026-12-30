@@ -14,7 +14,7 @@ import { m } from '#lib/paraglide/messages.js';
 
 /** What the page knows and does for it. */
 export interface BringBackPage {
-	/** The campaign as it was last read; none while the user is part of none. */
+	/** The campaign as it was last read; none while none is open. */
 	readonly content: CampaignContent | undefined;
 	/** Shows the campaign with this id as one in use, until it is read again. */
 	readonly showInUse: (campaign: string) => void;

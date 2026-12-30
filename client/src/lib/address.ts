@@ -18,7 +18,7 @@ export interface Address {
 
 /** Where an address leads a user. */
 export interface Place {
-	/** The campaign to open: the one the address names, or else the one that opens by itself; none for a user who is part of none. */
+	/** The campaign to open: the one the address names, or else the one that opens by itself; none for a user who is part of none, or of archived ones only. */
 	readonly campaign: Campaign | undefined;
 	/** The id that the address gives for an entity, which that campaign may not have. */
 	readonly entity: string | undefined;
@@ -31,12 +31,12 @@ export interface Place {
 /**
  * The campaign that opens where an address names none: the one that was open last if it is in use,
  * or else the newest in use. The newest is the last of the list, since the API promises the order in
- * which they were made (docs/design/api.md, Resources, `/api/campaigns`). When none is in use it is
- * the first of the list, until opening none then is built (#732).
+ * which they were made (docs/design/api.md, Resources, `/api/campaigns`). When none is in use none opens,
+ * also not the one that was open last.
  */
 function toOpen(campaigns: readonly Campaign[], last: string | undefined): Campaign | undefined {
 	const inUse = campaigns.filter(({ archived }) => !archived);
-	return inUse.find(({ id }) => id === last) ?? inUse.at(-1) ?? campaigns[0];
+	return inUse.find(({ id }) => id === last) ?? inUse.at(-1);
 }
 
 /**

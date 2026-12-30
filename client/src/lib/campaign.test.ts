@@ -9,6 +9,7 @@ import {
 	POSITIONS,
 	saltRoad,
 	serving,
+	setArchived,
 	type Notebook
 } from '../../tests/support/campaign.ts';
 import { noSuchCampaign } from '../../tests/support/problems.ts';
@@ -562,6 +563,85 @@ describe('the campaign that a CampaignReader has open', { tags: ['small'] }, () 
 		await reader.read();
 
 		expect(reader.open.content?.campaign.id).toBe('low-tide');
+	});
+
+	it('is none while all are archived and the address names none, whichever was open last', async () => {
+		const notebook = withLowTide();
+		setArchived(notebook, true);
+		const { campaigns, user } = notebook;
+		const { paths, fetch } = watching(notebook);
+		const last = new LastCampaign(refused);
+		last.opened('user-zoe', 'salt-road');
+		const reader = readerOf(fetch, { campaign: 'gone', entity: 'inn' }, last);
+
+		await reader.read();
+
+		expect(reader.open.noneInUse).toEqual({ user, campaigns });
+		expect(reader.open.content).toBeUndefined();
+		expect(reader.open.outsider).toBeUndefined();
+		expect(paths).toEqual(['/api/campaigns', '/api/me']);
+		// The page stays, but for an address that names one of them.
+		expect(reader.leadsElsewhere({})).toBe(false);
+		expect(reader.leadsElsewhere({ campaign: 'salt-road' })).toBe(true);
+		expect(last.of('user-zoe')).toBe('salt-road');
+	});
+
+	it('gives way to none once it is archived too, and stays as it was, where the address does not name it', async () => {
+		const notebook = saltRoad();
+		const reader = readerOf(serving(notebook));
+		await reader.read();
+		const { open } = reader;
+		const { content } = open;
+		setArchived(notebook, true);
+
+		await reader.read();
+
+		expect(reader.open).not.toBe(open);
+		expect(reader.open).toMatchObject({ id: undefined, isFirst: false });
+		expect(open.content).toBe(content);
+		expect(reader.leadsElsewhere({ campaign: 'salt-road' })).toBe(true);
+	});
+
+	it('is the same one after none was in use, and after the user was part of none', async () => {
+		const notebook = saltRoad();
+		setArchived(notebook, true);
+		const { campaigns } = notebook;
+		const reader = readerOf(serving(notebook));
+		const { open } = reader;
+		await reader.read();
+		notebook.campaigns = [];
+
+		await reader.read();
+		expect(open.noneInUse).toBeUndefined();
+		expect(open.outsider).toEqual(notebook.user);
+		notebook.campaigns = campaigns;
+
+		await reader.read();
+		expect(open.outsider).toBeUndefined();
+		expect(open.noneInUse?.campaigns).toEqual(campaigns);
+		setArchived(notebook, false);
+
+		await reader.read();
+		expect(reader.open).toBe(open);
+		expect(open.noneInUse).toBeUndefined();
+		expect(open.content?.campaign.id).toBe('salt-road');
+	});
+
+	it('is archived and gives way to none, still to be read, once the address names none', async () => {
+		const notebook = saltRoad();
+		setArchived(notebook, true);
+		const reader = readerOf(serving(notebook), { campaign: 'salt-road' });
+		await reader.read();
+		expect(reader.open.content?.campaign.id).toBe('salt-road');
+		expect(reader.leadsElsewhere({})).toBe(true);
+
+		reader.goTo({});
+
+		expect(reader.open).toMatchObject({ id: undefined, isFirst: false, content: undefined });
+		expect(reader.leadsElsewhere({})).toBe(false);
+		// As when a try to bring it back that was under way arrives only now.
+		reader.broughtBack('salt-road');
+		expect(reader.leadsElsewhere({})).toBe(true);
 	});
 
 	it('says why when who the user is cannot be read, where that decides which one opens', async () => {

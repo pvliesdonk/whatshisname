@@ -35,11 +35,11 @@ export interface OpenPanel {
 	readonly correctsEntries: boolean;
 }
 
-/** Who the user is while they are part of no campaign, so that there is none to show. */
+/** Who the user is while the page has no campaign to show: they are part of none, or all of theirs are archived and none is open. */
 export interface InNoCampaign {
-	/** The user's id; none while they are in a campaign, or it is not known. */
+	/** The user's id; none while a campaign shows, or it is not known. */
 	readonly user: string | undefined;
-	/** The entities of the campaign they were part of, as far as the page knew them. */
+	/** The entities of the campaign that they were put out of, as far as the page knew them. */
 	readonly entities: readonly Entity[];
 }
 
@@ -151,7 +151,7 @@ export class Waiting {
 
 	/**
 	 * What was typed about each entity that is gone, and what names no campaign and has none to go
-	 * to; without a campaign, all that was typed.
+	 * to; of a user who is part of none, all that was typed.
 	 */
 	get leftOver(): readonly LeftOver[] {
 		const { content } = this.#campaign;
