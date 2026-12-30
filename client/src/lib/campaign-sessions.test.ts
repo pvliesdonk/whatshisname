@@ -122,6 +122,7 @@ describe("the campaign's sessions", { tags: ['small'] }, () => {
 	it('take over the answer that another tab kept', () => {
 		vi.setSystemTime(ASKS_FROM);
 		const { sessions } = sessionsOf(read(second));
+		expect(sessions.forEntry).toBeUndefined();
 		sessionsOf(read(second)).sessions.answer(3);
 		expect(sessions.forEntry).toBeUndefined();
 

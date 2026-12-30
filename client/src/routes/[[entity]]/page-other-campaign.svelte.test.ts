@@ -10,7 +10,7 @@ import { fireEvent, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KeptTexts } from '#lib/kept-texts.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
-import { leaveForLowTide, serving } from '../../../tests/support/campaign.ts';
+import { addSession, leaveForLowTide, serving } from '../../../tests/support/campaign.ts';
 import {
 	answered,
 	renderAt,
@@ -201,6 +201,26 @@ describe('another campaign in the place of the one that shows', { tags: ['medium
 		await lowTide();
 		await screen.findByText(m.text_not_saved({ title: 'The dark lighthouse' }));
 		expect(screen.queryByRole('textbox')).toBeNull();
+	});
+
+	it('asks for itself which session a new entry goes into, and leaves the answer of the first', async () => {
+		vi.setSystemTime(new Date(2026, 11, 30, 20, 0));
+		const { notebook } = openSaltRoad('inn');
+		await field();
+		await press(m.session_start({ number: 3 }));
+		const saltRoad = { ...notebook };
+		leaveForLowTide(notebook);
+		addSession(notebook, '2026-12-24', '2026-12-25T16:00:00.000Z');
+		returnToThePage();
+		await lowTide();
+		await tapPlus();
+
+		await press(m.session_add({ number: 1 }));
+
+		expect(screen.getByText(m.sheet_session({ number: 1 }))).toBeTruthy();
+		Object.assign(notebook, saltRoad);
+		returnToThePage();
+		expect((await field()).placeholder).toBe(m.bar_placeholder({ number: 3 }));
 	});
 
 	it('waits until it was read: until then the first shows, under a line that says so', async () => {
