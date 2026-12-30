@@ -54,7 +54,7 @@ This step is for PRs that are pushed already; a local branch above them follows 
 
 Then push each restacked branch, bottom first, each after its `self-reviewing` run: `git push --force-with-lease origin <branch>`. A branch restacked without conflicts needs no full gate first, because CI runs it on the push.
 
-When `main` moved, leave the stack as it is until every PR in it is settled (step 5). A stack on an integration branch is not restacked when `main` moves, in step 5 either.
+When the branch the stack is based on moved, leave the stack as it is. Only a conflict with it, or GitHub refusing the merge, calls for a rebase, and only once every PR in the stack is settled (step 5). A stack on an integration branch is not restacked when `main` moves.
 
 ### Recovery
 

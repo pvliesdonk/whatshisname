@@ -177,7 +177,8 @@ its way in. It is settled on green CI and on a self-review (the
 
 - **Semantic conflicts.** Changes on `main` that merged cleanly but break an
   assumption the stack or milestone relies on. The final pull request's CI is the
-  mechanical check; the self-review is the other.
+  mechanical check, against `main` as it was when that run started; the
+  self-review is the other.
 - **The stack or milestone as a whole.** Whether the children fit together, and whether
   docs, configuration and migration notes describe the finished result
   rather than an intermediate step.

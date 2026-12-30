@@ -31,15 +31,15 @@ The reasoning:
   change through CI and the review tooling; the check requirement is what
   holds an auto-merge until CI is green.
 - **The branch need not be up to date with `main`** (the owner, #796). It
-  had to be from #129 to #796 (strict status checks), and each merge then sent
-  every other open pull request back for an update and a CI run.
+  had to be from #129 to #796 (strict status checks), and each merge usually
+  sent the other open pull requests back for an update and a CI run.
   CI on a pull request tests the merge with `main` as it was when the run
   started. Accepted is what that leaves: two pull requests, each green, can
   break `main` together without a merge conflict, such as two database
   migrations that follow the same one. The push run on `main` shows it: it runs
   every gate and the browser tests, and publishes no image when it is red.
-  OpenSSF does not require the strict check: its Best Practices criteria do not
-  name it, and Scorecard gives points for it in a tier that also wants an
+  OpenSSF does not require the strict check: its Best Practices and
+  Baseline criteria do not name it, and Scorecard gives points for it in a tier that also wants an
   approving reviewer
   ([reference](../design/reference/github-rulesets.md)).
 - **`main` allows a merge commit** beside a squash (#665), for an integration

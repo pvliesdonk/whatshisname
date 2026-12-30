@@ -2,7 +2,7 @@
 
 ## 2026-12-30
 
-- For #796: added to [GitHub repository rulesets](github-rulesets.md) what OpenSSF Scorecard and the Best Practices badge say about a branch being up to date before it merges, from Scorecard's check documentation and the badge's criteria file; and to [Renovate](renovate.md) what the dropped strict check means for its branches. Their other claims were not read again, so their `verified` dates stay.
+- For #796: added to [GitHub repository rulesets](github-rulesets.md) what OpenSSF Scorecard and the Best Practices badge say about a branch being up to date before it merges, from Scorecard's check documentation and the badge's criteria files; to [Renovate](renovate.md) how it decides which branches to rebase, from its source; and to [how GitHub stacks pull requests](github-stacks.md) that a stack behind `main` has merged. Their other claims were not read again, so their `verified` dates stay.
 
 ## 2026-12-29
 

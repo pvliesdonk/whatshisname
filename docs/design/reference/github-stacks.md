@@ -106,6 +106,7 @@ The documentation read here is the source of the `gh-stack` documentation site, 
 ### Rebasing and CI
 
 - When `main` or a lower branch has moved, "Rebase Stack" in the merge box rebases every unmerged branch, bottom first, onto the latest trunk and force-pushes them. CI runs again on each. [source: ui]
+- A stack that is behind `main` can still merge. [observed: the bottom pull requests #457, #593, #644 and #666 merged one to three commits behind `main`, from their commits on GitHub, 2026-12-30]
 - When `main` moves, the whole stack is behind, not only the bottom pull request. [observed: after #404 merged, `mergeable_state` was `behind` on every pull request of stack 402]
 - The documentation says that commits made by that rebase are not signed. [source: ui] The ones GitHub made on stack 402 are, by GitHub itself. [observed: `verification` is valid on six of them, such as 77fd8ff, with GitHub as committer, 2026-12-22] `main`'s ruleset does not ask for signatures. [observed: the same call for `main`'s rules] The `Signed-off-by` line is part of the message and survives. [observed: #63's commit bcfd370, written by GitHub's rebase after the partial merge]
 - `gh stack rebase` does the same locally, signs as git is set up to, and leaves pushing to `gh stack push`. [source: ui] [source: cli] With `--no-trunk` it only rebases the stack's branches onto each other: it fetches nothing and leaves the trunk out. [source: cli]

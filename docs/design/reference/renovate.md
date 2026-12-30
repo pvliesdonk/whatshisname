@@ -37,6 +37,10 @@ sources:
     title: GitHub and GitHub Enterprise Server
     resource: https://docs.renovatebot.com/modules/platform/github/
     accessed: 2026-12-15
+  - id: reuse-ts
+    title: "Renovate source, lib/workers/repository/update/branch/reuse.ts"
+    resource: https://github.com/renovatebot/renovate/blob/main/lib/workers/repository/update/branch/reuse.ts
+    accessed: 2026-12-30
 ---
 
 # Renovate's auto-merge, release age, custom managers and commit author
@@ -58,7 +62,7 @@ This page records the Renovate behaviours that `renovate.json5` relies on: how a
 - Native auto-merge uses `automergeStrategy` to choose the merge method. [source: config-options] ("platformAutomerge")
 - On GitHub, Renovate enables native auto-merge again whenever it rebases the pull request. [source: config-options] ("platformAutomerge")
 - GitHub may auto-merge a Renovate branch that is behind its base, so `rebaseWhen=auto` no longer guarantees an up-to-date merge. [source: config-options] ("platformAutomerge")
-- `rebaseWhen` defaults to `auto`, which becomes `behind-base-branch` when Renovate is set to auto-merge or the repository requires pull requests to be up to date, and `conflicted` otherwise. `behind-base-branch` rebases whenever the branch falls one or more commits behind its base. [source: config-options] ("rebaseWhen") `renovate.json5` sets `automerge`, so Renovate goes on rebasing here without the strict check, which `main` dropped (#796); until its next run, GitHub can merge a branch that is behind.
+- `rebaseWhen` defaults to `auto`, which becomes `behind-base-branch` when Renovate is set to auto-merge or the repository requires pull requests to be up to date, and `conflicted` otherwise. `behind-base-branch` rebases whenever the branch falls one or more commits behind its base. [source: config-options] ("rebaseWhen") Renovate decides this for each branch: its `automerge` counts first, then whether the platform requires up-to-date branches. [source: reuse-ts] (`determineRebaseWhenValue`, read on Renovate's `main`, 2026-12-30) So without the strict check, which `main` dropped (#796), the updates `renovate.json5` lets merge themselves are still rebased when they fall behind, and the others (major updates, `uv_build`, the images) only on a conflict. Until Renovate's next run, GitHub can merge a branch that is behind.
 - Without required status checks, GitHub may merge a Renovate pull request before its checks have run, or after they failed. [source: config-options] ("platformAutomerge", note)
 - GitHub's native auto-merge needs the repository setting "Allow auto-merge". [source: automerge] ("GitHub Merge Queue")
 - When native auto-merge is not available, Renovate falls back to merging the pull request itself. [source: config-options] ("platformAutomerge")
