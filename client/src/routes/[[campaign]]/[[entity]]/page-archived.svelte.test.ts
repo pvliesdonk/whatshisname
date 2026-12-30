@@ -4,14 +4,15 @@
 // @vitest-environment jsdom
 
 // The page of a user whose campaign someone else archives while it is open: what each save says,
-// and that nothing typed is lost.
+// and that nothing typed is lost. What a read that finds it archived takes off the page is in
+// page-reading-archived.svelte.test.ts.
 
 import { fireEvent, screen, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { m } from '#lib/paraglide/messages.js';
 import { setArchived } from '../../../../tests/support/campaign.ts';
 import { notSaved, withJournal } from '../../../../tests/support/page.ts';
-import { tapPlus, title } from '../../../../tests/support/page-adding.ts';
+import { goingDown, tapPlus, title } from '../../../../tests/support/page-adding.ts';
 import {
 	alert,
 	field,
@@ -43,10 +44,12 @@ describe('a save in a campaign that was archived meanwhile', { tags: ['medium'] 
 	beforeEach(setUpWriting);
 	afterEach(tearDownWriting);
 
-	/** The inn's panel, whose campaign someone else archives as soon as the user has seen it. */
-	async function openThenArchived() {
+	/** The inn's panel, whose campaign someone else archives as soon as the user has seen it, from when on nothing can be read if `isDown`. */
+	async function openThenArchived({ isDown = false } = {}) {
 		const notebook = withJournal();
-		const page = open(notebook);
+		const isArchived = () => notebook.campaigns.some(({ archived }) => archived);
+		const server = goingDown(notebook, () => isDown && isArchived());
+		const page = open(notebook, undefined, server);
 		await field();
 		setArchived(notebook, true);
 		return { ...page, notebook };
@@ -107,8 +110,8 @@ describe('a save in a campaign that was archived meanwhile', { tags: ['medium'] 
 		expect(typed).toHaveProperty('value', 'The Bitter Mug');
 	});
 
-	it('says why an entity is not moved', async () => {
-		await openThenArchived();
+	it('says why an entity is not moved, while nothing can be read', async () => {
+		await openThenArchived({ isDown: true });
 		// Under More, whose menu jsdom cannot open.
 		await fireEvent.click(screen.getByRole('button', { name: m.move_heading(), hidden: true }));
 
@@ -117,8 +120,8 @@ describe('a save in a campaign that was archived meanwhile', { tags: ['medium'] 
 		expect(await alertIn(m.move_heading())).toContain(m.not_saved_archived());
 	});
 
-	it('says why a session is not started', async () => {
-		await openThenArchived();
+	it('says why a session is not started, while nothing can be read', async () => {
+		await openThenArchived({ isDown: true });
 		await press(m.session_name({ number: 2 }));
 		await press(m.session_start({ number: 3 }));
 

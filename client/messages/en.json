@@ -6,6 +6,7 @@
 	"campaign_not_read": "The campaign could not be read.",
 	"campaign_try_again": "Try again",
 	"campaign_behind": "What others wrote lately may be missing here.",
+	"campaign_archived": "This campaign is archived. Nothing in it can be changed.",
 	"campaign_choose": "{name}, choose a campaign",
 	"campaigns_heading": "Campaigns",
 	"campaigns_open_now": "Open now",

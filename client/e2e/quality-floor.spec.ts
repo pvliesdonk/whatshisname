@@ -17,6 +17,7 @@ import {
 	answerEntryCorrection,
 	answerStart,
 	answerText,
+	giveArchived,
 	giveCampaigns,
 	giveEntities,
 	giveJournal,
@@ -147,6 +148,16 @@ async function openOneOfThree(page: Page): Promise<Locator> {
 	return button;
 }
 
+/** Has the page find at a read that its campaign was archived. */
+async function findArchived(page: Page): Promise<void> {
+	await giveArchived(page);
+	await returnToPage(page);
+	// On a phone the panel has the line too, over the one under the top bar.
+	await expect(page.getByText(m.campaign_archived()).filter({ visible: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: m.add_entity() })).toHaveCount(0);
+	await atRest(page);
+}
+
 /** What someone sees who has only just opened something, on a phone and on a tablet. */
 const JUST_OPENED: State[] = [
 	{
@@ -193,6 +204,24 @@ const JUST_OPENED: State[] = [
 			await expect(
 				page.getByRole('article').getByRole('link', { name: 'The Old Mill' })
 			).toBeVisible();
+		}
+	}
+];
+
+/** What an archived campaign shows, on a phone and on a tablet. */
+const ARCHIVED: State[] = [
+	{
+		name: 'the lists of an archived campaign',
+		reach: async (page) => {
+			await openCampaign(page);
+			await findArchived(page);
+		}
+	},
+	{
+		name: "an entity's panel in an archived campaign",
+		reach: async (page) => {
+			await openEntity(page, [MENTIONING, ...JOURNAL.slice(1)]);
+			await findArchived(page);
 		}
 	}
 ];
@@ -1420,6 +1449,7 @@ const STATES: State[] = [
 		}
 	},
 	...JUST_OPENED,
+	...ARCHIVED,
 	{
 		name: 'the sheet with a title and no first entry, asking a while after the latest session',
 		reach: async (page) => {
@@ -1510,6 +1540,7 @@ const TABLET_STATES: State[] = [
 	},
 	...[
 		...JUST_OPENED,
+		...ARCHIVED,
 		...FIRST_ENTRIES,
 		...JOURNALS,
 		...WRITINGS,

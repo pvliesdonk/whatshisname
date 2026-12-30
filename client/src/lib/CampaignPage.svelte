@@ -8,6 +8,7 @@ SPDX-License-Identifier: MIT
 	import { goto, onNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { placeAt, type Address, type Place } from '#lib/address.ts';
+	import ArchivedLine from '#lib/view/ArchivedLine.svelte';
 	import BothTexts from '#lib/view/BothTexts.svelte';
 	import CampaignsSheet from '#lib/view/CampaignsSheet.svelte';
 	import CorrectEntrySheet from '#lib/view/CorrectEntrySheet.svelte';
@@ -50,6 +51,7 @@ SPDX-License-Identifier: MIT
 	import { SessionSheetState } from '#lib/session-sheet.svelte.ts';
 	import type { SessionStart } from '#lib/session-start.svelte.ts';
 	import { hasPanel, ShownCampaign, titleNow } from '#lib/shown-campaign.svelte.ts';
+	import { StaysOpen, whyInArchived, type TypedNow } from '#lib/stays-open.svelte.ts';
 	import { TitleMatches } from '#lib/title-matches.svelte.ts';
 	import { Waiting, type LeftOver } from '#lib/waiting.svelte.ts';
 	import { whyNotSent, Writing } from '#lib/writing.ts';
@@ -224,6 +226,11 @@ SPDX-License-Identifier: MIT
 	/** The same with what was corrected and not read again yet. */
 	const shownCampaign = new ShownCampaign(() => (isGone ? undefined : asRead));
 	const content = $derived(shownCampaign.content);
+	/**
+	 * Whether it is archived, so that the page offers nothing that changes it. All that asks this
+	 * follows the last read, so a campaign that was brought back has all of it again.
+	 */
+	const isArchived = $derived(content?.campaign.archived ?? false);
 	/** The user, while they are part of no campaign, so that there is none to show. */
 	const outsider = $derived(login.loggedOut ? undefined : own.outsider);
 
@@ -265,6 +272,9 @@ SPDX-License-Identifier: MIT
 	const asks = $derived(sessions.asks);
 	/** What the bar's session button leads to. */
 	const sessionSheet = new SessionSheetState(sessions, api, {
+		get isArchived() {
+			return isArchived;
+		},
 		read,
 		close: () => openSessionSheet?.close()
 	});
@@ -360,16 +370,40 @@ SPDX-License-Identifier: MIT
 	/** What it holds, while it is open. */
 	const inSheet = $derived(addSheet.inSheet);
 
-	/** What is typed in the open panel, by this user. */
-	const text = $derived.by(() => {
+	/** What this user typed about the open entity, also where its panel does not show it. */
+	const textHere = $derived.by(() => {
 		const entity = openEntity;
 		if (entity === undefined || user === undefined) return undefined;
 		const place = { user, entity };
 		return untrack(() => kept.texts.of({ ...place, title: titleOf(entity) }));
 	});
-	/** What to say in the bar of a save that failed. While both texts show, that says enough. */
+	const staysOpen = new StaysOpen();
+	/** What is typed in the open panel, while that has its bar. */
+	const text = $derived(staysOpen.shown(textHere, isArchived));
+	// After each read, and as the open panel changes: what is open with nothing typed in it goes
+	// from an archived campaign, and what has something typed stays until the user leaves it.
+	$effect(() => {
+		const typed = textHere;
+		const archives = asRead?.campaign.archived ?? false;
+		untrack(() => {
+			staysOpen.look(typed, archives);
+			if (archives) closeUntyped();
+		});
+	});
+
+	/** Takes the sheets that change something off the page, but for one with something typed in it. */
+	function closeUntyped(): void {
+		if (inSheet?.isBlank) addSheet.closed();
+		if (correction?.typed.isBlank) correctSheet.closed();
+		moveSheet.closed();
+	}
+
+	/** Why something typed is not saved: also that the campaign is archived, which no try has to find first. */
+	const whyNow = (typed: TypedNow, why: string | undefined) =>
+		isArchived ? whyInArchived(typed, why) : why;
+	/** What to say in the bar of a text that is not saved. While both texts show, that says enough. */
 	const notSaved = $derived.by(() =>
-		text && !versions ? whyNotSent(text, entrySession) : undefined
+		text && !versions ? whyNow(text, whyNotSent(text, entrySession)) : undefined
 	);
 	/** Saves what is typed in the open panel. */
 	const writing: Writing = new Writing(sessions, afterAdding, lastDone, api, {
@@ -558,7 +592,11 @@ SPDX-License-Identifier: MIT
 
 	/** Why the correction in the open sheet is not saved, while the sheet with both versions is not there to say it. */
 	function notCorrected(typed: TypedCorrection): string | undefined {
-		return versions ? undefined : whyNotCorrected(typed);
+		if (versions) return undefined;
+		const { isBlank, saving, kept } = typed;
+		// Of an entry that is to be removed there is no text.
+		const saysKept = kept && !('removes' in typed && typed.removes);
+		return whyNow({ isBlank, saving, saysKept }, whyNotCorrected(typed));
 	}
 
 	/** The sheet that moves an entity to another list. */
@@ -741,7 +779,11 @@ SPDX-License-Identifier: MIT
 	/** Why what the sheet holds is not saved, while the sheet with both versions is not there to say it. */
 	function notSavedInSheet(entity: UnsavedEntity): string | undefined {
 		if (versions) return undefined;
-		return whyNotSavedInSheet(entity, (match) => titleNow(content, match), entrySession);
+		const { isBlank, toSave, kept } = entity;
+		return whyNow(
+			{ isBlank, saving: toSave.saving, saysKept: kept },
+			whyNotSavedInSheet(entity, (match) => titleNow(content, match), entrySession)
+		);
 	}
 
 	/** Whether the page has nothing to show, or a read that failed to make good, until the read under way ends. */
@@ -753,6 +795,8 @@ SPDX-License-Identifier: MIT
 	     again starts over when the answer does not come. -->
 	<Button variant={content ? 'text' : 'filled'} onclick={read}>{m.campaign_try_again()}</Button>
 {/snippet}
+
+{#snippet archivedLine()}<ArchivedLine />{/snippet}
 
 {#snippet aboutJournal()}
 	{#if login.ended}
@@ -828,6 +872,10 @@ SPDX-License-Identifier: MIT
 			menuLabel={m.menu()}
 			{menu}
 		/>
+		<!-- Kept while it is empty, so that what it says is announced. -->
+		<div class={{ archived: isArchived }} aria-live="polite">
+			{#if isArchived}<ArchivedLine />{/if}
+		</div>
 	{/snippet}
 
 	{#snippet main(shown: Entity | undefined)}
@@ -878,7 +926,7 @@ SPDX-License-Identifier: MIT
 					href={addressOf}
 					current={shown?.id}
 					added={lastDone.added?.entity.id}
-					onadd={openSheet}
+					{...!isArchived && { onadd: openSheet }}
 				/>
 			{:else if !login.ended && reader.failed}
 				<!-- A new alert for each failure, so that each is announced. -->
@@ -907,9 +955,9 @@ SPDX-License-Identifier: MIT
 			{listName}
 			entities={content?.entities.data ?? []}
 			{...bar}
-			onedit={openCorrection}
-			onmove={openMove}
-			{...canCorrectEntries && { oncorrect: correctEntryOf }}
+			{...!isArchived && { onedit: openCorrection, onmove: openMove }}
+			{...canCorrectEntries && !isArchived && { oncorrect: correctEntryOf }}
+			foot={isArchived ? archivedLine : undefined}
 			done={lastDone.inPanelOf(entity.id)}
 			{beside}
 			{onback}
@@ -1063,6 +1111,13 @@ SPDX-License-Identifier: MIT
 	main:focus {
 		outline: none;
 		animation: none;
+	}
+
+	/* On a tablet the list and the pane start below it, as on the canvas. */
+	@media (min-width: 840px) {
+		.archived {
+			margin-block-end: 1rem;
+		}
 	}
 
 	/* What the page says in place of the lists, or above them. */

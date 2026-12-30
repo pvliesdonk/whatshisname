@@ -177,6 +177,18 @@ export async function giveSessions(
 	await page.route('**/api/campaigns', (route) => route.fulfill({ json: campaigns }));
 }
 
+/** Has the server answer this page from now on as when someone archived its campaign. To be called after `giveSessions`. */
+export async function giveArchived(page: Page): Promise<void> {
+	const { position, data } = (await (
+		await page.request.get('/api/campaigns')
+	).json()) as Schemas['Answer_list_Campaign__'];
+	const json: Schemas['Answer_list_Campaign__'] = {
+		position,
+		data: data.map((each) => ({ ...each, archived: true }))
+	};
+	await page.route('**/api/campaigns', (route) => route.fulfill({ json }));
+}
+
 /** Has `answer` decide what becomes of this page's starts of a session, so that none reaches the server. */
 export async function answerStart(page: Page, answer: (route: Route) => unknown): Promise<void> {
 	await page.route('**/api/campaigns/*/sessions/start', answer);

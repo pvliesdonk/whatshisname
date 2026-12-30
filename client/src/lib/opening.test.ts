@@ -5,7 +5,7 @@
 // focus comes there, is in page-opening.svelte.test.ts and in the tests of each sheet.
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { saltRoad, serving } from '../../tests/support/campaign.ts';
+import { saltRoad, serving, setArchived } from '../../tests/support/campaign.ts';
 import { readCampaign } from '../../tests/support/read-campaign.ts';
 import { KeptTyped } from './kept-typed.ts';
 import { Opening, type OpeningPage } from './opening.svelte.ts';
@@ -17,8 +17,8 @@ const inn = { user, entity: 'inn', title: 'The Bitter Cup' };
 const well = { user, entity: 'well', title: 'The well sings' };
 
 /** A page at an address, and what it did as it opened, one after the other. */
-async function pageAt(entity?: string, instead: Partial<OpeningPage> = {}) {
-	const { reader } = await readCampaign(serving(saltRoad()));
+async function pageAt(entity?: string, instead: Partial<OpeningPage> = {}, notebook = saltRoad()) {
+	const { reader } = await readCampaign(serving(notebook));
 	const { content } = reader.open;
 	if (!content) throw new Error('the campaign was not read');
 	const kept = new KeptTyped(() => sessionStorage);
@@ -128,6 +128,19 @@ describe('where the page opens', { tags: ['small'] }, () => {
 			expect(opening.hasOpened).toBe(true);
 		}
 	);
+
+	it('is its address in an archived campaign, whatever is typed there', async () => {
+		const notebook = saltRoad();
+		setArchived(notebook, true);
+		const { kept, did, opening, goOn } = await pageAt(undefined, {}, notebook);
+		kept.texts.of(inn).text = 'Dark by nine.';
+		kept.sheets.ofUser(user).title = 'The Old Mill';
+
+		await goOn();
+
+		expect(did).toEqual([]);
+		expect(opening.hasOpened).toBe(true);
+	});
 
 	it('is its address when the user went elsewhere on the way', async () => {
 		const { kept, at, did, opening, goOn } = await pageAt(undefined, {

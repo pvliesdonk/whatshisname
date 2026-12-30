@@ -4,7 +4,7 @@
 // Which of what is typed is named as not saved. How the page shows it is in page-waiting.svelte.test.ts.
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { entry, saltRoad, serving } from '../../tests/support/campaign.ts';
+import { entry, saltRoad, serving, setArchived } from '../../tests/support/campaign.ts';
 import { readCampaign } from '../../tests/support/read-campaign.ts';
 import type { CampaignContent } from './campaign.svelte.ts';
 import { KeptCampaigns } from './kept-campaigns.svelte.ts';
@@ -36,13 +36,17 @@ async function keptFor(content: CampaignContent | undefined): Promise<KeptCampai
 async function waitingFor({
 	panel = {},
 	sheets = {},
-	isPutOut = false
+	isPutOut = false,
+	isArchived
 }: {
 	panel?: Partial<OpenPanel>;
 	sheets?: Partial<TypingSheets>;
 	isPutOut?: boolean;
+	isArchived?: boolean;
 } = {}) {
-	const read = await readCampaign(serving(saltRoad()));
+	const notebook = saltRoad();
+	setArchived(notebook, isArchived === true);
+	const read = await readCampaign(serving(notebook));
 	const entities = read.shown.content?.entities.data ?? [];
 	const inNone = isPutOut ? { user, entities } : { user: undefined, entities: [] };
 	const shown = isPutOut ? new ShownCampaign(() => undefined) : read.shown;
@@ -128,6 +132,22 @@ describe('what is typed and not saved', { tags: ['small'] }, () => {
 	});
 });
 
+describe('what is typed in a campaign that is archived', { tags: ['small'] }, () => {
+	it('is not named, nor left over, nor to be gone on with', async () => {
+		const { waiting, kept, writeOn, correct, correctEntry } = await waitingFor({
+			isArchived: true,
+			panel: { entity: 'inn', journal: { entries: [], failed: false } }
+		});
+		for (const type of [writeOn, correct, correctEntry]) [inn, well].forEach((at) => type(at));
+		kept.sheets.ofUser(user).title = 'The Old Mill';
+
+		expect(waiting.notSaved).toEqual([]);
+		expect(waiting.leftOver).toEqual([]);
+		expect(waiting.leftInSheet).toBeUndefined();
+		expect(waiting.withoutCorrect).toEqual([]);
+	});
+});
+
 describe('what names no campaign', { tags: ['small'] }, () => {
 	/** Has a build of before keep something of each kind about an entity. */
 	function typedBefore(place: typeof inn): void {
@@ -151,12 +171,13 @@ describe('what names no campaign', { tags: ['small'] }, () => {
 	];
 
 	it.each([
-		['of whom no campaign has it', false],
-		['who is part of none', true]
-	])('is left over for a user %s, without a word on where it went', async (_, isPutOut) => {
+		['of whom no campaign has it', {}],
+		['who is part of none', { isPutOut: true }],
+		['whose open campaign is archived', { isArchived: true }]
+	])('is left over for a user %s, without a word on where it went', async (_, where) => {
 		typedBefore({ user, entity: 'harbour', title });
 
-		const { waiting } = await waitingFor({ isPutOut });
+		const { waiting } = await waitingFor(where);
 
 		expect(waiting.leftOver.map(({ about, words }) => [about, words])).toEqual(words);
 		for (const each of waiting.leftOver) each.empty();

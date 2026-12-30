@@ -14,6 +14,7 @@ import {
 	answerEntryCorrection,
 	answerStart,
 	answerText,
+	giveArchived,
 	giveCampaigns,
 	giveEntities,
 	giveJournal,
@@ -3205,3 +3206,99 @@ for (const { where, size } of [
 			).toBe(true);
 		}
 	);
+
+/** Opens the panel of an entity with a journal too long for the window, during session 40. */
+async function openLongJournal(page: Page): Promise<Locator> {
+	const [list] = (await servedCampaign(page.request)).lists;
+	const [id, title] = ['ferryman', 'The Ferryman'];
+	const entity = { id, list_id: list.id, title, summary: '', latest_session_number: 40 };
+	const journal = Array.from({ length: 40 }, (_, at) => entry(at + 1, 'He waited at the ford.'));
+	await giveEntities(page, [entity]);
+	await giveJournal(page, entity, journal);
+	await giveSessions(page, [latestSession(40)]);
+	await page.goto(`/#/${id}`);
+	await expect(page.getByRole('textbox', { name: m.bar_label() })).toBeVisible();
+	return page.getByRole('article', { name: title });
+}
+
+test(
+	'the line of an archived campaign stands where the entry bar was, however far the journal is scrolled',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const panel = await openLongJournal(page);
+		await giveArchived(page);
+		await returnToPage(page);
+		const line = panel.getByText(m.campaign_archived());
+		const height = page.viewportSize()?.height ?? 0;
+		const foot = async () => {
+			const box = await line.boundingBox();
+			return (box?.y ?? 0) + (box?.height ?? 0);
+		};
+
+		for (const to of [0, 1_000_000]) {
+			await panel.evaluate((element, top) => {
+				element.scrollTop = top;
+			}, to);
+			await expect(line).toBeInViewport({ ratio: 1 });
+			await expect.poll(foot).toBeCloseTo(height, 0);
+		}
+		const last = await panel.getByText('He waited at the ford.').last().boundingBox();
+		if (!last) throw new Error('the last entry has no box');
+		expect(last.y + last.height).toBeLessThanOrEqual((await line.boundingBox())?.y ?? 0);
+	}
+);
+
+for (const { where, size } of [
+	{ where: 'on a phone', size: undefined },
+	{ where: 'on a tablet', size: { width: 1280, height: 800 } }
+])
+	test(
+		`the line of an archived campaign stands under the top bar, across the window, ${where}`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			if (size) await page.setViewportSize(size);
+			await giveSessions(page, [latestSession(3)]);
+			await giveArchived(page);
+			await page.goto('/');
+			const line = page.getByText(m.campaign_archived());
+			await expect(line).toBeVisible();
+
+			const [bar, box] = [await page.getByRole('banner').boundingBox(), await line.boundingBox()];
+			if (!bar || !box) throw new Error('the top bar or the line has no box');
+			expect(box.y).toBeCloseTo(bar.y + bar.height, 0);
+			expect([box.x, box.width]).toEqual([bar.x, bar.width]);
+		}
+	);
+
+test(
+	'the sheet that corrects an entity goes as a read finds the campaign archived, and gives its focus to the panel',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const panel = await openLongJournal(page);
+		await page.getByRole('button', { name: m.panel_edit() }).click();
+		const sheet = page.getByRole('dialog', { name: m.correct_heading() });
+		await expect(sheet).toBeVisible();
+		await giveArchived(page);
+
+		await returnToPage(page);
+
+		await expect(sheet).toBeHidden();
+		await expect(panel).toBeFocused();
+	}
+);
+
+test(
+	'the entry bar goes as a read finds the campaign archived, and gives its focus to the panel',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const panel = await openLongJournal(page);
+		const field = page.getByRole('textbox', { name: m.bar_label() });
+		await field.focus();
+		await giveArchived(page);
+
+		await returnToPage(page);
+
+		await expect(field).toHaveCount(0);
+		await expect(panel).toBeFocused();
+	}
+);

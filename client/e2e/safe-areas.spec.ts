@@ -7,7 +7,13 @@
 
 import { m } from '#lib/paraglide/messages.js';
 import { expect, test, type Page } from '@playwright/test';
-import { giveEntities, giveSessions, latestSession, servedCampaign } from './campaign.ts';
+import {
+	giveArchived,
+	giveEntities,
+	giveSessions,
+	latestSession,
+	servedCampaign
+} from './campaign.ts';
 
 // Why a test runs in Chromium only: it sets the safe areas through Chromium's
 // DevTools protocol, which WebKit has not got in Playwright.
@@ -196,6 +202,28 @@ test(
 		await devtools.send('Emulation.setPageScaleFactor', { pageScaleFactor: 2 });
 		await page.waitForFunction(() => window.visualViewport?.scale === 2);
 		await expect.poll(sheetPaddingBottom).toBe('24px');
+	}
+);
+
+test(
+	'the line at the foot of a panel in an archived campaign keeps clear of the home indicator',
+	{ tag: '@large' },
+	async ({ page, browserName }) => {
+		// Skipped in WebKit, which has no DevTools protocol in Playwright: see CHROMIUM_ONLY.
+		test.skip(browserName !== 'chromium', CHROMIUM_ONLY);
+		await giveFerryman(page);
+		await giveArchived(page);
+		await page.goto('/#/ferryman');
+		await withSafeAreas(page, PORTRAIT);
+		const line = page.getByRole('article').getByText(m.campaign_archived());
+		const height = page.viewportSize()?.height ?? 0;
+
+		await expect
+			.poll(async () => {
+				const box = await line.boundingBox();
+				return (box?.y ?? 0) + (box?.height ?? 0);
+			})
+			.toBeCloseTo(height - PORTRAIT.bottom, 0);
 	}
 );
 
