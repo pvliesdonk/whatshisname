@@ -3,6 +3,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import {
+	campaignArchived,
 	changedSince,
 	noSuchCampaign,
 	noSuchEntity,
@@ -305,6 +306,37 @@ describe('createApi with onCampaignGone', { tags: ['small'] }, () => {
 		['an answer', () => Response.json({ position: 'p', data: [] })]
 	])('is not told about %s', async (_, response) => {
 		expect(await timesTold(response)).toBe(0);
+	});
+});
+
+describe('createApi with onCampaignArchived', { tags: ['small'] }, () => {
+	/** What a save that a server answers so gives, and how many times the caller is told. */
+	async function saving(response: () => Response) {
+		let told = 0;
+		const api = createApi({
+			baseUrl: BASE,
+			fetch: answering(response).fetch,
+			onCampaignArchived: () => (told += 1)
+		});
+		const answer = await correctEntity(api, 'salt-road', 'inn', {
+			based_on: 'p',
+			title: 'The Mug'
+		});
+		return { answer, told };
+	}
+
+	it('is told when a change is refused since the campaign is archived, which the call names', async () => {
+		expect(await saving(campaignArchived)).toEqual({
+			answer: { ok: false, reason: 'campaign-archived' },
+			told: 1
+		});
+	});
+
+	it.each<[string, () => Response]>([
+		['another refusal', () => changedSince('p', { title: 'The Jug' })],
+		['a 409 of something in front', () => new Response('', { status: 409 })]
+	])('is not told about %s', async (_, response) => {
+		expect((await saving(response)).told).toBe(0);
 	});
 });
 

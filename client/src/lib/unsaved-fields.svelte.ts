@@ -133,6 +133,7 @@ export interface FieldsKeeper<Name extends string> {
 
 /** After these the server has said that it saved nothing, so that nothing of that try can still show up. */
 const SAVED_NOTHING: ReadonlySet<Reason> = new Set<Reason>([
+	'campaign-archived',
 	'changed-since',
 	'login-ended',
 	'no-such-entity',

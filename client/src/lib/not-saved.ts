@@ -16,6 +16,8 @@ export function whyFailed(failure: Failure): string | undefined {
 	switch (failure.reason) {
 		case 'login-ended':
 			return undefined;
+		case 'campaign-archived':
+			return m.not_saved_archived();
 		case 'status':
 			return m.server_error({ status: failure.status });
 		case 'unreadable':
