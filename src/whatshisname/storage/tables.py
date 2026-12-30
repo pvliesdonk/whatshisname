@@ -3,8 +3,8 @@
 """Every table of the notebook's database, declared once, on ``METADATA``.
 
 How to add one, and what is checked of it, is in ``docs/design/storage.md``,
-Adding a table. All but ``GENERATION`` and ``LOGIN_SESSION`` are written
-through ``whatshisname.storage.changes``.
+Adding a table. All but ``GENERATION``, ``LOGIN_SESSION`` and ``USER_CLAIMS``
+are written through ``whatshisname.storage.changes``.
 """
 
 from typing import Final
@@ -375,4 +375,22 @@ LOGIN_SESSION: Final = Table(
 
 Only ``whatshisname.storage.login_sessions`` writes it, and a restore, which
 empties it (``whatshisname.storage.restore``). It is no part of the history.
+"""
+
+USER_CLAIMS: Final = Table(
+    "user_claims",
+    METADATA,
+    identifier_column("user_id"),
+    Column("name", Text),
+    Column("preferred_username", Text),
+    moment_column("logged_in_at"),
+    PrimaryKeyConstraint("user_id"),
+    ForeignKeyConstraint(["user_id"], ["user.id"]),
+    sqlite_strict=True,
+)
+"""The names the login service gave each user at their last login, and its moment.
+
+A name it did not give is null. A user who has not logged in since the table
+is there has no row. Only ``whatshisname.storage.users`` writes it. It is no
+part of the history: the names are the login service's.
 """

@@ -9,12 +9,14 @@ The user behind a login.
 from typing import TYPE_CHECKING, NamedTuple
 from uuid import uuid7
 
-from sqlalchemy import select
+from sqlalchemy import delete, insert, select
 
-from whatshisname.storage.changes import record_change
-from whatshisname.storage.tables import USER
+from whatshisname.storage.changes import record_change, wall_clock
+from whatshisname.storage.tables import USER, USER_CLAIMS
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+    from datetime import datetime
     from uuid import UUID
 
     from sqlalchemy import Connection
@@ -33,6 +35,21 @@ class Identity(NamedTuple):
 
     issuer: str
     subject: str
+
+
+class UserClaims(NamedTuple):
+    """The names the login service gives a user, each None when it gives none.
+
+    They are for a person to read and may change: they never say which user
+    it is.
+
+    Attributes:
+        name: The claim ``name``.
+        preferred_username: The claim ``preferred_username``.
+    """
+
+    name: str | None
+    preferred_username: str | None
 
 
 def find_or_add_user(database: Database, *, issuer: str, subject: str) -> UUID:
@@ -62,6 +79,39 @@ def find_or_add_user(database: Database, *, issuer: str, subject: str) -> UUID:
             return known
         write.add(USER, {"id": new, "issuer": issuer, "subject": subject})
     return new
+
+
+def keep_claims(
+    database: Database,
+    user_id: UUID,
+    claims: UserClaims,
+    *,
+    clock: Callable[[], datetime] = wall_clock,
+) -> None:
+    """Keep the names a login gave, in the place of those of the login before.
+
+    It is no change in the history: the names are the login service's. Of two
+    logins at once, the names of the one written last stay.
+
+    Args:
+        database: The open database.
+        user_id: The user who logs in.
+        claims: The names, as the login service gave them.
+        clock: Tells the moment of the login, which is in a time zone.
+
+    Raises:
+        sqlalchemy.exc.IntegrityError: There is no such user.
+        sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
+    """
+    with database.writer.begin() as connection:
+        # The writer lets one write in at a time, and both statements are in
+        # this one database transaction: no login comes between them, and
+        # when the insert fails the row of the login before stays.
+        connection.execute(delete(USER_CLAIMS).where(USER_CLAIMS.c.user_id == user_id))
+        # The clock is read inside the write, so moments follow its order.
+        connection.execute(
+            insert(USER_CLAIMS).values(user_id=user_id, **claims._asdict(), logged_in_at=clock())
+        )
 
 
 def find_identity(connection: Connection, user_id: UUID) -> Identity:

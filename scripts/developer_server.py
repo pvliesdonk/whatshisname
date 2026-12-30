@@ -32,10 +32,11 @@ from whatshisname.api.login_sessions import LoggedInUser
 from whatshisname.api.serve import DEFAULT_PORT, NotebookSettings, serve
 from whatshisname.storage.data_folder import DataFolderError
 from whatshisname.storage.temporary_roster import TemporaryRosterError, read_temporary_roster
-from whatshisname.storage.users import find_or_add_user
+from whatshisname.storage.users import UserClaims, find_or_add_user, keep_claims
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
+    from uuid import UUID
 
     from fastapi import FastAPI
     from starlette.requests import HTTPConnection
@@ -84,14 +85,16 @@ class FixedNameLogin:
             app: The application.
             database: Where the user is recorded; ``None`` records nobody.
         """
-        user_id = (
-            find_or_add_user(database, issuer=DEVELOPER_ISSUER, subject=self.name)
-            if database
-            else uuid7()
-        )
+        user_id = self._record(database) if database else uuid7()
         user = LoggedInUser(user_id=user_id, name=self.name)
         app.add_middleware(RequireLogin, open_paths=OPEN_PATHS)
         app.add_middleware(AuthenticationMiddleware, backend=_OneUser(user))
+
+    def _record(self, database: Database) -> UUID:
+        """Record the user as a login does, with the one name in both claims."""
+        user_id = find_or_add_user(database, issuer=DEVELOPER_ISSUER, subject=self.name)
+        keep_claims(database, user_id, UserClaims(self.name, self.name))
+        return user_id
 
 
 class _OneUser(AuthenticationBackend):

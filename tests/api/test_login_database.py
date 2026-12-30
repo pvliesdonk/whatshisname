@@ -25,7 +25,7 @@ from whatshisname.api.app import CLIENT_DIR_VARIABLE, create_app
 from whatshisname.api.forgery import REQUEST_HEADER
 from whatshisname.api.login_sessions import LOGIN_SESSION_COOKIE
 from whatshisname.storage.engines import Database
-from whatshisname.storage.tables import LOGIN_SESSION, USER
+from whatshisname.storage.tables import LOGIN_SESSION, USER, USER_CLAIMS
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Callable
@@ -61,11 +61,11 @@ def browser_at(
     return open_browser
 
 
-def _refuse(database: Database, what: str) -> None:
-    """Have the database fail every such write of a login session, as a full disk would."""
+def _refuse(database: Database, what: str, table: str = "login_session") -> None:
+    """Have the database fail every such write of a table, as a full disk would."""
     with database.writer.begin() as connection:
         connection.exec_driver_sql(
-            f"CREATE TRIGGER refuse BEFORE {what} ON login_session "
+            f"CREATE TRIGGER refuse BEFORE {what} ON {table} "
             "BEGIN SELECT RAISE(ABORT, 'the disk is full'); END"
         )
 
@@ -109,6 +109,84 @@ async def test_a_user_who_cannot_be_recorded_is_told_so_and_not_logged_in(
     assert "attempt to write a readonly database" in caplog.text
     for of_the_user in (ISSUER, provider.userinfo["sub"], "Alice"):
         assert of_the_user not in caplog.text
+
+
+async def test_each_login_keeps_the_names_the_login_service_gives_now(
+    browser_at: BrowserAt,
+    database: Database,
+    clock: FakeClock,
+    login_session_clock: FakeWallClock,
+) -> None:
+    async with browser_at(database) as browser:
+        await browser.log_in()
+        [first] = rows(database, USER_CLAIMS)
+        # Past the time in which another login is taken for a loop.
+        clock.advance(120)
+        login_session_clock.next = a_day_later = first["logged_in_at"] + timedelta(days=1)
+        browser.provider.userinfo |= {"name": "Alice Jones", "preferred_username": "ajones"}
+        await browser.log_in()
+
+    [user] = rows(database, USER)
+    [second] = rows(database, USER_CLAIMS)
+    assert first["user_id"] == second["user_id"] == user["id"]
+    assert (first["name"], first["preferred_username"]) == ("Alice", "alice")
+    assert (second["name"], second["preferred_username"]) == ("Alice Jones", "ajones")
+    assert second["logged_in_at"] >= a_day_later
+
+
+@pytest.mark.parametrize(
+    ("userinfo", "id_token", "kept"),
+    [
+        pytest.param(
+            {"preferred_username": "alice"}, {}, (None, "alice"), id="the fallback is no name"
+        ),
+        pytest.param({"name": "Alice"}, {}, ("Alice", None), id="no username"),
+        pytest.param({"name": " ", "preferred_username": "alice"}, {}, (None, "alice"), id="blank"),
+        pytest.param(
+            {"name": "Alice", "preferred_username": 7}, {}, ("Alice", None), id="not a text"
+        ),
+        pytest.param({"name": " Alice "}, {}, (" Alice ", None), id="as it was given"),
+        pytest.param(
+            {"name": "Alice"},
+            {"name": "Older", "preferred_username": "alice"},
+            ("Alice", "alice"),
+            id="each from the ID token when userinfo lacks it",
+        ),
+    ],
+)
+async def test_a_name_is_kept_as_the_login_service_gave_it_or_not_at_all(
+    browser_at: BrowserAt,
+    database: Database,
+    userinfo: dict[str, object],
+    id_token: dict[str, object],
+    kept: tuple[str | None, str | None],
+) -> None:
+    async with browser_at(database) as browser:
+        browser.provider.userinfo = {"sub": "a1b2-c3d4", **userinfo}
+        browser.provider.id_token_claims = id_token
+        answer = await browser.log_in()
+
+    assert answer.status_code == 200
+    [row] = rows(database, USER_CLAIMS)
+    assert (row["name"], row["preferred_username"]) == kept
+
+
+async def test_a_login_whose_names_cannot_be_saved_logs_nobody_in(
+    browser_at: BrowserAt, database: Database, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.WARNING, logger="whatshisname.api.oidc")
+    _refuse(database, "INSERT", "user_claims")
+
+    async with browser_at(database) as browser:
+        answer = await browser.log_in()
+
+    assert answer.status_code == 503
+    assert "cannot save anything right now" in answer.text
+    assert LOGIN_SESSION_COOKIE not in browser.http.cookies
+    assert rows(database, LOGIN_SESSION) == []
+    assert "INSERT INTO user_claims" in caplog.text
+    for name in ("Alice", "alice"):
+        assert name not in caplog.text
 
 
 async def test_a_login_session_that_cannot_be_saved_logs_nobody_in(

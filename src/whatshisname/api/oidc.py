@@ -58,7 +58,7 @@ from whatshisname.api.login_sessions import (
 from whatshisname.api.problems import plain_problem, problem_response
 from whatshisname.storage.changes import wall_clock
 from whatshisname.storage.login_sessions import LoginSessions
-from whatshisname.storage.users import find_or_add_user
+from whatshisname.storage.users import UserClaims, find_or_add_user, keep_claims
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -123,7 +123,8 @@ class OidcLogin:
         clock: Seconds from any fixed point, for the loop guard;
             ``time.monotonic``, replaced in tests.
         login_session_clock: Tells the moment, for the login sessions'
-            timeouts; the server's own clock, replaced in tests.
+            timeouts and for when a user logged in; the server's own clock,
+            replaced in tests.
     """
 
     issuer: str
@@ -274,11 +275,13 @@ class _Identity:
         issuer: The login service's issuer.
         subject: Its subject for the user; with the issuer, what identifies them.
         name: The name shown for them.
+        claims: The names it gave, which the name shown is taken from.
     """
 
     issuer: str
     subject: str
     name: str
+    claims: UserClaims
 
 
 class OidcRoutes:
@@ -416,7 +419,7 @@ class OidcRoutes:
         try:
             # Off the event loop: a write may wait for another one, and every
             # request would wait with it.
-            session_id = await run_in_threadpool(_log_in, self.login_sessions, identity)
+            session_id = await run_in_threadpool(self._log_in, self.login_sessions, identity)
         except SQLAlchemyError:
             return self._failed(HTTP_503_SERVICE_UNAVAILABLE, UNRECORDED)
         request.session[_COMPLETED] = self.login.clock()
@@ -451,15 +454,23 @@ class OidcRoutes:
         if not name:
             message = "The login service sent no name for you."
             raise _RefusedError(message)
-        return _Identity(issuer=str(claims["iss"]), subject=str(claims["sub"]), name=name)
+        return _Identity(
+            issuer=str(claims["iss"]),
+            subject=str(claims["sub"]),
+            name=name,
+            claims=UserClaims(
+                name=_claim(info, "name") or _claim(claims, "name"),
+                preferred_username=_claim(info, "preferred_username")
+                or _claim(claims, "preferred_username"),
+            ),
+        )
 
-
-def _log_in(login_sessions: LoginSessions, identity: _Identity) -> str:
-    """Find who logged in, or add them at their first login, and begin a login session."""
-    user_id = find_or_add_user(
-        login_sessions.database, issuer=identity.issuer, subject=identity.subject
-    )
-    return login_sessions.begin(user_id=user_id, name=identity.name)
+    def _log_in(self, login_sessions: LoginSessions, identity: _Identity) -> str:
+        """Find or add who logged in, keep the names they came with, and begin a login session."""
+        database = login_sessions.database
+        user_id = find_or_add_user(database, issuer=identity.issuer, subject=identity.subject)
+        keep_claims(database, user_id, identity.claims, clock=self.login.login_session_clock)
+        return login_sessions.begin(user_id=user_id, name=identity.name)
 
 
 class _RefusedError(Exception):
@@ -513,7 +524,12 @@ def _failure(code: object) -> str:
 def _name(claims: Mapping[str, object]) -> str | None:
     """The name shown: ``name``, else ``preferred_username``, when not blank."""
     for key in ("name", "preferred_username"):
-        value = claims.get(key)
-        if isinstance(value, str) and value.strip():
+        if value := _claim(claims, key):
             return value.strip()
     return None
+
+
+def _claim(claims: Mapping[str, object], key: str) -> str | None:
+    """A claim exactly as it was given; None when it is missing, blank or not a text."""
+    value = claims.get(key)
+    return value if isinstance(value, str) and value.strip() else None

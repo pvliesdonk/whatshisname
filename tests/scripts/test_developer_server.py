@@ -23,7 +23,7 @@ from whatshisname.api.oidc import (
 )
 from whatshisname.api.serve import ROOT_PATH_VARIABLE
 from whatshisname.storage.engines import open_database
-from whatshisname.storage.tables import CAMPAIGN, MEMBER, USER
+from whatshisname.storage.tables import CAMPAIGN, MEMBER, USER, USER_CLAIMS
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -106,6 +106,17 @@ def test_the_developer_is_in_the_campaign_from_the_first_start_and_another_name_
         members = rows(database, MEMBER)
     assert [member["name"] for member in members] == names
     assert all(member["user_id"] == user["id"] for member in members)
+
+
+def test_the_developers_name_is_kept_as_both_names_a_login_service_gives(
+    data_folder: Path,
+) -> None:
+    main(["--name", "zoë"], run=lambda _app, **_kwargs: None)
+    with closing(open_database(data_folder / "notebook.db")) as database:
+        [user] = rows(database, USER)
+        [names] = rows(database, USER_CLAIMS)
+    assert names["user_id"] == user["id"]
+    assert (names["name"], names["preferred_username"]) == ("zoë", "zoë")
 
 
 def test_a_mistake_in_the_roster_file_is_refused_with_a_message(
