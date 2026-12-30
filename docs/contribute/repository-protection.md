@@ -51,8 +51,8 @@ The reasoning:
   commit whose pull request did not come from an `integration/*` branch. It
   cannot prevent the merge; it turns `main` red at once, and that push
   publishes no image.
-- **`integration/*`** branches park the child pull requests of a stack or a
-  milestone until the whole goes to `main` at once; the
+- **`integration/*`** branches park the child pull requests of a stack, a
+  feature or a milestone until the whole goes to `main` at once; the
   [integration branches](integration-branches.md) page covers the workflow.
   Child pull requests need a pull request and `CI Success`, and force pushes
   are blocked because a rebase would rewrite the commits every open child is

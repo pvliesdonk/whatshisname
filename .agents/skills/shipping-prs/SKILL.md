@@ -88,9 +88,10 @@ the push, and fill every section of the PR template.
 
 Pick the base branch before creating the PR: when the work belongs to a
 stack, a milestone or a feature of several PRs that runs on an integration
-branch (`AGENTS.md`, "PR Discipline", says when; the plan or the milestone's
-refinement issue names `integration/<name>`), pass `--base integration/<name>`
-(in a stack, for the bottom PR). Write `Closes #N` and `Refs #N` as in a PR to `main`; the issue
+branch (`AGENTS.md`, "PR Discipline", says when), pass
+`--base integration/<name>` (in a stack, for the bottom PR). The plan or the
+milestone's refinement issue names the branch.
+Write `Closes #N` and `Refs #N` as in a PR to `main`; the issue
 stays open until the branch reaches `main`. The final
 `integration/<name>` → `main` PR lists every `Closes` line as well and is
 merged with a merge commit; `docs/contribute/integration-branches.md` has the
