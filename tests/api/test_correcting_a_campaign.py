@@ -9,6 +9,7 @@ may ask, in ``test_who_may_ask.py``.
 
 from datetime import date
 from typing import TYPE_CHECKING, Any
+from uuid import uuid7
 
 import pytest
 
@@ -19,7 +20,12 @@ from tests.support.campaigns import (
     user_named,
 )
 from tests.support.database import rows
-from whatshisname.api.problems import CHANGED_SINCE, INVALID_REQUEST, PROBLEM_MEDIA_TYPE
+from whatshisname.api.problems import (
+    CAMPAIGN_ARCHIVED,
+    CHANGED_SINCE,
+    INVALID_REQUEST,
+    PROBLEM_MEDIA_TYPE,
+)
 from whatshisname.api.schemas import HIGHEST_FIRST_SESSION_NUMBER
 from whatshisname.storage.tables import CHANGE, SESSION_VERSION
 
@@ -189,7 +195,8 @@ async def test_a_whole_number_is_one_however_it_is_written(
             ["first_session_number"],
         ),
         ({"first_session_number": 10**400}, ["first_session_number"]),
-        ({"name": "II", "archived": True}, ["archived"]),
+        ({"archived": None}, ["archived"]),
+        ({"archived": 1}, ["archived"]),
     ],
     ids=[
         "no field",
@@ -202,7 +209,8 @@ async def test_a_whole_number_is_one_however_it_is_written(
         "a number below 0",
         "a number above the highest",
         "a number SQLite cannot hold",
-        "archived, which nothing corrects yet",
+        "neither archived nor not",
+        "archived as a number",
     ],
 )
 async def test_a_correction_that_does_not_fit_is_refused(
@@ -230,3 +238,88 @@ async def test_a_number_of_more_digits_than_python_reads_is_a_mistake_and_no_fai
 
     # FastAPI's own, before the body is held against the description.
     assert (refused.status_code, refused.headers["content-type"]) == (400, PROBLEM_MEDIA_TYPE)
+
+
+@pytest.fixture
+async def archived(writer: httpx2.AsyncClient, address: str, read: dict[str, Any]) -> str:
+    """The position of the campaign once alice has archived it, with another name."""
+    said = {"based_on": read["position"], "name": "The End", "archived": True}
+    answer = await writer.patch(address, json=said)
+    assert answer.status_code == 200
+    data = answer.json()["data"]
+    assert (data["name"], data["archived"]) == ("The End", True)
+    position: str = answer.json()["position"]
+    return position
+
+
+async def test_an_archived_campaign_is_read_and_brought_back(
+    writer: httpx2.AsyncClient, address: str, archived: str
+) -> None:
+    there = (await writer.get(address)).json()
+    assert there["data"]["archived"] is True
+
+    back = await writer.patch(address, json={"based_on": archived, "archived": False})
+
+    assert back.status_code == 200
+    assert back.json()["data"] == {**there["data"], "archived": False}
+    added = await writer.post(f"{address}/members", json={"request_id": str(uuid7()), "name": "B"})
+    assert added.status_code == 201
+
+
+async def test_another_correction_of_an_archived_campaign_is_refused(
+    notebook: Database, writer: httpx2.AsyncClient, address: str, archived: str
+) -> None:
+    before = rows(notebook, CHANGE)
+
+    refused = await writer.patch(address, json={"based_on": archived, "name": "II"})
+
+    assert refused.status_code == 409
+    assert refused.headers["content-type"] == PROBLEM_MEDIA_TYPE
+    assert refused.json() == {
+        "type": CAMPAIGN_ARCHIVED,
+        "title": "The campaign is archived, and nothing in it changes until it is brought back",
+        "status": 409,
+    }
+    assert rows(notebook, CHANGE) == before
+
+
+@pytest.mark.usefixtures("archived")
+async def test_a_body_that_does_not_fit_is_a_mistake_only_where_it_could_bring_a_campaign_back(
+    writer: httpx2.AsyncClient, address: str
+) -> None:
+    members = f"{address}/members"
+
+    without_position = await writer.patch(address, json={"archived": False})
+    of_another_shape = await writer.post(members, json={"title": 1})
+    no_json = [
+        await writer.request(method, at, content="{", headers={"Content-Type": "application/json"})
+        for method, at in (("PATCH", address), ("POST", members))
+    ]
+
+    assert without_position.json()["type"] == INVALID_REQUEST
+    assert of_another_shape.json()["type"] == CAMPAIGN_ARCHIVED
+    assert [each.json()["type"] for each in no_json] == [INVALID_REQUEST] * 2
+
+
+async def test_a_request_that_arrived_is_refused_when_it_comes_again_after_the_archiving(
+    writer: httpx2.AsyncClient, address: str, read: dict[str, Any]
+) -> None:
+    said = {"request_id": str(uuid7()), "name": "Bram"}
+    assert (await writer.post(f"{address}/members", json=said)).status_code == 201
+    based_on = read["position"]
+    await writer.patch(address, json={"based_on": based_on, "archived": True})
+
+    refused = await writer.post(f"{address}/members", json=said)
+
+    assert (refused.status_code, refused.json()["type"]) == (409, CAMPAIGN_ARCHIVED)
+
+
+async def test_someone_who_read_it_in_use_does_not_bring_back_what_was_archived_since(
+    writer: httpx2.AsyncClient, address: str, read: dict[str, Any], archived: str
+) -> None:
+    said = {"based_on": read["position"], "archived": False}
+
+    refused = await writer.patch(address, json=said)
+
+    assert (refused.status_code, refused.json()["type"]) == (409, CHANGED_SINCE)
+    assert (refused.json()["position"], refused.json()["data"]) == (archived, {"archived": True})

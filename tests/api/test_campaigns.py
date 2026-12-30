@@ -38,7 +38,7 @@ def position(notebook: Database) -> str:
 async def test_the_users_own_campaigns_come_whole_in_the_order_they_were_made(
     notebook: Database, notebook_client: httpx2.AsyncClient, campaign_id: UUID
 ) -> None:
-    another = add_another_campaign(notebook)
+    another = add_another_campaign(notebook, archived=1)
     add_another_campaign(notebook)
     let_in(notebook, another)
     let_in(notebook, campaign_id)

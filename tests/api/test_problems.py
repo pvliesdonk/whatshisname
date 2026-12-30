@@ -18,6 +18,7 @@ from pydantic import BaseModel, SecretStr
 
 from whatshisname.api.problems import (
     ABOUT_BLANK,
+    CAMPAIGN_ARCHIVED,
     FORGED_REQUEST,
     INVALID_REQUEST,
     MEMBER_IS_LINKED,
@@ -253,11 +254,12 @@ async def test_under_a_root_path_an_api_address_is_still_told_apart() -> None:
 
 
 def _described(app: FastAPI) -> dict[str, Any]:
-    """The application's description, with one path open and only GET safe."""
+    """The application's description, with only GET safe, one path open, and one a campaign's."""
     return describe_problems(
         app.openapi(),
         open_paths=frozenset({"/api/plain"}),
         safe_methods=frozenset({"GET"}),
+        campaign_path="/api/c",
     )
 
 
@@ -363,6 +365,39 @@ def test_a_routes_own_403_stands_beside_the_one_of_a_forged_request() -> None:
 
 
 @pytest.mark.small
+def test_every_change_in_a_campaign_can_be_refused_since_it_is_archived() -> None:
+    app = _application()
+    refusal: dict[int | str, dict[str, Any]] = {
+        409: {"model": RequestIdReused[int], "description": "No"}
+    }
+
+    @app.patch("/api/c")
+    async def correct_campaign() -> None: ...
+
+    @app.post("/api/c/things", responses=refusal)
+    async def add_thing() -> None: ...
+
+    @app.get("/api/c/things")
+    async def read_things() -> None: ...
+
+    @app.post("/api/cities")
+    async def add_city() -> None: ...
+
+    description = _described(app)
+
+    assert _error_schema(description, "/api/c", "patch", "409") == "CampaignArchived"
+    of_its_own = description["paths"]["/api/c/things"]["post"]["responses"]["409"]
+    assert of_its_own["description"] == "The campaign is archived, or: No"
+    either = of_its_own["content"][PROBLEM_MEDIA_TYPE]["schema"]["oneOf"]
+    assert [each["$ref"] for each in either] == [
+        "#/components/schemas/CampaignArchived",
+        "#/components/schemas/RequestIdReused_int_",
+    ]
+    for path, method in (("/api/c/things", "get"), ("/api/cities", "post")):
+        assert "409" not in description["paths"][path][method]["responses"]
+
+
+@pytest.mark.small
 def test_nothing_but_a_missing_detail_is_left_out_of_a_problem() -> None:
     problem = RequestIdReused[dict[str, None]](
         type=REQUEST_ID_REUSED, title="No", status=409, position="p", data={"parent_id": None}
@@ -399,6 +434,7 @@ def test_describing_the_problems_again_changes_nothing() -> None:
         USER_HAS_A_MEMBER,
         MEMBER_IS_LINKED,
         USERNAME_WAITED_FOR,
+        CAMPAIGN_ARCHIVED,
     ],
 )
 def test_every_problem_type_leads_to_its_section_of_the_documentation(problem_type: str) -> None:

@@ -225,7 +225,7 @@ tests. How the tool behaves, and what it reports wrongly, is in its
 - **A new operation is asked by itself.** One that names something in its
   request needs that something to exist: its identifiers go in
   `tests/support/known_notebook.py`, and in the test's configuration under the
-  parameter's name.
+  parameter's name, or for that operation alone in `_PARAMETERS_OF_ITS_OWN`.
 - **They ask as Alice, who has a member in the campaign.** She is an admin for
   the operations that are the admin's, which are told by the `not-an-admin`
   their description lists, and for no other.

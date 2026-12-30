@@ -23,7 +23,8 @@ from uuid import UUID, uuid7
 
 import httpx2
 import pytest
-from fastapi import APIRouter, HTTPException, Request, WebSocket
+from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket
+from fastapi.responses import JSONResponse
 from fastapi.routing import iter_route_contexts
 
 from tests.fakes.oidc_provider import CLIENT_ID, CLIENT_SECRET, ISSUER, FakeOidcProvider
@@ -38,13 +39,14 @@ from tests.support.database import rows
 from tests.support.login import NOTEBOOK_URL
 from whatshisname.api.admins import Admins, admin_router
 from whatshisname.api.app import CLIENT_DIR_VARIABLE, create_app
-from whatshisname.api.campaigns import NO_SUCH_CAMPAIGN, campaign_router
-from whatshisname.api.forgery import REQUEST_HEADER
+from whatshisname.api.campaigns import NO_SUCH_CAMPAIGN, campaign_router, require_member
+from whatshisname.api.forgery import REQUEST_HEADER, SAFE_METHODS
 from whatshisname.api.login_sessions import DEFAULT_ABSOLUTE, DEFAULT_IDLE, LOGIN_SESSION_COOKIE
 from whatshisname.api.oidc import OidcLogin
-from whatshisname.api.problems import NOT_AN_ADMIN
+from whatshisname.api.problems import CAMPAIGN_ARCHIVED, NOT_AN_ADMIN
+from whatshisname.storage.changes import record_change
 from whatshisname.storage.login_sessions import LoginSessions
-from whatshisname.storage.tables import CAMPAIGN, MEMBER
+from whatshisname.storage.tables import CAMPAIGN, CHANGE, MEMBER
 from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
@@ -107,6 +109,14 @@ OUTSIDE_A_CAMPAIGN: Final[dict[Kind, dict[str, str]]] = {
 """The routes outside a campaign by their kind, each with the reason."""
 
 _A_CAMPAIGN: Final = "/api/campaigns/{campaign_id}"
+
+_WITH_A_BODY: Final = {
+    f"PATCH {_A_CAMPAIGN}": {"based_on": "a", "name": "II"},
+}
+"""The one change whose body has to fit before it is refused in an archived campaign.
+
+Another body would bring the campaign back, which is let through.
+"""
 
 
 @dataclass(frozen=True)
@@ -247,6 +257,33 @@ async def _what_departs(
     return None if alike else f"tells {asker.value} that there is such a campaign"
 
 
+async def changes_in_an_archived_campaign(app: FastAPI, filled: _Notebook) -> list[str]:
+    """Name each route in a campaign that does not say to a member that it is archived.
+
+    A read has to answer as it does in a campaign in use, and no route may
+    tell anyone else more than that there is no such campaign.
+    """
+    found = []
+    transport = httpx2.ASGITransport(app=app)
+    async with httpx2.AsyncClient(transport=transport, base_url=NOTEBOOK_URL) as http:
+        for method, path in _routes(app):
+            route = f"{method} {path}"
+            if _kind_of(route, path, {}) is not Kind.IN_A_CAMPAIGN:
+                continue
+            answer = await http.request(
+                method,
+                filled.address(path),
+                json=_WITH_A_BODY.get(route),
+                headers=filled.headers(Asker.PART_OF_IT),
+            )
+            says_so = answer.status_code == 409 and answer.json()["type"] == CAMPAIGN_ARCHIVED
+            if says_so and method in SAFE_METHODS:
+                found.append(f"{route}: refuses a read")
+            if not says_so and method not in SAFE_METHODS:
+                found.append(f"{route}: takes a change")
+    return found
+
+
 async def departures(
     app: FastAPI, filled: _Notebook, outside: Mapping[Kind, Mapping[str, str]] = OUTSIDE_A_CAMPAIGN
 ) -> list[str]:
@@ -287,6 +324,50 @@ async def test_every_route_answers_those_who_may_ask_it_and_nobody_else(
     named = {route for each in OUTSIDE_A_CAMPAIGN.values() for route in each}
     assert named <= set(routes)
     assert f"GET {_A_CAMPAIGN}/entities/{{entity_id}}" in routes
+
+
+@pytest.fixture
+def archived(filled: _Notebook, campaign_id: UUID) -> _Notebook:
+    """The same notebook, with the campaign archived."""
+    with record_change(filled.database, user_id=None, campaign_id=campaign_id) as write:
+        write.change(CAMPAIGN, {"id": campaign_id, "archived": 1})
+    return filled
+
+
+async def test_an_archived_campaign_is_read_as_before_and_takes_no_change(
+    app: FastAPI, archived: _Notebook
+) -> None:
+    before = rows(archived.database, CHANGE)
+
+    assert await changes_in_an_archived_campaign(app, archived) == []
+    # Whoever is not part of it is told nothing, not even that it is archived.
+    assert await departures(app, archived) == []
+
+    assert rows(archived.database, CHANGE) == before
+
+
+async def test_the_check_finds_the_routes_that_depart_in_an_archived_campaign(
+    app: FastAPI, archived: _Notebook
+) -> None:
+    part_of_it = Depends(require_member)
+    in_a_campaign = APIRouter(prefix=_A_CAMPAIGN)
+
+    @in_a_campaign.post("/guarded", dependencies=campaign_router.dependencies)
+    async def change_guarded() -> None: ...
+
+    @in_a_campaign.delete("/unguarded", dependencies=[part_of_it])
+    async def change_unguarded() -> None: ...
+
+    @in_a_campaign.get("/refused", dependencies=[part_of_it])
+    async def refuse_a_read() -> JSONResponse:
+        return JSONResponse({"type": CAMPAIGN_ARCHIVED}, 409)
+
+    app.include_router(in_a_campaign)
+
+    assert await changes_in_an_archived_campaign(app, archived) == [
+        f"DELETE {_A_CAMPAIGN}/unguarded: takes a change",
+        f"GET {_A_CAMPAIGN}/refused: refuses a read",
+    ]
 
 
 def _add_routes_for_admins(app: FastAPI) -> None:

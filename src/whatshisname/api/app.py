@@ -82,6 +82,7 @@ class _Application(FastAPI):
             super().openapi(),
             open_paths=OPEN_PATHS,
             safe_methods=SAFE_METHODS,
+            campaign_path=f"{_API_PATH}{campaign_router.prefix}",
         )
 
 

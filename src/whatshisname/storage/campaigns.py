@@ -14,7 +14,7 @@ from sqlalchemy import select
 
 from whatshisname.storage.changes import record_change
 from whatshisname.storage.entities import refuse_what_changed_since
-from whatshisname.storage.members import campaigns_of
+from whatshisname.storage.members import campaigns_of, link_all_who_wait
 from whatshisname.storage.tables import CAMPAIGN, CAMPAIGN_VERSION, LIST
 
 if TYPE_CHECKING:
@@ -26,10 +26,10 @@ if TYPE_CHECKING:
     from whatshisname.storage.engines import Database
     from whatshisname.storage.reading import Position
 
-type Correctable = Literal["name", "first_session_number"]
+type Correctable = Literal["name", "first_session_number", "archived"]
 """The name of a field of a campaign that a correction may change."""
 
-CORRECTABLE: Final[tuple[Correctable, ...]] = ("name", "first_session_number")
+CORRECTABLE: Final[tuple[Correctable, ...]] = ("name", "first_session_number", "archived")
 """Each of those fields."""
 
 _FIRST_LISTS: Final = (
@@ -54,6 +54,10 @@ class NoSuchCampaignError(Exception):
     """The notebook has no campaign with this identifier."""
 
 
+class CampaignArchivedError(Exception):
+    """The campaign is archived, and this does not bring it back."""
+
+
 @dataclass(frozen=True)
 class CampaignCorrection:
     """What a user makes different about a campaign.
@@ -61,12 +65,13 @@ class CampaignCorrection:
     Attributes:
         campaign_id: The campaign.
         fields: The new value of each field to correct, stored as it is.
+            ``archived`` says whether the campaign is no longer in use.
         based_on: The position of what the user had read, or None, as in
             ``EntityCorrection``.
     """
 
     campaign_id: UUID
-    fields: Mapping[Correctable, str | int]
+    fields: Mapping[Correctable, str | int | bool]
     based_on: Position | None
 
 
@@ -111,13 +116,17 @@ def make_first_campaign(database: Database, name: str | None) -> None:
 
 
 def correct_campaign(database: Database, correction: CampaignCorrection, *, user_id: UUID) -> None:
-    """Rename a campaign, or give its first session another number.
+    """Rename a campaign, give its first session another number, archive it or bring it back.
 
     All of it is done or none. What is refused is decided in the database
     transaction of the write, and a field that already has the value given is
     left at that, as in ``correct_entity``. Another campaign may have the same
     name. The number of every session follows from the first one's, so no
     session is written.
+
+    An archived campaign takes one correction: ``archived`` false and nothing
+    else. That also links, in the same change, each member who waits for a
+    name that a user has by now (``link_all_who_wait``).
 
     Args:
         database: The open database.
@@ -127,9 +136,12 @@ def correct_campaign(database: Database, correction: CampaignCorrection, *, user
 
     Raises:
         NoSuchCampaignError: There is no such campaign.
+        CampaignArchivedError: The campaign is archived, and the correction
+            asks something else than to bring it back, also when it would
+            change nothing. Nothing is written.
         ChangedSinceError: A field that would become different was changed
             since the user read it, or nobody can tell. Nothing is written, of
-            the other field either.
+            the other fields either.
         sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
     """
     campaign_id = correction.campaign_id
@@ -138,7 +150,10 @@ def correct_campaign(database: Database, correction: CampaignCorrection, *, user
         if present is None:
             message = "the notebook has no such campaign"
             raise NoSuchCampaignError(message)
-        differing: dict[str, str | int] = {
+        if present["archived"] and correction.fields != {"archived": False}:
+            message = "the campaign is archived"
+            raise CampaignArchivedError(message)
+        differing: dict[str, str | int | bool] = {
             name: value for name, value in correction.fields.items() if value != present[name]
         }
         if not differing:
@@ -147,6 +162,8 @@ def correct_campaign(database: Database, correction: CampaignCorrection, *, user
             write.connection, CAMPAIGN_VERSION, present, differing.keys(), correction.based_on
         )
         write.change(CAMPAIGN, {"id": campaign_id, **differing})
+        if present["archived"]:
+            link_all_who_wait(write, campaign_id)
 
 
 def find_campaigns(connection: Connection) -> Sequence[RowMapping]:

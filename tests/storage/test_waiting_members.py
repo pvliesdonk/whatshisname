@@ -367,6 +367,18 @@ def test_who_waits_is_passed_over_while_the_user_has_another_member(
     assert links(database) == [(bram, None), (None, None)]
 
 
+def test_a_login_passes_an_archived_campaign_over(database: Database, anna: UUID) -> None:
+    archived_id = add_another_campaign(database, archived=1)
+    added(database, NewMember(archived_id, "Bram", waits_for="bram"), by=anna)
+    bram = logged_in(database, "bram")
+    before = rows(database, CHANGE)
+
+    link_who_waits(database, archived_id, user_id=bram, preferred_username="bram")
+
+    assert links(database) == [(None, "bram")]
+    assert rows(database, CHANGE) == before
+
+
 def test_a_login_changes_nothing_where_nobody_waits_for_the_name_any_longer(
     database: Database, campaign_id: UUID, anna: UUID
 ) -> None:

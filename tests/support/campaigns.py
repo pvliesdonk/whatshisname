@@ -18,13 +18,18 @@ if TYPE_CHECKING:
     from whatshisname.storage.engines import Database
 
 
-def add_another_campaign(database: Database, *places: int) -> UUID:
-    """Add a campaign that has a list at each place, named after it."""
+def add_another_campaign(database: Database, *places: int, archived: int = 0) -> UUID:
+    """Add a campaign, in use unless told otherwise, with a list at each place, named after it."""
     campaign_id = uuid7()
     with record_change(database, user_id=None, campaign_id=campaign_id) as write:
         write.add(
             CAMPAIGN,
-            {"id": campaign_id, "name": "Another", "archived": 1, "first_session_number": 40},
+            {
+                "id": campaign_id,
+                "name": "Another",
+                "archived": archived,
+                "first_session_number": 40,
+            },
         )
         for place in places:
             write.add(

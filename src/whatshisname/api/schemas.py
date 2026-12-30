@@ -571,7 +571,9 @@ class CampaignToCorrect(Correction):
     """What to correct about a campaign: at least one of the fields beside ``based_on``.
 
     ``first_session_number`` is the number of the campaign's first session,
-    from which every other session's number is counted. Neither can be null.
+    from which every other session's number is counted. ``archived`` true has
+    every later change in the campaign refused, and false, with no other field
+    beside it, brings the campaign back. None of the three can be null.
     """
 
     # Something beside based_on, as for a member.
@@ -580,12 +582,14 @@ class CampaignToCorrect(Correction):
     # The defaults are never read: only what was sent is corrected.
     name: CampaignName = Field(default="", json_schema_extra=_without_default)
     first_session_number: FirstSessionNumber = Field(default=0, json_schema_extra=_without_default)
+    # Strict, as a member's.
+    archived: bool = Field(default=False, strict=True, json_schema_extra=_without_default)
 
     @model_validator(mode="after")
     def _has_something_to_correct(self) -> Self:
         """Refuse a correction that names no field."""
         if self.model_fields_set <= {"based_on"}:
-            message = "neither name nor first_session_number"
+            message = "none of name, first_session_number and archived"
             raise ValueError(message)
         return self
 
@@ -856,6 +860,7 @@ class RefusedCampaignFields(BaseModel):
 
     name: str = Field(default="", json_schema_extra=_without_default)
     first_session_number: int = Field(default=0, json_schema_extra=_without_default)
+    archived: bool = Field(default=False, json_schema_extra=_without_default)
 
 
 class RefusedEntryFields(BaseModel):
@@ -929,6 +934,14 @@ class UsernameWaitedFor(Problem):
     ]
     position: str
     data: Member
+
+
+class CampaignArchived(Problem):
+    """A change in an archived campaign, other than bringing it back. Nothing is saved."""
+
+    type: Literal[
+        "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#campaign-archived"
+    ]
 
 
 class SavedAndRemoved(Problem):
