@@ -8,7 +8,7 @@ description: >-
 
 A stack is a chain of dependent pull requests, each based on the branch of the one below it, that GitHub lists as one stack and the owner merges at once. Chained bases alone are not a stack: until the chain is linked, each PR above the bottom one merges into the branch below it, not into `main` (`docs/design/reference/github-stacks.md`).
 
-Build a stack planned at more than three PRs, or one for a milestone whose features must reach `main` together, on an integration branch instead of `main` (`docs/contribute/integration-branches.md`). The same goes for a stack that would stand beside a pull request `AGENTS.md`, "PR Discipline", counts.
+Build a stack planned at more than three PRs, one that is only part of a feature, or one for a milestone whose features must reach `main` together, on an integration branch instead of `main` (`docs/contribute/integration-branches.md`).
 
 ## 1. Plan the stack before the first edit
 

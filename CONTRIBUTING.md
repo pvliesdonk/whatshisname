@@ -94,9 +94,9 @@ the self-review each push needs ("Hard PR Acceptance Gates"), and fill every sec
 integration branch's final one, which takes a merge commit
 (`docs/contribute/integration-branches.md`). Work on one pull request of your
 own at a time, or on a stack of dependent ones, so that you can still answer
-its review; `AGENTS.md`, PR Discipline, says which pull requests count and when
-work goes on an integration branch. A pull request need not be up to date with
-`main` to merge, only free of conflicts with it.
+its review; `AGENTS.md`, PR Discipline, says when work goes on an integration
+branch. A pull request need not be up to date with `main` to merge, only free of
+conflicts with it.
 
 ### What a contribution needs to be accepted
 

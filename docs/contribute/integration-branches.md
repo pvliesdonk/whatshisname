@@ -1,26 +1,27 @@
 ---
-description: "How to run a stack, a milestone or a second stream of work on an integration branch and bring it to main in one pull request."
+description: "How to run a stack, a feature of several pull requests or a milestone on an integration branch and bring it to main in one pull request."
 kind: how-to
 ---
 
 # Integration Branches
 
-An integration branch parks the pull requests of a stack or a milestone until
-the whole is done, then brings it to `main` in one pull request. It is
-optional. Most work merges straight to `main`.
+An integration branch parks the pull requests of a stack, a feature or a
+milestone until the whole is done, then brings it to `main` in one pull request.
+So `main` never holds half a feature.
 
-Reach for one for a stack planned at more than three pull requests, and for a
-milestone whose features must reach `main` together. A shorter stack goes
-straight onto `main`. Without one, a conflict with `main` means a rebase of the
-stack, which rewrites every branch, with a CI run and a new self-review record
-for each. An integration branch takes one merge instead.
+Use one for a feature, or any other single issue, that takes several pull
+requests, as a stack or merged one by one, and for a milestone whose features
+must reach `main` together. These go straight to `main`:
 
-Reach for one as well for a second stream of an agent's own work. An agent
-keeps one pull request, or one stack, that it built itself open to `main` at a
-time; `AGENTS.md`, "PR Discipline", has the rule, its reasons and which pull
-requests count. Each further stream of its own work gets an integration branch
-of its own, whether it is a stack or a single pull request, and what this page
-says of a stack holds for it.
+- A single pull request. Pull requests for unrelated issues each go on their
+  own.
+- One stack of at most three that holds the whole of the work. The owner merges
+  it at once, so it leaves no half feature either, and an integration branch
+  would only add a final pull request and its CI run.
+
+A long stack gains a second thing. A conflict with `main` would mean a rebase
+that rewrites every branch, with a CI run and a new self-review record for each;
+an integration branch takes one merge instead.
 
 ## What this repository provides
 
@@ -72,6 +73,10 @@ How GitHub and git behave here, with sources:
    `integration/<name>`, and the owner squash merges the whole stack at once,
    into the integration branch. The pull request title still has to
    be a conventional commit: the squash commit carries it to `main` later.
+
+    Pull requests that are not a stack each target `integration/<name>`, and
+    the owner squash merges each one when it is settled. What this step says of
+    a child holds for them too.
 
     Write `Closes #N` in a child's body for each issue it completes, as in a
     pull request to `main`, and `Refs #N` for an issue it only advances. The
