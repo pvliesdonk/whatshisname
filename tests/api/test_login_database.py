@@ -82,7 +82,9 @@ async def test_a_request_says_which_recorded_user_it_is_from(
         "id": str(user["id"]),
         "name": "Alice",
         "subject": user["subject"],
+        "preferred_username": "alice",
         "is_admin": False,
+        "notebook_has_admin": False,
     }
 
 

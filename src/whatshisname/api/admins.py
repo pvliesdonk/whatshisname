@@ -53,6 +53,11 @@ class Admins:
     issuer: str
     subjects: frozenset[str]
 
+    @property
+    def name_anyone(self) -> bool:
+        """Whether the operator named an admin at all, also one who has not logged in yet."""
+        return bool(self.subjects)
+
     def include(self, identity: Identity) -> bool:
         """Tell whether a user is an admin.
 

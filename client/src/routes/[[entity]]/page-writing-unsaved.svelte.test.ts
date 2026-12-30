@@ -123,7 +123,14 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			const { user, members } = notebook;
 			open(notebook);
 			await type('Dark by nine.');
-			notebook.user = { id: 'user-joost', name: 'Joost', subject: 'subject-j', is_admin: false };
+			notebook.user = {
+				id: 'user-joost',
+				name: 'Joost',
+				subject: 'subject-j',
+				preferred_username: 'joost',
+				is_admin: false,
+				notebook_has_admin: false
+			};
 			notebook.members = [{ id: 'joost', name: 'Joost', user_id: 'user-joost', archived: false }];
 
 			returnToThePage();
@@ -143,7 +150,14 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			const notebook = withJournal();
 			const { sent } = open(notebook);
 			await type('Dark by nine.');
-			notebook.user = { id: 'user-joost', name: 'Joost', subject: 'subject-j', is_admin: false };
+			notebook.user = {
+				id: 'user-joost',
+				name: 'Joost',
+				subject: 'subject-j',
+				preferred_username: 'joost',
+				is_admin: false,
+				notebook_has_admin: false
+			};
 
 			await press(m.bar_send());
 

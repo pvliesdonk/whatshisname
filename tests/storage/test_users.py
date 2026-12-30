@@ -23,6 +23,7 @@ from whatshisname.storage.users import (
     UserClaims,
     find_identity,
     find_or_add_user,
+    find_preferred_username,
     keep_claims,
 )
 
@@ -141,6 +142,21 @@ def test_the_names_of_one_user_leave_those_of_another(database: Database, anna: 
         anna: "Ann",
         bram: "Bram",
     }
+
+
+def test_a_users_preferred_username_is_found_as_the_login_service_gave_it(
+    database: Database, anna: UUID
+) -> None:
+    bram = find_or_add_user(database, issuer=ISSUER, subject="bram")
+    carla = find_or_add_user(database, issuer=ISSUER, subject="carla")
+    keep_claims(database, anna, UserClaims("Anna", " Anna|a "))
+    keep_claims(database, bram, UserClaims("Bram", None))
+
+    with database.reader.connect() as connection:
+        found = [find_preferred_username(connection, each) for each in (anna, bram, carla)]
+
+    # Bram's login service gave none, and Carla has not logged in since names are kept.
+    assert found == [" Anna|a ", None, None]
 
 
 def test_two_logins_at_once_leave_the_names_of_one_of_them_whole(

@@ -131,3 +131,20 @@ def find_identity(connection: Connection, user_id: UUID) -> Identity:
         select(USER.c.issuer, USER.c.subject).where(USER.c.id == user_id)
     ).one()
     return Identity(issuer=found.issuer, subject=found.subject)
+
+
+def find_preferred_username(connection: Connection, user_id: UUID) -> str | None:
+    """Find the ``preferred_username`` the login service gave a user at their last login.
+
+    Args:
+        connection: What to read with.
+        user_id: The user's identifier.
+
+    Returns:
+        The claim exactly as it was given. None when that login gave none, or
+        when the user has not logged in since the names are kept.
+    """
+    found: str | None = connection.scalar(
+        select(USER_CLAIMS.c.preferred_username).where(USER_CLAIMS.c.user_id == user_id)
+    )
+    return found
