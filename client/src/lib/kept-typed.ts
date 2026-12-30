@@ -8,6 +8,7 @@
 import {
 	KeptCorrections,
 	KeptEntryCorrections,
+	KeptMemberCorrections,
 	KeptMembers,
 	KeptSheets,
 	KeptTexts,
@@ -31,6 +32,8 @@ export class KeptTyped {
 	readonly entries: KeptEntryCorrections;
 	/** The member that is being added. */
 	readonly members: KeptMembers;
+	/** The corrections of members' names. */
+	readonly memberNames: KeptMemberCorrections;
 
 	/** The campaign's id; none for what names no campaign. */
 	readonly campaign: string | undefined;
@@ -46,6 +49,7 @@ export class KeptTyped {
 		this.entities = new KeptCorrections(storage, campaign);
 		this.entries = new KeptEntryCorrections(storage, campaign);
 		this.members = new KeptMembers(storage, campaign);
+		this.memberNames = new KeptMemberCorrections(storage, campaign);
 	}
 
 	/** Whether anything that a user typed waits here. */
@@ -53,7 +57,7 @@ export class KeptTyped {
 		return this.#all.some((kept) => kept.waitingOf(user).length > 0);
 	}
 
-	/** Moves what a user typed to a campaign's, where it belongs there and there is a place for it. A member always named its campaign. */
+	/** Moves what a user typed to a campaign's, where it belongs there and there is a place for it. What is typed of members always named its campaign. */
 	moveTo(into: KeptTyped, user: string, belongs: (waiting: AnyWaiting) => boolean): void {
 		this.texts.moveTo(into.texts, user, belongs);
 		this.sheets.moveTo(into.sheets, user, belongs);
@@ -89,6 +93,6 @@ export class KeptTyped {
 	}
 
 	get #all() {
-		return [this.texts, this.sheets, this.entities, this.entries, this.members];
+		return [this.texts, this.sheets, this.entities, this.entries, this.members, this.memberNames];
 	}
 }

@@ -3,8 +3,8 @@
 
 // What is typed and not saved, kept in the browser until the server has it: the
 // texts for entities' journals, what the sheet holds that adds an entity, the
-// corrections of entities' titles and summaries and of entries, and the member that is
-// being added. What a browser keeps, when, and how it refuses:
+// corrections of entities' titles and summaries, of entries and of members' names, and
+// the member that is being added. What a browser keeps, when, and how it refuses:
 // docs/design/reference/kept-text.md. What is kept, for how long, and who can read it:
 // docs/design/threat-model.md, Assets, On the phone.
 
@@ -21,6 +21,11 @@ import {
 	type EntryCorrectionAsTyped
 } from '#lib/entry-correction.svelte.ts';
 import { UnsavedText, type TextAsTyped } from '#lib/journal.svelte.ts';
+import {
+	MEMBER_FIELDS,
+	UnsavedMemberCorrection,
+	type MemberCorrectionAsTyped
+} from '#lib/member-correction.svelte.ts';
 import {
 	UnsavedEntity,
 	type EntityAsTyped,
@@ -44,7 +49,7 @@ interface Unsaved<Typed> {
 }
 
 /** What differs between the kinds of text that are kept. */
-interface Kind<Typed, Text extends Unsaved<Typed>, Where extends Place> {
+interface Kind<Typed, Text extends Unsaved<Typed>, Where extends TypedBy> {
 	/**
 	 * What each key starts with; the user's id and the `ids` follow, with dots between
 	 * them. It is this kind's alone: `refresh` removes whatever else it finds under it.
@@ -63,7 +68,7 @@ interface Kind<Typed, Text extends Unsaved<Typed>, Where extends Place> {
 }
 
 /** Each kind, as the keys name it. */
-const KINDS = ['text', 'sheet', 'correction', 'entry', 'member'] as const;
+const KINDS = ['text', 'sheet', 'correction', 'entry', 'member', 'rename'] as const;
 
 /**
  * What the keys of a kind start with, in a campaign. Without one, as they did until 30 December
@@ -88,10 +93,14 @@ interface Keeper<Typed> extends Omit<EntityKeeper, 'keep' | 'news' | 'peek'> {
 	peek: () => Typed | undefined;
 }
 
-/** The place of a text: whose it is, and which entity it is about. */
-interface Place {
+/** The place of anything that is typed: whose it is. */
+interface TypedBy {
 	/** The id of the user who typed it. */
 	readonly user: string;
+}
+
+/** The place of a text: whose it is, and which entity it is about. */
+interface Place extends TypedBy {
 	/** The id of the entity. */
 	readonly entity: string;
 	/** The entity's title as it was when the text was typed. */
@@ -107,7 +116,7 @@ export interface EntryPlace extends Place {
 }
 
 /** A text that is not saved, and what it is about. */
-export type Waiting<Text, Where extends Place = Place> = Where & { readonly text: Text };
+export type Waiting<Text, Where extends TypedBy = Place> = Where & { readonly text: Text };
 
 /** What a key and its value have of the place of a text that is about an entity and no more. */
 const ABOUT_ENTITY = { ids: ['entity'], names: ['title'] } as const;
@@ -121,7 +130,7 @@ const ABOUT_ENTITY = { ids: ['entity'], names: ['title'] } as const;
  * but not under the hands of someone who types: while the page has the focus, a field
  * with text in it changes only by a save of its own, or by an answer given there about it.
  */
-class KeptByPlace<Typed, Text extends Unsaved<Typed>, Where extends Place = Place> {
+class KeptByPlace<Typed, Text extends Unsaved<Typed>, Where extends TypedBy = Place> {
 	readonly #kind: Kind<Typed, Text, Where>;
 	readonly #storage: () => Storage;
 	/** By key, the text of each place that was opened, an empty one too. Nothing on the screen follows it, and `of` fills it while a value is derived. */
@@ -540,14 +549,48 @@ export class KeptMembers extends KeptByPlace<MemberAsTyped, UnsavedMember> {
 	}
 }
 
+/** The place of a correction of a member's name. */
+export interface MemberPlace extends TypedBy {
+	/** The id of the member. */
+	readonly member: string;
+	/** The member's name as it was when the correction was typed. */
+	readonly title: string;
+}
+
+/** Keeps the corrections of members' names a user types, one for each member. */
+export class KeptMemberCorrections extends KeptByPlace<
+	MemberCorrectionAsTyped,
+	UnsavedMemberCorrection,
+	MemberPlace
+> {
+	/**
+	 * @param storage - Gives the browser's storage, which may refuse.
+	 * @param campaign - The id of the campaign they are typed in; none for what names no campaign.
+	 */
+	constructor(storage: () => Storage, campaign?: string) {
+		super(
+			{
+				prefix: prefixOf('rename', campaign),
+				ids: ['member'],
+				names: ['title'],
+				isKept: isKeptMemberCorrection,
+				open: (keeper, kept) => new UnsavedMemberCorrection(keeper, kept),
+				toSave: (correction) => correction
+			},
+			storage
+		);
+	}
+}
+
 /** Where a user typed something that is not saved: in the panel of an entity, in the sheet that corrects that entity or an entry in its journal, or in the one that adds one. */
 export type TypedIn =
 	| { readonly entity: string; readonly corrects: boolean; readonly entry?: string }
 	| { readonly sheet: UnsavedEntity };
 
 /**
- * Where a user typed last, of all that is not saved but a member, as far as this page knows; `undefined`
- * with nothing to go on with. A sheet turned to an entity without a text for it is nothing.
+ * Where a user typed last, of all that is not saved except what is typed of members, as far as this
+ * page knows; `undefined` with nothing to go on with. A sheet turned to an entity without a text for
+ * it is nothing.
  */
 export function lastTyped(
 	user: string,
@@ -670,6 +713,16 @@ function isKeptEntryCorrection(value: unknown): value is Kept<EntryCorrectionAsT
 	return (
 		Number.isSafeInteger(value.session) && typed.every(({ text }) => text === '' || isFilled(text))
 	);
+}
+
+/** A member's name can be any text, as an entity's title can. */
+const MEMBER_RULES: FieldRules<(typeof MEMBER_FIELDS)[number]> = {
+	names: MEMBER_FIELDS,
+	isField: isText
+};
+
+function isKeptMemberCorrection(value: unknown): value is Kept<MemberCorrectionAsTyped> {
+	return areKeptFields(value, MEMBER_RULES);
 }
 
 /** Whether a value is a correction of these fields, by a title to name it by. */

@@ -45,6 +45,12 @@ export type EntityToAdd = Omit<components['schemas']['EntityToAdd'], 'first_entr
 export type MemberToAdd = Readonly<
 	Pick<components['schemas']['MemberToAdd'], 'request_id' | 'name'>
 >;
+/** What can be corrected of a member: their name. */
+export type MemberFields = Readonly<Pick<components['schemas']['RefusedMemberFields'], 'name'>>;
+/** The name a member is to have, and the position of the read that the user started from. */
+export type MemberToCorrect = Readonly<
+	Pick<components['schemas']['MemberToCorrect'], 'based_on' | 'name'>
+>;
 /** What can be corrected of an entity: only the fields that a correction is about. */
 export type EntityFields = Readonly<components['schemas']['RefusedEntityFields']>;
 /** The fields to correct, and the position of the read that the user started from. */
@@ -178,6 +184,16 @@ export type BringBackFailure = Failure | { reason: 'changed-since' };
  */
 export type AddMemberFailure =
 	Failure | { reason: 'saved-before'; saved: Member } | { reason: 'saved-elsewhere' };
+
+/**
+ * Why a member was not corrected: a failure any call can have, the campaign does not have the
+ * member, or the name was changed after `based_on`: it is in `now`, as it was at `position`, and
+ * nothing is saved (docs/design/errors.md, changed-since).
+ */
+export type CorrectMemberFailure =
+	| Failure
+	| { reason: 'no-such-member' }
+	| { reason: 'changed-since'; position: string; now: MemberFields };
 
 /** The session a start means, and whether it was there before the start arrived. */
 export interface StartedSession {
@@ -630,6 +646,40 @@ export function correctEntity(
 			signal: AbortSignal.timeout(SAVE_TIMEOUT)
 		}),
 		refusalToCorrect
+	);
+}
+
+/** The `detail` of the 404 for such a member, as for an entity. */
+const NO_SUCH_MEMBER = 'There is no such member in this campaign';
+
+/** The refusals that correcting a member has beside those of any call. */
+function refusalToCorrectMember(
+	error: unknown
+): Exclude<CorrectMemberFailure, Failure> | undefined {
+	if (notThere(error) === NO_SUCH_MEMBER) return { reason: 'no-such-member' };
+	if (isProblem<components['schemas']['ChangedSince_RefusedMemberFields_']>(error, CHANGED_SINCE))
+		return { reason: 'changed-since', position: error.position, now: error.data };
+	return undefined;
+}
+
+/**
+ * Ask the server to correct a member's name, also of one who is archived (docs/design/api.md,
+ * Correcting a member). The same correction can be sent again after any failure, as one of an
+ * entity can.
+ */
+export function correctMember(
+	api: Api,
+	campaign: string,
+	member: string,
+	correction: MemberToCorrect
+): Promise<Answer<Read<Member>, CorrectMemberFailure>> {
+	return answerOf(
+		api.PATCH('/api/campaigns/{campaign_id}/members/{member_id}', {
+			params: { path: { campaign_id: campaign, member_id: member } },
+			body: correction,
+			signal: AbortSignal.timeout(SAVE_TIMEOUT)
+		}),
+		refusalToCorrectMember
 	);
 }
 

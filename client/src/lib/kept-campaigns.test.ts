@@ -4,6 +4,7 @@
 // Which campaign what is typed belongs to, and what becomes of what was kept before it named one.
 // How each kind is kept is in kept-texts.test.ts and in the tests of the other kinds.
 
+import { setMaxListeners } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { saltRoad, serving } from '../../tests/support/campaign.ts';
 import { readCampaign } from '../../tests/support/read-campaign.ts';
@@ -129,6 +130,8 @@ describe('what is typed in a campaign', { tags: ['small'] }, () => {
 
 	it('follows other tabs, also in a campaign opened later, until it is told to stop', () => {
 		const window = new FakeWindow();
+		// One for each kind in each campaign. Only Node warns of more than ten, and a browser does not.
+		setMaxListeners(20, window);
 		const page = new KeptCampaigns(storage, () => Promise.resolve(undefined));
 		const stop = page.followTabs(window as unknown as Window);
 		const here = page.in('salt-road').texts.of(inn);
@@ -185,6 +188,7 @@ describe('what is typed in a campaign', { tags: ['small'] }, () => {
 	it.each([
 		['whatshisname.low-tide.text.user-zoe.inn', 'low-tide'],
 		['whatshisname.low-tide.member.user-zoe.new', 'low-tide'],
+		['whatshisname.low-tide.rename.user-zoe.joost', 'low-tide'],
 		['whatshisname.low-tide.text.user-joost.inn', undefined],
 		['whatshisname.text.user-zoe.inn', undefined],
 		['another.low-tide.text.user-zoe.inn', undefined]

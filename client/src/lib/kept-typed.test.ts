@@ -41,6 +41,11 @@ const fields = {
 	members: (page: KeptTyped) => {
 		const member = page.members.ofUser(user);
 		return { read: () => member.name, type: (words: string) => (member.name = words) };
+	},
+	memberNames: (page: KeptTyped) => {
+		const correction = page.memberNames.of({ user, member: 'joost', title: 'Joost' });
+		correction.begin({ position, name: 'Joost' });
+		return { read: () => correction.name, type: (words: string) => (correction.name = words) };
 	}
 };
 
@@ -49,7 +54,7 @@ afterEach(() => {
 });
 
 describe('all that is typed and not saved', { tags: ['small'] }, () => {
-	it.each(['texts', 'sheets', 'entities', 'entries', 'members'] as const)(
+	it.each(['texts', 'sheets', 'entities', 'entries', 'members', 'memberNames'] as const)(
 		'follows what another tab types, until it is told to stop: %s',
 		(kind) => {
 			const window = new FakeWindow();
