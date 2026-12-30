@@ -41,9 +41,9 @@ says of a stack holds for it.
   when run locally. A sibling passed them on its way in, so this adds no
   findings of its own.
 - CI runs the browser tests on none of these pull requests, nor on the final
-  one: its next run is after that one merges. Locally they run once for the whole
-  branch (step 5), and for a pull request that changes the client
-  (`AGENTS.md`, Hard PR Acceptance Gates, 7).
+  one: its next run is after that one merges. Locally they run once for the
+  whole branch (step 5); `AGENTS.md`, Hard PR Acceptance Gates, 7, says which
+  child pull requests run them as well.
 
 How GitHub and git behave here, with sources:
 [GitHub integration branches](../design/reference/github-integration-branches.md).
@@ -134,7 +134,7 @@ How GitHub and git behave here, with sources:
    as it will merge: for most children this is the first run. Repair a break
    with a further pull request into the branch, which restacks nothing; to find
    the child that brought it, run the failing test on the children's commits.
-   Run them again after a repair. Once that run and the final pull request's CI are green and it is
+   Run `make test-browser` again after a repair. Once that run and the final pull request's CI are green and it is
    self-reviewed as below, the owner merges it with **Create a merge commit**,
    never with squash.
 

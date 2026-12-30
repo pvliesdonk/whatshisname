@@ -57,7 +57,7 @@ The gates:
 5. Docs: `README.md` and `docs/**` reflect every user-facing change in the same commit (Documentation Discipline below).
 6. The rest: `make check` runs every gate above with the boundary, API-contract, client-build, reference, licence, Renovate and sign-off checks; `make help` lists each target.
 7. Browser tests, `make test-browser` (`make install-browser` once first), which CI runs on no pull request but Renovate's. A run takes over ten minutes, so where it goes depends on what a late find costs:
-   - On a PR to `main` or higher in a stack on it, run them before a push whose changes reach `client/`, `src/` or `uv.lock`, because the next run is after the merge.
+   - On a PR to `main` or higher in a stack on it, an integration branch's final PR aside, run them before a push whose changes reach `client/`, `src/` or `uv.lock`, because the next run is after the merge.
    - On a PR to an integration branch or higher in its stack, run them before a push whose changes reach `client/`, the generated `client/src/lib/api/generated/schema.ts` aside, which holds only types and which `make contract` checks. For everything else they run once, on the integration branch before its final PR merges (`docs/contribute/integration-branches.md`, step 5), where a further PR repairs a break and nothing needs a restack.
 
    Never run them while `make check` runs: both write `client/.svelte-kit/output`.
