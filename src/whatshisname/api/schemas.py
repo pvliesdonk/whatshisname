@@ -114,6 +114,22 @@ class Member(BaseModel):
     archived: bool
 
 
+class UserToLink(BaseModel):
+    """A user whom a member of the campaign can be linked to.
+
+    ``name`` and ``preferred_username`` are the claims of those names at the
+    user's last login, exactly as the login service gave them, each null when
+    it gave none; one of the two is there. ``member`` is the member the user
+    has in this campaign, archived or not, and null when they have none: a
+    user with one cannot be linked to another.
+    """
+
+    id: UUID
+    name: str | None
+    preferred_username: str | None
+    member: Member | None
+
+
 class Entity(BaseModel):
     """An entity of a campaign's.
 
@@ -367,6 +383,9 @@ Title = Annotated[str, Field(pattern=r"\S")]
 
 MemberName = Annotated[str, Field(pattern=r"\S")]
 """A member's name as a user gives it: not blank, and otherwise anything, as a title."""
+
+PreferredUsername = Annotated[str, Field(pattern=r"\S")]
+"""A ``preferred_username`` as a user types it to find someone: not blank."""
 
 Summary = Annotated[str, Field(pattern=r"^[^\r\n]*$")]
 """An entity's summary as a user gives it: one line, or empty for none."""

@@ -143,9 +143,15 @@ A table `user_claims`, one row per user: `user_id`, `name`, `preferred_username`
 
 ### 6. feat(api): tell a user their username
 
-Branch `feat/743-own-username`. Refs #743.
+Branch `feat/743-own-username`. Refs #743. Done: [#755](https://github.com/pvliesdonk/whatshisname/pull/755).
 
 `/api/me` gains `preferred_username`, null when there is none, and `notebook_has_admin`: whether any user is an admin, not whether the setting names anyone. A named subject that no user has is no admin yet, and may be a typing mistake, which a user who is part of no campaign has to be able to help correct.
+
+- **For sections 7 and 8:** `login.md` (Telling the client; The user behind a login), `api.md` (the bullet about the subject), `architecture.md` ("The notebook holds little of a campaign yet") and the threat model (Who is in the group) say that only the user themselves gets `preferred_username`, and nobody the claim `name`. Correct them there.
+- **For section 7:** `storage.md`, The names of a user, says who writes `user_claims` and not who reads it: add `/api/me` and this list.
+- **For section 8:** `login.md` (Who is an admin) and T28 say that no route is the admin's yet.
+- **For section 27:** `notebook_has_admin` is true once a user whom the setting names has logged in, so with a mistyped name the page goes on showing the identifier. It stays true for an admin whom the login service no longer lets in. The developer's run never has an admin: a browser test of that case answers `/api/me` itself, as `withLongSubject` in `client/e2e/page.spec.ts` does. `preferred_username` can have spaces around it.
+- **For every later section:** a new field of `User` breaks `tests/api/test_login_database.py` and has to be added to the users in 16 client test files.
 
 ### 7. feat(api): list the users a member can link
 

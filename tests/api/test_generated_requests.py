@@ -73,6 +73,7 @@ _CONFIG: Final = {
             "values": [known.POSITION] * 4 + [known.EARLIER_POSITION, known.FOREIGN_POSITION]
         },
         "sessions": {"values": [str(known.SESSION_ID)]},
+        "preferred_usernames": {"values": list(known.PREFERRED_USERNAMES)},
         "typed": {"values": ["hood", "aldric"]},
         "cursors": {
             "values": [
@@ -102,6 +103,8 @@ _CONFIG: Final = {
         "query.cursor": {"dictionary": "cursors", "probability": 0.9},
         # Most made-up texts match no title, and an answer without one shows no entity.
         "query.typed": {"dictionary": "typed", "probability": 0.5},
+        # As of a title: nobody has a made-up name, and an empty list shows no user.
+        "query.preferred_username": {"dictionary": "preferred_usernames", "probability": 0.5},
     },
 }
 
@@ -112,20 +115,27 @@ The lowest is correcting an entry, at one in eleven.
 """
 
 
-def _query_names(case: _Case) -> set[str]:
+def _query(case: _Case) -> dict[str, Any]:
     """The query parameters a request has, of which a made-up one may have none."""
-    return set(case.query) if isinstance(case.query, dict) else set()
+    return case.query if isinstance(case.query, dict) else {}
+
+
+def _query_names(case: _Case) -> set[str]:
+    """The names of those."""
+    return set(_query(case))
 
 
 _BLANK_TO_ONE_OF_THE_TWO: Final = {
     "title": "\u0085\ufeff",
     "name": "\u0085\ufeff",
+    "preferred_username": "\u0085\ufeff",
     # The server also takes these four for blank here (whatshisname.domain.entries).
     "text": "\u0085\ufeff\u001c\u001d\u001e\u001f",
 }
-"""The characters that are a space to only one of the description and the server, by the field.
+"""The characters that are a space to only one of the description and the server, by the
+field or the query parameter.
 
-None of the fields is blank (\\S). JSON Schema's regular expressions are JavaScript's,
+None of them is blank (\\S). JSON Schema's regular expressions are JavaScript's,
 where U+FEFF is a space and U+0085 is none; in the server's it is the other way round.
 """
 
@@ -147,7 +157,7 @@ def _is_judged_by_the_description(_context: object, case: _Case) -> bool:
         return False
     return not any(
         _is_blank_to_one_of_the_two(body.get(field), unsure)
-        for body in (*_bodies(case), *new_entities)
+        for body in (*_bodies(case), *new_entities, _query(case))
         for field, unsure in _BLANK_TO_ONE_OF_THE_TWO.items()
     )
 

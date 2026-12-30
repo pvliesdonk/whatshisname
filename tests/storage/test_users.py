@@ -20,11 +20,14 @@ from whatshisname.storage.revisions import apply_revisions
 from whatshisname.storage.tables import CHANGE, USER, USER_CLAIMS, USER_VERSION
 from whatshisname.storage.users import (
     Identity,
+    NamedUser,
     UserClaims,
     find_identities,
     find_identity,
+    find_named_users,
     find_or_add_user,
     find_preferred_username,
+    find_user_by_preferred_username,
     keep_claims,
 )
 
@@ -213,3 +216,110 @@ def test_a_user_from_before_names_were_kept_has_none_until_they_log_in(tmp_path:
         after = rows(database, USER_CLAIMS)
     assert before == []
     assert [row["name"] for row in after] == ["Anna"]
+
+
+def add_named(database: Database, subject: str, claims: UserClaims, clock: FakeWallClock) -> UUID:
+    """A user who has logged in with these names."""
+    user_id = find_or_add_user(database, issuer=ISSUER, subject=subject)
+    keep_claims(database, user_id, claims, clock=clock)
+    return user_id
+
+
+def id_by_preferred_username(database: Database, preferred_username: str) -> UUID | None:
+    """The identifier of the user whom this name means."""
+    with database.reader.connect() as connection:
+        found = find_user_by_preferred_username(connection, preferred_username)
+    return found.id if found else None
+
+
+def test_users_come_by_the_name_a_person_looks_for(database: Database) -> None:
+    clock = FakeWallClock()
+    names = [
+        UserClaims("Zoë", "a"),
+        UserClaims(None, " Émile "),
+        UserClaims("emma", "e2"),
+        UserClaims("Emma", "E1"),
+        UserClaims("Emma", None),
+        UserClaims("anna", None),
+    ]
+    for number, claims in enumerate(names):
+        add_named(database, str(number), claims, clock)
+
+    with database.reader.connect() as connection:
+        found = [each[1:] for each in find_named_users(connection)]
+
+    assert found == [
+        ("anna", None),
+        (None, " Émile "),
+        ("Emma", None),
+        ("Emma", "E1"),
+        ("emma", "e2"),
+        ("Zoë", "a"),
+    ]
+
+
+def test_a_user_without_any_name_is_not_among_those_with_one(
+    database: Database, anna: UUID
+) -> None:
+    bram = add_named(database, "bram", UserClaims(None, None), FakeWallClock())
+
+    with database.reader.connect() as connection:
+        found = find_named_users(connection)
+
+    # Anna has not logged in since the names are kept; Bram's login service gives none.
+    assert {row["id"] for row in rows(database, USER)} == {anna, bram}
+    assert found == []
+
+
+@pytest.mark.parametrize(
+    ("kept", "typed", "is_found"),
+    [
+        (" Bram ", "bRAM", True),
+        ("bram", "\tbram ", True),
+        ("ÉMILE", "émile", True),
+        ("Strauß", "STRAUSS", True),
+        ("émile", "emile", False),
+        ("bram", "bra", False),
+    ],
+)
+def test_a_preferred_username_is_compared_without_capitals_and_the_spaces_around_it(
+    database: Database, kept: str, typed: str, *, is_found: bool
+) -> None:
+    bram = add_named(database, "b", UserClaims("Bram", kept), FakeWallClock())
+
+    with database.reader.connect() as connection:
+        found = find_user_by_preferred_username(connection, typed)
+
+    assert found == (NamedUser(bram, "Bram", kept) if is_found else None)
+
+
+def test_a_blank_preferred_username_finds_nobody(database: Database) -> None:
+    add_named(database, "b", UserClaims("Bram", None), FakeWallClock())
+
+    assert id_by_preferred_username(database, " ") is None
+
+
+def test_of_two_users_with_one_preferred_username_it_means_the_last_to_log_in(
+    database: Database,
+) -> None:
+    clock = FakeWallClock()
+    first = add_named(database, "1", UserClaims("First", "bram"), clock)
+    second = add_named(database, "2", UserClaims("Second", "Bram"), clock)
+    before = id_by_preferred_username(database, "bram")
+
+    keep_claims(database, first, UserClaims("First", "bram"), clock=clock)
+
+    assert (before, id_by_preferred_username(database, "bram")) == (second, first)
+
+
+def test_of_two_who_logged_in_at_one_moment_the_name_means_the_one_added_last(
+    database: Database,
+) -> None:
+    moment = FakeWallClock().next
+    first, second = (
+        find_or_add_user(database, issuer=ISSUER, subject=subject) for subject in ("1", "2")
+    )
+    for user_id in (second, first):
+        keep_claims(database, user_id, UserClaims("Bram", "bram"), clock=lambda: moment)
+
+    assert id_by_preferred_username(database, "bram") == second

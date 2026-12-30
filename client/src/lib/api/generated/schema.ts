@@ -199,6 +199,30 @@ export interface paths {
         patch: operations["correct_member"];
         trace?: never;
     };
+    "/api/campaigns/{campaign_id}/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Users To Link
+         * @description Give the users to choose from when a member is linked, by name.
+         *
+         *     They are those with a member in the campaign, those the user shares a
+         *     campaign with and those who are part of none; for an admin, everyone. A
+         *     user whose names the notebook does not have is left out.
+         */
+        get: operations["read_users_to_link"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/campaigns/{campaign_id}/entities": {
         parameters: {
             query?: never;
@@ -528,6 +552,16 @@ export interface components {
             position: string;
             /** Data */
             data: components["schemas"]["Session"][];
+        };
+        /** Answer[list[UserToLink]] */
+        Answer_list_UserToLink__: {
+            /**
+             * Position
+             * @description Up to which change the data is true: a text to keep and hand back, not to read
+             */
+            position: string;
+            /** Data */
+            data: components["schemas"]["UserToLink"][];
         };
         /**
          * Campaign
@@ -1501,6 +1535,28 @@ export interface components {
             data: components["schemas"]["Member"];
         };
         /**
+         * UserToLink
+         * @description A user whom a member of the campaign can be linked to.
+         *
+         *     ``name`` and ``preferred_username`` are the claims of those names at the
+         *     user's last login, exactly as the login service gave them, each null when
+         *     it gave none; one of the two is there. ``member`` is the member the user
+         *     has in this campaign, archived or not, and null when they have none: a
+         *     user with one cannot be linked to another.
+         */
+        UserToLink: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string | null;
+            /** Preferred Username */
+            preferred_username: string | null;
+            member: components["schemas"]["Member"] | null;
+        };
+        /**
          * VersionInfo
          * @description Which software is answering, and which version of it.
          */
@@ -2202,6 +2258,67 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+        };
+    };
+    read_users_to_link: {
+        parameters: {
+            query?: {
+                /** @description Give only the user who has exactly this preferred_username, whoever they are, or an empty list. Capitals and the spaces around it make no difference */
+                preferred_username?: string | null;
+            };
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer_list_UserToLink__"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["NotLoggedIn"];
+                };
+            };
+            /** @description There is no such campaign */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidRequest"];
                 };
             };
             /** @description Any other error */

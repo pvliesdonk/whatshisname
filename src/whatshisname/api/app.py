@@ -42,6 +42,7 @@ from whatshisname.api.reads import DatabaseDep
 from whatshisname.api.schemas import Health, User, VersionInfo
 from whatshisname.api.sessions import sessions_router
 from whatshisname.api.title_matches import title_matches_router
+from whatshisname.api.users import users_router
 from whatshisname.storage.reading import read_notebook
 from whatshisname.storage.users import find_identities, find_identity, find_preferred_username
 
@@ -63,6 +64,7 @@ __all__ = ["CLIENT_DIR_VARIABLE", "create_app"]
 
 # Once, and not for each application: an included router stays included.
 campaign_router.include_router(members_router)
+campaign_router.include_router(users_router)
 campaign_router.include_router(entities_router)
 campaign_router.include_router(entries_router)
 campaign_router.include_router(changes_router)

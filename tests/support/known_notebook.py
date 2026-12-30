@@ -20,7 +20,7 @@ from whatshisname.storage.changes import SentRequest, Write, record_change
 from whatshisname.storage.entities import EntityCorrection, correct_entity
 from whatshisname.storage.reading import Position, read_position
 from whatshisname.storage.tables import CAMPAIGN, CHANGE, ENTITY, ENTRY, LIST, MEMBER, SESSION, USER
-from whatshisname.storage.users import find_or_add_user
+from whatshisname.storage.users import UserClaims, find_or_add_user, keep_claims
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -83,6 +83,9 @@ USER_IDS: Final = tuple(_known(8, number) for number in range(1, 21))
 Alice is not among them, so no request that links one says anything of her member.
 """
 
+PREFERRED_USERNAMES: Final = ("alice", *(f"bram{number}" for number in range(1, len(USER_IDS) + 1)))
+"""The ``preferred_username`` of Alice, who has a member, and of each of ``USER_IDS``, in order."""
+
 _GENERATION: Final = bytes(range(16))
 
 _LATEST: Final = 80
@@ -122,6 +125,8 @@ def fill(database: Database, path: Path) -> UUID:
     alice = find_or_add_user(database, issuer=ISSUER, subject="alice")
     guest = find_or_add_user(database, issuer=ISSUER, subject="guest")
     _add_users(database)
+    for user_id, preferred_username in zip((alice, *USER_IDS), PREFERRED_USERNAMES, strict=True):
+        keep_claims(database, user_id, UserClaims(preferred_username.title(), preferred_username))
     _add_campaigns(database, alice)
     _add_entities(database, alice)
     _correct_one(database, alice)

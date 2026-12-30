@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, Literal
 from uuid import UUID, uuid7
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 from whatshisname.storage.changes import RequestAlreadySavedError, record_change
 from whatshisname.storage.entities import refuse_what_changed_since
@@ -16,7 +16,7 @@ from whatshisname.storage.tables import MEMBER, MEMBER_VERSION, USER
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from sqlalchemy import Connection, RowMapping, Select
+    from sqlalchemy import ColumnElement, Connection, RowMapping, Select
 
     from whatshisname.storage.changes import SentRequest, Write
     from whatshisname.storage.engines import Database
@@ -241,19 +241,49 @@ def checked_link(
     return {"user_id": user_id}
 
 
-def campaigns_of(user_id: UUID) -> Select[tuple[UUID]]:
+def campaigns_of(user_id: UUID | ColumnElement[UUID]) -> Select[tuple[UUID]]:
     """Select the campaigns a user is part of.
 
     That takes a member who is linked to the user and is not archived: an
     archived one is no longer in use.
 
     Args:
-        user_id: The user's identifier.
+        user_id: The user's identifier, or the column of a query around this
+            one that has it.
 
     Returns:
         The query, which gives the identifiers of the campaigns.
     """
     return select(MEMBER.c.campaign_id).where(MEMBER.c.user_id == user_id, MEMBER.c.archived == 0)
+
+
+def users_to_link(campaign_id: UUID, user_id: UUID) -> Select[UUID]:
+    """Select the users whom someone may choose from to link one in a campaign.
+
+    They are those with a member in it, archived or not, those who are part of
+    a campaign that the one who chooses is part of, and those who are part of
+    none (``docs/decisions/0021-users-found-by-name.md``).
+
+    Args:
+        campaign_id: The campaign, which the one who chooses is part of.
+        user_id: The user who chooses.
+
+    Returns:
+        The query, which gives the identifiers of the users.
+    """
+    here = select(MEMBER.c.user_id).where(
+        MEMBER.c.campaign_id == campaign_id, MEMBER.c.user_id.is_not(None)
+    )
+    theirs = campaigns_of(USER.c.id)
+    # A query of its own: it would otherwise share its MEMBER with ``theirs`` around it.
+    of_the_one_who_chooses = campaigns_of(user_id).correlate(None)
+    return select(USER.c.id).where(
+        or_(
+            USER.c.id.in_(here),
+            theirs.where(MEMBER.c.campaign_id.in_(of_the_one_who_chooses)).exists(),
+            ~theirs.exists(),
+        )
+    )
 
 
 def is_part_of(connection: Connection, campaign_id: UUID, user_id: UUID) -> bool:
