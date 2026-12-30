@@ -39,7 +39,7 @@ Only `whatshisname.api` may import `whatshisname.storage`. The import rule for `
 | Path | Answers |
 |---|---|
 | `GET /api/health` | `{"status": "up"}` and nothing else; the image's health check asks it, and it is the one route answered without a login (the API's description, its page and the tab's icon are the other open paths: [Login](login.md)) |
-| `GET /api/me` | `{"id": "<uuid>", "name": "<name>", "subject": "<subject>", "preferred_username": "<username or null>", "is_admin": <true or false>, "notebook_has_admin": <true or false>}`: who the user asking is, and whether they are an admin, to that user only, and whether the notebook has an admin, to every user ([Login](login.md), Telling the client) |
+| `GET /api/me` | `{"id": "<uuid>", "name": "<name>", "subject": "<subject>", "preferred_username": "<the claim, or null>", "is_admin": <true or false>, "notebook_has_admin": <true or false>}`: who the user asking is, and whether they are an admin, to that user only, and whether the notebook has an admin, to every user ([Login](login.md), Telling the client) |
 | `GET /api/version` | `{"name": "Whatshisname", "version": "<package version>"}`, the version read from the installed package's metadata |
 | `GET /api/campaigns` and below | The campaigns, their lists, members, sessions and entities, one entity with its journal, the entities whose title matches what is typed, and the history of a campaign and of an entity: [API](api.md) |
 | `POST /api/campaigns/{campaign_id}/entities` | Adds an entity, and its first entry when it has one: [API](api.md), A route that writes and An entity with its first entry |
