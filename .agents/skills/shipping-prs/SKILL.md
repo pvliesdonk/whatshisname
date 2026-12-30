@@ -101,12 +101,17 @@ ready for review without asking. That starts the hosted review.
 
 ### 6. Stay with it until it is settled
 
-A PR is settled when every finding of the hosted review is fixed or answered
-and CI is green on the latest commit.
+A PR is settled when every finding of the hosted review but the nits is fixed
+or answered and CI is green on the latest commit.
 
-- **Wait for the hosted review**, then fix or answer every finding in a
-  reply, nits included. A fix is a push like any other: `AGENTS.md`, "Hard PR
-  Acceptance Gates", says what it needs first.
+- **Wait for the hosted review**, then fix each action or answer it in a
+  reply. Pass each Decay issue it proposes under `Pre-existing` on to the
+  owner, which needs no push. A fix is a push like any other: `AGENTS.md`,
+  "Hard PR Acceptance Gates", says what it needs first.
+- **Never push for nits alone**, because each push costs a CI run and, in a
+  stack, a restack of every PR above. When the review lists only nits, leave
+  them, without a reply. When an action needs a push, take along the nits you
+  agree with.
 - **Expect `Ready to merge` at once.** The hosted review is not a second
   opinion: `Actions required` means the self-review missed something.
 - **One hosted review per PR.** Ask for another, with an `@claude` mention,
