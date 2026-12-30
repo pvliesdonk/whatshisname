@@ -1,8 +1,8 @@
 ---
 type: Reference
 title: "Moving between a screen and an entity's panel in SvelteKit's hash router"
-description: What SvelteKit 3.5's hash router does when one page serves several addresses through optional parameters, one or two in a row, what it does with an address that no route has, how goto replaces a history entry, what afterNavigate reports on the first load, how shallow routing compares, and what an address changed from script does.
-subject_version: "SvelteKit 3.5.3 (types/index.d.ts and the docs it links, read in client/node_modules and through the Svelte MCP server); Chromium headless shell 161 with Playwright 1.66.1. Two optional parameters in a row, goto's reset, and an address that no route has: SvelteKit 3.7.0, in the same Chromium, the last in Playwright's WebKit too"
+description: What SvelteKit 3.5's hash router does when one page serves several addresses through optional parameters, one or two in a row, what stays when a link leads from one route to another under one layout, what it does with an address that no route has, how goto replaces a history entry, what afterNavigate reports on the first load, how shallow routing compares, and what an address changed from script does.
+subject_version: "SvelteKit 3.5.3 (types/index.d.ts and the docs it links, read in client/node_modules and through the Svelte MCP server); Chromium headless shell 161 with Playwright 1.66.1. Two optional parameters in a row, two routes under one layout, goto's reset, and an address that no route has: SvelteKit 3.7.0, in the same Chromium, the last in Playwright's WebKit too"
 valid_for: "SvelteKit 3.x with router.type 'hash'"
 generated:
   by: process:researching-references
@@ -59,7 +59,7 @@ sources:
 
 ## Scope
 
-A campaign's main screen and an entity's panel are one page at two addresses, `#/<campaign>` and `#/<campaign>/<entity>`, and at two more that give way to them, `#/` and `#/<entity>` (`client/src/routes/[[campaign]]/[[entity]]/+page.svelte`, which shows `client/src/lib/CampaignPage.svelte` at each), which `client/src/lib/view/MainAndPanel.svelte` lays out ([The look](../look.md), The panel). This page records what SvelteKit's hash router does with that, as far as the panel depends on it: whether the main screen stays as it was, what a reload and the phone's back gesture do, how Back replaces the panel's place in the history, and what was weighed and not used. How the build serves a hash-routed client is [its own page](sveltekit-spa-served-by-python.md).
+A campaign's main screen and an entity's panel are one page at two addresses, `#/<campaign>` and `#/<campaign>/<entity>`, and at two more that give way to them, `#/` and `#/<entity>` (`client/src/routes/[[campaign]]/[[entity]]/+page.svelte`, which shows `client/src/lib/CampaignPage.svelte` at each; what outlasts the page is in the layout above it, `client/src/routes/[[campaign]]/+layout.svelte`), which `client/src/lib/view/MainAndPanel.svelte` lays out ([The look](../look.md), The panel). This page records what SvelteKit's hash router does with that, as far as the panel depends on it: whether the main screen stays as it was, what a reload and the phone's back gesture do, how Back replaces the panel's place in the history, and what was weighed and not used. How the build serves a hash-routed client is [its own page](sveltekit-spa-served-by-python.md).
 
 ## Claims
 
@@ -83,6 +83,17 @@ Observed on 30 December 2026 with SvelteKit 3.7.0 in Chromium ("the probe" below
 - The page stays the same instance, mounted once, from no part to one and to two, to other values of both, and with the browser's Back and Forward. Its `load` function, which reads no parameter, ran once. A reload gave the same parameters. [observed: the probe]
 - In `onNavigate` `location.hash` is the new address already, while the page's `params` are still the old ones. They change after the callbacks have run, both in one update, and an `$effect.pre` that reads them runs once for it, before `afterNavigate`. [source: kit-client-3-7] (`navigate`) [observed: the probe]
 - Someone who edits the address in the browser's bar loads the document again. [source: kit-client-3-7] (the `popstate` listener, `location.reload()`) So inside one document an address changes only by a link, `goto`, Back and Forward.
+
+### Two routes under one layout
+
+Observed on 30 December 2026 with SvelteKit 3.7.0 in Chromium, with Vite's development server: throwaway routes `probe/[[campaign]]/[[entity]]`, `probe/[[campaign]]/roster` and `probe/[[campaign]]/throws`, whose page throws, under a layout `probe/[[campaign]]/+layout.svelte` with a `load` function that reads no parameter; and `bare/[[campaign]]/[[entity]]`, whose page has that `load` itself, with no layout of its own.
+
+- **The static part wins with the campaign and without it:** `#/c/roster` and `#/roster` both showed the route `roster`, the second with no parameters. `resolve` gives these addresses, the second when it gets no campaign. `#/roster/c` is the other route, with `roster` for the campaign, and `#/c/roster/x` matched nothing. [observed: the probe]
+- **The layout stays, the pages come and go:** from `#/c/e` to `#/c/roster` by a link, back and forward, and on to `#/d/roster`, the layout was mounted once and its `load` ran once. Each step between the two routes took one page away and mounted the other; the step to another campaign on the same route kept that page. [observed: the probe]
+- **The layout's `params`** have the parameters of the route that shows: the entity too at `#/c/e`, and without it at `#/c/roster`. An `$effect.pre` in the layout that reads them ran before the new page was mounted. [observed: the probe]
+- **What the layout's `load` returns is in the `data` of each page under it.** [observed: the probe]
+- **In the page that comes,** `afterNavigate` runs for the step that led to it, with the route it came from, after its `onMount`; focus given to an element in `onMount` was still there then, after a link as after Back and Forward. `onNavigate` runs in the page that goes and in the layout. [observed: the probe]
+- **The layout goes where the error page shows,** as a page without a layout of its own does: at an address that no route has, and when a page under it throws as it renders. After Back from the first, the layout and the page were mounted anew and the `load` ran again, as that of the page without such a layout did; after Back from the page that threw, they were mounted anew with the data there was. [observed: the probe]
 
 ### An address that no route has
 

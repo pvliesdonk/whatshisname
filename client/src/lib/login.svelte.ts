@@ -7,7 +7,7 @@
 // docs/design/login.md, "Telling the client".
 
 /**
- * Read by the layout, which says so once the login has ended, and by the
+ * Read by the outer layout, which says so once the login has ended, and by the
  * page, which then names nobody. `loggedOut` tells a login someone ended
  * themselves from one that ended on its own.
  */
