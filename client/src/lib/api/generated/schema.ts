@@ -180,9 +180,10 @@ export interface paths {
         head?: never;
         /**
          * Correct List
-         * @description Rename a list of the campaign, or set whether it has a checkbox.
+         * @description Rename a list of the campaign, move it among those in use, or set whether it has a checkbox.
          *
-         *     Nothing is saved when someone else changed one of the fields since the user read it.
+         *     A move takes the lists between along. Nothing is saved when someone else
+         *     changed one of the fields since the user read it.
          */
         patch: operations["correct_list"];
         trace?: never;
@@ -1093,8 +1094,10 @@ export interface components {
          * @description What to correct about a list: at least one of the fields beside ``based_on``.
          *
          *     No other list in use has the same ``name``, whatever its capitals and the
-         *     spaces around it; an archived list can have any. ``has_checkbox`` false
-         *     changes nothing about the entities in the list. Neither field can be null.
+         *     spaces around it; an archived list can have any. ``place`` is one of those
+         *     of the lists in use, from 1 to as many as there are, and the lists between
+         *     move along; an archived list cannot be given one. ``has_checkbox`` false
+         *     changes nothing about the entities in the list. None of the three can be null.
          */
         ListToCorrect: {
             /**
@@ -1104,6 +1107,8 @@ export interface components {
             based_on: string;
             /** Name */
             name?: string;
+            /** Place */
+            place?: number;
             /** Has Checkbox */
             has_checkbox?: boolean;
         };
@@ -1410,6 +1415,8 @@ export interface components {
         RefusedListFields: {
             /** Name */
             name?: string;
+            /** Place */
+            place?: number;
             /** Has Checkbox */
             has_checkbox?: boolean;
         };

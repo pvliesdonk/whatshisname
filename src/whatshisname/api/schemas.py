@@ -446,6 +446,9 @@ FirstSessionNumber = Annotated[
 ]
 """The number of a campaign's first session as a user gives it: 0 or more."""
 
+ListPlace = Annotated[int, Field(ge=1), BeforeValidator(_written_as_a_number)]
+"""A list's place among a campaign's as a user gives it, from 1 to as many as are in use."""
+
 
 PreferredUsername = Annotated[str, Field(pattern=r"\S"), AfterValidator(_not_blank)]
 """A ``preferred_username`` as a user types it, to find someone or to wait for them: not blank."""
@@ -602,8 +605,10 @@ class ListToCorrect(Correction):
     """What to correct about a list: at least one of the fields beside ``based_on``.
 
     No other list in use has the same ``name``, whatever its capitals and the
-    spaces around it; an archived list can have any. ``has_checkbox`` false
-    changes nothing about the entities in the list. Neither field can be null.
+    spaces around it; an archived list can have any. ``place`` is one of those
+    of the lists in use, from 1 to as many as there are, and the lists between
+    move along; an archived list cannot be given one. ``has_checkbox`` false
+    changes nothing about the entities in the list. None of the three can be null.
     """
 
     # Something beside based_on, as for a member.
@@ -611,6 +616,7 @@ class ListToCorrect(Correction):
 
     # The defaults are never read: only what was sent is corrected.
     name: ListName = Field(default="", json_schema_extra=_without_default)
+    place: ListPlace = Field(default=1, json_schema_extra=_without_default)
     # Strict, as whether a member is archived.
     has_checkbox: bool = Field(default=False, strict=True, json_schema_extra=_without_default)
 
@@ -618,7 +624,7 @@ class ListToCorrect(Correction):
     def _has_something_to_correct(self) -> Self:
         """Refuse a correction that names no field."""
         if self.model_fields_set <= {"based_on"}:
-            message = "none of name and has_checkbox"
+            message = "none of name, place and has_checkbox"
             raise ValueError(message)
         return self
 
@@ -912,6 +918,7 @@ class RefusedListFields(BaseModel):
     """
 
     name: str = Field(default="", json_schema_extra=_without_default)
+    place: int = Field(default=0, json_schema_extra=_without_default)
     has_checkbox: bool = Field(default=False, json_schema_extra=_without_default)
 
 

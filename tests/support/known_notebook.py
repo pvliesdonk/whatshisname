@@ -57,6 +57,12 @@ OTHER_LIST_ID: Final = _known(2, 2)
 
 _REMOVED_LIST_ID: Final = _known(2, 3)
 
+LIST_IDS_TO_CORRECT: Final = (LIST_ID, *(_known(2, number) for number in range(4, 23)))
+"""The lists of ``CAMPAIGN_ID``, all in use, in their order.
+
+Many, as of the entries: a move of one changes the place of others too.
+"""
+
 ENTITY_IDS: Final = tuple(_known(3, number) for number in range(1, 61))
 """Entities of ``CAMPAIGN_ID``: enough for a second page of its history."""
 
@@ -165,6 +171,9 @@ def _add_campaigns(database: Database, alice: UUID) -> None:
                 },
             )
             _add_list(write, campaign_id, list_id)
+            if campaign_id == CAMPAIGN_ID:
+                for place, another in enumerate(LIST_IDS_TO_CORRECT[1:], start=2):
+                    _add_list(write, campaign_id, another, place=place)
     with record_change(database, user_id=None, campaign_id=CAMPAIGN_ID) as write:
         members = ((_known(5, 1), "Alice", alice), *((each, "Bram", None) for each in MEMBER_IDS))
         for member_id, name, user_id in members:
@@ -179,7 +188,7 @@ def _add_campaigns(database: Database, alice: UUID) -> None:
                 },
             )
     with record_change(database, user_id=None, campaign_id=CAMPAIGN_ID) as write:
-        _add_list(write, CAMPAIGN_ID, _REMOVED_LIST_ID)
+        _add_list(write, CAMPAIGN_ID, _REMOVED_LIST_ID, place=len(LIST_IDS_TO_CORRECT) + 1)
 
 
 def _add_campaigns_to_correct(database: Database, alice: UUID) -> None:
@@ -192,14 +201,14 @@ def _add_campaigns_to_correct(database: Database, alice: UUID) -> None:
             write.add(MEMBER, {**member, "name": "Alice", "user_id": alice, "archived": 0})
 
 
-def _add_list(write: Write, campaign_id: UUID, list_id: UUID) -> None:
+def _add_list(write: Write, campaign_id: UUID, list_id: UUID, *, place: int = 1) -> None:
     write.add(
         LIST,
         {
             "id": list_id,
             "campaign_id": campaign_id,
-            "name": "Quests",
-            "place": list_id.int & 0xFF,
+            "name": "Quests" if place == 1 else f"List {place}",
+            "place": place,
             "has_checkbox": 1,
             "archived": 0,
         },

@@ -249,6 +249,38 @@ async def test_a_correction_of_what_was_changed_since_is_refused_with_only_that(
     assert (await writer.get(lists)).json()["data"][0] == now["data"]
 
 
+async def test_a_move_is_answered_with_the_list_and_the_others_have_moved_along(
+    writer: httpx2.AsyncClient, lists: str, read: dict[str, Any], quests: str
+) -> None:
+    # A whole number is one however it is written.
+    said = {"based_on": read["position"], "place": 3.0, "name": "Errands"}
+
+    moved = await writer.patch(quests, json=said)
+
+    assert moved.status_code == 200
+    first, second, third, *others = read["data"]
+    now = {**first, "place": 3, "name": "Errands"}
+    assert moved.json()["data"] == now
+    assert (await writer.get(lists)).json()["data"] == [
+        {**second, "place": 1},
+        {**third, "place": 2},
+        now,
+        *others,
+    ]
+
+
+async def test_a_move_of_a_list_that_shifted_since_is_refused_with_its_place(
+    writer: httpx2.AsyncClient, lists: str, read: dict[str, Any], quests: str
+) -> None:
+    now = (await writer.patch(quests, json={"based_on": read["position"], "place": 3})).json()
+    places = f"{lists}/{read['data'][1]['id']}"
+
+    refused = await writer.patch(places, json={"based_on": read["position"], "place": 4})
+
+    assert (refused.status_code, refused.json()["type"]) == (409, CHANGED_SINCE)
+    assert (refused.json()["position"], refused.json()["data"]) == (now["position"], {"place": 1})
+
+
 async def test_a_new_name_of_another_list_in_use_is_refused_with_that_list(
     writer: httpx2.AsyncClient, lists: str, read: dict[str, Any], quests: str
 ) -> None:
@@ -287,7 +319,13 @@ async def test_a_list_that_is_not_there_is_a_404(
         ({"name": " "}, ["name"]),
         ({"has_checkbox": None}, ["has_checkbox"]),
         ({"has_checkbox": 1}, ["has_checkbox"]),
-        ({"place": 1}, ["place"]),
+        ({"place": None}, ["place"]),
+        ({"place": "2"}, ["place"]),
+        ({"place": True}, ["place"]),
+        ({"place": 1.5}, ["place"]),
+        ({"place": 0}, ["place"]),
+        ({"place": 6}, ["place"]),
+        ({"place": 10**400}, ["place"]),
         ({"archived": True}, ["archived"]),
     ],
     ids=[
@@ -296,7 +334,13 @@ async def test_a_list_that_is_not_there_is_a_404(
         "a blank name",
         "neither with a checkbox nor without",
         "a checkbox as a number",
-        "a place",
+        "no place",
+        "a place as text",
+        "a place as true",
+        "half a place",
+        "a place below 1",
+        "a place after the last",
+        "a place SQLite cannot hold",
         "archived",
     ],
 )

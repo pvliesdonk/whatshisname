@@ -64,6 +64,8 @@ _CONFIG: Final[dict[str, Any]] = {
         "campaigns": {"values": [str(known.CAMPAIGN_ID)] * 9 + [str(known.OTHER_CAMPAIGN_ID)]},
         "campaigns_to_correct": {"values": [str(each) for each in known.CAMPAIGN_IDS_TO_CORRECT]},
         "lists": {"values": [str(known.LIST_ID)] * 9 + [str(known.OTHER_LIST_ID)]},
+        "lists_to_correct": {"values": [str(each) for each in known.LIST_IDS_TO_CORRECT]},
+        "places": {"values": list(range(1, len(known.LIST_IDS_TO_CORRECT) + 1))},
         "entities": {
             "values": [str(known.CORRECTED_ENTITY_ID)] * 15
             + [str(entity_id) for entity_id in known.ENTITY_IDS]
@@ -92,7 +94,6 @@ _CONFIG: Final[dict[str, Any]] = {
         "path.entity_id": {"dictionary": "entities", "probability": 0.9},
         "path.entry_id": {"dictionary": "entries", "probability": 0.9},
         "path.member_id": {"dictionary": "members", "probability": 0.9},
-        "path.list_id": {"dictionary": "lists", "probability": 0.9},
         "body.list_id": {"dictionary": "lists", "probability": 0.9},
         # Half of them, so that null, which unlinks, comes too.
         "body.user_id": {"dictionary": "users", "probability": 0.5},
@@ -118,6 +119,11 @@ _PARAMETERS_OF_ITS_OWN: Final = {
     # Many campaigns, since a correction that is saved can archive one.
     "correct_campaign": {
         "path.campaign_id": {"dictionary": "campaigns_to_correct", "probability": 0.9}
+    },
+    "correct_list": {
+        "path.list_id": {"dictionary": "lists_to_correct", "probability": 0.9},
+        # Now and then a place no list in use has, for its 422.
+        "body.place": {"dictionary": "places", "probability": 0.9},
     },
 }
 """What the ``parameters`` of ``_CONFIG`` are for one operation only, by its id.
@@ -290,6 +296,11 @@ def _checks_that_do_not_know(case: _Case, status: int) -> list[CheckFunction]:
         # The position is unknown, which the description cannot tell of a text. It is
         # also refused before another mistake in the request is looked at.
         return [positive_data_acceptance, negative_data_rejection]
+    if status == 422 and case.operation.definition.raw["operationId"] == "correct_list":
+        place = case.body.get("place") if isinstance(case.body, dict) else None
+        if isinstance(place, int | float) and place > len(known.LIST_IDS_TO_CORRECT):
+            # How many lists are in use is not in the description.
+            return [positive_data_acceptance]
     return []
 
 

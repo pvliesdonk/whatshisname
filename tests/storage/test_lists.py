@@ -27,6 +27,7 @@ from whatshisname.storage.lists import (
     ListCorrection,
     ListNameTakenError,
     NewList,
+    NoSuchPlaceError,
     add_list,
     correct_list,
     find_list_added_by,
@@ -363,6 +364,187 @@ def test_a_list_that_made_room_for_another_since_can_still_be_renamed(
     correct_list(database, renaming, user_id=anna)
 
     assert names_in_order(database, campaign_id)[-1] == (6, "Treasure")
+
+
+def order_of(database: Database, campaign_id: UUID) -> list[str]:
+    """The names in the campaign's order, whose places have to run from 1 without a gap."""
+    found = names_in_order(database, campaign_id)
+    assert [place for place, _ in found] == list(range(1, len(found) + 1))
+    return [name for _, name in found]
+
+
+@pytest.mark.parametrize(
+    ("called", "after"),
+    [
+        (
+            "Places",
+            ["Quests", "People & things", "Lore & rumours", "Places", "Loot"],
+        ),
+        (
+            "Lore & rumours",
+            ["Quests", "Lore & rumours", "Places", "People & things", "Loot"],
+        ),
+        ("Loot", ["Loot", "Quests", "Places", "People & things", "Lore & rumours"]),
+        ("Quests", ["Places", "People & things", "Lore & rumours", "Loot", "Quests"]),
+    ],
+    ids=["down", "up", "to the first place", "to the last place"],
+)
+def test_a_move_takes_the_lists_between_along_in_one_change(
+    database: Database, campaign_id: UUID, anna: UUID, called: str, after: list[str]
+) -> None:
+    before = names_in_order(database, campaign_id)
+    changes = len(rows(database, CHANGE))
+    place = after.index(called) + 1
+
+    correct_list(database, read_now(database, called, place=place), user_id=anna)
+
+    assert order_of(database, campaign_id) == after
+    [change] = rows(database, CHANGE)[changes:]
+    touched = {
+        (each["place"], each["name"])
+        for each in rows(database, LIST_VERSION)
+        if each["change_number"] == change["number"]
+    }
+    assert touched == set(names_in_order(database, campaign_id)) - set(before)
+
+
+def test_a_move_of_a_list_that_has_shifted_since_is_refused_and_of_another_is_not(
+    database: Database, campaign_id: UUID, anna: UUID
+) -> None:
+    # All three from one read.
+    first = read_now(database, "Quests", place=3)
+    shifted = read_now(database, "Places", place=4)
+    not_shifted = read_now(database, "Loot", place=2)
+    correct_list(database, first, user_id=anna)
+    before = rows(database, CHANGE)
+
+    with pytest.raises(ChangedSinceError) as refused:
+        correct_list(database, shifted, user_id=anna)
+
+    assert refused.value.present == {"place": 1}
+    assert rows(database, CHANGE) == before
+    correct_list(database, not_shifted, user_id=anna)
+    # At the place asked for, though other lists stand around it than its user saw.
+    assert order_of(database, campaign_id) == [
+        "Places",
+        "Loot",
+        "People & things",
+        "Quests",
+        "Lore & rumours",
+    ]
+
+
+def test_a_list_that_shifted_to_the_place_asked_for_is_left_there(
+    database: Database, campaign_id: UUID, anna: UUID
+) -> None:
+    to_the_first = read_now(database, "Places", place=1)
+    correct_list(database, read_now(database, "Quests", place=3), user_id=anna)
+    before = rows(database, CHANGE)
+
+    correct_list(database, to_the_first, user_id=anna)
+
+    assert order_of(database, campaign_id)[0] == "Places"
+    assert rows(database, CHANGE) == before
+
+
+def test_a_move_and_a_new_name_are_one_change_and_one_version_of_the_list(
+    database: Database, campaign_id: UUID, anna: UUID
+) -> None:
+    quests = list_named(database, "Quests")
+
+    correct_list(database, read_now(database, "Quests", place=2, name="Errands"), user_id=anna)
+
+    assert order_of(database, campaign_id)[:2] == ["Places", "Errands"]
+    number = rows(database, CHANGE)[-1]["number"]
+    of_quests = [each for each in rows(database, LIST_VERSION) if each["id"] == quests["id"]]
+    assert of_quests[1:] == [
+        {**quests, "place": 2, "name": "Errands", "change_number": number, "removed": 0}
+    ]
+
+
+@pytest.mark.parametrize(
+    ("fields", "refusal"),
+    [
+        ({"place": 2, "name": "Loot"}, ListNameTakenError),
+        ({"place": 6, "name": "Errands"}, NoSuchPlaceError),
+        ({"place": 6, "name": "Loot"}, NoSuchPlaceError),
+    ],
+    ids=["a name that is taken", "a place that is not there", "both"],
+)
+def test_a_move_and_a_new_name_are_both_refused_for_either(
+    database: Database,
+    campaign_id: UUID,
+    anna: UUID,
+    fields: dict[str, Any],
+    refusal: type[Exception],
+) -> None:
+    before = names_in_order(database, campaign_id), rows(database, CHANGE)
+
+    with pytest.raises(refusal):
+        correct_list(database, read_now(database, "Quests", **fields), user_id=anna)
+
+    assert (names_in_order(database, campaign_id), rows(database, CHANGE)) == before
+
+
+@pytest.mark.parametrize("place", [0, 4])
+def test_a_place_that_no_list_in_use_has_is_refused(
+    database: Database, campaign_id: UUID, anna: UUID, place: int
+) -> None:
+    # Three stay in use; the archived ones have places 4 and 5.
+    archive_the_last_two(database, campaign_id)
+    before = rows(database, CHANGE)
+
+    with pytest.raises(NoSuchPlaceError):
+        correct_list(database, read_now(database, "Quests", place=place), user_id=anna)
+
+    assert rows(database, CHANGE) == before
+
+
+@pytest.mark.parametrize("place", [1, 5])
+def test_an_archived_list_is_given_no_place_not_even_its_own(
+    database: Database, campaign_id: UUID, anna: UUID, place: int
+) -> None:
+    archive_the_last_two(database, campaign_id)
+    before = rows(database, CHANGE)
+
+    with pytest.raises(NoSuchPlaceError):
+        correct_list(database, read_now(database, "Loot", place=place), user_id=anna)
+
+    assert rows(database, CHANGE) == before
+
+
+def test_whoever_read_before_the_list_shifted_is_told_that_and_not_that_the_place_is_gone(
+    database: Database, campaign_id: UUID, anna: UUID
+) -> None:
+    to_the_last = read_now(database, "Quests", place=5)
+    correct_list(database, read_now(database, "Quests", place=2), user_id=anna)
+    archive_the_last_two(database, campaign_id)
+
+    with pytest.raises(ChangedSinceError) as refused:
+        correct_list(database, to_the_last, user_id=anna)
+
+    assert refused.value.present == {"place": 2}
+
+
+def test_a_move_leaves_the_places_from_1_without_a_gap_whatever_they_were(
+    database: Database, campaign_id: UUID, anna: UUID
+) -> None:
+    # An archived list among those in use, a gap, and two at one place: nothing makes these.
+    stored = {"Quests": 1, "Loot": 2, "Places": 4, "People & things": 4, "Lore & rumours": 9}
+    archive_the_last_two(database, campaign_id)
+    with record_change(database, user_id=None, campaign_id=campaign_id) as write:
+        for name, place in stored.items():
+            write.change(LIST, {"id": list_named(database, name)["id"], "place": place})
+
+    correct_list(database, read_now(database, "Quests", place=3), user_id=anna)
+
+    assert order_of(database, campaign_id) == [
+        "Places",
+        "People & things",
+        "Quests",
+        "Loot",
+        "Lore & rumours",
+    ]
 
 
 def test_there_is_nothing_to_correct_of_a_list_the_campaign_does_not_have(
