@@ -64,7 +64,7 @@ describe('the sheet that adds a member', { tags: ['small'] }, () => {
 		await sheet.save();
 
 		expect(names(notebook)).toEqual(['Joost', 'Zoë', 'Noor']);
-		expect(lastDone.memberAdded).toBe(m.member_added({ name: 'Noor' }));
+		expect(lastDone.ofMember).toBe(m.member_added({ name: 'Noor' }));
 		expect([page.close, page.read].map(({ mock }) => mock.calls.length)).toEqual([1, 1]);
 	});
 
@@ -79,7 +79,7 @@ describe('the sheet that adds a member', { tags: ['small'] }, () => {
 		sheet.open();
 
 		expect(sheet.inSheet?.name).toBe('Nour');
-		expect(lastDone.memberAdded).toBeUndefined();
+		expect(lastDone.ofMember).toBeUndefined();
 	});
 
 	it('says why it failed until it is sent again, and reads nothing for that', async () => {

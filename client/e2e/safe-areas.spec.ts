@@ -238,7 +238,7 @@ test(
 		test.skip(browserName !== 'chromium', CHROMIUM_ONLY);
 		await giveMembers(
 			page,
-			Array.from({ length: 20 }, (_, at) => `Guest ${String(at)}`)
+			Array.from({ length: 20 }, (_, at) => ({ name: `Guest ${String(at)}` }))
 		);
 		await page.goto(`/${await addressOf(page, 'roster')}`);
 		const main = page.getByRole('main', { name: m.roster() });

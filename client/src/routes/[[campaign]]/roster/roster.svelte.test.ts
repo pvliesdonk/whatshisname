@@ -133,7 +133,7 @@ describe("a campaign's roster", { tags: ['medium'] }, () => {
 				.map((row) => row.textContent.trim().replaceAll(/\s+/g, ' '));
 		const [inUse, archived] = shown.getAllByRole('list');
 		expect(texts(inUse)).toEqual(['Joost · No user linked', 'Zoë · You']);
-		expect(texts(archived)).toEqual(['Ruben · No user linked']);
+		expect(texts(archived)).toEqual([`Ruben · No user linked ${m.member_bring_back()}`]);
 		expect(shown.getByRole('heading', { level: 2, name: m.roster_archived() })).toBeTruthy();
 		expect(document.title).toBe('Roster · Whatshisname');
 	});

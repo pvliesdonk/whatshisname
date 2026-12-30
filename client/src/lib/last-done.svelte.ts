@@ -41,7 +41,8 @@ export class LastDone {
 	#moved: { readonly move: EndedMove; readonly whyNot: () => string | undefined } | undefined =
 		$state.raw();
 	#removed: RemovedEntry | undefined = $state.raw();
-	#addedMember: string | undefined = $state();
+	/** What was done to a member, in words with their name. */
+	#member: string | undefined = $state();
 	#isBroughtBack = $state(false);
 
 	/** @param campaign - Gives the campaign as the page shows it; none while it shows none. */
@@ -92,7 +93,12 @@ export class LastDone {
 
 	/** Say that a member was added, by the name that the server has. */
 	sayMemberAdded(name: string): void {
-		this.#addedMember = name;
+		this.#member = m.member_added({ name });
+	}
+
+	/** Say that a member was archived, or is in use again, by the name that the server has. */
+	sayMemberArchived(name: string, archived: boolean): void {
+		this.#member = archived ? m.member_archived({ name }) : m.member_in_use({ name });
 	}
 
 	/** Stop saying what became of a move. */
@@ -122,15 +128,13 @@ export class LastDone {
 	forget(): void {
 		this.#added = undefined;
 		this.#wroteOn = undefined;
-		this.#addedMember = undefined;
+		this.#member = undefined;
 		this.forgetInPanel();
 	}
 
-	/** What to say above the members once one was added. */
-	get memberAdded(): string | undefined {
-		return this.#addedMember === undefined
-			? undefined
-			: m.member_added({ name: this.#addedMember });
+	/** What to say above the members once one was added, archived or brought back. */
+	get ofMember(): string | undefined {
+		return this.#member;
 	}
 
 	/** What to say, above the lists or in a panel over them, once the user brought the campaign back. */

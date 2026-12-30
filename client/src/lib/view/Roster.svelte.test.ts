@@ -60,4 +60,29 @@ describe('the rows of a roster', { tags: ['medium'] }, () => {
 		expect(screen.getAllByRole('button')).toHaveLength(2);
 		expect(onedit).toHaveBeenCalledExactlyOnceWith(member('Bram'));
 	});
+
+	it('have Bring back each when it is given what that does, and say of one that it is under way or why it failed', async () => {
+		const ruben = member('Ruben', { archived: true });
+		const onbringback = vi.fn<(member: Member) => void>();
+		const members = [member('Mei', { archived: true }), ruben];
+		const { rerender } = render(Roster, { props: { members, user: 'user-anna', onbringback } });
+		const button = screen.getByRole('button', {
+			name: m.member_bring_back_name({ name: 'Ruben' })
+		});
+		const says = (role: string) =>
+			screen.queryAllByRole(role).map((each) => each.textContent.trim());
+
+		await fireEvent.click(button);
+		expect(onbringback).toHaveBeenCalledExactlyOnceWith(ruben);
+		expect(says('status')).toEqual(['', '']);
+
+		await rerender({ saving: 'Ruben' });
+		expect(says('status')).toEqual(['', m.sheet_saving()]);
+		expect(button.getAttribute('aria-disabled')).toBe('true');
+
+		const whyNot = (id: string) => (id === 'Ruben' ? 'It broke.' : undefined);
+		await rerender({ saving: undefined, whyNot });
+		expect(says('alert')).toEqual(['It broke.']);
+		expect(button.closest('li')?.textContent).toContain('It broke.');
+	});
 });

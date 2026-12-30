@@ -99,7 +99,7 @@ describe("the sheet that corrects a member's name", { tags: ['small'] }, () => {
 		lastDone.sayMemberAdded('Noor');
 
 		expect(open().name).toBe('Joost H.');
-		expect(lastDone.memberAdded).toBeUndefined();
+		expect(lastDone.ofMember).toBeUndefined();
 	});
 
 	it('begins from the name as it was read last', async () => {

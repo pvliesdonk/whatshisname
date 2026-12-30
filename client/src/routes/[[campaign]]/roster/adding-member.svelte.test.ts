@@ -60,6 +60,20 @@ describe('adding a member on the roster', { tags: ['medium'] }, () => {
 		expect(keptKeys()).toEqual([]);
 	});
 
+	it('has the focus on the button after it, also in a browser whose tap on that gave it none', async () => {
+		openRoster(saltRoad());
+		await typeName('Noor');
+		// Where the browser puts it as the sheet closes, since the screen had it before the tap.
+		screen.getByRole('main').focus();
+
+		await choose(m.sheet_add());
+
+		await screen.findByText(m.member_added({ name: 'Noor' }));
+		await vi.waitFor(async () => {
+			expect(document.activeElement).toBe(await button());
+		});
+	});
+
 	it('waits for a name that is more than blanks', async () => {
 		openRoster(saltRoad());
 		await fireEvent.click(await button());

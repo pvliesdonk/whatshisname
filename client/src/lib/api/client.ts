@@ -45,11 +45,13 @@ export type EntityToAdd = Omit<components['schemas']['EntityToAdd'], 'first_entr
 export type MemberToAdd = Readonly<
 	Pick<components['schemas']['MemberToAdd'], 'request_id' | 'name'>
 >;
-/** What can be corrected of a member: their name. */
-export type MemberFields = Readonly<Pick<components['schemas']['RefusedMemberFields'], 'name'>>;
-/** The name a member is to have, and the position of the read that the user started from. */
+/** What can be corrected of a member: their name, and whether they are archived. */
+export type MemberFields = Readonly<
+	Pick<components['schemas']['RefusedMemberFields'], 'name' | 'archived'>
+>;
+/** The fields to correct of a member, and the position of the read that the user started from. */
 export type MemberToCorrect = Readonly<
-	Pick<components['schemas']['MemberToCorrect'], 'based_on' | 'name'>
+	Pick<components['schemas']['MemberToCorrect'], 'based_on' | 'name' | 'archived'>
 >;
 /** What can be corrected of an entity: only the fields that a correction is about. */
 export type EntityFields = Readonly<components['schemas']['RefusedEntityFields']>;
@@ -187,8 +189,8 @@ export type AddMemberFailure =
 
 /**
  * Why a member was not corrected: a failure any call can have, the campaign does not have the
- * member, or the name was changed after `based_on`: it is in `now`, as it was at `position`, and
- * nothing is saved (docs/design/errors.md, changed-since).
+ * member, or some of the fields were changed after `based_on`: those are in `now`, as they were at
+ * `position`, and nothing of the correction is saved (docs/design/errors.md, changed-since).
  */
 export type CorrectMemberFailure =
 	| Failure
@@ -663,8 +665,8 @@ function refusalToCorrectMember(
 }
 
 /**
- * Ask the server to correct a member's name, also of one who is archived (docs/design/api.md,
- * Correcting a member). The same correction can be sent again after any failure, as one of an
+ * Ask the server to correct a member's name, also of one who is archived, to archive one or to
+ * bring one back (docs/design/api.md, Correcting a member). The same correction can be sent again after any failure, as one of an
  * entity can.
  */
 export function correctMember(

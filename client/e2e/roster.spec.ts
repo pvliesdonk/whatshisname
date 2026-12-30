@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: MIT
 
 // A campaign's roster in a browser: the way there and back, with the focus and what is typed,
-// adding a member and correcting one's name, and where all of it stands. When it shows, and what it says:
-// src/routes/[[campaign]]/roster/roster.svelte.test.ts, and
-// adding-member.svelte.test.ts and correcting-member.svelte.test.ts there.
+// adding a member, correcting one's name and archiving one, and where all of it stands. When it
+// shows, and what it says: src/routes/[[campaign]]/roster/roster.svelte.test.ts, and
+// adding-member.svelte.test.ts, correcting-member.svelte.test.ts and
+// archiving-member.svelte.test.ts there.
 
 import { m } from '#lib/paraglide/messages.js';
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
@@ -17,6 +18,7 @@ import {
 	answerMemberCorrection,
 	answerText,
 	bringBack,
+	correctMember,
 	giveArchived,
 	giveEntities,
 	giveMembers,
@@ -25,7 +27,6 @@ import {
 	putOut,
 	refuseAsChanged,
 	refuseToKeep,
-	renameMember,
 	returnToPage,
 	servedCampaign
 } from './campaign.ts';
@@ -73,7 +74,7 @@ test(
 		await expect(page).toHaveTitle('Roster · Whatshisname');
 		const steps = await page.evaluate(() => history.length);
 
-		await roster(page).getByRole('button', { name: m.screen_back() }).click();
+		await roster(page).getByRole('button', { name: m.screen_back(), exact: true }).click();
 
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
 		await expect(page.getByRole('main')).toBeFocused();
@@ -95,7 +96,7 @@ test(
 		await expect(roster(page)).toBeFocused();
 		const steps = await page.evaluate(() => history.length);
 
-		await page.getByRole('button', { name: m.screen_back() }).click();
+		await page.getByRole('button', { name: m.screen_back(), exact: true }).click();
 
 		await expect(roster(page)).toHaveCount(0);
 		await expect(page.getByRole('main')).toBeFocused();
@@ -117,7 +118,7 @@ test.describe('beside the list', () => {
 			await field(page).fill('The wheel turned.');
 
 			await chooseRoster(page);
-			await page.getByRole('button', { name: m.screen_back() }).click();
+			await page.getByRole('button', { name: m.screen_back(), exact: true }).click();
 
 			await expect(mill(page)).toBeFocused();
 			await expect(field(page)).toHaveValue('The wheel turned.');
@@ -254,9 +255,9 @@ for (const { where, size } of [
 			expect(button.bottom - button.top).toBeCloseTo(44, 0);
 			expect(button.top).toBeGreaterThan(last.bottom);
 			expect(button.bottom).toBeLessThanOrEqual(archived.top);
-			await addButton(page).focus();
 
-			await page.keyboard.press('Enter');
+			// By a tap, which gives a button no focus in every browser.
+			await addButton(page).tap();
 			await expect(nameField(page)).toBeFocused();
 			await page.keyboard.type('Noor');
 			await choose(page, m.sheet_add());
@@ -343,7 +344,7 @@ for (const { where, size, end } of [
 		async ({ page }) => {
 			await page.setViewportSize(size);
 			await giveMembers(page);
-			await answerMemberCorrection(page, (route) => renameMember(page, route));
+			await answerMemberCorrection(page, (route) => correctMember(page, route));
 			await page.goto(`/${await addressOf(page, 'roster')}`);
 			const row = page.getByRole('listitem').filter({ hasText: 'Joost' });
 			const [box, around] = [await pencil(page, 'Joost').boundingBox(), await row.boundingBox()];
@@ -375,7 +376,7 @@ test(
 		await giveMembers(page);
 		let tries = 0;
 		await answerMemberCorrection(page, (route) =>
-			++tries === 1 ? route.abort('connectionreset') : renameMember(page, route)
+			++tries === 1 ? route.abort('connectionreset') : correctMember(page, route)
 		);
 		await page.goto(`/${await addressOf(page, 'roster')}`);
 		await pencil(page, 'Joost').click();
@@ -405,7 +406,7 @@ test(
 			const { based_on } = route.request().postDataJSON() as { based_on: string };
 			return based_on === refused
 				? refuseAsChanged(route, { name: 'Joost van Dam' })
-				: renameMember(page, route);
+				: correctMember(page, route);
 		});
 		await page.goto(`/${await addressOf(page, 'roster')}`);
 		await pencil(page, 'Joost').click();
@@ -450,6 +451,78 @@ test(
 	}
 );
 
+const bringBackOf = (page: Page, name: string) =>
+	page.getByRole('button', { name: m.member_bring_back_name({ name }), exact: true });
+/** What the roster says politely of what was done last. */
+const said = (page: Page, text: string) =>
+	page.locator('[aria-live="polite"]').filter({ hasText: text });
+
+for (const { where, size } of [
+	{ where: 'on a phone', size: { width: 412, height: 915 } },
+	{ where: 'on a tablet', size: { width: 1280, height: 800 } }
+])
+	test(
+		`Archive in a member's sheet ${where} and Bring back in their row undo each other, each with the focus on the other way`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.setViewportSize(size);
+			await giveMembers(page);
+			await answerMemberCorrection(page, (route) => correctMember(page, route));
+			await page.goto(`/${await addressOf(page, 'roster')}`);
+			await pencil(page, 'Joost').click();
+			await expect(editedName(page)).toBeFocused();
+			// In one go, since the sheet may still be on its way up.
+			const boxes = await editSheet(page).evaluate((sheet) =>
+				[...sheet.querySelectorAll('input, button')].map((each) => {
+					const { x, y, width, height } = each.getBoundingClientRect();
+					return {
+						text: each.textContent.trim(),
+						left: x,
+						right: x + width,
+						middle: y + height / 2,
+						height
+					};
+				})
+			);
+			const boxOf = (text: string) => {
+				const box = boxes.find((each) => each.text === text);
+				if (!box) throw new Error(`${text || 'the name'} has no box`);
+				return box;
+			};
+			const [archive, cancel, save] = [
+				boxOf(m.member_archive()),
+				boxOf(m.sheet_cancel()),
+				boxOf(m.correct_save())
+			];
+			expect(archive.height).toBeCloseTo(44, 0);
+			expect(archive.middle).toBeCloseTo(cancel.middle, 0);
+			expect(archive.left).toBeLessThan(boxOf('').left + 16);
+			expect(archive.right).toBeLessThan(cancel.left);
+			expect(cancel.right).toBeLessThan(save.left);
+
+			// By taps, which give a button no focus in every browser.
+			await inEditSheet(page, m.member_archive()).tap();
+
+			await expect(editSheet(page)).toHaveCount(0);
+			await expect(bringBackOf(page, 'Joost')).toBeFocused();
+			await expect(said(page, 'Joost')).toHaveText(m.member_archived({ name: 'Joost' }));
+			const [box, row] = [
+				await bringBackOf(page, 'Joost').boundingBox(),
+				await page.getByRole('listitem').filter({ hasText: 'Joost' }).boundingBox()
+			];
+			if (!box || !row) throw new Error('Bring back or its row has no box');
+			expect(box.height).toBeCloseTo(44, 0);
+			expect(row.height).toBeCloseTo(60, 0);
+			expect(row.x + row.width - (box.x + box.width)).toBeCloseTo(4, 0);
+
+			await bringBackOf(page, 'Joost').tap();
+
+			await expect(pencil(page, 'Joost')).toBeFocused();
+			await expect(said(page, 'Joost')).toHaveText(m.member_in_use({ name: 'Joost' }));
+			await expect(bringBackOf(page, 'Joost')).toHaveCount(0);
+		}
+	);
+
 for (const { where, size, column } of [
 	{ where: 'on a phone', size: { width: 412, height: 915 }, column: { x: 0, width: 412 } },
 	{ where: 'on a tablet', size: { width: 1280, height: 800 }, column: { x: 320, width: 640 } }
@@ -460,8 +533,8 @@ for (const { where, size, column } of [
 		async ({ page }) => {
 			await page.setViewportSize(size);
 			await giveMembers(page, [
-				'Wolfeschlegelsteinhausenbergerdorff'.repeat(4),
-				...Array.from({ length: 20 }, (_, at) => `Guest ${String(at)}`)
+				{ name: 'Wolfeschlegelsteinhausenbergerdorff'.repeat(4) },
+				...Array.from({ length: 20 }, (_, at) => ({ name: `Guest ${String(at)}` }))
 			]);
 			await giveArchived(page);
 			await page.goto(`/${await addressOf(page, 'roster')}`);

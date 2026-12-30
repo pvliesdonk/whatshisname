@@ -10,14 +10,18 @@ SPDX-License-Identifier: MIT
 
 	/**
 	 * Members of a campaign, one in each row: their name, and beside it what is not as with most of
-	 * them (docs/design/look.md, The roster), and a pencil at its end when it is given onedit. It gets
-	 * no more than these, since an admin can see them who cannot read the campaign. The username
-	 * that a member waits for is not shown.
+	 * them (docs/design/look.md, The roster). At its end is a pencil when it is given onedit, or Bring
+	 * back when it is given onbringback, and under the name why a member was not archived or brought
+	 * back. It gets no more than these, since an admin can see them who cannot read the campaign.
+	 * The username that a member waits for is not shown.
 	 */
 	let {
 		members,
 		user,
-		onedit
+		onedit,
+		onbringback,
+		saving,
+		whyNot
 	}: {
 		/** The members to show, in their order. */
 		members: readonly Member[];
@@ -25,6 +29,12 @@ SPDX-License-Identifier: MIT
 		user: string;
 		/** Called with a member whose pencil is chosen; without it there are no pencils. */
 		onedit?: ((member: Member) => void) | undefined;
+		/** Called with a member whose Bring back is chosen, also while a try is under way; without it there is none. */
+		onbringback?: ((member: Member) => void) | undefined;
+		/** The id of the member who is being archived or brought back, if one is: until then no other is. */
+		saving?: string | undefined;
+		/** Gives why the last try to archive a member or to bring them back failed, by their id, if it did. */
+		whyNot?: ((member: string) => string | undefined) | undefined;
 	} = $props();
 
 	let list: HTMLUListElement | undefined;
@@ -48,12 +58,22 @@ SPDX-License-Identifier: MIT
 <ul bind:this={list}>
 	{#each members as member (member.id)}
 		{const label = $derived(labelOf(member))}
+		{const why = $derived(whyNot?.(member.id))}
 		<li class={{ 'type-body-large': true, archived: member.archived }}>
-			<!-- One text, so that a long name wraps with its label. -->
-			<span>
-				{member.name}
-				{#if label}<span class="label type-body-medium">· {label}</span>{/if}
-			</span>
+			<div class="who">
+				<!-- One text, so that a long name wraps with its label. -->
+				<span>
+					{member.name}
+					{#if label}<span class="label type-body-medium">· {label}</span>{/if}
+				</span>
+				{#if onedit ?? onbringback}
+					<!-- Kept while it is empty, so that what it says is announced. -->
+					<p class="type-body-medium" role="status">
+						{#if saving === member.id}{m.sheet_saving()}{/if}
+					</p>
+				{/if}
+				{#if why}<p class="type-body-medium" role="alert">{why}</p>{/if}
+			</div>
 			{#if onedit}
 				<Button
 					variant="text"
@@ -65,6 +85,18 @@ SPDX-License-Identifier: MIT
 					}}
 				>
 					<Icon icon={iconEdit} />
+				</Button>
+			{:else if onbringback}
+				<!-- Not disabled while it saves, which would take its focus; choosing it does nothing then. -->
+				<Button
+					variant="text"
+					aria-label={m.member_bring_back_name({ name: member.name })}
+					aria-disabled={saving !== undefined}
+					onclick={() => {
+						onbringback(member);
+					}}
+				>
+					{m.member_bring_back()}
 				</Button>
 			{/if}
 		</li>
@@ -84,6 +116,8 @@ SPDX-License-Identifier: MIT
 		align-items: center;
 		min-height: 3.75rem;
 		padding: 0.25rem 1rem;
+		/* The words of a button stay on one line; the text beside it wraps. */
+		white-space: nowrap;
 	}
 
 	/* A button has a margin of its own around what shows of it, as Back has in the bar. */
@@ -91,10 +125,16 @@ SPDX-License-Identifier: MIT
 		padding-inline-end: 0.25rem;
 	}
 
-	li > span {
+	.who {
 		flex: 1;
 		min-width: 0;
 		overflow-wrap: anywhere;
+		white-space: normal;
+	}
+
+	p {
+		margin: 0;
+		color: var(--m3c-on-surface);
 	}
 
 	.label,

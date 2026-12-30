@@ -135,8 +135,11 @@ export async function giveLists(page: Page, lists: readonly Schemas['List'][]): 
 	await page.route('**/api/campaigns/*/lists', (route) => route.fulfill({ json }));
 }
 
+/** A member to give the page, with what is not as with someone in use whom no user is linked to. */
+type GivenMember = Partial<Schemas['Member']> & Pick<Schemas['Member'], 'name'>;
+
 /** Every state that a member can be in, for `giveMembers`: the page's user first, two others with a user, and three without. */
-const MEMBERS: readonly (Partial<Schemas['Member']> & Pick<Schemas['Member'], 'name'>)[] = [
+const MEMBERS: readonly GivenMember[] = [
 	{ name: 'Anna' },
 	{ name: 'Bram', user_id: 'user-bram' },
 	{ name: 'Joost', user_id: 'user-joost' },
@@ -146,9 +149,12 @@ const MEMBERS: readonly (Partial<Schemas['Member']> & Pick<Schemas['Member'], 'n
 ];
 
 /** One member in every state, the first of them linked to the page's user, and then these. */
-async function membersWith(page: Page, others: readonly string[]): Promise<Schemas['Member'][]> {
+async function membersWith(
+	page: Page,
+	others: readonly GivenMember[]
+): Promise<Schemas['Member'][]> {
 	const { id } = await servedUser(page.request);
-	return [...MEMBERS, ...others.map((name) => ({ name }))].map((each, at) => ({
+	return [...MEMBERS, ...others].map((each, at) => ({
 		id: `member-${String(at)}`,
 		user_id: at === 0 ? id : null,
 		waits_for: null,
@@ -170,7 +176,7 @@ async function giveRoster(page: Page, data: Schemas['Member'][]): Promise<void> 
  * linked to the page's user, so that they are part of the campaign, and then with these. Adding
  * or correcting one is not a read: `answerMember` and `answerMemberCorrection` say what becomes of that.
  */
-export async function giveMembers(page: Page, others: readonly string[] = []): Promise<void> {
+export async function giveMembers(page: Page, others: readonly GivenMember[] = []): Promise<void> {
 	await giveRoster(page, await membersWith(page, others));
 }
 
@@ -184,7 +190,7 @@ export async function answerMember(page: Page, answer: (route: Route) => unknown
 /** Answers a try to add a member, and this page's reads of the members from then on, as when it added them after those of `giveMembers`. */
 export async function addMember(page: Page, route: Route): Promise<void> {
 	const { name } = route.request().postDataJSON() as Schemas['MemberToAdd'];
-	await giveMembers(page, [name]);
+	await giveMembers(page, [{ name }]);
 	const data = { id: 'member-added', name, user_id: null, waits_for: null, archived: false };
 	const json: Schemas['Answer_Member_'] = { position: 'a-position', data };
 	await route.fulfill({ status: 201, json });
@@ -198,16 +204,16 @@ export async function answerMemberCorrection(
 	await page.route('**/api/campaigns/*/members/*', answer);
 }
 
-/** Answers a correction of a member's name, and this page's reads of the members from then on, as when it changed one of `giveMembers`. */
-export async function renameMember(page: Page, route: Route): Promise<void> {
-	const { name } = route.request().postDataJSON() as { name: string };
+/** Answers a correction of a member, their name or whether they are archived, and this page's reads of the members from then on, as when it changed one of `giveMembers`. */
+export async function correctMember(page: Page, route: Route): Promise<void> {
+	const { name, archived } = route.request().postDataJSON() as Partial<Schemas['Member']>;
 	const id = new URL(route.request().url()).pathname.split('/').at(-1);
-	const members = (await membersWith(page, [])).map((each) =>
-		each.id === id ? { ...each, name } : each
-	);
-	await giveRoster(page, members);
+	const members = await membersWith(page, []);
 	const data = members.find((each) => each.id === id);
 	if (!data) throw new Error('that member was not given');
+	if (name !== undefined) data.name = name;
+	if (archived !== undefined) data.archived = archived;
+	await giveRoster(page, members);
 	const json: Schemas['Answer_Member_'] = { position: 'a-position', data };
 	await route.fulfill({ json });
 }
