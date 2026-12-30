@@ -193,9 +193,11 @@ carries `{ tag: '@large' }`; nothing checks that it does ([#108](https://github.
   (owner, [#565](https://github.com/pvliesdonk/whatshisname/issues/565)). Every
   test still runs once in each browser, and
   `client/tests/browser-test-parts.test.ts` fails when a browser or a part is
-  left out of the job. Before a push whose
-  changes reach `client/`, `src/`, the lockfiles or `client/e2e/`,
-  `AGENTS.md` asks for them locally (Hard PR Acceptance Gates, 7). The
+  left out of the job. `AGENTS.md` asks for
+  them locally before that (Hard PR Acceptance Gates, 7): on a pull request to
+  `main`, or higher in a stack on it, whose changes reach what they exercise, and for an integration branch
+  once, before its final pull request merges, and on each pull request that
+  changes the client (owner, [#774](https://github.com/pvliesdonk/whatshisname/issues/774)). The
   client's coverage run leaves large tests out (`--tags-filter='!large'`).
 - Property tests come with the domain rules, as the [foundation design](../superpowers/specs/2026-12-13-repo-foundation-design.md) (section 7)
   has it, where a rule holds for any input. The first is in

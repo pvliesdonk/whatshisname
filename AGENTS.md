@@ -56,7 +56,11 @@ The gates:
 4. Patch coverage ≥ 90% on the lines the PR adds or changes: `make coverage`, which also holds each side's total floors; the gate is a floor: cover each new or changed behaviour with a test that would fail if the behaviour broke (the `writing-tests` skill).
 5. Docs: `README.md` and `docs/**` reflect every user-facing change in the same commit (Documentation Discipline below).
 6. The rest: `make check` runs every gate above with the boundary, API-contract, client-build, reference, licence, Renovate and sign-off checks; `make help` lists each target.
-7. Browser tests, which CI runs on a pull request only when it is Renovate's: before a push whose changes reach `client/`, `src/`, the lockfiles (`uv.lock`, `client/package-lock.json`) or `client/e2e/`, run `make test-browser` (`make install-browser` once first). Never run it while `make check` runs: both write `client/.svelte-kit/output`.
+7. Browser tests, `make test-browser` (`make install-browser` once first), which CI runs on no pull request but Renovate's. A run takes over ten minutes, so where it goes depends on what a late find costs:
+   - On a PR to `main` or higher in a stack on it, run them before a push whose changes reach `client/`, `src/` or `uv.lock`, because the next run is after the merge.
+   - On a PR to an integration branch or higher in its stack, run them before a push whose changes reach `client/`, the generated `client/src/lib/api/generated/schema.ts` aside, which holds only types and which `make contract` checks. For everything else they run once, on the integration branch before its final PR merges (`docs/contribute/integration-branches.md`, step 5), where a further PR repairs a break and nothing needs a restack.
+
+   Never run them while `make check` runs: both write `client/.svelte-kit/output`.
 
 A review from another workflow (a plan executor's reviewer, a code-review skill or command) does not replace the `self-reviewing` skill; run the skill as well.
 

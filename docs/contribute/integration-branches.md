@@ -40,9 +40,10 @@ says of a stack holds for it.
   along: changed-line coverage always, and `make sign-off` and `make secrets`
   when run locally. A sibling passed them on its way in, so this adds no
   findings of its own.
-- The browser tests do not run on these pull requests, nor on the final one
-  (`AGENTS.md`, Hard PR Acceptance Gates, 7). They run in CI after the final
-  pull request merges, so run `make test-browser` on the branch before that.
+- CI runs the browser tests on none of these pull requests, nor on the final
+  one: its next run is after that one merges. Locally they run once for the whole
+  branch (step 5), and for a pull request that changes the client
+  (`AGENTS.md`, Hard PR Acceptance Gates, 7).
 
 How GitHub and git behave here, with sources:
 [GitHub integration branches](../design/reference/github-integration-branches.md).
@@ -129,7 +130,11 @@ How GitHub and git behave here, with sources:
    check that no child pull request is still open: once the merged branch is
    deleted, GitHub retargets open children to `main`. The `main` ruleset
    requires the final pull request to be up to date with `main`, so merge
-   `main` in first, as in step 4. Once its CI is green and it is
+   `main` in first, as in step 4. Then run `make test-browser` on the branch,
+   as it will merge: for most children this is the first run. Repair a break
+   with a further pull request into the branch, which restacks nothing; to find
+   the child that brought it, run the failing test on the children's commits.
+   Run them again after a repair. Once that run and the final pull request's CI are green and it is
    self-reviewed as below, the owner merges it with **Create a merge commit**,
    never with squash.
 
