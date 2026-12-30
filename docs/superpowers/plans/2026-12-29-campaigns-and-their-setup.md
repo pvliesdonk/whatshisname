@@ -237,7 +237,7 @@ Branch `feat/728-correct-campaign`. Refs #728. Done: [#761](https://github.com/p
 
 ### 12. feat(api): archive a campaign
 
-Branch `feat/728-archive-campaign`. Closes #728.
+Branch `feat/728-archive-campaign`. Closes #728. Done: [#764](https://github.com/pvliesdonk/whatshisname/pull/764).
 
 `archived` joins the correction, and every change in an archived campaign is refused with `campaign-archived`.
 
@@ -246,6 +246,12 @@ Branch `feat/728-archive-campaign`. Closes #728.
 - **Section 10's linking** passes an archived campaign over, checked within its change. Bringing the campaign back links, in the same change, each member who waits for a name that a user has by then (Proposal), so that nobody has to log in again for it.
 - **`tests/support/known_notebook.py` leaves its campaign archived**, and every generated write would be refused: it ends with one in use, which changes the number of changes in `_LATEST`.
 - **The walk over every route** tries each write in an archived campaign. `add_another_campaign` in `tests/support/campaigns.py` makes an archived one today, so tests that write there need one in use.
+- **For sections 13 to 16:** a route on `campaign_router` gets the refusal `campaign-archived` and the description of its 409 by itself, and the walk in `tests/api/test_who_may_ask.py` tests it.
+- **For sections 17 and 43:** with more than one campaign, archived or not, the roster file still refuses the start. The passing over of an archived campaign goes when the roster file goes.
+- **For section 19:** a second router for a campaign needs `require_in_use` too. `describe_problems` works by path, so it would describe the refusal even where the dependency is missing.
+- **For section 20:** what is let through depends on the function name `correct_campaign`, so renaming that breaks bringing back.
+- **For sections 25 and 34:** the client treats `campaign-archived` as any other failure so far. After a lost answer to archiving it has to read the campaign again.
+- **For the generated tests:** `_PARAMETERS_OF_ITS_OWN` gives one operation its own parameters; an `operations` entry in the config stops `include` from leaving anything out. The lowest share of successes is that of correcting an entry, about one in eleven.
 
 ## The lists (#729)
 

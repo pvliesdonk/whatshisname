@@ -20,11 +20,7 @@ from starlette.status import (
 )
 
 from whatshisname.api.campaigns import CampaignId, existing_campaign
-from whatshisname.api.problems import (
-    REQUEST_ID_REUSED,
-    SAVED_AND_REMOVED,
-    ProblemError,
-)
+from whatshisname.api.problems import SAVED_AND_REMOVED, ProblemError
 from whatshisname.api.reads import DatabaseDep, answer, position_from_text, position_text
 from whatshisname.api.schemas import (
     Answer,
@@ -44,7 +40,13 @@ from whatshisname.api.schemas import (
     TextWithMentions,
 )
 from whatshisname.api.sessions import refusal_of_a_start, session_of
-from whatshisname.api.writes import CANNOT_SAVE, refusal_to_overwrite, saving, sent_request
+from whatshisname.api.writes import (
+    CANNOT_SAVE,
+    refusal_of_another,
+    refusal_to_overwrite,
+    saving,
+    sent_request,
+)
 from whatshisname.domain.entries import BlankTextError
 from whatshisname.domain.sessions import SessionMovedOnError, number_sessions
 from whatshisname.storage import entries
@@ -68,7 +70,6 @@ from whatshisname.storage.entries import (
     find_journal,
     find_latest_sessions,
 )
-from whatshisname.storage.members import is_part_of
 from whatshisname.storage.reading import read_notebook
 from whatshisname.storage.sessions import SessionStart, find_sessions
 
@@ -357,7 +358,9 @@ def adding(
             [{"type": "string_pattern_mismatch", "loc": text_at}]
         ) from error
     except RequestIdReusedError as earlier:
-        raise _refusal_of_another(database, earlier, user_id) from earlier
+        raise refusal_of_another(
+            database, earlier, user_id, find=find_entity_written_by, show=_whole
+        ) from earlier
     except entries.SavedAndRemovedError as error:
         raise ProblemError(
             SavedAndRemoved(
@@ -469,26 +472,7 @@ def _with_journal(
     )
 
 
-def _refusal_of_another(
-    database: Database, earlier: RequestIdReusedError, user_id: UUID
-) -> ProblemError:
-    """Refuse a request with the identifier of another, and show the entity that one was about.
-
-    There is none to show when that one added something else, such as a member,
-    or was in a campaign that the user is not part of any more.
-    """
-    with read_notebook(database) as reading:
-        entity = find_entity_written_by(reading.connection, earlier.number)
-        shown = None
-        if entity is not None and is_part_of(reading.connection, entity["campaign_id"], user_id):
-            campaign = existing_campaign(reading.connection, entity["campaign_id"])
-            shown = _with_journal(reading.connection, campaign, entity)
-        return ProblemError(
-            RequestIdReused[EntityWithJournal](
-                type=REQUEST_ID_REUSED,
-                title="Another request with this request_id was saved before",
-                status=HTTP_409_CONFLICT,
-                position=position_text(reading.position),
-                data=shown,
-            )
-        )
+def _whole(connection: Connection, entity: RowMapping) -> EntityWithJournal:
+    """Give an entity of whichever campaign, as storage has it, with its journal."""
+    campaign = existing_campaign(connection, entity["campaign_id"])
+    return _with_journal(connection, campaign, entity)

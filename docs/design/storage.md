@@ -172,9 +172,9 @@ A save whose answer was lost is sent again, and has to be saved once ([API desig
 - **Another user's request may have the same `request_id`**, and is another request.
 - **They are kept for as long as the change, and shown to nobody**: they are a device of storage, no fact of the change, so whatever reads the history leaves them out. No log line has them.
 
-`add_entity(database, new, user_id=..., request=...)` in `whatshisname.storage.entities` is the first to use it, `add_text` (Adding text to an entry, below) the second, and `add_entity_with_first_entry` (there too) does both at once. `correct_entry` (Correcting an entry, below) uses it for a correction that adds entities, and `add_member` in `whatshisname.storage.members` for a member. For a repeat `add_entity` gives the entity the first arrival added, found by the change that made its version, and `add_member` the member. It stores a title and a summary as they are. A list the campaign does not have is `NoSuchListError`, and that is only looked at once the request turns out to be new. `tests/storage/test_changes.py`, `tests/storage/test_entities.py` and, for a member, `tests/storage/test_members.py` have each of these.
+`add_entity(database, new, user_id=..., request=...)` in `whatshisname.storage.entities` is the first to use it, `add_text` (Adding text to an entry, below) the second, and `add_entity_with_first_entry` (there too) does both at once. `correct_entry` (Correcting an entry, below) uses it for a correction that adds entities, `add_member` in `whatshisname.storage.members` for a member, and `add_list` in `whatshisname.storage.lists` for a list (Adding a list, below). For a repeat `add_entity` gives the entity the first arrival added, found by the change that made its version, `add_member` the member and `add_list` the list. It stores a title and a summary as they are. A list the campaign does not have is `NoSuchListError`, and that is only looked at once the request turns out to be new. `tests/storage/test_changes.py`, `tests/storage/test_entities.py` and, for a member and a list, `tests/storage/test_members.py` and `tests/storage/test_lists.py` have each of these.
 
-A `RequestIdReusedError` does not say what the earlier request added: the same `request_id` can have come with an entity, with a text or with both, with a correction of an entry, or with a member. `find_entity_written_by` finds the entity for each but the last, by the versions the change made: that of an entry in its journal, or else the entity's own. When the change wrote an entry, it is that entry's entity, whatever others the change added because the text mentions them (Mentions in a text, below). It gives None for a change that touched no entity and no entry of one. `find_member_added_by` finds the member that a request added, and gives None when it added something else.
+A `RequestIdReusedError` does not say what the earlier request added: the same `request_id` can have come with an entity, with a text or with both, with a correction of an entry, with a member or with a list. `find_entity_written_by` finds the entity for each but the last two, by the versions the change made: that of an entry in its journal, or else the entity's own. When the change wrote an entry, it is that entry's entity, whatever others the change added because the text mentions them (Mentions in a text, below). It gives None for a change that touched no entity and no entry of one. `find_member_added_by` finds the member that a request added, and `find_list_added_by` the list; each gives None when it added something else. The list is the one whose first version the change made, since the change can touch archived lists too.
 
 ### A correction that meets another
 
@@ -263,6 +263,17 @@ A text for an entry holds a mention ([ontology](ontology.md), Mention) as `@[e:<
 
 `tests/domain/test_mentions.py` has what is a mention, `tests/storage/test_new_entities.py` the new entities, and `tests/storage/test_mentions.py` the rest.
 
+### Adding a list
+
+`add_list(database, new, user_id=..., request=...)` in `whatshisname.storage.lists` adds a list to a campaign ([API](api.md), Adding a list).
+
+- **The places run from 1 without a gap**, the lists in use first and the archived ones after them. The new one stands after the last in use, and each archived one is moved one place on, in the same change, so the history has a version of each of those too.
+- **No key of the table holds that**, nor that a place is there once: two lists may share one within the write, and the order of its statements does not matter.
+- **A name that a list in use has is `ListNameTakenError`**, which has that list and the position. It is looked at in the database transaction of the write, so of two that add one name at the same moment the second is refused, and only once the request turns out to be new.
+- **The names are compared in Python**, by `comparable_name` in `whatshisname.domain.text`: with `str.strip` and `str.casefold`, since SQLite knows the capitals of ASCII only. So no key of the table holds this either.
+
+`tests/storage/test_lists.py` has each of these.
+
 ### The tables of the history
 
 | Table | Holds |
@@ -349,7 +360,7 @@ subject = "4f1c3f0e-…"  # her identifier at the login service, never a usernam
 
 `read_notebook(database)` in `whatshisname.storage.reading` is how a route reads what the notebook records. Its block is one database transaction of the reader, so all that is read in it is of one state: it waits for no write, and a change committed meanwhile is not seen. It gives the connection and the state's position, the generation with the number of the latest change in any history, 0 when there is none. That is the largest `number` in `change`, since no change is ever removed. What the API makes of it: [API](api.md).
 
-What is asked of the tables is in functions beside what writes them, such as `find_lists` in `whatshisname.storage.campaigns`; they take the connection, and so can be used together in one block. `tests/storage/test_reading.py` has a change made in the middle of one.
+What is asked of the tables is in functions beside what writes them, such as `find_lists` in `whatshisname.storage.lists`; they take the connection, and so can be used together in one block. `tests/storage/test_reading.py` has a change made in the middle of one.
 
 `find_entities` in `whatshisname.storage.entities` gives a campaign's entities with the number of each one's last change, and has the domain put them in order ([API](api.md), Resources). That number is worked out as it is read and stored nowhere else. It is one query, however many entities there are. What counts as a change is said below.
 
@@ -432,7 +443,7 @@ The table `user_claims` has at most one row for each user: `user_id`, `name` and
 Three routes show it: `/api/me`, for the user's own `preferred_username` ([Login](login.md), Telling the client), the users to link ([API](api.md), Users to link), and every user, for an admin (there, What only an admin may do). Adding and correcting a member look in it for whoever has the name to wait for (there, Waiting for a user). A login does not: it has the name it was given, and looks for it among the members who wait.
 
 - **`find_named_users`** gives the users with at least one of the names, by name: everyone, or those among a selection; `users_to_link` in `whatshisname.storage.members` selects those whom a member may choose from. That a user is part of a campaign is there what it is everywhere, `campaigns_of`.
-- **`find_user_by_preferred_username`** is the one place that says whom a `preferred_username` means. It compares in Python, with `str.strip` and `str.casefold`, since SQLite knows the capitals of ASCII only, so it reads every user's name: a notebook has few users. It takes a connection, so that a write can ask it within its own database transaction, as the one that has a member wait does ([API](api.md), Waiting for a user). `comparable_username` beside it is the form in which two names are the same.
+- **`find_user_by_preferred_username`** is the one place that says whom a `preferred_username` means. It compares in Python, with `str.strip` and `str.casefold`, since SQLite knows the capitals of ASCII only, so it reads every user's name: a notebook has few users. It takes a connection, so that a write can ask it within its own database transaction, as the one that has a member wait does ([API](api.md), Waiting for a user). `comparable_username` beside it is the form in which two names are the same, which is that of `comparable_name` in `whatshisname.domain.text`, as for the names of lists.
 
 The login session has a `name` of its own, the one shown (Login sessions, above), which can be the `preferred_username`.
 

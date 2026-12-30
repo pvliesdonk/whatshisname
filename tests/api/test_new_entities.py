@@ -334,16 +334,24 @@ async def test_a_request_id_that_added_an_entity_cannot_correct_an_entry(
     assert rows(notebook, CHANGE) == before
 
 
-async def test_a_request_id_that_added_a_member_is_refused_with_no_entity_to_show(
-    notebook: Database,
-    writer: httpx2.AsyncClient,
-    campaign_id: UUID,
-    asking: dict[str, Any],
-    write: Write,
+@pytest.fixture(
+    params=[("members", {"name": "Joost"}), ("lists", {"name": "Ships", "has_checkbox": False})],
+    ids=["a member", "a list"],
+)
+async def _another_kind_was_added(
+    request: pytest.FixtureRequest, writer: httpx2.AsyncClient, campaign_id: UUID, write: Write
 ) -> None:
-    joost = {"request_id": write.beside["request_id"], "name": "Joost"}
-    added = await writer.post(f"/api/campaigns/{campaign_id}/members", json=joost)
+    """Something that is no entity was added with the ``request_id`` that ``write`` has."""
+    kind, said = request.param
+    other = {"request_id": write.beside["request_id"], **said}
+    added = await writer.post(f"/api/campaigns/{campaign_id}/{kind}", json=other)
     assert added.status_code == 201
+
+
+@pytest.mark.usefixtures("_another_kind_was_added")
+async def test_a_request_id_that_added_another_kind_is_refused_with_no_entity_to_show(
+    notebook: Database, writer: httpx2.AsyncClient, asking: dict[str, Any], write: Write
+) -> None:
     before = rows(notebook, CHANGE)
 
     refused = await write.send(writer, asking)

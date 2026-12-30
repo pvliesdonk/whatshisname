@@ -24,6 +24,7 @@ from whatshisname.api.client_files import CLIENT_DIR_VARIABLE, ClientCacheContro
 from whatshisname.api.entities import entities_router
 from whatshisname.api.entries import entries_router
 from whatshisname.api.forgery import SAFE_METHODS, RefuseForgedRequests
+from whatshisname.api.lists import lists_router
 from whatshisname.api.login import (
     API_DESCRIPTION_PATH,
     API_DOCS_PATH,
@@ -63,6 +64,7 @@ NO_LOGOUT: Final = "This login has no logout"
 __all__ = ["CLIENT_DIR_VARIABLE", "create_app"]
 
 # Once, and not for each application: an included router stays included.
+campaign_router.include_router(lists_router)
 campaign_router.include_router(members_router)
 campaign_router.include_router(users_router)
 campaign_router.include_router(entities_router)

@@ -19,7 +19,6 @@ from whatshisname.api.campaigns import CampaignId, existing_campaign
 from whatshisname.api.problems import (
     MEMBER_IS_LINKED,
     NO_SUCH_USER,
-    REQUEST_ID_REUSED,
     USER_HAS_A_MEMBER,
     USERNAME_WAITED_FOR,
     ProblemError,
@@ -39,7 +38,13 @@ from whatshisname.api.schemas import (
     UserHasAMember,
     UsernameWaitedFor,
 )
-from whatshisname.api.writes import CANNOT_SAVE, refusal_to_overwrite, saving, sent_request
+from whatshisname.api.writes import (
+    CANNOT_SAVE,
+    refusal_of_another,
+    refusal_to_overwrite,
+    saving,
+    sent_request,
+)
 from whatshisname.storage.changes import RequestIdReusedError
 from whatshisname.storage.entities import ChangedSinceError
 from whatshisname.storage.members import (
@@ -54,7 +59,6 @@ from whatshisname.storage.members import (
     find_member,
     find_member_added_by,
     find_members,
-    is_part_of,
 )
 from whatshisname.storage.members import add_member as save_member
 from whatshisname.storage.members import correct_member as save_correction
@@ -136,7 +140,13 @@ def add_member(
                 request=sent_request(f"/campaigns/{campaign_id}/members", new),
             )
     except RequestIdReusedError as earlier:
-        raise _refusal_of_another(database, earlier, user_id) from earlier
+        raise refusal_of_another(
+            database,
+            earlier,
+            user_id,
+            find=find_member_added_by,
+            show=lambda _connection, member: Member.model_validate(member),
+        ) from earlier
     except LinkRefusedError as refused:
         raise _refusal_to_link(refused) from refused
     if added.already_saved:
@@ -247,27 +257,3 @@ def _refusal_to_link(refused: LinkRefusedError) -> ProblemError:
             status=HTTP_409_CONFLICT,
         )
     )
-
-
-def _refusal_of_another(
-    database: Database, earlier: RequestIdReusedError, user_id: UUID
-) -> ProblemError:
-    """Refuse a request with the identifier of another, and show the member that one added.
-
-    Not when it added something else, or a member of a campaign that the user
-    is not part of any more.
-    """
-    with read_notebook(database) as reading:
-        member = find_member_added_by(reading.connection, earlier.number)
-        shown = None
-        if member is not None and is_part_of(reading.connection, member["campaign_id"], user_id):
-            shown = Member.model_validate(member)
-        return ProblemError(
-            RequestIdReused[Member](
-                type=REQUEST_ID_REUSED,
-                title="Another request with this request_id was saved before",
-                status=HTTP_409_CONFLICT,
-                position=position_text(reading.position),
-                data=shown,
-            )
-        )

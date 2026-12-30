@@ -406,6 +406,21 @@ MemberName = Annotated[str, Field(pattern=r"\S")]
 CampaignName = Annotated[str, Field(pattern=r"\S")]
 """A campaign's name as a user gives it: not blank, and otherwise anything, as a title."""
 
+
+def _not_blank(name: str) -> str:
+    """Refuse a name of only the control characters U+001C to U+001F.
+
+    The pattern lets those through, and names are compared without them.
+    """
+    if not name.strip():
+        message = "a blank name"
+        raise ValueError(message)
+    return name
+
+
+ListName = Annotated[str, Field(pattern=r"\S"), AfterValidator(_not_blank)]
+"""A list's name as a user gives it: not blank, and otherwise anything."""
+
 HIGHEST_FIRST_SESSION_NUMBER: Final = 1_000_000
 """What a user can number a campaign's first session with at most.
 
@@ -430,17 +445,6 @@ FirstSessionNumber = Annotated[
     int, Field(ge=0, le=HIGHEST_FIRST_SESSION_NUMBER), BeforeValidator(_written_as_a_number)
 ]
 """The number of a campaign's first session as a user gives it: 0 or more."""
-
-
-def _not_blank(preferred_username: str) -> str:
-    """Refuse a name of only the control characters U+001C to U+001F.
-
-    The pattern lets those through, and names are compared without them.
-    """
-    if not preferred_username.strip():
-        message = "a blank name"
-        raise ValueError(message)
-    return preferred_username
 
 
 PreferredUsername = Annotated[str, Field(pattern=r"\S"), AfterValidator(_not_blank)]
@@ -483,8 +487,8 @@ class Addition(RequestBody):
     """A request that adds something, once however often it arrives."""
 
     request_id: UUID = Field(
-        description="A random UUID the client makes for the text it has not saved yet, "
-        "and keeps with it, also when the text is edited, until a save is confirmed"
+        description="A random UUID the client makes for what it has not saved yet, "
+        "and keeps with it, also when that is edited, until a save is confirmed"
     )
 
 
@@ -751,6 +755,19 @@ class MemberToAdd(Addition):
         return self
 
 
+class ListToAdd(Addition):
+    """A list to add to the campaign's, after those in use.
+
+    ``name`` holds more than spaces. No other list in use has the same name,
+    whatever its capitals and the spaces around it. With ``has_checkbox`` its
+    entities can be done.
+    """
+
+    name: ListName
+    # Strict, as whether a member is archived.
+    has_checkbox: bool = Field(strict=True)
+
+
 class EntityToAdd(Addition):
     """An entity to add to a list of the campaign's, with a first entry or without one.
 
@@ -942,6 +959,21 @@ class CampaignArchived(Problem):
     type: Literal[
         "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#campaign-archived"
     ]
+
+
+class ListNameTaken(Problem):
+    """A name for a list that another list in use in the campaign has. Nothing is saved.
+
+    ``data`` is the list that has it, and ``position`` up to which change that
+    is true. Its name can differ from the one sent in capitals and in the
+    spaces around it.
+    """
+
+    type: Literal[
+        "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#list-name-taken"
+    ]
+    position: str
+    data: List
 
 
 class SavedAndRemoved(Problem):
