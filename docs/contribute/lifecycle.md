@@ -63,11 +63,14 @@ nothing blocks them, also when their answer ships as a pull request. The
 |---|---|---|---|---|
 | Draft | GitHub's draft | The agent has finished: self-reviewed, pushed, CI green, title and body complete | Agent marks it ready for review | `shipping-prs` |
 | In review | Not a draft | It is settled | Agent | `shipping-prs` |
-| Settled | Every finding of the hosted review but the nits is fixed or answered, and CI is green on the latest commit | It is merged | Owner into `main`, agent into an `integration/` branch | [integration branches](integration-branches.md), step 3 |
+| Settled | The hosted review has come, every finding of it but the nits is fixed or answered, and CI is green on the latest commit | It is merged | Owner into `main`, agent into an `integration/` branch | [integration branches](integration-branches.md), step 3 |
 
 - **A pull request from an `integration/` or `sync/` branch gets no hosted
   review.** It is settled on green CI and on the self-review that
   [integration branches](integration-branches.md) describes for it.
+- **When the hosted review never comes**, because its run failed or the pull
+  request changes the review workflow, green CI settles it (the `shipping-prs`
+  skill, step 6), and the owner merges it, also into an integration branch.
 - **A stack is settled** when every pull request in it is settled and GitHub
   lists them as one stack.
 - **A self-review that does not converge** leaves the pull request a draft, or

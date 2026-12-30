@@ -121,19 +121,21 @@ or answered and CI is green on the latest commit.
   only when your fixes change behaviour the first one did not see.
 - **When no hosted review comes**, because its run failed or the PR changes
   the review workflow itself, say so on the PR. It is then settled once CI is
-  green.
+  green, and the owner merges it, also into an `integration/` branch.
 - **A PR from an `integration/` or `sync/` branch gets no hosted review.** It
   is settled on green CI and on the self-review
   `docs/contribute/integration-branches.md` describes for it.
 
 Once it is settled:
 
-- **In a stack that is not finished**, go on with the stack (the
-  `stacking-prs` skill, step 2).
-- **When its base is an `integration/` branch**, merge it yourself
+- **In a stack with a PR still to build or settle**, go on with the stack (the
+  `stacking-prs` skill, step 2) and merge none of it yet.
+- **A single PR into an `integration/` branch, or a finished stack whose
+  bottom PR targets one**: merge it yourself
   (`docs/contribute/integration-branches.md`, step 3).
-- **When its base is `main`**, tell the owner, who merges. Never merge into
-  `main`, and never enable auto-merge.
+- **A single PR into `main`, or a finished stack whose bottom PR targets
+  it**: tell the owner, who merges. Never merge into `main`, and never enable
+  auto-merge on any PR.
 
 ### 7. Identify yourself on every post
 

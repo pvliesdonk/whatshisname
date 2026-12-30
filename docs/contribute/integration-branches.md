@@ -61,6 +61,15 @@ How GitHub and git behave here, with sources:
     git fetch origin integration/<name>
     ```
 
+    Then check that `git config user.email` is the address GitHub writes as
+    author on squash commits of the account that opens the pull requests
+    (`git log origin/main --format='%an <%ae>'` shows it). The squash commit
+    has that account as its author and copies the sign-off from the pull
+    request's commits
+    ([reference](../design/reference/github-squash-sign-off.md)), so another
+    identity passes `Sign-off` on each child and fails it on the final pull
+    request. When it differs, ask the owner now, before anything is built.
+
 2. **Open the final pull request** as soon as the integration branch holds a
    commit that `main` lacks, as a draft from
    `integration/<name>` to `main`. That is right after the first stack or
@@ -68,17 +77,12 @@ How GitHub and git behave here, with sources:
    so a conflict or a broken build shows up while it is small, and its diff
    is the branch's running total.
 
-3. **Build one issue at a time on the integration branch**, each as a single
-   pull request or as a stack of its own (the `stacking-prs` skill). The single
-   or bottom pull request targets `integration/<name>`. The title still has to
-   be a conventional commit: the squash commit carries it to `main` later.
-
-    Before the first commit, check that `git config user.email` is an address
-    of the GitHub account that opens the pull requests. GitHub makes that
-    account the author of the squash commit and copies the sign-off from the
-    commits, so another identity passes on the child and then fails `Sign-off`
-    on the final pull request, as on #793. When it differs, ask the owner
-    before you build.
+3. **Give each issue pull requests of its own on the integration branch**: a
+   single one, a stack (the `stacking-prs` skill), or several that each target
+   `integration/<name>` and merge one by one. `AGENTS.md`, "PR Discipline",
+   says when two may be open at once. A stack's bottom pull request targets
+   `integration/<name>`. A title still has to be a conventional commit: the
+   squash commit carries it to `main` later.
 
     **The agent merges it once it is settled**
     ([lifecycle](lifecycle.md), "Pull request"), a stack whole and from its top
@@ -89,16 +93,21 @@ How GitHub and git behave here, with sources:
 
     Right before the merge, check on GitHub that the pull request, or the
     bottom one of the stack, targets an `integration/` branch, and that every
-    pull request to be merged is settled at its current head commit. Then merge
-    that commit, with a squash merge:
+    pull request to be merged is settled at its current head commit: it is no
+    draft, `CI Success` is green on that commit, and its hosted review has come
+    and every finding but the nits is fixed or answered. Leave a pull request
+    whose hosted review never came to the owner, because the final pull request
+    gets none either. Then merge that commit, with a squash merge:
 
     ```bash
     gh api -X PUT repos/OWNER/REPO/pulls/N/merge-async -f merge_method=squash \
       -f sha=<head commit of N> -F bypass_rules=false
     ```
 
-    GitHub merges in the background. Ask for the result with the `uuid` of the
-    answer, until it is no longer `pending`:
+    GitHub merges in the background, a stack's lower pull requests along with
+    its top one ([reference](../design/reference/github-stacks.md)). Ask for
+    the result with the `uuid` of the answer, until it is no longer `pending`;
+    only `merged` means that it landed:
 
     ```bash
     gh api repos/OWNER/REPO/pulls/N/merge-async/<uuid>
@@ -108,8 +117,9 @@ How GitHub and git behave here, with sources:
     bypass a rule. This permission ends at the integration branch: only the
     owner merges into `main`, and an agent never enables auto-merge.
 
-    Some agent products merge only when their user asks for it in the session,
-    whatever a repository's files say. The owner can say it when starting one:
+    An agent product may refuse to merge unless its user asks for it in the
+    session, whatever the repository's files say (not verified, #801). The
+    owner can say it when starting one:
 
     > You may merge settled pull requests and stacks into `integration/<name>`,
     > but never into `main`.
@@ -165,7 +175,7 @@ How GitHub and git behave here, with sources:
     ```
 
     It is settled on green CI and that self-review. The agent then merges it as
-    in step 3, but with `merge_method=merge`, so that the ancestry of `main` is
+    in step 3, without a hosted review to wait for and with `merge_method=merge`, so that the ancestry of `main` is
     kept.
 
     A rebase rewrites every child commit already on the branch, so each open
