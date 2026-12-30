@@ -14,7 +14,7 @@ Build a stack planned at more than three PRs, or one for a milestone whose featu
 
 - Write the implementation plan with one section per PR, bottom first. Head each section with the PR's title, its branch, and its base: `main` or the integration branch the plan names for the bottom PR, the branch below for every other.
 - Size each PR by the `shipping-prs` skill's "Size the change before coding" step.
-- End every PR's section with this task: pass the gates in `AGENTS.md`, run the `self-reviewing` skill against the PR's base, fix or justify every finding, push, open the PR as a draft with the section's base, add it to the stack from the second PR on (step 3), and take it through the `shipping-prs` skill, steps 5 and 6, until it is settled.
+- End every PR's section with this task: run the gates and the `self-reviewing` skill, against the PR's base, as `AGENTS.md`, "Hard PR Acceptance Gates", says, fix or justify every finding, push, open the PR as a draft with the section's base, add it to the stack from the second PR on (step 3), and take it through the `shipping-prs` skill, steps 5 and 6, until it is settled.
 - Mark a section done in the plan once its PR is settled. After a compaction, re-read the plan and resume at the first section not done.
 
 ## 2. Build one PR at a time
@@ -49,7 +49,7 @@ Then check that `gh api repos/OWNER/REPO/pulls/<PR> --jq .stack` names the stack
 
 When a lower PR's branch gained commits, restack with `gh stack rebase --no-trunk`, which leaves the stack's base out of it, where the extension works. Otherwise use git, from the top branch of the stack: `git rebase --update-refs <that branch>`, which moves every branch in between along with the top one.
 
-Then push each restacked branch, bottom first, each after its `self-reviewing` run: `git push --force-with-lease origin <branch>`.
+Then push each restacked branch, bottom first, each after its `self-reviewing` run: `git push --force-with-lease origin <branch>`. A branch restacked without conflicts needs no full gate first, because CI runs it on the push.
 
 When `main` moved, leave the stack as it is until every PR in it is settled (step 5). A stack on an integration branch is not restacked when `main` moves, in step 5 either.
 
