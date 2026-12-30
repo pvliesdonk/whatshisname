@@ -6,22 +6,31 @@ What the first campaign starts with, and why, is in
 ``docs/design/storage.md``, The first campaign.
 """
 
-from typing import TYPE_CHECKING, Final
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Final, Literal
 from uuid import uuid7
 
 from sqlalchemy import select
 
 from whatshisname.storage.changes import record_change
+from whatshisname.storage.entities import refuse_what_changed_since
 from whatshisname.storage.members import campaigns_of
-from whatshisname.storage.tables import CAMPAIGN, LIST
+from whatshisname.storage.tables import CAMPAIGN, CAMPAIGN_VERSION, LIST
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Mapping, Sequence
     from uuid import UUID
 
     from sqlalchemy import Connection, RowMapping
 
     from whatshisname.storage.engines import Database
+    from whatshisname.storage.reading import Position
+
+type Correctable = Literal["name", "first_session_number"]
+"""The name of a field of a campaign that a correction may change."""
+
+CORRECTABLE: Final[tuple[Correctable, ...]] = ("name", "first_session_number")
+"""Each of those fields."""
 
 _FIRST_LISTS: Final = (
     ("Quests", True),
@@ -39,6 +48,26 @@ knows a list by its name.
 
 class NoCampaignNameError(Exception):
     """There is no campaign yet, and nothing says what to call the first one."""
+
+
+class NoSuchCampaignError(Exception):
+    """The notebook has no campaign with this identifier."""
+
+
+@dataclass(frozen=True)
+class CampaignCorrection:
+    """What a user makes different about a campaign.
+
+    Attributes:
+        campaign_id: The campaign.
+        fields: The new value of each field to correct, stored as it is.
+        based_on: The position of what the user had read, or None, as in
+            ``EntityCorrection``.
+    """
+
+    campaign_id: UUID
+    fields: Mapping[Correctable, str | int]
+    based_on: Position | None
 
 
 def make_first_campaign(database: Database, name: str | None) -> None:
@@ -79,6 +108,45 @@ def make_first_campaign(database: Database, name: str | None) -> None:
                     "archived": 0,
                 },
             )
+
+
+def correct_campaign(database: Database, correction: CampaignCorrection, *, user_id: UUID) -> None:
+    """Rename a campaign, or give its first session another number.
+
+    All of it is done or none. What is refused is decided in the database
+    transaction of the write, and a field that already has the value given is
+    left at that, as in ``correct_entity``. Another campaign may have the same
+    name. The number of every session follows from the first one's, so no
+    session is written.
+
+    Args:
+        database: The open database.
+        correction: What to correct.
+        user_id: The user who corrects it. That they may is for the caller to
+            know, and is not looked at again.
+
+    Raises:
+        NoSuchCampaignError: There is no such campaign.
+        ChangedSinceError: A field that would become different was changed
+            since the user read it, or nobody can tell. Nothing is written, of
+            the other field either.
+        sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
+    """
+    campaign_id = correction.campaign_id
+    with record_change(database, user_id=user_id, campaign_id=campaign_id) as write:
+        present = find_campaign(write.connection, campaign_id)
+        if present is None:
+            message = "the notebook has no such campaign"
+            raise NoSuchCampaignError(message)
+        differing: dict[str, str | int] = {
+            name: value for name, value in correction.fields.items() if value != present[name]
+        }
+        if not differing:
+            return
+        refuse_what_changed_since(
+            write.connection, CAMPAIGN_VERSION, present, differing.keys(), correction.based_on
+        )
+        write.change(CAMPAIGN, {"id": campaign_id, **differing})
 
 
 def find_campaigns(connection: Connection) -> Sequence[RowMapping]:

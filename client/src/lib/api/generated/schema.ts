@@ -128,7 +128,14 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Correct Campaign
+         * @description Rename a campaign, or give its first session another number, which every other one follows.
+         *
+         *     Nothing is saved when someone else changed one of the fields since the
+         *     user read it.
+         */
+        patch: operations["correct_campaign"];
         trace?: never;
     };
     "/api/campaigns/{campaign_id}/lists": {
@@ -620,6 +627,24 @@ export interface components {
             next_session_number: number;
         };
         /**
+         * CampaignToCorrect
+         * @description What to correct about a campaign: at least one of the fields beside ``based_on``.
+         *
+         *     ``first_session_number`` is the number of the campaign's first session,
+         *     from which every other session's number is counted. Neither can be null.
+         */
+        CampaignToCorrect: {
+            /**
+             * Based On
+             * @description The position of the read the user started from, as it was given; a field that was changed after it is not overwritten
+             */
+            based_on: string;
+            /** Name */
+            name?: string;
+            /** First Session Number */
+            first_session_number?: number;
+        };
+        /**
          * CampaignValue
          * @description What was recorded of a campaign.
          */
@@ -646,6 +671,23 @@ export interface components {
             made_by: components["schemas"]["MadeBy"] | null;
             /** Things */
             things: (components["schemas"]["TouchedCampaign"] | components["schemas"]["TouchedList"] | components["schemas"]["TouchedMember"] | components["schemas"]["TouchedEntity"] | components["schemas"]["TouchedSession"] | components["schemas"]["TouchedEntry"])[];
+        };
+        /** ChangedSince[RefusedCampaignFields] */
+        ChangedSince_RefusedCampaignFields_: {
+            /**
+             * Type
+             * @constant
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#changed-since";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+            /** Position */
+            position: string;
+            data: components["schemas"]["RefusedCampaignFields"];
         };
         /** ChangedSince[RefusedEntityFields] */
         ChangedSince_RefusedEntityFields_: {
@@ -1192,6 +1234,18 @@ export interface components {
             status: number;
             /** Detail */
             detail?: string;
+        };
+        /**
+         * RefusedCampaignFields
+         * @description The fields of a campaign that a correction was refused for, each as it is now.
+         *
+         *     A field that is left out was not refused.
+         */
+        RefusedCampaignFields: {
+            /** Name */
+            name?: string;
+            /** First Session Number */
+            first_session_number?: number;
         };
         /**
          * RefusedEntityFields
@@ -2074,6 +2128,95 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["InvalidRequest"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+        };
+    };
+    correct_campaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampaignToCorrect"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer_Campaign_"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["NotLoggedIn"];
+                };
+            };
+            /** @description Forged request */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ForgedRequest"];
+                };
+            };
+            /** @description There is no such campaign */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+            /** @description A field to correct was changed after based_on; nothing is saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ChangedSince_RefusedCampaignFields_"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidRequest"];
+                };
+            };
+            /** @description The notebook cannot save this right now; send the same request again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
             /** @description Any other error */

@@ -21,7 +21,6 @@ from starlette.status import (
 
 from whatshisname.api.campaigns import CampaignId, existing_campaign
 from whatshisname.api.problems import (
-    CHANGED_SINCE,
     REQUEST_ID_REUSED,
     SAVED_AND_REMOVED,
     ProblemError,
@@ -45,7 +44,7 @@ from whatshisname.api.schemas import (
     TextWithMentions,
 )
 from whatshisname.api.sessions import refusal_of_a_start, session_of
-from whatshisname.api.writes import CANNOT_SAVE, saving, sent_request
+from whatshisname.api.writes import CANNOT_SAVE, refusal_to_overwrite, saving, sent_request
 from whatshisname.domain.entries import BlankTextError
 from whatshisname.domain.sessions import SessionMovedOnError, number_sessions
 from whatshisname.storage import entries
@@ -76,7 +75,6 @@ from whatshisname.storage.sessions import SessionStart, find_sessions
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
 
-    from pydantic import BaseModel
     from sqlalchemy import Connection, RowMapping
 
     from whatshisname.storage.engines import Database
@@ -494,24 +492,3 @@ def _refusal_of_another(
                 data=shown,
             )
         )
-
-
-def refusal_to_overwrite(changed: ChangedSinceError, refused: BaseModel) -> ProblemError:
-    """Refuse a correction, and show what it would have overwritten.
-
-    Args:
-        changed: The refusal, as storage gives it.
-        refused: The refused fields, as the answer shows them.
-
-    Returns:
-        The problem to answer with.
-    """
-    return ProblemError(
-        ChangedSince(
-            type=CHANGED_SINCE,
-            title="What the correction would overwrite was changed after based_on",
-            status=HTTP_409_CONFLICT,
-            position=position_text(changed.position),
-            data=refused,
-        )
-    )

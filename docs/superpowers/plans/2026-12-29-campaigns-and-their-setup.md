@@ -203,7 +203,7 @@ Branch `feat/745-wait`. Refs #745. Done: [#759](https://github.com/pvliesdonk/wh
 
 ### 10. feat(login): link the member who waits for a user
 
-Branch `feat/745-link-at-login`. Closes #745.
+Branch `feat/745-link-at-login`. Closes #745. Done: [#760](https://github.com/pvliesdonk/whatshisname/pull/760).
 
 After a login has written the names, every member who waits for that name is linked, in every campaign, one change per campaign (`HistoryOfAnotherError` asks for that).
 
@@ -213,6 +213,12 @@ After a login has written the names, every member who waits for that name is lin
 - **A link that fails is logged and does not stop the login**; the next login tries again.
 - **Passed over for a member the user had already:** when that member is unlinked later, the one who waits is linked at the user's next login and not before. The API page says so.
 - **Threat model:** whoever the login service lets in can claim a waiting member, and any member can undo that.
+- **For section 12, passing over:** the check for an archived campaign belongs inside `link_who_waits`, in its `record_change` block.
+- **For section 12, tests:** `add_another_campaign` in `tests/support/campaigns.py` makes archived campaigns; the login tests in `tests/api/test_login_database.py` and those in `tests/storage/test_waiting_members.py` need campaigns in use from then on. The archived half of Review focus 4 goes into `test_a_login_links_who_waits_in_every_campaign_where_it_can`.
+- **For section 12, bringing back:** `link_who_waits` opens its own change, made by the notebook, so it cannot be used within the change that brings a campaign back. Use `checked_link(write, campaign_id, Link(user_id=...), member_id=...)` there, and pass over on `UserHasAMemberError`.
+- **For section 12, the API page:** it says that a login's link is recognised by `made_by` null with `user_id` and `waits_for` in `changed`; a link made by bringing a campaign back has a user instead.
+- **For sections 28 and 32:** a member can go from `waits_for` to `user_id` between two reads without any member doing it.
+- **For section 43:** the bullet "A member who waits is not recognised" in `storage.md` goes with the roster file.
 
 ## A campaign renamed and archived (#728)
 

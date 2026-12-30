@@ -20,7 +20,6 @@ from whatshisname.api.entities import (
     adding,
     new_entities_of,
     read_whole,
-    refusal_to_overwrite,
 )
 from whatshisname.api.reads import DatabaseDep, position_from_text
 from whatshisname.api.schemas import (
@@ -32,7 +31,7 @@ from whatshisname.api.schemas import (
     RequestIdReused,
     SavedAndRemoved,
 )
-from whatshisname.api.writes import CANNOT_SAVE, sent_request
+from whatshisname.api.writes import CANNOT_SAVE, refusal_to_overwrite, sent_request
 from whatshisname.storage.entries import (
     EntryCorrection,
     NoSuchEntryError,

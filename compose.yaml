@@ -41,8 +41,8 @@ services:
       # Where the server finds its database: the folder bound below.
       WHATSHISNAME_DATA_DIR: /data
       # What to call the campaign the server makes at its first start. Needed
-      # until there is one, does nothing after that, and nothing can change the
-      # name yet (README.md, "The first campaign").
+      # until there is one, and does nothing after that (README.md, "The first
+      # campaign").
       WHATSHISNAME_FIRST_CAMPAIGN_NAME: ${WHATSHISNAME_FIRST_CAMPAIGN_NAME:-}
       # Temporary, until the campaign's members can be changed in the app: the
       # file that says who they are, bound below (README.md, "Temporary: the

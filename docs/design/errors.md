@@ -33,7 +33,7 @@ They have `about:blank`:
 | 500 | The server failed. A login session that cannot be looked up, since the database cannot be read, is one: nobody knows then whether the login has ended |
 | 503 | The notebook cannot save right now, mostly because another write holds the database for longer than ten seconds, or its disk is full: nothing was wrong with the request, and the same one can be sent again. For a write in a campaign the `detail` is "The notebook cannot save this right now; send the same request again" ([API](api.md), A route that writes). When logging out failed, the user is still logged in, and the `detail` says so ([Login](login.md), Logging out) |
 
-Any other error a route or FastAPI raises as an `HTTPException` is answered the same way, with its text as `detail` when that adds something to the status. FastAPI itself does so for one more: 400 for a JSON body that is not UTF-8.
+Any other error a route or FastAPI raises as an `HTTPException` is answered the same way, with its text as `detail` when that adds something to the status. FastAPI itself does so for one more: 400 for a JSON body that is not UTF-8, or that has a whole number of more than 4,300 digits, which Python does not read.
 
 ## Types
 
@@ -92,7 +92,7 @@ Two more members show what is there: `data` has each refused field with its valu
 }
 ```
 
-For a member `data` has those of `name`, `user_id`, `waits_for` and `archived` that were refused ([API](api.md), Correcting a member); a `user_id` of null says that the member has no user now, and a `waits_for` of null that they wait for nobody. A link and a name to wait for take each other's place, so `data` can have one of these two that the correction did not name ([API](api.md), Waiting for a user). For an entry it has the `text`, always, which is empty when the entry was emptied since ([API](api.md), Correcting an entry), and beside it `mentioned_entities`, the entities that this text mentions with their titles now ([API](api.md), A journal).
+For a campaign `data` has those of `name` and `first_session_number` that were refused ([API](api.md), Correcting a campaign). For a member it has those of `name`, `user_id`, `waits_for` and `archived` that were refused ([API](api.md), Correcting a member); a `user_id` of null says that the member has no user now, and a `waits_for` of null that they wait for nobody. A link and a name to wait for take each other's place, so `data` can have one of these two that the correction did not name ([API](api.md), Waiting for a user). For an entry it has the `text`, always, which is empty when the entry was emptied since ([API](api.md), Correcting an entry), and beside it `mentioned_entities`, the entities that this text mentions with their titles now ([API](api.md), A journal).
 
 A client shows its user both texts and sends what they choose, with every field that is still to change, based on the `position` of the refusal: if someone changed a refused field once more in between, that is refused again. A field that was not refused can go with it: nobody had changed it up to that position, or it already had the value sent.
 

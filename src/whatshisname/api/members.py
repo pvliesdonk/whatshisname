@@ -16,7 +16,6 @@ from starlette.status import (
 )
 
 from whatshisname.api.campaigns import CampaignId, existing_campaign
-from whatshisname.api.entities import refusal_to_overwrite
 from whatshisname.api.problems import (
     MEMBER_IS_LINKED,
     NO_SUCH_USER,
@@ -40,7 +39,7 @@ from whatshisname.api.schemas import (
     UserHasAMember,
     UsernameWaitedFor,
 )
-from whatshisname.api.writes import CANNOT_SAVE, saving, sent_request
+from whatshisname.api.writes import CANNOT_SAVE, refusal_to_overwrite, saving, sent_request
 from whatshisname.storage.changes import RequestIdReusedError
 from whatshisname.storage.entities import ChangedSinceError
 from whatshisname.storage.members import (

@@ -1,9 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""The campaign the notebook makes itself, and what records it."""
+"""The campaign the notebook makes itself, what records it, and correcting a campaign."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 from uuid import uuid7
 
@@ -11,9 +12,18 @@ import pytest
 from sqlalchemy import event
 from sqlalchemy.exc import IntegrityError
 
+from tests.support.campaigns import add_another_campaign
 from tests.support.database import rows
-from whatshisname.storage.campaigns import NoCampaignNameError, make_first_campaign
+from whatshisname.storage.campaigns import (
+    CampaignCorrection,
+    NoCampaignNameError,
+    NoSuchCampaignError,
+    correct_campaign,
+    make_first_campaign,
+)
 from whatshisname.storage.changes import record_change
+from whatshisname.storage.entities import ChangedSinceError
+from whatshisname.storage.reading import read_notebook
 from whatshisname.storage.tables import (
     CAMPAIGN,
     CAMPAIGN_VERSION,
@@ -21,8 +31,11 @@ from whatshisname.storage.tables import (
     LIST,
     LIST_VERSION,
 )
+from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
+    from uuid import UUID
+
     from whatshisname.storage.engines import Database
 
 pytestmark = pytest.mark.medium
@@ -123,3 +136,84 @@ def test_no_change_touches_a_campaign_other_than_its_own(database: Database) -> 
                 write.change(table, {"id": row["id"], "name": "Renamed"})
 
     assert len(rows(database, CHANGE)) == 1
+
+
+@pytest.fixture
+def anna(database: Database) -> UUID:
+    """A user."""
+    return find_or_add_user(database, issuer="https://login.example.org", subject="a")
+
+
+@pytest.fixture
+def renaming(database: Database) -> CampaignCorrection:
+    """The Salt Road gets another name; nothing of it is saved yet."""
+    make_first_campaign(database, "The Salt Road")
+    [campaign] = rows(database, CAMPAIGN)
+    with read_notebook(database) as reading:
+        return CampaignCorrection(campaign["id"], {"name": "The Salt Sea"}, reading.position)
+
+
+def test_a_correction_changes_only_the_field_it_names_as_one_change(
+    database: Database, renaming: CampaignCorrection, anna: UUID
+) -> None:
+    [before] = rows(database, CAMPAIGN)
+
+    correct_campaign(database, renaming, user_id=anna)
+    correct_campaign(database, replace(renaming, fields={"first_session_number": 0}), user_id=anna)
+
+    renamed, numbered = rows(database, CHANGE)[-2:]
+    assert [(each["campaign_id"], each["user_id"]) for each in (renamed, numbered)] == [
+        (renaming.campaign_id, anna)
+    ] * 2
+    # From one read: the two do not meet.
+    after = {**before, "name": "The Salt Sea"}
+    assert rows(database, CAMPAIGN_VERSION)[1:] == [
+        {**after, "change_number": renamed["number"], "removed": 0},
+        {**after, "first_session_number": 0, "change_number": numbered["number"], "removed": 0},
+    ]
+
+
+def test_a_correction_that_arrives_twice_succeeds_and_changes_nothing(
+    database: Database, renaming: CampaignCorrection, anna: UUID
+) -> None:
+    correct_campaign(database, renaming, user_id=anna)
+    before = rows(database, CHANGE)
+
+    correct_campaign(database, renaming, user_id=anna)
+
+    assert rows(database, CHANGE) == before
+
+
+def test_a_field_changed_since_is_refused_with_its_value_now_and_nothing_is_saved(
+    database: Database, renaming: CampaignCorrection, anna: UUID
+) -> None:
+    correct_campaign(database, renaming, user_id=anna)
+    before = rows(database, CHANGE)
+
+    both = replace(renaming, fields={"name": "The Salt Lake", "first_session_number": 0})
+    with pytest.raises(ChangedSinceError) as refused:
+        correct_campaign(database, both, user_id=anna)
+
+    assert refused.value.present == {"name": "The Salt Sea"}
+    assert rows(database, CHANGE) == before
+
+
+def test_two_campaigns_may_have_one_name(
+    database: Database, renaming: CampaignCorrection, anna: UUID
+) -> None:
+    add_another_campaign(database)
+
+    correct_campaign(database, replace(renaming, fields={"name": "Another"}), user_id=anna)
+
+    assert [each["name"] for each in rows(database, CAMPAIGN)] == ["Another", "Another"]
+
+
+def test_there_is_nothing_to_correct_of_a_campaign_there_is_not(
+    database: Database, renaming: CampaignCorrection, anna: UUID
+) -> None:
+    before = rows(database, CHANGE)
+
+    with pytest.raises(NoSuchCampaignError):
+        correct_campaign(database, replace(renaming, campaign_id=uuid7()), user_id=anna)
+
+    assert rows(database, CHANGE) == before

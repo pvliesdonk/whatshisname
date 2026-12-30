@@ -115,7 +115,8 @@ _CONFIG: Final = {
 _LEAST_SHARE_OF_SUCCESSES: Final = 0.05
 """Below this the identifiers an operation needs are not known, or it never works.
 
-The lowest is correcting an entry, at one in eleven.
+The lowest is correcting a campaign, at one in fourteen: there is one campaign for all of
+them, so most of what comes after a saved one is based on a read from before it.
 """
 
 
@@ -227,16 +228,19 @@ def _operations() -> dict[str, Any]:
     return found
 
 
-def _is_no_text(body: object) -> bool:
-    """Whether a body cannot be read as JSON because its bytes are not text at all."""
+def _python_cannot_read(body: object) -> bool:
+    """Whether a body cannot be read for another reason than not being JSON.
+
+    Its bytes are not text at all, or it has a number of more digits than Python reads.
+    """
     if not isinstance(body, bytes):
         return False
     try:
         json.loads(body)
-    except UnicodeDecodeError:
-        return True
-    except ValueError:
+    except json.JSONDecodeError:
         return False
+    except ValueError:
+        return True
     return False
 
 
@@ -253,7 +257,7 @@ def _lists_its_status(
         # Another method than the operation's, which only a made-up request has.
         405: case.method.upper() != case.operation.method.upper(),
         # FastAPI's own (docs/design/errors.md), and only for this.
-        400: _is_no_text(response.request.body),
+        400: _python_cannot_read(response.request.body),
         # not_a_server_error says so, with the traceback.
         500: True,
     }
