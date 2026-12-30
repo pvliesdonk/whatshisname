@@ -187,7 +187,7 @@ Branch `feat/743-every-user`. Closes #743. Done: [#758](https://github.com/pvlie
 
 ### 9. feat(api): let a member wait for a username
 
-Branch `feat/745-wait`. Refs #745.
+Branch `feat/745-wait`. Refs #745. Done: [#759](https://github.com/pvliesdonk/whatshisname/pull/759).
 
 `member` and `member_version` gain `waits_for`, nullable, with a CHECK that a member does not both wait and have a user. It is a field of the addition and the correction, beside `user_id`; both with a value in one request is a 422.
 
@@ -195,6 +195,11 @@ Branch `feat/745-wait`. Refs #745.
 - **Null takes the name away.** Linking a user to a waiting member clears it. Unlinking leaves it null. On a linked member it is refused with `member-is-linked`.
 - **The word:** `waits_for` is the ontology's verb and adds no term. Its description names the claim.
 - **Threat model:** names of people who never logged in are stored.
+- **For sections 10 and 17:** the notes at sections 4 and 7 name older forms. Now it is `checked_link(write, campaign_id, Link(...), *, member_id=, instead_of=)`, with `find_link(connection, user_id, waits_for)` beside it, and `_comparable` is the public `comparable_username`.
+- **For section 10:** a member can still wait for a name whose user has since been linked to another member there, so the login handles `UserHasAMemberError`.
+- **For section 17:** `checked_link(write, campaign_id, find_link(write.connection, user_id, waits_for))`.
+- **For sections 28 and 32:** `waits_for` is in every member answer. After taking a name away, look at the answer, since it may show a `user_id`.
+- **For section 43:** until the roster file goes, a user it lists gets a second member beside one who waits for them. Section 10 leaves that only for a user whom a login has not linked by then.
 
 ### 10. feat(login): link the member who waits for a user
 
