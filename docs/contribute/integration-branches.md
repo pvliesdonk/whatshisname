@@ -48,7 +48,7 @@ an integration branch takes one merge instead.
 How GitHub and git behave here, with sources:
 [GitHub integration branches](../design/reference/github-integration-branches.md).
 
-## Running a stack or a milestone on an integration branch
+## Running work on an integration branch
 
 1. **Create the branch** from `main`, on GitHub and not with `git push`: the
    pre-push hook asks for a recorded self-review of every branch tip a push
@@ -63,20 +63,59 @@ How GitHub and git behave here, with sources:
 
 2. **Open the final pull request** as soon as the integration branch holds a
    commit that `main` lacks, as a draft from
-   `integration/<name>` to `main`. With one stack merged at once, that is
-   right after the stack merges. Its CI runs against `main` on every push,
+   `integration/<name>` to `main`. That is right after the first stack or
+   pull request merges into it. Its CI runs against `main` on every push,
    so a conflict or a broken build shows up while it is small, and its diff
    is the branch's running total.
 
-3. **Build the stack on the integration branch** exactly as on `main` (the
-   `stacking-prs` skill): the bottom pull request targets
-   `integration/<name>`, and the owner squash merges the whole stack at once,
-   into the integration branch. The pull request title still has to
+3. **Build one issue at a time on the integration branch**, each as a single
+   pull request or as a stack of its own (the `stacking-prs` skill). The single
+   or bottom pull request targets `integration/<name>`. The title still has to
    be a conventional commit: the squash commit carries it to `main` later.
 
-    Pull requests that are not a stack each target `integration/<name>`, and
-    the owner squash merges each one when it is settled. What this step says of
-    a child holds for them too.
+    Before the first commit, check that `git config user.email` is an address
+    of the GitHub account that opens the pull requests. GitHub makes that
+    account the author of the squash commit and copies the sign-off from the
+    commits, so another identity passes on the child and then fails `Sign-off`
+    on the final pull request, as on #793. When it differs, ask the owner
+    before you build.
+
+    **The agent merges it once it is settled**
+    ([lifecycle](lifecycle.md), "Pull request"), a stack whole and from its top
+    pull request, so that work goes on while the owner is away. The next issue
+    starts from the updated integration branch. Do not stack it on the previous
+    issue: a change at the bottom would then cost a rebase, a CI run and a
+    self-review for every pull request above.
+
+    Right before the merge, check on GitHub that the pull request, or the
+    bottom one of the stack, targets an `integration/` branch, and that every
+    pull request to be merged is settled at its current head commit. Then merge
+    that commit, with a squash merge:
+
+    ```bash
+    gh api -X PUT repos/OWNER/REPO/pulls/N/merge-async -f merge_method=squash \
+      -f sha=<head commit of N> -F bypass_rules=false
+    ```
+
+    GitHub merges in the background. Ask for the result with the `uuid` of the
+    answer, until it is no longer `pending`:
+
+    ```bash
+    gh api repos/OWNER/REPO/pulls/N/merge-async/<uuid>
+    ```
+
+    When GitHub refuses the merge, repair the cause or tell the owner; never
+    bypass a rule. This permission ends at the integration branch: only the
+    owner merges into `main`, and an agent never enables auto-merge.
+
+    Some agent products merge only when their user asks for it in the session,
+    whatever a repository's files say. The owner can say it when starting one:
+
+    > You may merge settled pull requests and stacks into `integration/<name>`,
+    > but never into `main`.
+
+    An agent that may not merge tells the owner which pull requests are
+    settled, and goes on with an issue that does not need them.
 
     Write `Closes #N` in a child's body for each issue it completes, as in a
     pull request to `main`, and `Refs #N` for an issue it only advances. The
@@ -125,8 +164,9 @@ How GitHub and git behave here, with sources:
     git push -u origin sync/<name>
     ```
 
-    It is settled on green CI and that self-review. The owner merges it with
-    **Create a merge commit**, so that the ancestry of `main` is kept.
+    It is settled on green CI and that self-review. The agent then merges it as
+    in step 3, but with `merge_method=merge`, so that the ancestry of `main` is
+    kept.
 
     A rebase rewrites every child commit already on the branch, so each open
     child pull request would suddenly show its siblings' changes as its own,
@@ -181,10 +221,10 @@ its way in. It is settled on green CI and on a self-review (the
     ```
 
 - **Semantic conflicts.** Changes on `main` that merged cleanly but break an
-  assumption the stack or milestone relies on. The final pull request's CI is the
+  assumption the work relies on. The final pull request's CI is the
   mechanical check, against `main` as it was when that run started; the
   self-review is the other.
-- **The stack or milestone as a whole.** Whether the children fit together, and whether
+- **The work as a whole.** Whether the children fit together, and whether
   docs, configuration and migration notes describe the finished result
   rather than an intermediate step.
 - **The `Closes` lines.** The final pull request's body lists every issue the

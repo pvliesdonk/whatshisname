@@ -126,9 +126,14 @@ or answered and CI is green on the latest commit.
   is settled on green CI and on the self-review
   `docs/contribute/integration-branches.md` describes for it.
 
-Once it is settled, tell the owner, or go on with the stack (the
-`stacking-prs` skill, step 2). Never merge a PR and never enable auto-merge:
-the owner merges.
+Once it is settled:
+
+- **In a stack that is not finished**, go on with the stack (the
+  `stacking-prs` skill, step 2).
+- **When its base is an `integration/` branch**, merge it yourself
+  (`docs/contribute/integration-branches.md`, step 3).
+- **When its base is `main`**, tell the owner, who merges. Never merge into
+  `main`, and never enable auto-merge.
 
 ### 7. Identify yourself on every post
 

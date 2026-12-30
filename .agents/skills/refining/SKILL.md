@@ -73,7 +73,9 @@ incomplete and left without `ready`. They may not be invented.
   major question that can be answered now has been.
 - Decide whether the milestone runs on an integration branch
   (`docs/contribute/integration-branches.md`); record the choice on the
-  refinement issue, since it sets every PR's base branch.
+  refinement issue, since it sets every PR's base branch. Each feature gets a
+  stack or pull request of its own there, so record a dependency only where a
+  feature really needs the other.
 - Refinement may contradict the direction: you discover a feature here that
   blocks a feature in an already-refined milestone. This is not a failure, it
   is evidence overturning direction, and it is the event the roadmap exists to
