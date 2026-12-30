@@ -367,11 +367,14 @@ A second router with the campaign's prefix and `require_member_or_admin`, to whi
 
 ### 20. feat(api): let an admin rename any campaign
 
-Branch `feat/731-any-campaign`. Closes #731.
+Branch `feat/731-any-campaign`. Closes #731. Done: [#788](https://github.com/pvliesdonk/whatshisname/pull/788).
 
 The correction of a campaign moves to that router: `name` and `archived` are an admin's too. With `first_session_number` in it, a request from an admin outside the campaign is refused whole with the 404.
 
 - **The number stays hidden from them:** in this route's answers, `changed-since` included, `first_session_number` is null for an admin outside the campaign. `Campaign` elsewhere keeps it as a number.
+- **For sections 33, 34 and 41:** the answer to `PATCH /api/campaigns/{id}` is `CorrectedCampaign`, whose two numbers are nullable in the client's type. Read the campaign again, and do not put that answer in its place.
+- **For section 41:** never send `first_session_number` for an admin outside the campaign: the 404 has the words that make the client read its campaigns again. Take `based_on` from `GET /api/admin/campaigns` or the roster, since `GET` of the campaign stays a 404 for them. An archived campaign takes only `archived: false` from an admin too, with nothing beside it but `based_on`.
+- **For any later route on `member_or_admin_router`:** take `IsPartOfIt` as a parameter to know which of the two is asking.
 
 ## Choosing a campaign (#732)
 
