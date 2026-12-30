@@ -8,7 +8,17 @@ SPDX-License-Identifier: MIT
 	import Page from '../../src/routes/[[campaign]]/[[entity]]/+page.svelte';
 
 	/** The main page in the layout of its route, with one set of props for both, as SvelteKit gives them. */
-	let { data, params }: PageProps = $props();
+	let {
+		data,
+		params,
+		isAway = false
+	}: PageProps & {
+		/** Whether the address is that of another screen under that layout, which takes the page's place. */
+		isAway?: boolean;
+	} = $props();
 </script>
 
-<Layout {data} {params}><Page {data} {params} /></Layout>
+<Layout {data} {params}>
+	<!-- eslint-disable-next-line no-restricted-syntax -- stands for another screen, and no user reads it -->
+	{#if isAway}<p>Another screen</p>{:else}<Page {data} {params} />{/if}
+</Layout>

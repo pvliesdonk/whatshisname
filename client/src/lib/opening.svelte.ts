@@ -17,7 +17,7 @@ export interface OpeningAt {
 	/** The id of the user whose campaign the page shows, once it does. */
 	readonly user: string | undefined;
 	readonly loggedOut: boolean;
-	/** Whether the page opens with this campaign, and not in the place of another. */
+	/** Whether the page opens with this campaign, and not in the place of another, nor when the user comes back to it. */
 	readonly isFirst: boolean;
 }
 
@@ -97,8 +97,8 @@ export class Opening {
 	 * Where the user goes on: where they typed last, if that can be shown. An address that
 	 * names an entity stays, so that a link leads where it says; what was typed elsewhere
 	 * then waits there. So does a text whose entity is gone: the lists show it. In the place of
-	 * another campaign nothing opens by itself, since nobody asked for it, nor in an archived
-	 * one, where nothing can be saved.
+	 * another campaign nothing opens by itself, since nobody asked for it, nor when the user
+	 * comes back from another screen, nor in an archived campaign, where nothing can be saved.
 	 */
 	#whereToGoOn(read: CampaignContent): TypedIn | undefined {
 		const { entity, isFirst, loggedOut } = this.#at;

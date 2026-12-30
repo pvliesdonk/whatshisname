@@ -3,6 +3,7 @@ SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 SPDX-License-Identifier: MIT
 -->
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import AccountMenu from '#lib/view/AccountMenu.svelte';
 	import CampaignPage from '#lib/CampaignPage.svelte';
 	import NotInRoster from '#lib/view/NotInRoster.svelte';
@@ -18,13 +19,23 @@ SPDX-License-Identifier: MIT
 
 	const { api, reader, kept } = campaignScreens();
 
+	/** What was read already, for another screen, as this one took its place; none when the notebook opens here. */
+	const cameBackTo = untrack(() => (reader.open.wasRead ? reader.open : undefined));
+
 	/** What went wrong with logging out, said on the page once the menu has closed. */
 	let logOutProblem: string | undefined = $state();
 </script>
 
 <!-- A page of its own for each campaign, and for the list of archived ones, so that no sheet, text or line of one is there over another. -->
 {#key reader.open}
-	<CampaignPage {params} {reader} campaign={reader.open} {kept} {logOutProblem}>
+	<CampaignPage
+		{params}
+		{reader}
+		campaign={reader.open}
+		comesBack={reader.open === cameBackTo}
+		{kept}
+		{logOutProblem}
+	>
 		{#snippet menu(menuId: string)}
 			<AccountMenu
 				me={data.me}

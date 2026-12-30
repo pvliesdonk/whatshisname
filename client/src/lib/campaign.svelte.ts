@@ -98,6 +98,11 @@ export class OpenCampaign {
 		this.id = id;
 	}
 
+	/** Whether a read gave what to show of it, also that the user is part of none or that none is in use. */
+	get wasRead(): boolean {
+		return (this.content ?? this.outsider ?? this.noneInUse) !== undefined;
+	}
+
 	/** Whether what a read found is of another campaign than this one, or that this one is not to be open. */
 	isOtherThan({ content, noneInUse }: Found): boolean {
 		if (this.id === undefined) return false;
@@ -145,6 +150,8 @@ export class CampaignReader {
 
 	/** Whether a read is under way, so that something the open campaign lacks may still come. */
 	reading: boolean = $state(false);
+	/** How many changes ended after their screen went, for whatever a screen shows beside the campaign: it reads that again. */
+	endedUnseen: number = $state(0);
 
 	readonly #api: Api;
 	readonly #address: () => Address;
@@ -204,6 +211,18 @@ export class CampaignReader {
 			return;
 		}
 		this.#take(answer.value);
+	}
+
+	/**
+	 * Read again after a change whose screen went before it ended, for the screen that is there by
+	 * now. Nothing is read for a campaign that is not open any more.
+	 *
+	 * @param campaign - The id of the campaign that was changed.
+	 */
+	async readUnseen(campaign: string | undefined): Promise<void> {
+		if (campaign !== this.open.id) return;
+		this.endedUnseen += 1;
+		await this.read();
 	}
 
 	/** Take note that a campaign was brought back, so that it shows also while no read succeeds after that. */

@@ -17,6 +17,7 @@ import {
 	failingAtWill,
 	loadAt,
 	returnToThePage,
+	settled,
 	withJournal
 } from '../../../../tests/support/page.ts';
 import {
@@ -55,8 +56,6 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 				});
 				return answered;
 			}
-			/** Lets everything run that waits for nothing but its turn, as a read whose answers are there. */
-			const settled = () => new Promise((resolve) => setTimeout(resolve));
 			const isFocusedAtEnd = (text: HTMLTextAreaElement) =>
 				document.activeElement === text && text.selectionStart === text.value.length;
 
