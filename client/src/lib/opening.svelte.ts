@@ -97,12 +97,13 @@ export class Opening {
 	 * Where the user goes on: where they typed last, if that can be shown. An address that
 	 * names an entity stays, so that a link leads where it says; what was typed elsewhere
 	 * then waits there. So does a text whose entity is gone: the lists show it. In the place of
-	 * another campaign nothing opens by itself, since nobody asked for it.
+	 * another campaign nothing opens by itself, since nobody asked for it, nor in an archived
+	 * one, where nothing can be saved.
 	 */
 	#whereToGoOn(read: CampaignContent): TypedIn | undefined {
 		const { entity, isFirst, loggedOut } = this.#at;
 		const last = isFirst && !loggedOut ? this.#kept.lastOf(read.user.id) : undefined;
-		if (!last) return undefined;
+		if (!last || read.campaign.archived) return undefined;
 		if (entity !== undefined && entity !== panelOf(last)) return undefined;
 		return 'sheet' in last || hasPanel(read, last.entity) ? last : undefined;
 	}

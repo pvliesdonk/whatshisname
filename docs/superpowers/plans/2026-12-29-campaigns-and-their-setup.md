@@ -499,7 +499,7 @@ The campaign's name in the top bar opens the choice for a user with more than on
 
 ### 25a. feat(client): say that a campaign was archived when a save is refused
 
-Branch `feat/732-archived-refusal`. Refs #732.
+Branch `feat/732-archived-refusal`. Refs #732. Done: [#813](https://github.com/pvliesdonk/whatshisname/pull/813).
 
 A save that the server refuses with `campaign-archived` says why, keeps the text and reads the campaign again ([the look](../../design/look.md), Part of no campaign). The archived campaign still offers all that one in use does.
 
@@ -523,6 +523,9 @@ The line "This campaign is archived. Nothing in it can be changed.", without Bri
 - **Focus:** the effect in `CampaignPage.svelte` that gives it back when what shows changes should do for what goes here.
 - **What is kept on the phone** for it stays kept, and is offered again once it is brought back.
 - **The quality floor** gets an archived campaign as a state.
+- **What stays is what showed before** (Proposal): `StaysOpen` in `client/src/lib/stays-open.svelte.ts` remembers the text in the open panel's bar at each read, so that a text that was left, or that waits from an earlier page, does not come up in an archived campaign. A field that is emptied there goes at the next read, not under the user's hands.
+- **For section 25b:** the line is `ArchivedLine.svelte`, twice on the page on a phone with a panel open, of which one is out of sight. Its height already has room for a button. Once a read finds the campaign in use all is offered again, so Bring back needs only that read. In a browser test, `giveArchived` in `client/e2e/campaign.ts` archives the page's campaign.
+- **For section 26:** while all are archived the first of them still opens, to read only, and says that it is archived.
 
 ### 25b. feat(client): bring an archived campaign back
 
@@ -535,6 +538,7 @@ Bring back in the line of section 25. Files: `api/client.ts`, `campaign.svelte.t
 - **`changed-since`** comes only when it was brought back and archived again since the read (Proposal): the page reads again, says so, and leaves it to the user to choose Bring back again.
 - **Any other refusal, or no answer,** is said as for a move, with the same care for a login that is someone else's by now (`notTheirs`).
 - **What was kept for the campaign** is offered again where it was typed. The test of Review focus 3 from end to end is here.
+- **For the tests:** `losingFirstAnswer` in `client/tests/support/campaign.ts` still answers a repeat in an archived campaign, where the real server refuses it.
 
 ### 26. feat(client): open none of the campaigns when all are archived
 

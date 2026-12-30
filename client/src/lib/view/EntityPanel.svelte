@@ -27,7 +27,8 @@ SPDX-License-Identifier: MIT
 	 * list", a popover as the top bar's is (docs/design/reference/popover-menu.md).
 	 *
 	 * What its caller cannot do it does not offer: without a control's callback
-	 * there is no such control, and without what the bar needs there is no bar.
+	 * there is no such control, and without what the bar needs there is no bar. In the bar's
+	 * place, on a phone, stands what its caller has to say there.
 	 */
 	let {
 		entity,
@@ -42,6 +43,7 @@ SPDX-License-Identifier: MIT
 		oncorrect,
 		beside,
 		onback,
+		foot,
 		...bar
 	}: {
 		/** The entity, for its title and its summary. */
@@ -68,6 +70,8 @@ SPDX-License-Identifier: MIT
 		beside: boolean;
 		/** Called when Back is chosen. */
 		onback: () => void;
+		/** What to say at its foot where there is no bar; it is announced as it comes. Not beside the list, where the page says it in sight. */
+		foot?: Snippet | undefined;
 	} & (
 		| {
 				/** What is typed in the bar, which the caller saves and keeps. */
@@ -96,6 +100,9 @@ SPDX-License-Identifier: MIT
 
 	const titleId = $props.id();
 	const menuId = `${titleId}-menu`;
+
+	/** What stands at its foot in the bar's place, if anything does. */
+	const atFoot = $derived(beside || bar.text ? undefined : foot);
 
 	let panel: HTMLElement | undefined;
 	let menu: HTMLElement | undefined = $state();
@@ -152,7 +159,7 @@ SPDX-License-Identifier: MIT
      and a keyboard could then not scroll a long journal. -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <article
-	class={{ panel: true, 'with-bar': bar.text !== undefined, beside, given }}
+	class={{ panel: true, 'with-bar': bar.text !== undefined || atFoot !== undefined, beside, given }}
 	aria-labelledby={titleId}
 	tabindex={beside ? 0 : -1}
 	onblur={() => {
@@ -257,6 +264,10 @@ SPDX-License-Identifier: MIT
 	{#if bar.text}
 		<EntryBar {...bar} {entities} />
 	{/if}
+	{#if !beside}
+		<!-- Kept while it is empty, so that what it says is announced. -->
+		<div class={{ foot: atFoot }} aria-live="polite">{@render atFoot?.()}</div>
+	{/if}
 </article>
 
 <style>
@@ -299,13 +310,23 @@ SPDX-License-Identifier: MIT
 		outline-offset: -3px;
 	}
 
-	/* With the bar, the panel is a column the bar ends: at the window's foot
-	   when the journal is short, and held there when it is long. The bar keeps
-	   clear of the home bar itself. */
+	/* With the bar, or what stands in its place, the panel is a column that ends
+	   in it: at the window's foot when the journal is short, and held there when
+	   it is long. Either keeps clear of the home bar itself. */
 	.with-bar {
 		display: flex;
 		flex-direction: column;
 		padding-block-end: 0;
+	}
+
+	/* Held there while the journal scrolls under it, clear of the home bar, as the bar is. */
+	.foot {
+		position: sticky;
+		inset-block-end: 0;
+		flex-shrink: 0;
+		margin-block-start: auto;
+		padding-block-end: env(safe-area-inset-bottom);
+		background-color: var(--m3c-surface-container);
 	}
 
 	/* Back at the leading edge, Edit and More at the trailing edge. */

@@ -102,6 +102,19 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 		);
 	});
 
+	it.each([
+		['at its foot, politely, where it has no bar', {}, 'polite'],
+		['nowhere where it has one', forBar(), undefined],
+		['nowhere beside the list', { beside: true }, undefined]
+	])('says what its caller has for the place of the bar %s', (_, props, live) => {
+		const foot = createRawSnippet(() => ({ render: () => '<p>Only to read</p>' }));
+		render(EntityPanel, { ...given, ...props, foot });
+
+		const region = screen.queryByText('Only to read')?.closest('[aria-live]');
+
+		expect(region?.getAttribute('aria-live')).toBe(live);
+	});
+
 	it('says what its caller has to say of the journal, politely, and not that there are no entries', () => {
 		render(EntityPanel, {
 			...given,

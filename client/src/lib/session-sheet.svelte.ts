@@ -10,8 +10,10 @@ import type { CampaignSessions } from '#lib/campaign-sessions.svelte.ts';
 import { whyRefused } from '#lib/not-saved.ts';
 import { SessionStart } from '#lib/session-start.svelte.ts';
 
-/** What the page does when the sheet asks for it. */
+/** What the page knows and does when the sheet asks for it. */
 export interface SheetPage {
+	/** Whether the campaign is archived, so that no session starts in it. */
+	readonly isArchived: boolean;
 	/** Reads the campaign again. */
 	readonly read: () => void;
 	/** Closes the sheet on the screen, if it is there, as once a session was started. */
@@ -25,6 +27,7 @@ export class SessionSheetState {
 	readonly #page: SheetPage;
 
 	readonly #inBar = $derived.by(() => {
+		if (this.#page.isArchived) return undefined;
 		const { latest, next } = this.#sessions;
 		if (latest) return { number: latest.number };
 		return next === undefined ? undefined : { number: next, toStart: true };
@@ -46,7 +49,7 @@ export class SessionSheetState {
 	/**
 	 * @param sessions - Where the campaign is with its sessions.
 	 * @param api - The server that a start is sent to.
-	 * @param page - What the page does for the sheet.
+	 * @param page - What the page knows and does for the sheet.
 	 */
 	constructor(sessions: CampaignSessions, api: Api, page: SheetPage) {
 		this.#sessions = sessions;
@@ -54,7 +57,7 @@ export class SessionSheetState {
 		this.#page = page;
 	}
 
-	/** What the bar's button names: the latest session or, while there is none, the first one to start. */
+	/** What the bar's button names: the latest session or, while there is none, the first one to start. No button in an archived campaign. */
 	get inBar(): { number: number; toStart?: boolean } | undefined {
 		return this.#inBar;
 	}

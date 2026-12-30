@@ -12,6 +12,7 @@ import {
 	afterTwoSessions,
 	saltRoad,
 	serving,
+	setArchived,
 	type Notebook
 } from '../../tests/support/campaign.ts';
 import { readCampaign } from '../../tests/support/read-campaign.ts';
@@ -29,7 +30,13 @@ async function sheetOver(notebook: Notebook, refuse: () => Response | undefined 
 	const { api, reader, sessions } = await readCampaign(
 		serving(notebook, (_, { method }) => (method === 'POST' ? refuse() : undefined))
 	);
-	const page = { read: vi.fn(), close: vi.fn() };
+	const page = {
+		get isArchived() {
+			return reader.open.content?.campaign.archived ?? false;
+		},
+		read: vi.fn(),
+		close: vi.fn()
+	};
 	const sheet = new SessionSheetState(sessions, api, page);
 	return { sheet, page, reader, sessions };
 }
@@ -96,6 +103,19 @@ describe("what the bar's session button leads to", { tags: ['small'] }, () => {
 		await reader.read();
 
 		expect(sheet.inBar).toBeDefined();
+		expect([sheet.isOpen, sheet.start]).toEqual([false, undefined]);
+	});
+
+	it('is nothing while the campaign is archived, and then the button again, without a start', async () => {
+		const { sheet, reader, notebook } = await askingForThird();
+
+		setArchived(notebook, true);
+		await reader.read();
+		expect([sheet.inBar, sheet.isOpen, sheet.start]).toEqual([undefined, false, undefined]);
+
+		setArchived(notebook, false);
+		await reader.read();
+		expect(sheet.inBar).toEqual({ number: 2 });
 		expect([sheet.isOpen, sheet.start]).toEqual([false, undefined]);
 	});
 

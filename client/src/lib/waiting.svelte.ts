@@ -92,7 +92,11 @@ function notSaving<Each extends WithSaving>(waiting: readonly Each[]): readonly 
 	return waiting.filter(({ text }) => !text.saving);
 }
 
-/** Gives what is typed and not saved, apart from what is on its way or shows where it was typed. */
+/**
+ * Gives what is typed and not saved, apart from what is on its way or shows where it was typed.
+ * Of an archived campaign it gives nothing: nothing can be done with it there until that is
+ * brought back. What names no campaign is no part of that one, and is left over in it too.
+ */
 export class Waiting {
 	readonly #campaign: ShownCampaign;
 	readonly #kept: Kept;
@@ -124,6 +128,7 @@ export class Waiting {
 	/** What to say of each text, correction and corrected entry whose entity's panel has it. */
 	get notSaved(): readonly NotSaved[] {
 		const { content } = this.#campaign;
+		if (this.#isArchived) return [];
 		const titled = <Typed extends { readonly entity: string }>(typed: readonly Typed[]) =>
 			typed
 				.filter(({ entity }) => hasPanel(content, entity))
@@ -151,7 +156,7 @@ export class Waiting {
 	get leftOver(): readonly LeftOver[] {
 		const { content } = this.#campaign;
 		const beside = this.#kept.leftBeside(content).flatMap((each) => this.#leftIn(each));
-		if (!content) return beside;
+		if (!content || this.#isArchived) return beside;
 		// What the sheet of ＋ holds comes back with ＋.
 		const isLeft = ({ entity, text }: AnyWaiting) =>
 			!(text instanceof UnsavedEntity) && !hasPanel(content, entity);
@@ -220,7 +225,8 @@ export class Waiting {
 	get leftInSheet(): string | undefined {
 		const { content } = this.#campaign;
 		const unsaved = content && this.#kept.sheets.waitingFor(content.user.id);
-		if (!unsaved || this.#sheets.add.inSheet || unsaved.toSave.saving) return undefined;
+		if (!unsaved || this.#isArchived || this.#sheets.add.inSheet || unsaved.toSave.saving)
+			return undefined;
 		const { writingOn, title, hasText } = unsaved;
 		if (writingOn)
 			return hasText
@@ -236,11 +242,16 @@ export class Waiting {
 	 */
 	get withoutCorrect(): ReturnType<KeptEntryCorrections['waitingOf']> {
 		const { entity: open, journal, correctsEntries } = this.#panel;
+		if (this.#isArchived) return [];
 		return this.#keptEntries.filter(({ entity, entry, text }) => {
 			if (entity !== open || (text.saving && text !== this.#inCorrectSheet)) return false;
 			if (!journal?.entries) return journal?.failed ?? false;
 			return !correctsEntries || !journal.entries.some(({ id }) => id === entry);
 		});
+	}
+
+	get #isArchived(): boolean {
+		return this.#campaign.content?.campaign.archived ?? false;
 	}
 
 	get #user(): string | undefined {
