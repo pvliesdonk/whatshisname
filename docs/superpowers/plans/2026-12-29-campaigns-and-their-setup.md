@@ -1331,6 +1331,8 @@ Section 36 is five pull requests, 36a, 36b, 36, 36c and 36d in this order. As on
 
 Branch `feat/734-keep-list`, on section 35a's. Refs #734.
 
+Done: [#863](https://github.com/pvliesdonk/whatshisname/pull/863).
+
 What the sheet of section 36 stands on, without a screen, as section 29a is for section 29: the call that adds a list, and its name and checkbox as they are typed, with their `request_id`, until the server has them.
 
 - **The files:** `addList` in `api/client.ts`, `UnsavedList` in `src/lib/new-list.svelte.ts` (new), and `KeptLists` in `kept-texts.svelte.ts`, which `kept-typed.ts` takes in with the other kinds.
