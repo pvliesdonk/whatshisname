@@ -17,6 +17,7 @@ import {
 	renderAt,
 	renderWith,
 	returnToThePage,
+	settled,
 	withJournal
 } from '../../../../tests/support/page.ts';
 import { tapPlus, title } from '../../../../tests/support/page-adding.ts';
@@ -96,6 +97,19 @@ describe('another campaign in the place of the one that shows', { tags: ['medium
 			'GET /api/campaigns/low-tide/sessions',
 			'GET /api/me'
 		]);
+	});
+
+	it('takes no focus when nothing had it', async () => {
+		const { notebook } = openSaltRoad();
+		await screen.findByRole('link', { name: 'Find the ferryman' });
+		expect(document.activeElement).toBe(document.body);
+		leaveForLowTide(notebook);
+
+		returnToThePage();
+
+		await lighthouse();
+		await settled();
+		expect(document.activeElement).toBe(document.body);
 	});
 
 	it('shows once a text for the first is refused, which waits for the first', async () => {
@@ -300,7 +314,7 @@ describe('another campaign in the place of the one that shows', { tags: ['medium
 		await vi.waitFor(() => {
 			expect(keptKeys()).toEqual([]);
 		});
-		await new Promise((resolve) => setTimeout(resolve));
+		await settled();
 		expect(asked).toEqual([]);
 		expect(screen.getByRole('main').textContent).toBe(main);
 		expect(screen.queryByRole('textbox')).toBeNull();

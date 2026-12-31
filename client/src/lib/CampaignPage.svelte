@@ -69,6 +69,7 @@ SPDX-License-Identifier: MIT
 		params,
 		reader,
 		campaign: given,
+		comesBack,
 		kept: keptTyped,
 		menu,
 		logOutProblem,
@@ -80,6 +81,8 @@ SPDX-License-Identifier: MIT
 		reader: CampaignReader;
 		/** What it read of this page's campaign. The same one for as long as this component is there. */
 		campaign: OpenCampaign;
+		/** Whether the user comes back to it from another screen. The same for as long as this component is there. */
+		comesBack: boolean;
 		/** What each user typed and has not saved, in each campaign, also in an earlier page. The same one for as long as the page is there. */
 		kept: KeptCampaigns;
 		/** The content of the top bar's menu, given the menu's id. */
@@ -104,13 +107,16 @@ SPDX-License-Identifier: MIT
 	const kept = keptOfAll.at(own);
 	/**
 	 * Whether this component has gone, as when another campaign took this one's place. A save can
-	 * still end then, and has nothing left to show or to read for. No state, so that nothing that
-	 * went with it is worked out again.
+	 * still end then. It has nothing to show here any more, and `seeThrough` has the screen that is
+	 * there by then read what became of it. No state, so that nothing that went with it is worked
+	 * out again.
 	 */
 	let isGone = false;
 	onDestroy(() => {
 		isGone = true;
 	});
+	/** Whether another screen had this one's place until now. */
+	const isBack = untrack(() => comesBack);
 	/** Where the address leads, by the user's campaigns as they were last read. */
 	const place = $derived(placeAt(params, own.content?.campaigns ?? []));
 	/** The id the address gives for an entity, which this campaign may not have. */
@@ -130,7 +136,7 @@ SPDX-License-Identifier: MIT
 			},
 			// At the address of another campaign, which the user is not part of, this one is in its place.
 			get isFirst() {
-				return own.isFirst && !place.isElsewhere;
+				return own.isFirst && !isBack && !place.isElsewhere;
 			}
 		},
 		{
@@ -165,6 +171,15 @@ SPDX-License-Identifier: MIT
 	 */
 	function readCampaign(): void {
 		if (canRead()) void reader.read();
+	}
+
+	/**
+	 * Waits for a change that the user asked for. When this component went meanwhile, the screen that
+	 * is there by then reads what became of it.
+	 */
+	async function seeThrough(change: Promise<void>): Promise<void> {
+		await change;
+		if (isGone && !login.ended) await reader.readUnseen(own.id);
 	}
 
 	// What others wrote shows when the notebook opens, which reads it for the first time, when
@@ -225,7 +240,8 @@ SPDX-License-Identifier: MIT
 	// that ends on its own does: what was being read stays, under the layout's notice.
 	// Nor does any of it show before the page is where the user goes on, so that the
 	// lists do not flash past.
-	const asRead = $derived(login.loggedOut || !opening.hasOpened ? undefined : own.content);
+	const readNow = () => (login.loggedOut || !opening.hasOpened ? undefined : own.content);
+	const asRead = $derived(readNow());
 	/** The same with what was corrected and not read again yet. */
 	const shownCampaign = new ShownCampaign(() => (isGone ? undefined : asRead));
 	const content = $derived(shownCampaign.content);
@@ -269,9 +285,10 @@ SPDX-License-Identifier: MIT
 	);
 	const entries = $derived(journal?.entries?.map(entryView));
 
-	// A journal is read as its entity opens, and by read() from then on.
+	// A journal is read as its entity opens, and by read() from then on. Also once a change ended
+	// that an earlier one of these pages sent, which may be in it.
 	$effect(() => {
-		const opened = journal;
+		const [opened] = [journal, reader.endedUnseen];
 		if (opened && !untrack(() => login.ended)) void opened.read();
 	});
 
@@ -283,7 +300,8 @@ SPDX-License-Identifier: MIT
 			},
 			read: () => reader.read()
 		},
-		() => ({ shows: asRead !== undefined, isGone, loginEnded: login.ended }),
+		// Not by `asRead`, which stands still once this component has gone: a save under way asks this too.
+		() => ({ shows: readNow() !== undefined, isGone, loginEnded: login.ended }),
 		() => localStorage
 	);
 	// Followed here, so that what shows them changes with them and not each time the clock is looked at.
@@ -447,7 +465,7 @@ SPDX-License-Identifier: MIT
 		api,
 		{
 			takeJournal: ({ position, data }) => {
-				if (data.id === openEntity) journal?.take(data.journal, position);
+				if (!isGone && data.id === openEntity) journal?.take(data.journal, position);
 			},
 			read,
 			close: () => openCorrectSheet?.close(),
@@ -540,7 +558,7 @@ SPDX-License-Identifier: MIT
 		{ id, journal: written }: EntityWithJournal,
 		position?: string
 	): Promise<void> {
-		if (id !== openEntity) return;
+		if (isGone || id !== openEntity) return;
 		journal?.take(written, position);
 		await tick();
 		openPanel?.showEnd();
@@ -558,7 +576,7 @@ SPDX-License-Identifier: MIT
 			session: entrySession,
 			asks: typed.repeats ? undefined : asks,
 			onanswer: answerSession,
-			onsave: () => void writing.send(typed, entity, campaign)
+			onsave: () => void seeThrough(writing.send(typed, entity, campaign))
 		};
 	});
 
@@ -688,10 +706,12 @@ SPDX-License-Identifier: MIT
 		  }
 		| undefined = $state();
 
-	// On the page of a campaign that the address led to in the place of another, which took the
-	// focus with it. An entity's panel takes it from here once it is there.
+	// On the page of a campaign that the address led to in the place of another, or that the user
+	// comes back to from another screen, which took the focus with it. An entity's panel takes it
+	// from here once it is there.
 	onMount(() => {
-		if (!own.isFirst && !own.content && document.activeElement === document.body) focusWhatShows();
+		const wasLedTo = !own.isFirst && !own.content;
+		if ((isBack || wasLedTo) && document.activeElement === document.body) focusWhatShows();
 	});
 
 	// New content can take away what has keyboard focus (a row, the panel, Try
@@ -754,8 +774,9 @@ SPDX-License-Identifier: MIT
 	function addToo(campaign: string, by: string): void {
 		const sheetOpen = inSheet;
 		if (!toAdd?.addToo()) return;
-		if (sheetOpen) void addSheet.saveFromSheet(sheetOpen, campaign, by);
-		else if (text && openEntity !== undefined) void writing.save(text, openEntity, campaign);
+		if (sheetOpen) void seeThrough(addSheet.saveFromSheet(sheetOpen, campaign, by));
+		else if (text && openEntity !== undefined)
+			void seeThrough(writing.save(text, openEntity, campaign));
 	}
 
 	/** Leaves it at what an earlier try saved: what is typed where the user is goes. */
@@ -833,7 +854,7 @@ SPDX-License-Identifier: MIT
 	<ArchivedLine
 		saving={bringBack.saving}
 		whyNot={bringBack.whyNot}
-		onbringback={() => void bringBack.send()}
+		onbringback={() => void seeThrough(bringBack.send())}
 	/>
 {/snippet}
 
@@ -1029,7 +1050,7 @@ SPDX-License-Identifier: MIT
 		takesEntries={latestSession !== undefined && entrySession === latestSession.number}
 		notStarted={sessionSheet.notStarted}
 		onstart={(start: SessionStart) => {
-			void sessionSheet.send(start, campaign);
+			void seeThrough(sessionSheet.send(start, campaign));
 		}}
 		oncancel={() => {
 			sessionSheet.leaveStart();
@@ -1055,7 +1076,7 @@ SPDX-License-Identifier: MIT
 		{...sheetText}
 		matches={matches.entities}
 		onsave={() => {
-			void addSheet.saveFromSheet(entity, campaign, by);
+			void seeThrough(addSheet.saveFromSheet(entity, campaign, by));
 		}}
 		oncancel={() => {
 			addSheet.discard(entity, by);
@@ -1069,7 +1090,7 @@ SPDX-License-Identifier: MIT
 	{const campaign = $derived(content.campaign.id)}
 	{const actions = {
 		onsave: () => {
-			void correctSheet.saveFromSheet(open, campaign);
+			void seeThrough(correctSheet.saveFromSheet(open, campaign));
 		},
 		oncancel: () => {
 			correctSheet.discard(open.typed);
@@ -1105,7 +1126,7 @@ SPDX-License-Identifier: MIT
 		current={moving.place.list}
 		saving={moving.saving}
 		notMoved={moveSheet.notMoved}
-		onchoose={(list: string) => void moveSheet.moveTo(list, moving, campaign)}
+		onchoose={(list: string) => void seeThrough(moveSheet.moveTo(list, moving, campaign))}
 		onclose={() => void leaveMove(moving)}
 	/>
 {/if}
@@ -1124,11 +1145,11 @@ SPDX-License-Identifier: MIT
 			}
 		}
 		onadd={() => {
-			if (correction) void correctSheet.goOnWith('mine', correction, campaign);
+			if (correction) void seeThrough(correctSheet.goOnWith('mine', correction, campaign));
 			else addToo(campaign, by);
 		}}
 		onleave={() => {
-			if (correction) void correctSheet.goOnWith('theirs', correction, campaign);
+			if (correction) void seeThrough(correctSheet.goOnWith('theirs', correction, campaign));
 			else leaveIt(by);
 		}}
 		onclose={() => {

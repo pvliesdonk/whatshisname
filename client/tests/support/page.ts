@@ -127,6 +127,9 @@ export const closeChoice = async () => {
 	});
 };
 
+/** Lets everything run that waits for nothing but its turn, as a read whose answers are there. */
+export const settled = () => new Promise((resolve) => setTimeout(resolve));
+
 /** The browser shows the page again, as when a phone comes back to it. */
 export function returnToThePage(): void {
 	vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');

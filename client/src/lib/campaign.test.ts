@@ -683,6 +683,23 @@ describe('the campaign that a CampaignReader has open', { tags: ['small'] }, () 
 		expect(reader.leadsElsewhere({})).toBe(true);
 	});
 
+	it('is read again after a change whose screen went, and another one is not', async () => {
+		const { paths, fetch } = watching(withLowTide());
+		const reader = readerOf(fetch, { campaign: 'salt-road' });
+		await reader.read();
+		const readOnce = paths.length;
+
+		await reader.readUnseen('low-tide');
+
+		expect(paths).toHaveLength(readOnce);
+		expect(reader.endedUnseen).toBe(0);
+
+		await reader.readUnseen('salt-road');
+
+		expect(paths).toHaveLength(2 * readOnce);
+		expect(reader.endedUnseen).toBe(1);
+	});
+
 	it('is the same one, whatever the address names, as long as no campaign of the user is known', () => {
 		const reader = readerOf(serving(saltRoad()));
 
