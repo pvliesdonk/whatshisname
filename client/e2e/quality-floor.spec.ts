@@ -33,6 +33,7 @@ import {
 	giveSessions,
 	giveUsers,
 	latestSession,
+	longAgo,
 	loseFirstAnswer,
 	refuseAsChanged,
 	refuseToKeep,
@@ -52,8 +53,7 @@ import {
 
 type Session = components['schemas']['Session'];
 
-/** Session 3, once so long ago that the page asks which session a new entry goes into. */
-const LONG_AGO: Session = { ...latestSession(3), asks_from: '2026-12-06T00:00:00.000Z' };
+const LONG_AGO = longAgo();
 
 /** Something the client shows, and how a test brings it about from a fresh page. */
 interface State {
@@ -696,6 +696,15 @@ async function haveBarAsk(page: Page): Promise<void> {
 	await expect(page.getByRole('button', { name: m.session_add({ number: 3 }) })).toBeVisible();
 }
 
+/** Has the bar of the open panel say that the session chosen there has another number since. */
+async function haveBarRenumber(page: Page): Promise<void> {
+	await haveBarAsk(page);
+	await page.getByRole('button', { name: m.session_add({ number: 3 }) }).click();
+	await giveSessions(page, [longAgo(2)]);
+	await returnToPage(page);
+	await expect(page.getByText(m.bar_renumbered({ before: 3, number: 2 }))).toBeVisible();
+}
+
 /** What the bar of an entity's panel shows, on a phone and on a tablet. */
 const WRITINGS: State[] = [
 	{
@@ -717,6 +726,13 @@ const WRITINGS: State[] = [
 			await openEntity(page);
 			await haveBarAsk(page);
 			await page.getByRole('textbox', { name: m.bar_label() }).fill('He left his cloak.');
+		}
+	},
+	{
+		name: "an entity's panel whose bar says that the chosen session has another number",
+		reach: async (page) => {
+			await openEntity(page);
+			await haveBarRenumber(page);
 		}
 	},
 	{
@@ -1006,6 +1022,19 @@ const FIRST_ENTRIES: State[] = [
 			await returnToPage(page);
 			await expect(page.getByRole('button', { name: m.session_add({ number: 3 }) })).toBeVisible();
 			await expect(page.getByRole('button', { name: m.sheet_add(), exact: true })).toBeDisabled();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet saying that the chosen session has another number',
+		reach: async (page) => {
+			await openMatches(page);
+			await giveSessions(page, [LONG_AGO]);
+			await returnToPage(page);
+			await page.getByRole('button', { name: m.session_add({ number: 3 }) }).click();
+			await giveSessions(page, [longAgo(2)]);
+			await returnToPage(page);
+			await expect(page.getByText(m.sheet_session_was({ number: 2, before: 3 }))).toBeVisible();
 			await atRest(page);
 		}
 	},

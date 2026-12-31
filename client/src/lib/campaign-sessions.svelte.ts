@@ -10,7 +10,7 @@
 
 import type { Session, SessionOfText } from '#lib/api/client.ts';
 import type { CampaignContent } from '#lib/campaign.svelte.ts';
-import { SessionChoice } from '#lib/session-choice.svelte.ts';
+import { SessionChoice, type Renumbered } from '#lib/session-choice.svelte.ts';
 import { dateOn } from '#lib/view/dates.ts';
 
 /** How long a text or a first entry waits for the read of the campaign before it starts a session, in milliseconds. A start sent without it still finds the session another user started. */
@@ -110,6 +110,11 @@ export class CampaignSessions {
 		return this.#choice.asks;
 	}
 
+	/** The session the user chose for new entries, once it has another number than they know it by. */
+	get renumbered(): Renumbered | undefined {
+		return this.#choice.renumbered;
+	}
+
 	/** Look at the clock: what is asked from now on is true at this moment. */
 	lookAtClock(): void {
 		this.#now = rightNow();
@@ -120,7 +125,7 @@ export class CampaignSessions {
 		this.#choice.answer(number);
 	}
 
-	/** Take the answer that the phone keeps, or remove it when it does not hold any more, unless it names no campaign. To be called once the campaign was read. */
+	/** Take the answer that the phone keeps, or remove it when it does not hold any more. To be called once the campaign was read. */
 	refresh(): void {
 		this.#choice.refresh();
 	}
@@ -131,10 +136,17 @@ export class CampaignSessions {
 		if (content && !this.#page().isGone) this.#latestFromStart = { content, latest };
 	}
 
-	/** Take the session a text or a first entry went into as the latest one, when it started that session or found it started. */
+	/**
+	 * Take the session a text or a first entry went into, which the page names with it, as the latest
+	 * one when it started that session or found it started, and with the number it turned out to have.
+	 */
 	showWritten(session: Session): void {
+		// What the page said of the number before this has done its work.
+		this.#choice.settleNumber();
+		const { latest } = this;
+		const isKnown = session.id === latest?.id && session.number === latest.number;
 		// One that is over has no `asks_from`.
-		if (session.asks_from !== null && session.id !== this.latest?.id) this.showLatest(session);
+		if (session.asks_from !== null && !isKnown) this.showLatest(session);
 	}
 
 	/**

@@ -309,6 +309,7 @@ SPDX-License-Identifier: MIT
 	const latestSession = $derived(sessions.latest);
 	const nextSession = $derived(sessions.next);
 	const entrySession = $derived(sessions.forEntry);
+	const renumbered = $derived(sessions.renumbered);
 	const asks = $derived(sessions.asks);
 	/** What the bar's session button leads to. */
 	const sessionSheet = new SessionSheetState(sessions, api, {
@@ -575,6 +576,7 @@ SPDX-License-Identifier: MIT
 			text: typed,
 			notSaved,
 			session: entrySession,
+			renumbered,
 			asks: typed.repeats ? undefined : asks,
 			onanswer: answerSession,
 			onsave: () => void seeThrough(writing.send(typed, entity, campaign))
@@ -795,6 +797,7 @@ SPDX-License-Identifier: MIT
 		const { sentFor } = inSheet.toSave;
 		return {
 			session: sentFor ? sessions.numberOf(sentFor) : entrySession,
+			renumbered,
 			asks: sentFor ? undefined : asks,
 			onanswer: answerSession
 		};

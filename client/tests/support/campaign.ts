@@ -336,7 +336,7 @@ export function addSession(
 	date: string,
 	asksFrom = '2999-12-31T00:00:00.000Z'
 ): Schemas['Session'] {
-	const number = notebook.sessions.length + 1;
+	const number = notebook.campaigns[0]?.next_session_number ?? 1;
 	const session = {
 		id: `started-${String(number)}`,
 		number,
@@ -350,6 +350,27 @@ export function addSession(
 		next_session_number: number + 1
 	}));
 	return session;
+}
+
+/** Gives the first session another number, by which every session's moves, as a correction of the campaign does. */
+export function renumber(notebook: Notebook, first: number): void {
+	const by = first - (notebook.campaigns[0]?.first_session_number ?? 1);
+	notebook.campaigns = notebook.campaigns.map((each) => ({
+		...each,
+		first_session_number: first,
+		next_session_number: each.next_session_number + by
+	}));
+	notebook.sessions = notebook.sessions.map((each) => ({ ...each, number: each.number + by }));
+	notebook.entities = notebook.entities.map((each) => ({
+		...each,
+		latest_session_number:
+			each.latest_session_number === null ? null : each.latest_session_number + by
+	}));
+	for (const [entity, entries] of Object.entries(notebook.journals))
+		notebook.journals[entity] = entries.map((each) => ({
+			...each,
+			session_number: each.session_number + by
+		}));
 }
 
 /** The session a start means, made when there is none, or `undefined` when nobody can tell (docs/design/api.md, Starting a session). */

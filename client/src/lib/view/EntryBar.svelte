@@ -8,10 +8,12 @@ SPDX-License-Identifier: MIT
 	import type { UnsavedText } from '#lib/journal.svelte.ts';
 	import type { Entity } from '#lib/api/client.ts';
 	import { m } from '#lib/paraglide/messages.js';
+	import type { Renumbered } from '#lib/session-choice.svelte.ts';
 	import MentionLayer from './MentionLayer.svelte';
 	import MentionPopup from './MentionPopup.svelte';
 	import type { MentionOffer } from './mention-offer.svelte.ts';
 	import { whileOffered } from './mention-sight.svelte.ts';
+	import { onceThere } from './once-there.svelte.ts';
 	import SessionQuestion from './SessionQuestion.svelte';
 	import type { FieldInLayer } from './typed-mentions.ts';
 	import type { SessionView } from './types.ts';
@@ -28,7 +30,8 @@ SPDX-License-Identifier: MIT
 	 *
 	 * Sending gives the field focus, so that the keyboard stays, and leaves the
 	 * text to its caller. While it is being saved the user can type on. The line
-	 * under the field says that it saves, and which session it went into; what
+	 * under the field says that it saves, and which session it went into, and before
+	 * that when the session the user chose has got another number; what
 	 * went wrong stands above the field, which then still has the text, and there too
 	 * that the browser refuses to keep the text, for as long as it does. The entities that
 	 * an @ can mean stand right above the field.
@@ -38,6 +41,7 @@ SPDX-License-Identifier: MIT
 		entities,
 		notSaved,
 		session,
+		renumbered,
 		asks,
 		onanswer,
 		onsave
@@ -50,6 +54,8 @@ SPDX-License-Identifier: MIT
 		notSaved?: string | undefined;
 		/** The number of the session tonight's entry is in, if that is known: without it send waits. */
 		session: number | undefined;
+		/** The session new entries go into by the user's answer, once it has another number than they know it by. */
+		renumbered?: Renumbered | undefined;
 		/** The latest session and the next one's number, when the bar asks which. */
 		asks: { latest: SessionView; next: number } | undefined;
 		/** Called with the session new entries go into once the question is answered. */
@@ -63,6 +69,11 @@ SPDX-License-Identifier: MIT
 	// that went. A new function for each answer: the field's attachment re-runs only then,
 	// and the question can come again.
 	let focusAnswered: ((element: HTMLElement) => void) | undefined = $state.raw();
+
+	const isThere = onceThere();
+
+	/** Whether the line under the field says what becomes of the text. */
+	const saysOfText = $derived(text.saving || text.added !== undefined);
 
 	/** What the field offers for an @ typed in it. */
 	let offer: MentionOffer | undefined = $state.raw();
@@ -159,16 +170,27 @@ SPDX-License-Identifier: MIT
 	>
 		<Icon icon={iconSend} />
 	</Button>
-	<!-- Kept while it is empty, so that what it says is announced. -->
-	<p class="state type-label-medium" role="status">
-		{#if text.saving}
-			{m.sheet_saving()}
-		{:else if text.added?.wasThere}
-			{m.bar_added_was_there({ number: text.added.session })}
-		{:else if text.added}
-			{m.bar_added({ number: text.added.session })}
-		{/if}
-	</p>
+	<!-- Both kept while they are empty, so that what they say is announced, and apart, so that
+	     neither is said again with the other. The first is out of sight while the second has words,
+	     since the two do not fit on one line of a narrow phone. -->
+	<div class="state type-label-medium">
+		<p aria-live="polite" class={{ unseen: saysOfText }}>
+			{#if renumbered && isThere()}
+				{renumbered.choice === 'this'
+					? m.bar_renumbered({ before: renumbered.before, number: renumbered.number })
+					: m.bar_next_renumbered({ number: renumbered.number })}
+			{/if}
+		</p>
+		<p role="status">
+			{#if text.saving}
+				{m.sheet_saving()}
+			{:else if text.added?.wasThere}
+				{m.bar_added_was_there({ number: text.added.session })}
+			{:else if text.added}
+				{m.bar_added({ number: text.added.session })}
+			{/if}
+		</p>
+	</div>
 </div>
 
 <style>
@@ -272,10 +294,25 @@ SPDX-License-Identifier: MIT
 	}
 
 	.state {
+		position: relative;
 		min-height: 1rem;
-		margin: 0.125rem 0 0;
+		margin-block-start: 0.125rem;
 		padding-inline: 1.25rem;
 		color: var(--m3c-on-surface-variant);
+	}
+
+	.state p {
+		margin: 0;
+	}
+
+	/* On the page for a screen reader, without a place in the line. */
+	.unseen {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 
 	/* A pill as tall as one line and its padding, growing with what is typed up

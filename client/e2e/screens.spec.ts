@@ -10,17 +10,19 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { entry } from '../tests/support/campaign.ts';
 import {
 	addressOf,
+	answerText,
 	answerStart,
 	giveEntities,
 	giveJournal,
 	giveSessions,
 	latestSession,
+	longAgo,
+	returnToPage,
 	servedCampaign
 } from './campaign.ts';
 import { movingUnderReducedMotion, settled } from './floor.ts';
 
-/** Session 3, once so long ago that the page asks which session a new entry goes into. */
-const LONG_AGO = { ...latestSession(3), asks_from: '2026-12-06T00:00:00.000Z' };
+const LONG_AGO = longAgo();
 
 /**
  * Gives the campaign entities in three of its lists, with what is hard to lay out: a title of
@@ -687,6 +689,76 @@ test(
 
 		await page.goto('/#/ferry-landing');
 		await expect(page.getByText(m.panel_no_entries())).toBeVisible();
+	}
+);
+
+for (const width of [320, 412]) {
+	test(
+		`the new number of the chosen session moves nothing in the bar and the sheet at ${String(width)} px`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.setViewportSize({ width, height: 800 });
+			const { quests } = await giveSaltRoad(page);
+			await giveSessions(page, [longAgo(13)]);
+			await page.goto(await addressOf(page, 'find-the-ferryman'));
+			const field = page.getByRole('textbox', { name: m.bar_label() });
+			await page.getByRole('button', { name: m.session_add({ number: 13 }) }).click();
+			await field.fill('He left his cloak.');
+			const send = page.getByRole('button', { name: m.bar_send() });
+			const places = [await field.boundingBox(), await send.boundingBox()];
+
+			await giveSessions(page, [longAgo(12)]);
+			await returnToPage(page);
+
+			await expect(page.getByText(m.bar_renumbered({ before: 13, number: 12 }))).toBeVisible();
+			expect([await field.boundingBox(), await send.boundingBox()]).toEqual(places);
+
+			// What is typed would bring a page that is loaded afresh back to this panel.
+			await page.getByRole('button', { name: m.panel_back({ list: quests.name }) }).click();
+			await page.getByRole('button', { name: m.add_entity() }).click();
+			const dialog = page.getByRole('dialog');
+			await expect(dialog.getByText(m.sheet_session_was({ number: 12, before: 13 }))).toBeVisible();
+			await settled(page);
+			const inSheet = [
+				dialog.getByRole('textbox', { name: m.sheet_title() }),
+				dialog.getByRole('textbox', { name: m.sheet_first_entry() }),
+				dialog.getByRole('button', { name: m.sheet_cancel() })
+			];
+			const boxes = () => Promise.all(inSheet.map((each) => each.boundingBox()));
+			const withWords = await boxes();
+			// The number that the user chose again, so that nothing is said.
+			await giveSessions(page, [longAgo(13)]);
+			await returnToPage(page);
+			await expect(
+				dialog.getByText(m.sheet_session({ number: 13 }), { exact: true })
+			).toBeVisible();
+			expect(await boxes()).toEqual(withWords);
+		}
+	);
+}
+
+test(
+	'the bar stays in its place while a text is saved whose session has another number',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.setViewportSize({ width: 320, height: 800 });
+		await giveSaltRoad(page);
+		await giveSessions(page, [longAgo(13)]);
+		await page.goto(await addressOf(page, 'find-the-ferryman'));
+		const field = page.getByRole('textbox', { name: m.bar_label() });
+		await page.getByRole('button', { name: m.session_start({ number: 14 }) }).click();
+		await field.fill('He left his cloak.');
+		await giveSessions(page, [longAgo(12)]);
+		await returnToPage(page);
+		await expect(page.getByText(m.bar_next_renumbered({ number: 13 }))).toBeVisible();
+		const place = await field.boundingBox();
+		// Never answered.
+		await answerText(page, () => undefined);
+
+		await page.getByRole('button', { name: m.bar_send() }).click();
+
+		await expect(page.getByText(m.sheet_saving())).toBeVisible();
+		expect(await field.boundingBox()).toEqual(place);
 	}
 );
 

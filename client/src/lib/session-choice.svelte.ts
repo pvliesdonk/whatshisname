@@ -14,8 +14,8 @@ import { takesEntries } from '#lib/campaign.svelte.ts';
 const ANSWER_HOLDS = 20 * 60 * 60 * 1000;
 
 /**
- * Where the phone kept the answer until 30 December 2026: one for the whole notebook, which did not
- * name its campaign (#732). A tab that still runs a build of before goes on doing so.
+ * Where the phone kept an answer until 30 December 2026, which named neither its campaign nor
+ * which of the two sessions it was for. Nothing reads it any more: it is only removed.
  */
 const KEY_OF_BEFORE = 'whatshisname.session-answer';
 
@@ -35,13 +35,27 @@ export interface Known {
 	readonly now: Date;
 }
 
+/** Which session the user chose: "this" is the latest one, "next" the one that is started after it. */
+type Choice = 'this' | 'next';
+
+/** The session the user chose, when it has another number than when they were last told it. */
+export interface Renumbered {
+	readonly choice: Choice;
+	/** The number they know it by. */
+	readonly before: number;
+	/** The number it has now. */
+	readonly number: number;
+}
+
 /** An answer to the question, and what it holds for. */
 interface Answer {
 	/** The id of the user who gave it. */
 	readonly user: string;
 	/** The id of the latest session it was asked about. */
 	readonly latest: string;
-	/** The number of the session to write in: that one's, or the next one's. */
+	/** Which session to write in. This alone decides it: the number can move. */
+	readonly choice: Choice;
+	/** The number that session had when the user was last told it, to say when it has another. */
 	readonly number: number;
 	/** The moment it ends, in milliseconds since 1970. */
 	readonly until: number;
@@ -49,10 +63,10 @@ interface Answer {
 
 /** Decides which session a new entry goes into, and keeps the user's answer when only they can say. */
 export class SessionChoice {
-	/** The answers given or taken since the page opened, the last one first, whether or not they still hold. */
-	#answers: readonly Answer[] | undefined = $state.raw();
+	/** The answer given or taken since the page opened, whether or not it still holds. */
+	#answer: Answer | undefined = $state.raw();
 	/** What was kept when it was first asked for. Nothing on the screen follows it, and it is filled while a value is derived. */
-	#keptAtFirst: readonly Answer[] | undefined;
+	#keptAtFirst: { readonly answer: Answer | undefined } | undefined;
 	readonly #known: () => Known;
 	readonly #storage: () => Storage;
 
@@ -71,8 +85,8 @@ export class SessionChoice {
 	get number(): number | undefined {
 		const { latest, next, now } = this.#known();
 		if (!latest) return next;
-		const answer = this.#knownAnswers.find((each) => this.#holds(each));
-		if (answer) return answer.number;
+		const answer = this.#holding;
+		if (answer) return answer.choice === 'this' ? latest.number : next;
 		return takesEntries(latest, now) ? latest.number : undefined;
 	}
 
@@ -82,80 +96,79 @@ export class SessionChoice {
 		return latest && next !== undefined && this.number === undefined ? { latest, next } : undefined;
 	}
 
-	/** Take the user's answer, the number of the session, for whatever is written next, and keep it. */
+	/** The session the user chose, once it has another number than they know it by. */
+	get renumbered(): Renumbered | undefined {
+		const { number } = this;
+		const answer = this.#holding;
+		if (!answer || number === undefined || number === answer.number) return undefined;
+		return { choice: answer.choice, before: answer.number, number };
+	}
+
+	/** Take the user's answer, the number of one of the two sessions as they are now, for whatever is written next, and keep it. */
 	answer(number: number): void {
-		const { campaign, user, latest } = this.#known();
+		const { campaign, user, latest, next } = this.#known();
 		if (campaign === undefined || user === undefined || !latest) return;
-		const answer = { user, latest: latest.id, number, until: Date.now() + ANSWER_HOLDS };
-		this.#answers = [answer];
-		this.#try((storage) => {
-			storage.setItem(keyIn(campaign), JSON.stringify(answer));
-		});
+		if (number !== latest.number && number !== next) return;
+		const choice = number === latest.number ? 'this' : 'next';
+		const until = Date.now() + ANSWER_HOLDS;
+		this.#keep(campaign, { user, latest: latest.id, choice, number, until });
+	}
+
+	/** Take note that the user knows the number that the session they chose has now. The answer ends when it did. */
+	settleNumber(): void {
+		const { campaign } = this.#known();
+		const { renumbered } = this;
+		const answer = this.#holding;
+		if (campaign === undefined || !renumbered || !answer) return;
+		const settled = { ...answer, number: renumbered.number };
+		// What another tab kept since is a later answer: that one stays.
+		const kept = this.#kept(campaign);
+		if (!kept || isSameAnswer(kept, answer)) this.#keep(campaign, settled);
+		else this.#answer = settled;
 	}
 
 	/**
 	 * Take the answer that is kept, which another tab may have given, or remove it
 	 * when it does not hold any more. To be called once the campaign was read:
-	 * before that, nobody knows whether it holds. One of before that does not hold
-	 * can be another campaign's, so that one stays until its moment.
+	 * before that, nobody knows whether it holds.
 	 */
 	refresh(): void {
+		this.#forget(KEY_OF_BEFORE);
 		const { campaign } = this.#known();
 		if (campaign === undefined) return;
-		const holding = this.#keptFor(campaign).filter((each) => this.#mayHold(each));
-		if (holding.length > 0) this.#answers = holding;
-		const own = this.#kept(keyIn(campaign));
-		if (own && !this.#mayHold(own)) this.#forget(keyIn(campaign));
+		const kept = this.#kept(campaign);
+		if (!kept) return;
+		if (this.#holds(kept)) this.#answer = kept;
+		else this.#forget(keyIn(campaign));
 	}
 
 	/**
-	 * The answers that this page knows of. What is kept is read as soon as the campaign is
+	 * The answer that counts now, if there is one. What is kept is read as soon as the campaign is
 	 * known, and not only by `refresh`, so that the question never shows first.
 	 */
-	get #knownAnswers(): readonly Answer[] {
-		if (this.#answers) return this.#answers;
+	get #holding(): Answer | undefined {
 		const { campaign } = this.#known();
-		if (campaign === undefined) return [];
-		return (this.#keptAtFirst ??= this.#keptFor(campaign));
-	}
-
-	/** What the phone keeps that can be an answer in this campaign, the last one given first. */
-	#keptFor(campaign: string): readonly Answer[] {
-		return [keyIn(campaign), KEY_OF_BEFORE]
-			.map((key) => this.#kept(key))
-			.filter((answer) => answer !== undefined)
-			.sort((one, other) => other.until - one.until);
-	}
-
-	/** Whether an answer counts now. */
-	#holds(answer: Answer): boolean {
-		return this.#applies(answer) && this.#isChoice(answer.number);
-	}
-
-	/**
-	 * Whether an answer counts now, or may once the next session is known. While that is not
-	 * known, as when one was started during the read, nobody can say whether the answer names it.
-	 */
-	#mayHold(answer: Answer): boolean {
-		return (
-			this.#applies(answer) && (this.#known().next === undefined || this.#isChoice(answer.number))
-		);
+		if (campaign === undefined) return undefined;
+		const answer = this.#answer ?? (this.#keptAtFirst ??= { answer: this.#kept(campaign) }).answer;
+		return answer && this.#holds(answer) ? answer : undefined;
 	}
 
 	/** Whether an answer is this user's, about the present latest session, and not too old. */
-	#applies({ user, latest, until }: Answer): boolean {
+	#holds({ user, latest, until }: Answer): boolean {
 		const known = this.#known();
 		return user === known.user && latest === known.latest?.id && known.now.getTime() < until;
 	}
 
-	/** Whether a number is that of the latest session or of the next one, as far as they are known. */
-	#isChoice(number: number): boolean {
-		const { latest, next } = this.#known();
-		return number === latest?.number || number === next;
+	#keep(campaign: string, answer: Answer): void {
+		this.#answer = answer;
+		this.#try((storage) => {
+			storage.setItem(keyIn(campaign), JSON.stringify(answer));
+		});
 	}
 
-	/** The answer the phone has under a key, unless there is none to trust, which is then removed. */
-	#kept(key: string): Answer | undefined {
+	/** The answer the phone has in a campaign, unless there is none to trust, which is then removed. */
+	#kept(campaign: string): Answer | undefined {
+		const key = keyIn(campaign);
 		const text = this.#try((storage) => storage.getItem(key));
 		if (typeof text !== 'string') return undefined;
 		const answer = parsed(text);
@@ -183,6 +196,10 @@ export class SessionChoice {
 	}
 }
 
+/** Whether two are one answer, whatever number the user knows its session by. */
+const isSameAnswer = (one: Answer, other: Answer) =>
+	one.user === other.user && one.choice === other.choice && one.until === other.until;
+
 /** The answer a text from the storage holds, or `undefined` when it holds something else. */
 function parsed(text: string): Answer | undefined {
 	let value: unknown;
@@ -196,10 +213,11 @@ function parsed(text: string): Answer | undefined {
 
 function isAnswer(value: unknown): value is Answer {
 	if (typeof value !== 'object' || value === null) return false;
-	const { user, latest, number, until } = value as Record<string, unknown>;
+	const { user, latest, choice, number, until } = value as Record<string, unknown>;
 	return (
 		typeof user === 'string' &&
 		typeof latest === 'string' &&
+		(choice === 'this' || choice === 'next') &&
 		Number.isSafeInteger(number) &&
 		Number.isSafeInteger(until)
 	);

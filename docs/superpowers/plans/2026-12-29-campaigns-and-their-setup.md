@@ -987,6 +987,8 @@ What the sheet of section 32 has of `UnsavedMember` (`adding.inSheet`), beside w
 
 Branch `feat/733-wait`. Closes #733.
 
+Done: [#842](https://github.com/pvliesdonk/whatshisname/pull/842).
+
 The button to wait and the username in the sheet that adds a member. Nothing waits until Add.
 
 - **The callback of `UserPicker.svelte`** (section 32b), `onwait`, is given for this sheet too, by `picking` in `RosterPage.svelte`, where it is `undefined` in the branch of `adding.user.picking`. It keeps the username through `UserToAdd`, as `choose` keeps a user. The picker then has the button, its words, their place and their focus without a change of its own but one: `users_nobody_waits` names the member, so it needs a form for a blank name, as the picker's heading has. `users_nobody`, which only a picker without `onwait` says, goes then.
@@ -1019,6 +1021,14 @@ For the sections after this one:
 Branch `feat/734-name`. Refs #734.
 
 First a pull request of its own, `fix(client): keep the choice of a session apart from its number`, branch `fix/763-session-choice`, Closes [#763](https://github.com/pvliesdonk/whatshisname/issues/763). The phone keeps the answer to "which session?" as a number, which means another session once the numbers move. As decided there, the choice ("this" or "next") decides where the text goes, and the user is told the new number.
+
+What this section needs to know of it:
+
+- **After the first number is changed, a read of the campaign is enough:** `SessionChoice` tells apart new numbers and a new session by the latest session's `id`. The user who changes the number is told of it too, in the bar and in the sheet that adds an entity, when they had answered. The setup screen need not say it.
+- **`CampaignSessions.renumbered`** has the choice, the number the user knew and the one it has, and `showWritten` ends it.
+- **For the tests:** `renumber(notebook, first)` in `client/tests/support/campaign.ts` moves every session's number, with those in the journals and at the entities; the fake server answers no correction of a campaign yet. In a browser test `longAgo(number)` of `client/e2e/campaign.ts` is session 3 by another number.
+- **The question of the session sheet** ("Start session 4?") keeps the number it was asked with, also when the numbers move while it is open. The start goes by the session it follows, so it starts the right one. On the phone where the first number is changed, that sheet is not open.
+- **A correction of an entry that is not saved** is named by its session's old number: [#843](https://github.com/pvliesdonk/whatshisname/issues/843).
 
 Campaign setup in the menu, and its screen with the sheet "Name and first session". Its line says what the numbers become, from the sessions there are. The top bar has the new name without a reload.
 

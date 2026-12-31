@@ -11,6 +11,7 @@ SPDX-License-Identifier: MIT
 	import type { Entity } from '#lib/api/client.ts';
 	import type { UnsavedText } from '#lib/journal.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
+	import type { Renumbered } from '#lib/session-choice.svelte.ts';
 	import EntryBar from './EntryBar.svelte';
 	import { paragraphs } from './entry.ts';
 	import MentionedText from './MentionedText.svelte';
@@ -80,6 +81,8 @@ SPDX-License-Identifier: MIT
 				notSaved?: string | undefined;
 				/** The number of the session a new entry goes into, while that is known. */
 				session: number | undefined;
+				/** The session new entries go into by the user's answer, once it has another number than they know it by. */
+				renumbered?: Renumbered | undefined;
 				/** The latest session and the next one's number, when a new entry asks which it goes into. */
 				asks: { latest: SessionView; next: number } | undefined;
 				/** Called with the session new entries go into once the question is answered. */
@@ -92,6 +95,7 @@ SPDX-License-Identifier: MIT
 				text?: undefined;
 				notSaved?: undefined;
 				session?: undefined;
+				renumbered?: undefined;
 				asks?: undefined;
 				onanswer?: undefined;
 				onsave?: undefined;

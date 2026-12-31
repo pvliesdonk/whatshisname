@@ -33,7 +33,7 @@ const storage = () => sessionStorage;
 const loaded = (changes: Partial<Known> = {}, from = storage) =>
 	new SessionChoice(() => known(changes), from);
 
-/** Where an answer was kept until 30 December 2026, when it named no campaign. */
+/** Where an answer was kept until 30 December 2026, with a number and no choice. */
 const KEY_OF_BEFORE = 'whatshisname.session-answer';
 /** What Zoë's page knows of another campaign, which asks too. */
 const lowTide: Partial<Known> = {
@@ -41,13 +41,6 @@ const lowTide: Partial<Known> = {
 	latest: { ...session(7, '2026-12-24T15:30:00Z'), id: 'low-tide-7' },
 	next: 8
 };
-
-/** Has the phone keep an answer for session 2 or the next one as it did before, for `hours` more. */
-function keepAsBefore(number: number, hours = 20): void {
-	const until = Date.now() + hours * HOUR;
-	const answer = { user: 'user-zoe', latest: 'session-2', number, until };
-	sessionStorage.setItem(KEY_OF_BEFORE, JSON.stringify(answer));
-}
 
 /** What is kept once the answer was given: one value, which a test can change. */
 function keptAnswer(): [key: string, answer: Record<string, unknown>] {
@@ -88,7 +81,32 @@ describe('SessionChoice', { tags: ['small'] }, () => {
 		expect(loaded().number).toBe(number);
 	});
 
-	it('keeps ids, a number and a moment', () => {
+	it.each([
+		['the latest', 5, 4, 5, 4],
+		['the latest', 5, 6, 7, 6],
+		['the latest', 5, 15, 16, 15],
+		['the next', 6, 6, 7, 7],
+		['the next', 6, 4, 5, 5],
+		['the next', 6, 15, 16, 16]
+	])(
+		'follows %s session, answered as session %i, once the latest is %i and the next %i',
+		(_, answered, number, next, goesInto) => {
+			const fifth = { ...second, number: 5 };
+			const page = { ...known({ latest: fifth, next: 6 }) };
+			const open = new SessionChoice(() => page, storage);
+			open.answer(answered);
+
+			const renumbered = { latest: { ...fifth, number }, next };
+			Object.assign(page, renumbered);
+			open.refresh();
+			const afresh = loaded(renumbered);
+
+			expect([open.number, open.asks]).toEqual([goesInto, undefined]);
+			expect([afresh.number, afresh.asks]).toEqual([goesInto, undefined]);
+		}
+	);
+
+	it('keeps ids, the choice, its number and a moment', () => {
 		loaded().answer(2);
 
 		expect(sessionStorage).toHaveLength(1);
@@ -97,6 +115,7 @@ describe('SessionChoice', { tags: ['small'] }, () => {
 			{
 				user: 'user-zoe',
 				latest: 'session-2',
+				choice: 'this',
 				number: 2,
 				until: ANSWERED.getTime() + 20 * HOUR
 			}
@@ -156,6 +175,8 @@ describe('SessionChoice', { tags: ['small'] }, () => {
 	it.each<[string, Record<string, unknown>]>([
 		['no user', { user: undefined }],
 		['a latest session that is no id', { latest: 2 }],
+		['no choice, as it was kept before', { choice: undefined }],
+		['a choice that is neither of the two', { choice: 'latest' }],
 		['a number that is none', { number: '2' }],
 		['a moment that is none', { until: null }],
 		['a moment longer away than an answer holds', { until: ANSWERED.getTime() + 20 * HOUR + 1 }]
@@ -176,25 +197,12 @@ describe('SessionChoice', { tags: ['small'] }, () => {
 		expect(sessionStorage).toHaveLength(0);
 	});
 
-	it('asks again after an answer that is neither of the two sessions', () => {
-		loaded().answer(2);
-		const [key, answer] = keptAnswer();
-		sessionStorage.setItem(key, JSON.stringify({ ...answer, number: 7 }));
+	it('takes no answer that is neither of the two sessions', () => {
 		const page = loaded();
 
-		expect(page.number).toBeUndefined();
-		page.refresh();
-		expect(sessionStorage).toHaveLength(0);
-	});
+		page.answer(7);
 
-	it('holds only for the latest session while the next one is not known', () => {
-		const unknown = { next: undefined };
-		loaded().answer(2);
-		expect(loaded(unknown).number).toBe(2);
-		const [key, answer] = keptAnswer();
-		sessionStorage.setItem(key, JSON.stringify({ ...answer, number: 7 }));
-
-		expect(loaded(unknown).number).toBeUndefined();
+		expect([page.number, sessionStorage.length]).toEqual([undefined, 0]);
 	});
 
 	// As when another user started one while the campaign was read, until the next read.
@@ -233,43 +241,90 @@ describe('SessionChoice', { tags: ['small'] }, () => {
 		expect([open.number, open.asks]).toEqual([3, undefined]);
 	});
 
-	describe('with an answer from before, which names no campaign', () => {
-		it('counts it where it names the latest session, and leaves it in another campaign', () => {
-			keepAsBefore(3);
+	it('asks once more over an answer from before, and removes it once a campaign is read', () => {
+		const until = Date.now() + 20 * HOUR;
+		const before = JSON.stringify({ user: 'user-zoe', latest: 'session-2', number: 3, until });
+		sessionStorage.setItem(KEY_OF_BEFORE, before);
+		const page = loaded();
 
-			const other = loaded(lowTide);
-			expect(other.number).toBeUndefined();
-			other.refresh();
-			other.answer(7);
-			const page = loaded();
+		expect(page.asks).toEqual({ latest: second, next: 3 });
+		page.refresh();
 
-			expect(page.number).toBe(3);
-			page.refresh();
-			expect(page.number).toBe(3);
-		});
+		expect(sessionStorage).toHaveLength(0);
+	});
 
-		it('removes it anywhere once its moment has come', () => {
-			keepAsBefore(3, 1);
-			vi.setSystemTime(ANSWERED.getTime() + HOUR);
-
-			loaded(lowTide).refresh();
-
-			expect(sessionStorage).toHaveLength(0);
-		});
+	describe('once the sessions have other numbers', () => {
+		/** The same session 2, a page that answered with a number, and its sessions by a later read. */
+		function answered(number: number) {
+			const page = { ...known() };
+			const open = new SessionChoice(() => page, storage);
+			open.answer(number);
+			const moveBy = (by: number) => {
+				Object.assign(page, renumbered(by));
+			};
+			return { open, page, moveBy };
+		}
+		const renumbered = (by: number) => ({ latest: { ...second, number: 2 + by }, next: 3 + by });
 
 		it.each([
-			['the one of before', 20, 3],
-			['the one that names its campaign', 18, 2]
-		])('goes by the one that was given last: %s', (_, hours, number) => {
-			vi.setSystemTime(ANSWERED.getTime() - HOUR);
-			loaded().answer(2);
-			vi.setSystemTime(ANSWERED);
-			keepAsBefore(3, hours);
-			const page = loaded();
+			[2, -1, { choice: 'this', before: 2, number: 1 }],
+			[3, 1, { choice: 'next', before: 3, number: 4 }]
+		])('tells who chose session %i the new number after a shift of %i', (number, by, told) => {
+			const { open, moveBy } = answered(number);
+			expect(open.renumbered).toBeUndefined();
 
-			expect(page.number).toBe(number);
-			page.refresh();
-			expect(page.number).toBe(number);
+			moveBy(by);
+
+			expect(open.renumbered).toEqual(told);
+			expect(loaded(renumbered(by)).renumbered).toEqual(told);
+		});
+
+		it('says nothing once the number is again what the user chose, or while it is not known', () => {
+			const { open, page, moveBy } = answered(3);
+			moveBy(1);
+			moveBy(0);
+			expect(open.renumbered).toBeUndefined();
+
+			Object.assign(page, { latest: { ...second, number: 4 }, next: undefined });
+
+			expect([open.renumbered, open.number]).toEqual([undefined, undefined]);
+		});
+
+		it('says nothing to who gave no answer, nor once another session is the latest', () => {
+			expect(loaded(renumbered(1)).renumbered).toBeUndefined();
+			const { open, page } = answered(3);
+
+			Object.assign(page, { latest: session(4, '2026-12-25T00:00:00Z'), next: 5 });
+
+			expect([open.renumbered, open.number]).toEqual([undefined, undefined]);
+			expect(open.asks).toEqual({ latest: page.latest, next: 5 });
+		});
+
+		it('says it no more once the user knows it, on a page loaded later too, and ends no later', () => {
+			const { open, page, moveBy } = answered(2);
+			moveBy(1);
+			vi.setSystemTime(ANSWERED.getTime() + HOUR);
+
+			open.settleNumber();
+
+			const afresh = loaded(renumbered(1));
+			expect([open.number, open.renumbered]).toEqual([3, undefined]);
+			expect([afresh.number, afresh.renumbered]).toEqual([3, undefined]);
+			vi.setSystemTime(ANSWERED.getTime() + 20 * HOUR);
+			Object.assign(page, { now: new Date() });
+			expect([open.number, afresh.number]).toEqual([undefined, undefined]);
+		});
+
+		it('leaves what another tab answered since', () => {
+			const { open, moveBy } = answered(2);
+			moveBy(1);
+			vi.setSystemTime(ANSWERED.getTime() + HOUR);
+			loaded(renumbered(1)).answer(4);
+
+			open.settleNumber();
+
+			expect(open.renumbered).toBeUndefined();
+			expect(loaded(renumbered(1)).number).toBe(4);
 		});
 	});
 

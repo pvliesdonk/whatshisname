@@ -484,6 +484,11 @@ export function latestSession(number: number): Schemas['Session'] {
 	};
 }
 
+/** Session 3, long enough ago that the page asks which session a new entry goes into; by another number once the campaign's first session got another. */
+export function longAgo(number = 3): Schemas['Session'] {
+	return { ...latestSession(3), number, asks_from: '2026-12-06T00:00:00.000Z' };
+}
+
 /**
  * Sees to it that the real server's campaign has a session, the first if need be. A refusal means
  * that it has several. A test that then starts one on the latest it reads is never refused: that
