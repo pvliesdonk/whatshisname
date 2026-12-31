@@ -51,9 +51,9 @@ SPDX-License-Identifier: MIT
 	let sheet: { close: () => void; takeFocus: () => void } | undefined = $state();
 	/** Archives the campaign and brings it back. */
 	const archiving = reads.archiving(lastDone);
-	/** The id of the user whom the open question whether to archive the campaign was put to. Another tab can log in as someone else. */
-	let asked: string | undefined = $state();
-	const isAsking = $derived(asked === content.user.id && !content.campaign.archived);
+	/** Whether the question whether to archive the campaign was put, and not left yet. */
+	let asked = $state(false);
+	const isAsking = $derived(asked && !content.campaign.archived);
 	/** Whether the campaign is being archived, or its name or number saved, each of which waits for the other. */
 	const saving = $derived(archiving.saving || correcting.saving);
 
@@ -68,9 +68,9 @@ SPDX-License-Identifier: MIT
 	/** After each read: a sheet with nothing corrected in it goes once the campaign is archived, and so does the question. */
 	function lookAgain(): void {
 		const correctingWent = correcting.look();
-		const questionWent = asked !== undefined && !isAsking;
+		const questionWent = asked && !isAsking;
 		// It does not come back by itself once the campaign is in use again.
-		if (questionWent) asked = undefined;
+		if (questionWent) asked = false;
 		if (correctingWent || questionWent) void tick().then(takeFocus);
 	}
 
@@ -86,12 +86,12 @@ SPDX-License-Identifier: MIT
 		if (saving) return;
 		archiving.forget();
 		lastDone.forget();
-		asked = content.user.id;
+		asked = true;
 	}
 
 	/** Gives focus to the button once the question has closed, also where a tap on it gave it none, or else to the screen. A try that is under way goes on. */
 	async function leaveQuestion(): Promise<void> {
-		asked = undefined;
+		asked = false;
 		archiving.forget();
 		await tick();
 		archive?.querySelector('button')?.focus();

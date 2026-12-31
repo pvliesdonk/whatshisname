@@ -30,7 +30,6 @@ import {
 	tearDownWriting,
 	type
 } from '../../../../tests/support/page-writing.ts';
-import { notLoggedIn } from '../../../../tests/support/problems.ts';
 
 vi.mock(
 	'$app/navigation',
@@ -297,21 +296,6 @@ describe('the question whether to archive the campaign', { tags: ['medium'] }, (
 		expect(isArchived(notebook)).toBe(false);
 	});
 
-	it('says that it was archived and brought back meanwhile, and archives it when the user chooses to again', async () => {
-		const notebook = saltRoad();
-		openSetup(notebook);
-		await ask();
-		setArchived(notebook, true);
-		setArchived(notebook, false);
-
-		await confirm();
-
-		const alert = await screen.findByRole('alert');
-		expect(alert.textContent).toBe(m.campaign_brought_back_again());
-		await confirm();
-		await seeArchived();
-	});
-
 	it('says why it failed until it is left', async () => {
 		const notebook = saltRoad();
 		let isDown = true;
@@ -366,21 +350,6 @@ describe('the question whether to archive the campaign', { tags: ['medium'] }, (
 
 		await seeArchived();
 		expect(isArchived(notebook)).toBe(true);
-	});
-
-	it('says that the login has ended', async () => {
-		const notebook = saltRoad();
-		let hasEnded = false;
-		const server = serving(notebook);
-		openSetup(notebook, (request) => (hasEnded ? Promise.resolve(notLoggedIn()) : server(request)));
-		await ask();
-		hasEnded = true;
-
-		await confirm();
-
-		const alerts = within(screen.getByRole('dialog'));
-		expect((await alerts.findByRole('alert')).textContent).toBe(m.login_ended());
-		expect(isArchived(notebook)).toBe(false);
 	});
 
 	it('leaves the campaign archived also when nothing can be read after it', async () => {

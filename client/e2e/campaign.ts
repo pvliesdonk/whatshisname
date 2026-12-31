@@ -405,7 +405,7 @@ export async function giveSetup(
 	return { position, data: campaign };
 }
 
-/** Has `answer` decide what becomes of this page's corrections of a campaign, of which bringing it back is one, so that none reaches the server. */
+/** Has `answer` decide what becomes of this page's corrections of a campaign, of which archiving it and bringing it back are two, so that none reaches the server: `answer` has to answer or abort each (`leaveCampaignCorrectionUnanswered`). */
 export async function answerCampaignCorrection(
 	page: Page,
 	answer: (route: Route) => unknown
