@@ -8,6 +8,7 @@ SPDX-License-Identifier: MIT
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { Entity, List } from '#lib/api/client.ts';
+	import { isStepForward, type Arrival } from '#lib/arrival.ts';
 	import { m } from '#lib/paraglide/messages.js';
 
 	/**
@@ -72,13 +73,13 @@ SPDX-License-Identifier: MIT
 		const left = placeLeft(navigation);
 		if (page.params.entity !== undefined) {
 			if (leadsHere(navigation, left?.entity)) return;
-			screenBehind = stepForward(navigation) && left !== null && left.entity === undefined;
+			screenBehind = isStepForward(navigation) && left !== null && left.entity === undefined;
 		} else if (left?.entity !== undefined) onleft(left.entity);
 	});
 
 	// Where this page was, if it came from itself: the main screen, or a panel, of this
 	// campaign. Those of another are no way back to this one's lists.
-	function placeLeft({ from }: Parameters<Parameters<typeof afterNavigate>[0]>[0]) {
+	function placeLeft({ from }: Arrival) {
 		const isSame =
 			from?.route.id === page.route.id && from.params?.campaign === page.params.campaign;
 		return isSame ? from.params : null;
@@ -86,16 +87,8 @@ SPDX-License-Identifier: MIT
 
 	// Whether a link led to the panel that was open already, as a mention of its own
 	// entity does. That changes nothing in the history.
-	function leadsHere(
-		navigation: Parameters<Parameters<typeof afterNavigate>[0]>[0],
-		left: string | undefined
-	): boolean {
+	function leadsHere(navigation: Arrival, left: string | undefined): boolean {
 		return navigation.type === 'link' && left === page.params.entity;
-	}
-
-	// Whether a navigation went one step forward in the history: a link, or the browser's forward.
-	function stepForward(navigation: Parameters<Parameters<typeof afterNavigate>[0]>[0]): boolean {
-		return navigation.type === 'link' || (navigation.type === 'popstate' && navigation.delta === 1);
 	}
 
 	// Back to the main screen: back in the history when the main screen is

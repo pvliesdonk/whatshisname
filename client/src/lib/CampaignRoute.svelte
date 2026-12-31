@@ -10,8 +10,8 @@ SPDX-License-Identifier: MIT
 	import NotInRoster from '#lib/view/NotInRoster.svelte';
 	import { resolve } from '$app/paths';
 	import type { Address } from '#lib/address.ts';
-	import { campaignScreens } from '#lib/campaign-screens.ts';
-	import { logOut, type Answer, type User, type VersionInfo } from '#lib/api/client.ts';
+	import { campaignScreens, type AskedAtOpening } from '#lib/campaign-screens.ts';
+	import { logOut, type User } from '#lib/api/client.ts';
 	import { endLoginByLoggingOut, login } from '#lib/login.svelte.ts';
 
 	/**
@@ -26,10 +26,7 @@ SPDX-License-Identifier: MIT
 		params
 	}: {
 		/** What the layout asked the server as the notebook opened. */
-		data: {
-			readonly me: Promise<Answer<User>>;
-			readonly version: Promise<Answer<VersionInfo>>;
-		};
+		data: AskedAtOpening;
 		/** What the address names. */
 		params: Address;
 	} = $props();

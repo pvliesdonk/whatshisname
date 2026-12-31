@@ -5,8 +5,8 @@
 // (src/routes/[[campaign]]/+layout.svelte), so that it outlasts each of them.
 
 import { createContext } from 'svelte';
-import type { Api } from '#lib/api/client.ts';
-import type { CampaignReader } from '#lib/campaign.svelte.ts';
+import type { Answer, Api, User, VersionInfo } from '#lib/api/client.ts';
+import type { CampaignContent, CampaignReader, OpenCampaign } from '#lib/campaign.svelte.ts';
 import type { KeptCampaigns } from '#lib/kept-campaigns.svelte.ts';
 
 /** What the screens share: the same ones for as long as that layout is there. */
@@ -17,6 +17,28 @@ export interface CampaignScreens {
 	readonly reader: CampaignReader;
 	/** What each user typed and has not saved, in each campaign, also in an earlier page. */
 	readonly kept: KeptCampaigns;
+}
+
+/** What the layout asked the server as the notebook opened, which SvelteKit gives to each route under it. */
+export interface AskedAtOpening {
+	/** Who is logged in. */
+	readonly me: Promise<Answer<User>>;
+	/** The server's version. */
+	readonly version: Promise<Answer<VersionInfo>>;
+}
+
+/** What the route of a screen beside the campaign's page gives it (ScreenRoute.svelte). */
+export interface ScreenProps {
+	/** Reads the campaign. The same one for as long as the screen is there. */
+	readonly reader: CampaignReader;
+	/** What it read of this campaign. The same one for as long as the screen is there. */
+	readonly campaign: OpenCampaign;
+	/** The campaign as it was last read. */
+	readonly content: CampaignContent;
+	/** What each user typed and has not saved, on this screen and elsewhere. */
+	readonly kept: KeptCampaigns;
+	/** Called when Back is chosen. */
+	readonly onback: () => void;
 }
 
 /** The layout sets it, and the route of each screen takes it. */

@@ -1,11 +1,11 @@
 # Campaigns and their setup: plan
 
-Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues in 66 pull requests, one of them the fix of #763 (#845) that section 33 begins with. Sections 1 to 22b were one stack, merged into the integration branch on 30 December 2026; from section 23 on each issue has a stack of its own (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
+Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues in 70 pull requests, one of them the fix of #763 (#845) that section 33 begins with. Sections 1 to 22b were one stack, merged into the integration branch on 30 December 2026; from section 23 on each issue has a stack of its own (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
 
 - **The integration branch** is `integration/campaigns-and-their-setup` ([how](../../contribute/integration-branches.md)). It is the base of section 1 and of the first section of each later stack; every other section's base is the branch of the section above it on this page.
-- **The stacks from section 23 on:** 23 to 26 ([#732](https://github.com/pvliesdonk/whatshisname/issues/732), with 24a, 25a and 25b, and with 23b for [#635](https://github.com/pvliesdonk/whatshisname/issues/635)), 27 to 32 ([#733](https://github.com/pvliesdonk/whatshisname/issues/733), with 28a, 28b, 29a, 30a, 30b, 30c, 31a, 31e, 31b, 31c, 31d, 32a, 32b and 32c), the fix of [#763](https://github.com/pvliesdonk/whatshisname/issues/763), a pull request by itself, 33 to 39 ([#734](https://github.com/pvliesdonk/whatshisname/issues/734)), 40 to 42 ([#735](https://github.com/pvliesdonk/whatshisname/issues/735)), and 43 and 44 ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)). The agent merges each into the integration branch once every pull request in it is settled, and the next starts from there.
+- **The stacks from section 23 on:** 23 to 26 ([#732](https://github.com/pvliesdonk/whatshisname/issues/732), with 24a, 25a and 25b, and with 23b for [#635](https://github.com/pvliesdonk/whatshisname/issues/635)), 27 to 32 ([#733](https://github.com/pvliesdonk/whatshisname/issues/733), with 28a, 28b, 29a, 30a, 30b, 30c, 31a, 31e, 31b, 31c, 31d, 32a, 32b and 32c), the fix of [#763](https://github.com/pvliesdonk/whatshisname/issues/763), a pull request by itself, 33 to 39 ([#734](https://github.com/pvliesdonk/whatshisname/issues/734), with 33a, 33b and 33c before 33 and 33d after it), 40 to 42 ([#735](https://github.com/pvliesdonk/whatshisname/issues/735)), and 43 and 44 ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)). The agent merges each into the integration branch once every pull request in it is settled, and the next starts from there.
 - **The order** follows GitHub's issue dependencies, with one more that they do not have: the choice of a campaign (#732) stands on archiving one (#728), whose Bring back it shows.
-- **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it: section 16 became 16a and 16b, section 23 became 21b, 23 and 23b, the first of them before section 22, which needs to know the open campaign, section 22 became 22 and 22b, section 24 became 24a and 24, section 25 became 25a, 25 and 25b, section 28 became 28a, 28b and 28, section 29 became 29a and 29, section 30 became 30a, 30b, 30c and 30, section 31 became 31a, 31e, 31, 31b, 31c and 31d, of which 31e, split off last, comes before 31, and section 32 became 32a, 32b, 32c and 32. The numbers after them stayed.
+- **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it: section 16 became 16a and 16b, section 23 became 21b, 23 and 23b, the first of them before section 22, which needs to know the open campaign, section 22 became 22 and 22b, section 24 became 24a and 24, section 25 became 25a, 25 and 25b, section 28 became 28a, 28b and 28, section 29 became 29a and 29, section 30 became 30a, 30b, 30c and 30, section 31 became 31a, 31e, 31, 31b, 31c and 31d, of which 31e, split off last, comes before 31, section 32 became 32a, 32b, 32c and 32, and section 33 became 33a, 33b, 33c, 33 and 33d. The numbers after them stayed.
 - **One subagent builds each pull request** and answers its hosted review. The next one starts once the one below is self-reviewed and pushed, and is pushed once that one is settled.
 - **A section is marked done in the pull request above it,** the last of a stack in the first of the next stack. The builder adds "For later sections" where it settled something a later one needs.
 - **Every section ends with the same task**: run the gates and the `self-reviewing` skill, against the pull request's base, as `AGENTS.md`, "Hard PR Acceptance Gates", says (gate 7 for the browser tests), fix or justify every finding, wait until the pull request below is settled, push, open the pull request as a draft on its base, add it to its stack from the second one on (`gh stack link --base integration/campaigns-and-their-setup`), and take it through the `shipping-prs` skill, steps 5 and 6, until it is settled.
@@ -1016,15 +1016,15 @@ For the sections after this one:
 
 ## The campaign's setup (#734)
 
-### 33. feat(client): change a campaign's name
+### 33a. refactor(client): share what a campaign's screens have in common
 
-Branch `feat/734-name`. Refs #734.
+Branch `refactor/734-shared-screen`. Refs #734.
 
-First a pull request of its own, `fix(client): keep the choice of a session apart from its number`, branch `fix/763-session-choice`, Closes [#763](https://github.com/pvliesdonk/whatshisname/issues/763). The phone keeps the answer to "which session?" as a number, which means another session once the numbers move. As decided there, the choice ("this" or "next") decides where the text goes, and the user is told the new number.
+This was one section, 33, and what the sections above have "For section 33" is for 33a to 33d. It began with a pull request of its own, merged before this stack: `fix(client): keep the choice of a session apart from its number`, branch `fix/763-session-choice`, Closes [#763](https://github.com/pvliesdonk/whatshisname/issues/763). The phone keeps the answer to "which session?" as a number, which means another session once the numbers move. As decided there, the choice ("this" or "next") decides where the text goes, and the user is told the new number.
 
 Done: [#845](https://github.com/pvliesdonk/whatshisname/pull/845).
 
-What this section needs to know of it:
+What section 33d needs to know of it:
 
 - **After the first number is changed, a read of the campaign is enough:** `SessionChoice` tells apart new numbers and a new session by the latest session's `id`. The user who changes the number is told of it too, in the bar and in the sheet that adds an entity, when they had answered. The setup screen need not say it.
 - **`CampaignSessions.renumbered`** has the choice, the number the user knew and the one it has, and `showWritten` ends it.
@@ -1032,7 +1032,71 @@ What this section needs to know of it:
 - **The question of the session sheet** ("Start session 4?") keeps the number it was asked with, also when the numbers move while it is open. The start goes by the session it follows, so it starts the right one. On the phone where the first number is changed, that sheet is not open.
 - **A correction of an entry that is not saved** is named by its session's old number: [#843](https://github.com/pvliesdonk/whatshisname/issues/843).
 
-Campaign setup in the menu, and its screen with the sheet "Name and first session". Its line says what the numbers become, from the sessions there are. The top bar has the new name without a reload.
+What the roster had to itself and a second screen needs too stands apart, and nothing changes for a user. The tests of the roster and of the panel stay as they are, which is what shows that.
+
+- **The files:**
+
+| File | What it does |
+|---|---|
+| `src/lib/ScreenRoute.svelte`, new | The whole route of such a screen: when it shows and when the campaign's page has its place, the read as the user comes to it, and where Back leads. A route gives it the `part` of the address and the component |
+| `src/lib/CampaignScreen.svelte`, new | What is around a screen's own content: the bar, the archived line with Bring back, the line of a read that failed, what was done last, the document's title, the focus, the read as the page is shown again, and the guard against a second tap |
+| `src/lib/screen-reads.ts`, new | `ScreenReads`: the screen's API client, its reads, and `seeThrough` for a change that may outlast it |
+| `src/lib/RosterPage.svelte` | Has only what is the roster's |
+| `src/lib/arrival.ts`, new | `isStepForward`, which `MainAndPanel.svelte` uses too. The rest of what that does with the history is its own: it moves within one route |
+
+- **For section 33c:** `src/lib/RosterPage.svelte` shows how a screen is made: it takes `ScreenProps` (`campaign-screens.ts`), keeps the `campaign` it began with, since the prop gives another one once the screen has gone, makes a `ScreenReads` and calls its `end` first of all in `onDestroy`, and gives both to `CampaignScreen`. `onread` is called as it opens and after each read. `isCovered` says whether a sheet lies over it, and `takeFocus()` does nothing then.
+- **For section 41:** `ScreenRoute` and `CampaignScreen` go by a `CampaignContent`, which an admin who is not part of the campaign does not have. What of them that screen can use is for section 41 to see.
+
+### 33b. feat(client): keep a campaign's correction until the server has it
+
+Branch `feat/734-keep-name`. Refs #734.
+
+What the sheets of sections 33 and 33d stand on, without a screen, as section 30a did for a member's name.
+
+- **A fourth class on `UnsavedFields`,** with the two fields `name` and `first_session_number`, as an entity's correction has a title and a summary. Only what changed is sent. Both are words there: the number is kept as it is typed, and is a number only in the request and out of the answer (`wordsIn`).
+- **Typed another way it is still the same number:** "05" or " 5" for 5 corrects nothing, so compare the number and not its letters, or send nothing for it.
+- **What can be sent** (`isComplete`): a name with something besides blanks, and digits alone that make 0 to 1,000,000, spaces around them left out. Empty, "1.5", "-1", "1e3" and "+3" cannot.
+- **`based_on`** is `content.campaignsPosition`, as `BringBack` has it: the campaign is read with the list of them, and not with its parts.
+- **The answer** is `CorrectedCampaign`, whose numbers are null for an admin who is not part of the campaign. `wordsIn` needs a word for that; the number then has not been sent. Nothing puts the answer in the place of the campaign that was read.
+- **`changed-since`** names `name`, `first_session_number` or both (`RefusedCampaignFields`), so the choice between two versions can be about either or both.
+- **The refusals:** `campaign-archived`, and the 404 of a campaign that is gone, both of which have `ScreenReads` read again; there is no `Gone` of its own for a campaign.
+- **The browser keeps it** as a seventh kind, one for each user and campaign (Proposal). As a member's name it is no place where the campaign opens by itself, and the lists do not name it. The threat model gets its row.
+- **For the tests:** `serving` in `client/tests/support/campaign.ts` answers no correction of a campaign but Bring back: teach it. `renumber` there moves every session's number.
+
+### 33c. feat(client): show a campaign's setup
+
+Branch `feat/734-setup`. Refs #734.
+
+Campaign setup in the menu, under Roster and above the divider, and its screen at `#/<campaign>/setup`, with the campaign's name and "First session: Session 1", as last read. Nothing on it changes yet but Bring back in the archived line, which it has as the roster does.
+
+- **The drawings** are `Setup`, `TabletSetup` and their dark ones, and `CampMenu`. The row is 60 px high at least. Leave out the pencil (section 33), and Lists, Archived lists, the line above "Archive this campaign" and that button (sections 34 to 38).
+- **The bar** has no name of the campaign under "Campaign setup" in the drawing, since the first row says it. `ScreenBar.svelte` always shows it: make that one optional (Proposal).
+- **The route** is `<ScreenRoute {data} {params} part="setup" screen={SetupPage} />`. `CampaignLinks.svelte` gets a prop for the address, and `PageInLayout.svelte` shows the screen for the tests.
+- **From the roster's address to this one** no link leads, only an address typed by hand: Back then goes to the campaign's page in this one's place.
+- **In an archived campaign** the screen is there to read (section 26 counts on it), under the archived line.
+- **`#/setup` without a campaign** says that nothing is there, as `#/roster` does.
+
+### 33. feat(client): change a campaign's name
+
+Branch `feat/734-name`. Refs #734.
+
+The pencil, "Edit name and first session", and the sheet behind it, with the name alone so far. The top bar, the sheet with the campaigns and this screen have the new name without a reload. No document's title has a campaign's name in it.
+
+- **The drawings** are `SetupCampaign` and its dark one. The heading is "Name and first session" once section 33d adds the number; until then the pencil and the sheet say "Name" (Proposal).
+- **It follows section 30b:** a state of its own beside `CorrectMemberState`, the choice between both versions in `BothTexts.svelte`, focus back on the pencil, a sheet that stays open in an archived campaign only while something is typed, and nothing said after a save.
+- **In an archived campaign** there is no pencil. Archived meanwhile, the refusal is said in the sheet by `whyInArchived`.
+
+### 33d. feat(client): change the number of a campaign's first session
+
+Branch `feat/734-first-session`. Refs #734.
+
+The second field of that sheet, "Number of the first session", with a line under it that says what the numbers become.
+
+- **The line** follows what is typed, "Every session’s number moves with it: Sessions 1 to 13 become Sessions 0 to 12.", and needs no list of the sessions: they are numbered from `first_session_number` to one below `next_session_number` without a gap. With one session it speaks of one, with none it says what number the first one gets, with the number unchanged it says what they are, and with something that is no such number it says what is needed instead (each a Proposal).
+- **A number that cannot be sent** is refused in the sheet, in words, and Save sends nothing.
+- **After a save** a read of the campaign is enough for the sessions, the rows and the bar. A journal that is open is read by itself: check that a panel reached by Back shows the new numbers. Whoever had answered which session is told by `SessionChoice`, so this screen does not say it.
+- **`BothTexts.svelte`** shows a name as a title and has nothing for a number: `Version` needs one.
+- **For section 41:** an admin who is not part of the campaign neither sees nor sends the number: the sheet has to be able to leave the field out.
 
 ### 34. feat(client): archive a campaign
 
