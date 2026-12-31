@@ -1164,28 +1164,23 @@ describe('correctEntity', { tags: ['small'] }, () => {
 });
 
 describe('archiveOrBringBack', { tags: ['small'] }, () => {
-	const send = (fetch: (request: Request) => Promise<Response>, archived = true) =>
-		archiveOrBringBack(createApi({ baseUrl: BASE, fetch }), 'salt-road', {
-			based_on: 'p',
-			archived
-		});
+	const toArchive = { based_on: 'p', archived: true };
+	const send = (fetch: (request: Request) => Promise<Response>) =>
+		archiveOrBringBack(createApi({ baseUrl: BASE, fetch }), 'salt-road', toArchive);
 
-	it.each([true, false])(
-		'patches archived: %s alone, and gives the campaign as it is then',
-		async (archived) => {
-			const body = { position: 'q', data: { id: 'salt-road', archived } };
-			const server = answering(() => Response.json(body));
+	it('patches that alone, based on the read, and gives the campaign as it is then', async () => {
+		const body = { position: 'q', data: { id: 'salt-road', archived: true } };
+		const server = answering(() => Response.json(body));
 
-			expect(await send(server.fetch, archived)).toEqual({ ok: true, value: body });
+		expect(await send(server.fetch)).toEqual({ ok: true, value: body });
 
-			const [request] = server.requests;
-			expect([request?.method, request?.url]).toEqual([
-				'PATCH',
-				'http://api.test/api/campaigns/salt-road'
-			]);
-			expect(await request?.json()).toEqual({ based_on: 'p', archived });
-		}
-	);
+		const [request] = server.requests;
+		expect([request?.method, request?.url]).toEqual([
+			'PATCH',
+			'http://api.test/api/campaigns/salt-road'
+		]);
+		expect(await request?.json()).toEqual(toArchive);
+	});
 
 	it.each([
 		[

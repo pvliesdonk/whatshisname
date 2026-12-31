@@ -75,6 +75,9 @@ const down = () => new Response(null, { status: 503 });
 /** Archives or brings back as asked, and fails every read of the campaign. Who is logged in is still told. */
 const readsFail: Instead = ({ method, url }) =>
 	method === 'GET' && !url.endsWith('/api/me') ? down() : undefined;
+/** Says that someone else is logged in, as when another tab did so. */
+const asJoost: Instead = ({ url }) =>
+	url.endsWith('/api/me') ? Response.json({ ...saltRoad().user, id: 'user-joost' }) : undefined;
 const onPatch =
 	(answer: Instead): Instead =>
 	(request) =>
@@ -246,19 +249,41 @@ describe('archiving the open campaign', { tags: ['small'] }, () => {
 		expect(now()).toEqual(archived);
 	});
 
-	it.each([
-		['archiving', 'archive'],
-		['bringing back', 'bringBack']
-	] as const)('sends one request at a time, also when the next tap is for %s', async (_, next) => {
+	it('sends one request at a time', async () => {
 		const { net, sent, archiving, now } = await openInUse();
 		const { promise, resolve } = Promise.withResolvers<undefined>();
 		net.instead = onPatch(() => promise);
 
-		const tries = [archiving.archive(), archiving[next]()];
+		const tries = [archiving.archive(), archiving.archive()];
 
 		expect(now().saving).toBe(true);
 		resolve(undefined);
 		await Promise.all(tries);
+		expect(sent).toHaveLength(1);
+		expect(now()).toEqual(archived);
+	});
+
+	it('has bringing back wait, also once a read finds it archived before the answer comes', async () => {
+		const { notebook, net, sent, reader, archiving, now } = await openInUse();
+		const [arrived, answered] = [
+			Promise.withResolvers<undefined>(),
+			Promise.withResolvers<undefined>()
+		];
+		net.instead = onPatch(async (request) => {
+			const answer = await serving(notebook)(request);
+			arrived.resolve(undefined);
+			await answered.promise;
+			return answer;
+		});
+		const archive = archiving.archive();
+		await arrived.promise;
+		await reader.read();
+		expect(now()).toEqual({ ...archived, saving: true });
+
+		const bringingBack = archiving.bringBack();
+		answered.resolve(undefined);
+		await Promise.all([archive, bringingBack]);
+
 		expect(sent).toHaveLength(1);
 		expect(now()).toEqual(archived);
 	});
@@ -399,10 +424,17 @@ describe('what a later read makes of a try that failed', { tags: ['small'] }, ()
 		expect(now()).toEqual(archived);
 	});
 
-	it('is that an ended login is said until the user is logged in again', async () => {
-		const { reader, archiving, now } = await afterFailed(() => notLoggedIn());
+	it.each<[string, Instead, () => string]>([
+		[
+			'an ended login is said until the user is logged in again',
+			() => notLoggedIn(),
+			m.login_ended
+		],
+		['another user is said until a read succeeds', asJoost, m.not_saved_another_user]
+	])('is that %s', async (_, instead, why) => {
+		const { reader, archiving, now } = await afterFailed(instead);
 		archiving.look();
-		expect(now()).toEqual(notArchived(m.login_ended()));
+		expect(now()).toEqual(notArchived(why()));
 
 		await reader.read();
 		archiving.look();

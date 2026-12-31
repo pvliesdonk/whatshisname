@@ -77,7 +77,7 @@ SPDX-License-Identifier: MIT
 			})
 	);
 
-	// After each read: what was said of the campaign goes once the opposite is true.
+	// After each read: what was said of the campaign goes once it is no longer true.
 	$effect(() => {
 		const { archived } = content.campaign;
 		untrack(() => {

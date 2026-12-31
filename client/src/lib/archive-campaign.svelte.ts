@@ -10,7 +10,7 @@ import {
 	archiveOrBringBack,
 	type Answer,
 	type Api,
-	type CorrectCampaignFailure,
+	type ArchiveCampaignFailure,
 	type CorrectedCampaign,
 	type Read
 } from '#lib/api/client.ts';
@@ -31,7 +31,7 @@ export interface ArchiveCampaignPage {
 }
 
 /** Why the last try did not do what it was to, as far as is known. */
-type Problem = CorrectCampaignFailure | { readonly reason: 'another-user' };
+type Problem = ArchiveCampaignFailure | { readonly reason: 'another-user' };
 
 /** A try that failed: whether it was to archive the campaign, why it failed, and what the page had read by then. */
 interface Failed {

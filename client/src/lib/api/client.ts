@@ -210,6 +210,13 @@ export type CorrectCampaignFailure =
 	Failure | { reason: 'changed-since'; position: string; now: CampaignFields };
 
 /**
+ * Why a campaign was neither archived nor brought back: a failure any call can have, or the
+ * opposite was done after `based_on` and it is as it was again, up to `position`
+ * (docs/design/errors.md, changed-since).
+ */
+export type ArchiveCampaignFailure = Failure | { reason: 'changed-since'; position: string };
+
+/**
  * Why a user cannot be linked to any member of the campaign: the notebook does not have them, or
  * they have a member there already, who is `member`, archived or not; or why nobody can wait for
  * a username there: another member does already, who is `member`, archived or not
@@ -957,7 +964,7 @@ export function archiveOrBringBack(
 	api: Api,
 	campaign: string,
 	correction: CampaignToArchive
-): Promise<Answer<Read<CorrectedCampaign>, CorrectCampaignFailure>> {
+): Promise<Answer<Read<CorrectedCampaign>, ArchiveCampaignFailure>> {
 	return answerOf(patchCampaign(api, campaign, correction), refusalToCorrectCampaign);
 }
 
