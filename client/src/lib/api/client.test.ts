@@ -581,27 +581,34 @@ describe('addMember', { tags: ['small'] }, () => {
 	const add = (fetch: (request: Request) => Promise<Response>) =>
 		addMember(createApi({ baseUrl: BASE, fetch }), 'salt-road', toAdd);
 
-	it.each([201, 200])('posts the name as it is, and gives the member of a %i', async (status) => {
-		const body = { position: 'p', data: noor };
-		const server = answering(() => Response.json(body, { status }));
+	it.each([201, 200])(
+		'posts the name as it is, and gives the member of a %i, telling one who was there already',
+		async (status) => {
+			const body = { position: 'p', data: noor };
+			const server = answering(() => Response.json(body, { status }));
 
-		expect(await add(server.fetch)).toEqual({ ok: true, value: body });
+			const value = { ...body, wasThere: status === 200 };
+			expect(await add(server.fetch)).toEqual({ ok: true, value });
 
-		const [request] = server.requests;
-		expect([request?.method, request?.url]).toEqual([
-			'POST',
-			'http://api.test/api/campaigns/salt-road/members'
-		]);
-		expect(await request?.json()).toEqual(toAdd);
-	});
+			const [request] = server.requests;
+			expect([request?.method, request?.url]).toEqual([
+				'POST',
+				'http://api.test/api/campaigns/salt-road/members'
+			]);
+			expect(await request?.json()).toEqual(toAdd);
+		}
+	);
 
-	it('posts the user with the name', async () => {
-		const withUser = { ...toAdd, user_id: 'user-s' };
+	it.each([
+		['user', { user_id: 'user-s' }],
+		['username to wait for', { waits_for: 'SanneVos' }]
+	])('posts the %s with the name', async (_, link) => {
+		const withLink = { ...toAdd, ...link };
 		const server = answering(() => Response.json({ position: 'p', data: noor }, { status: 201 }));
 
-		await addMember(createApi({ baseUrl: BASE, fetch: server.fetch }), 'salt-road', withUser);
+		await addMember(createApi({ baseUrl: BASE, fetch: server.fetch }), 'salt-road', withLink);
 
-		expect(await server.requests[0]?.json()).toEqual(withUser);
+		expect(await server.requests[0]?.json()).toEqual(withLink);
 	});
 
 	it.each([
@@ -610,6 +617,11 @@ describe('addMember', { tags: ['small'] }, () => {
 			'the user has a member there',
 			() => userHasAMember(noor),
 			{ reason: 'user-has-a-member', member: noor }
+		],
+		[
+			'another member there waits for the username',
+			() => usernameWaitedFor(noor),
+			{ reason: 'username-waited-for', member: noor }
 		],
 		[
 			'an earlier try with another name was saved',

@@ -923,6 +923,8 @@ What the screens of sections 32b and 32 do once someone is to be waited for, wit
 
 Branch `feat/733-wait-on-roster`. Refs #733.
 
+Done: [#840](https://github.com/pvliesdonk/whatshisname/pull/840).
+
 "Nobody with this username has logged in yet. The first who does is linked to Sanne.", with the button to wait, and the waiting member's sheet with the username and Remove. Only in the sheet that corrects a member.
 
 - **The drawings** are `RosterRefusedUnknown` for the picker, with "Wait for sannevos" as a filled button beside Cancel, and `RosterWaiting` for the sheet: the username, "Not logged in yet. The first who logs in with this username is linked." and Remove. Each has its dark one. Leave out "Characters".
@@ -955,6 +957,29 @@ What the sheet of section 32 stands on, without a screen, as section 31c did for
 - **A refusal** leaves the name and the `request_id`, as after `no-such-user`; the username goes, or stays to be seen, as the section decides.
 - **The answer can be a linked member**, when someone logged in with the username meanwhile.
 - **For the tests:** `serving` refuses a `waits_for` in an addition: teach it, a repeat by it included.
+
+As built:
+
+- **What tells a repeat** is the username to the letter, as the server's `SentRequest` compares it. The spaces around it are left out as it is typed, so they make no other request. With other capitals it is another: the server then answers with the member of the first try, and since that one waits for the same username, it goes from the sheet and nobody is added twice.
+- **What the browser kept may be sent once this page has shown it** (Proposal), and not before: there are no names to check a username by, so to see it exactly as it is sent is all there is. One that another tab typed has to be shown too, also with only its capitals changed.
+- **The username goes after a refusal** (Proposal), as a user does. The words name it: "Another member, “Bram”, waits for “sannevos” already. …", and "sannevos is already in this campaign as Joost.", since nothing else is known of who has it.
+- **After an earlier try that arrived** the username goes when that member waits for it. It stays when that member is linked to someone, since it is not known whether they have this username, unless the answer is to the very request that had it, as when the name was typed on meanwhile. When they do, Add is refused with `user-has-a-member`, whose words name that member.
+
+What the sheet of section 32 has of `UnsavedMember` (`adding.inSheet`), beside what section 31c gave:
+
+| Name | For |
+|---|---|
+| `waitsFor: string \| undefined` | The username to wait for, exactly as it is sent. Show it as it is, its spaces and capitals too. `user` is `undefined` beside it |
+| `waitFor(username: string): void` | To be called with the `unknown` that the picker showed as it was tapped. It takes the place of a user, ends the words of a refusal of the one before, and counts as seen. For Nobody set `user` to `undefined`, which takes a username away too |
+| `isUsernameSeen: boolean` | False for one that the browser kept or another tab typed, until `see` |
+| `see(username: string): void` | To be called with the username that the line shows, once it has stood there for half a second (`TIME_TO_SEE`), as the sheet opens and each time that `isUsernameSeen` becomes false while it is open. It does nothing when it is another by now. Until then `isReady` is false |
+| `save(…)` gives `SavedMember` | `waitedFor`, the username as it was sent, `wasThere`, whether an earlier try had added the member already, and `data`, the member as they are now |
+
+- **What the sheet may say of a member who is linked** although it asked to wait (`waitedFor` with a `data.user_id`): `member_linked_at_once` is true only when `wasThere` is false. After an earlier try, anyone can have linked them since, to any user: `member_linked_by_now` is true of both. `AddMemberState.save` says "Added “Sanne”." alone so far.
+- **`UserToAdd` knows nothing of a username yet:** its line says "No user linked" beside one, and `canChooseNobody` is false. No screen can put one there before section 32 but by writing in the storage, and Add then stays off.
+- **The words for a refusal and for an earlier try that arrived** are in `AddMemberState.whyNot`; `save` has the campaign and the users read again after each refusal.
+- **For the threat model:** T26 says "So far no screen shows one", and the row under Assets and Today that no screen lets a user choose one: section 32 corrects them, and says in T26 and T29 what the sheet shows and for how long.
+- **For the tests:** `serving` adds a member with a `waits_for`. In `client/tests/support/adding-members.ts`, `SANNEVOS` is someone who has yet to log in, and `waitsIn` gives who waits for what. `SANNE` has the username `sanne` from the start, so nobody waits for that.
 
 ### 32. feat(client): add a member who waits for a username
 

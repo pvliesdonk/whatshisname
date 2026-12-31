@@ -20,6 +20,9 @@ export const MEILIN = {
 	member: null
 };
 
+/** Someone whose username nobody has until they log in for the first time (`logInAs`). */
+export const SANNEVOS = { id: 'user-sannevos', name: 'Sanne Vos', preferred_username: 'sannevos' };
+
 /** An API client of a server, and each member that the server was asked to add. */
 export function askingToAdd(server: (request: Request) => Promise<Response>) {
 	const sent: MemberToAdd[] = [];
@@ -36,6 +39,10 @@ export function askingToAdd(server: (request: Request) => Promise<Response>) {
 /** The names of a campaign's members with the user whom each is linked to, in the order in which they were added. */
 export const linksIn = ({ members }: Notebook) =>
 	members.map(({ name, user_id }) => [name, user_id]);
+
+/** The names of a campaign's members with the username that each waits for, in the order in which they were added. */
+export const waitsIn = ({ members }: Notebook) =>
+	members.map(({ name, waits_for }) => [name, waits_for]);
 
 /** The names of a campaign's members, in the order in which they were added. */
 export const namesIn = ({ members }: Notebook) => members.map(({ name }) => name);
