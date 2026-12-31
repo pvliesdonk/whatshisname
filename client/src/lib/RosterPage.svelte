@@ -6,7 +6,7 @@ SPDX-License-Identifier: MIT
 	import { Button } from 'm3-svelte';
 	import { onDestroy, tick, untrack } from 'svelte';
 	import CampaignScreen from '#lib/CampaignScreen.svelte';
-	import BothTexts from '#lib/view/BothTexts.svelte';
+	import ChooseVersion from '#lib/ChooseVersion.svelte';
 	import MemberSheet from '#lib/view/MemberSheet.svelte';
 	import Roster from '#lib/view/Roster.svelte';
 	import UserPicker from '#lib/view/UserPicker.svelte';
@@ -273,19 +273,6 @@ SPDX-License-Identifier: MIT
 			void tick().then(() => (sheet ?? correctSheet)?.takeFocusBack());
 		};
 	});
-
-	// Once there is nothing to choose any more, as when another tab chose, both versions do not
-	// open by themselves for a next time, and focus goes to the name if nothing has it.
-	const isChoosing = $derived(correcting.versions !== undefined);
-	$effect(() => {
-		if (!isChoosing) return undefined;
-		return () => {
-			void tick().then(() => {
-				correcting.stopChoosing();
-				if (document.activeElement === document.body) correctSheet?.takeFocus();
-			});
-		};
-	});
 </script>
 
 <svelte:document
@@ -403,18 +390,7 @@ SPDX-License-Identifier: MIT
 	/>
 {/if}
 
-{#if correcting.versions}
-	<!-- A name mentions nothing. -->
-	<BothTexts
-		{...correcting.versions}
-		entities={[]}
-		onadd={() => void seeThrough(correcting.goOnWith('mine'))}
-		onleave={() => void seeThrough(correcting.goOnWith('theirs'))}
-		onclose={() => {
-			correcting.stopChoosing();
-		}}
-	/>
-{/if}
+<ChooseVersion {correcting} {seeThrough} takeFocus={() => correctSheet?.takeFocus()} />
 
 <style>
 	p,
