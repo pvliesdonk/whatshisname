@@ -1,11 +1,11 @@
 # Campaigns and their setup: plan
 
-Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues in 79 pull requests, two of them fixes: that of #763 (#845), which section 33 begins with, and that of #860 (section 35a). Sections 1 to 22b were one stack, merged into the integration branch on 30 December 2026; from section 23 on each issue has a stack of its own (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
+Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues in 80 pull requests, two of them fixes: that of #763 (#845), which section 33 begins with, and that of #860 (section 35a). Sections 1 to 22b were one stack, merged into the integration branch on 30 December 2026; from section 23 on each issue has a stack of its own (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
 
 - **The integration branch** is `integration/campaigns-and-their-setup` ([how](../../contribute/integration-branches.md)). It is the base of section 1 and of the first section of each later stack; every other section's base is the branch of the section above it on this page.
-- **The stacks from section 23 on:** 23 to 26 ([#732](https://github.com/pvliesdonk/whatshisname/issues/732), with 24a, 25a and 25b, and with 23b for [#635](https://github.com/pvliesdonk/whatshisname/issues/635)), 27 to 32 ([#733](https://github.com/pvliesdonk/whatshisname/issues/733), with 28a, 28b, 29a, 30a, 30b, 30c, 31a, 31e, 31b, 31c, 31d, 32a, 32b and 32c), the fix of [#763](https://github.com/pvliesdonk/whatshisname/issues/763), a pull request by itself, 33 to 39 ([#734](https://github.com/pvliesdonk/whatshisname/issues/734), with 33a, 33b, 33c and 33e before 33, 33f and 33d after it, 34a before 34, 35a after 35, and 36a and 36b before 36 and 36c, 36e and 36d after it), 40 to 42 ([#735](https://github.com/pvliesdonk/whatshisname/issues/735)), and 43 and 44 ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)). The agent merges each into the integration branch once every pull request in it is settled, and the next starts from there.
+- **The stacks from section 23 on:** 23 to 26 ([#732](https://github.com/pvliesdonk/whatshisname/issues/732), with 24a, 25a and 25b, and with 23b for [#635](https://github.com/pvliesdonk/whatshisname/issues/635)), 27 to 32 ([#733](https://github.com/pvliesdonk/whatshisname/issues/733), with 28a, 28b, 29a, 30a, 30b, 30c, 31a, 31e, 31b, 31c, 31d, 32a, 32b and 32c), the fix of [#763](https://github.com/pvliesdonk/whatshisname/issues/763), a pull request by itself, 33 to 39 ([#734](https://github.com/pvliesdonk/whatshisname/issues/734), with 33a, 33b, 33c and 33e before 33, 33f and 33d after it, 34a before 34, 35a after 35, 36a and 36b before 36 and 36c, 36e and 36d after it, and 37a before 37), 40 to 42 ([#735](https://github.com/pvliesdonk/whatshisname/issues/735)), and 43 and 44 ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)). The agent merges each into the integration branch once every pull request in it is settled, and the next starts from there.
 - **The order** follows GitHub's issue dependencies, with one more that they do not have: the choice of a campaign (#732) stands on archiving one (#728), whose Bring back it shows.
-- **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it: section 16 became 16a and 16b, section 23 became 21b, 23 and 23b, the first of them before section 22, which needs to know the open campaign, section 22 became 22 and 22b, section 24 became 24a and 24, section 25 became 25a, 25 and 25b, section 28 became 28a, 28b and 28, section 29 became 29a and 29, section 30 became 30a, 30b, 30c and 30, section 31 became 31a, 31e, 31, 31b, 31c and 31d, of which 31e, split off last, comes before 31, section 32 became 32a, 32b, 32c and 32, section 33 became 33a, 33b, 33c, 33e, 33, 33f and 33d, of which 33e comes before 33 and 33f, split off last, before 33d, section 34 became 34a and 34, and section 36 became 36a, 36b, 36, 36c, 36e and 36d, of which 36e, split off last, comes before 36d. The numbers after them stayed.
+- **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it: section 16 became 16a and 16b, section 23 became 21b, 23 and 23b, the first of them before section 22, which needs to know the open campaign, section 22 became 22 and 22b, section 24 became 24a and 24, section 25 became 25a, 25 and 25b, section 28 became 28a, 28b and 28, section 29 became 29a and 29, section 30 became 30a, 30b, 30c and 30, section 31 became 31a, 31e, 31, 31b, 31c and 31d, of which 31e, split off last, comes before 31, section 32 became 32a, 32b, 32c and 32, section 33 became 33a, 33b, 33c, 33e, 33, 33f and 33d, of which 33e comes before 33 and 33f, split off last, before 33d, section 34 became 34a and 34, section 36 became 36a, 36b, 36, 36c, 36e and 36d, of which 36e, split off last, comes before 36d, and section 37 became 37a and 37. The numbers after them stayed.
 - **One subagent builds each pull request** and answers its hosted review. The next one starts once the one below is self-reviewed and pushed, and is pushed once that one is settled.
 - **A section is marked done in the pull request above it,** the last of a stack in the first of the next stack. The builder adds "For later sections" where it settled something a later one needs.
 - **Every section ends with the same task**: run the gates and the `self-reviewing` skill, against the pull request's base, as `AGENTS.md`, "Hard PR Acceptance Gates", says (gate 7 for the browser tests), fix or justify every finding, wait until the pull request below is settled, push, open the pull request as a draft on its base, add it to its stack from the second one on (`gh stack link --base integration/campaigns-and-their-setup`), and take it through the `shipping-prs` skill, steps 5 and 6, until it is settled.
@@ -1459,7 +1459,7 @@ What later sections need to know of it:
 | Section | What it finds |
 |---|---|
 | 36d | A sheet on the setup takes its state, made with `sheetPage(() => <the sheet>)`, a function that leaves it, which ends in `giveFocusBack`, and its `ChooseVersion`, which asks for `takeFocus` of `ListSheet`. `giveFocusBack` takes the first button in a part of the screen: the pencil in a list's row needs a way of its own, as `focusRowOf` in `RosterPage.svelte` has one |
-| 37 and 38 | What moves a list, archives one and brings one back is for the lists alone. When `SetupPage.svelte` grows with it, the lists with their sheets are a component to take out of it, in a pull request of its own |
+| 37 and 38 | What moves a list, archives one and brings one back is for the lists alone, which section 37a takes out of `SetupPage.svelte` first |
 
 ### 36d. feat(client): correct a list's name and checkbox
 
@@ -1490,19 +1490,45 @@ What sections 37 to 39 need to know of these parts:
 
 | Section | What it finds |
 |---|---|
-| 37 and 38 | Its base is 36d's branch. An addition puts the new list last of those in use and moves the archived ones on, so a move or an Archive that was asked for from an older read can meet `changed-since`, or another place than was shown. Each of their saves counts in `saving` on the setup too |
+| 37 and 38 | An addition puts the new list last of those in use and moves the archived ones on, so a move or an Archive that was asked for from an older read can meet `changed-since`, or another place than was shown. Each of their saves counts in `saving` of `SetupListsState` (section 37a) |
 | 38 | Bringing a list back can be refused with `list-name-taken`, as an addition is: `listNameTaken` in `client/tests/support/problems.ts` gives that answer. A list that waits to be added keeps its refusal on the screen while its name is the same, also when the other list was archived since: saving again is safe and works then |
 | 37 | At 200% text on a window 320 px wide a button in a row is 88 px wide, and with the pencil alone the name has 192 px. Two more in the same line leave it 16, so they have to go on a line of their own there |
 | 37 and 38 | `Lists.svelte` gets `onedit` and `waits`, and a button of a row goes with neither in an archived campaign. `focusPencilOf` finds the pencil as the button with `aria-haspopup="dialog"`, so a button that moves a list has none. `keepFocus` in `SetupPage.svelte` keeps the focus on any button of a row that a read moves, without scrolling to it, but not on one that is disabled by then: the first list has no way up |
 | 38 | Archive goes at the left of the foot of `ListSheet.svelte` (`start` of `SheetEntry.svelte`), for a list that is corrected alone. `CorrectListState` finds that its list went in `content.lists`: once the user archived it from its own sheet, a sheet with nothing corrected closes by itself at the read, and one with something corrected says that it is not saved, so say there what becomes of that before it is archived. When a list is brought back, what was typed for it is behind its pencil again |
 | 38 | `not_saved_list_gone` does not say where the list is. Once "Archived lists" is there it can |
-| 37 and 38 | `correctingList.saving` counts in `saving`. `answerListCorrection` in `e2e/campaign.ts` gets every change of a list, and `correctList` there answers one of the name and the checkbox alone; `leaveListCorrectionUnanswered` holds any |
-| 37 and 38 | `SetupPage.svelte` has grown by the third sheet. Take the lists with their sheets out of it first, as section 36e says |
+| 37 and 38 | `answerListCorrection` in `e2e/campaign.ts` gets every change of a list, and `correctList` there answers one of the name and the checkbox alone; `leaveListCorrectionUnanswered` holds any |
 | 39 | What is typed to correct an archived list is kept, and no screen shows it |
+
+### 37a. refactor(client): give the lists on the setup a component of their own
+
+Branch `refactor/734-setup-lists`, on section 36d's. Refs #734.
+
+The campaign's lists and their sheets leave `SetupPage.svelte`, before sections 37 and 38 add to them, and nothing changes for a user. The tests of the setup that were there stay as they are, which is what shows that. Split off from section 37, since a refactoring is a pull request of its own.
+
+- **The files:**
+
+| File | What it does |
+|---|---|
+| `src/lib/setup-lists.svelte.ts`, new | `SetupListsState`: the two sheets' states, whether one is open, whether anything of the lists is saved, what becomes of the sheets after a read, and that nothing opens while the campaign is being archived |
+| `src/lib/SetupLists.svelte`, new | The heading, the rows and "Add a list", inside the screen, given that state and the campaign as it was read |
+| `src/lib/SetupListSheets.svelte`, new | The two sheets and the choice between both versions, beside the screen |
+| `src/lib/SetupPage.svelte` | Makes the state and shows both. It keeps what is the whole screen's: archiving, where the focus goes, and what is said under the button that archives |
+
+- **Not one component:** the screen asks for the state before anything of it is on the page, as when it opens during a save that outlasted it. And the sheets stand after the screen's `main`, as every sheet does: in one component with the rows they would be inside it, which a screen reader can tell.
+- **Tests added** for what none held: a list's correction that ends after the user left the setup, a sheet that says that it closed after a read took it away, "Saving…" said by the open sheet alone, and that a save that ends leaves the other sheet open (`setup-lists.test.ts`).
+
+What later sections need to know of it:
+
+| Section | What it finds |
+|---|---|
+| 37 and 38 | A save of theirs goes into `SetupListsState`, counts in its `saving`, starts only while its `waits` is false, and ends what was said of archiving (`#open` does both for a sheet). `SetupPage.svelte` then waits for it and says "Saving…" without a change. What says why one failed is for `SetupLists.svelte`, or for the sheet that asked |
+| 37 | The buttons go in `Lists.svelte`, called through `SetupLists.svelte`. A move outlasts the screen, so it goes through `seeThrough`, which `SetupLists.svelte` is not given yet. `keepFocus` is still in `SetupPage.svelte`, as is what is said was done last: `CampaignScreen.svelte` shows `LastDone` |
+| 38 | "Archived lists" goes in `SetupLists.svelte`, apart from those in use. Archive in the sheet is `SetupListSheets.svelte`'s. A list archived from its own sheet has no pencil any more once it closed, and the focus goes to the screen: `oncorrectclosed` in `SetupPage.svelte` decides that |
+| 39 | Nothing: it is about the campaign's page |
 
 ### 37. feat(client): move a list
 
-Branch `feat/734-move-list`, on section 36d's. Refs #734.
+Branch `feat/734-move-list`, on section 37a's. Refs #734.
 
 Two buttons, no dragging. The first has no way up and the last none down. Focus stays on the button of the list that moved, and the new place is announced.
 

@@ -24,6 +24,7 @@ import {
 	keptKeys,
 	notSaved,
 	returnToThePage,
+	settled,
 	withJournal
 } from '../../../../tests/support/page.ts';
 import { list, sheet as entitySheet, tapPlus } from '../../../../tests/support/page-adding.ts';
@@ -153,6 +154,22 @@ describe('correcting a list on the setup', { tags: ['medium'] }, () => {
 		await showsLists('Errands', 'Places');
 	});
 
+	it("has the campaign's page read what became of a save that ended after the user left", async () => {
+		const held = Promise.withResolvers<undefined>();
+		const { rerender, wait } = openSetup(saltRoad());
+		wait.held = held.promise;
+		await typeName('Errands');
+		await choose(m.correct_save());
+		await rerender({ isOnSetup: false });
+		await screen.findByRole('radio', { name: 'Quests' });
+		await settled();
+
+		held.resolve(undefined);
+
+		expect(await screen.findByRole('radio', { name: 'Errands' })).toBeTruthy();
+		expect(keptKeys()).toEqual([]);
+	});
+
 	it('throws away what is typed by Cancel', async () => {
 		openSetup(saltRoad());
 		await typeName('Errands');
@@ -247,6 +264,23 @@ describe('a list that went while it was corrected', { tags: ['medium'] }, () => 
 		await waitForFocus(() => screen.findByRole('main'));
 	});
 
+	it('leaves the focus on the screen when the sheet says that it closed after a read took it away', async () => {
+		const notebook = saltRoad();
+		openSetup(notebook);
+		await fireEvent.click(await pencilOf('Quests'));
+		const dialog = screen.getByRole<HTMLDialogElement>('dialog');
+		putAway(notebook, 'quests');
+		returnToThePage();
+		await vi.waitFor(noSheet);
+		await waitForFocus(() => screen.findByRole('main'));
+
+		// A browser says so in a task of its own, by when a read can have come between.
+		dialog.dispatchEvent(new Event('close'));
+		await settled();
+
+		expect(document.activeElement).toBe(screen.getByRole('main'));
+	});
+
 	it('is corrected all the same by a save before the page knew, after which its row goes', async () => {
 		const notebook = saltRoad();
 		openSetup(notebook);
@@ -286,6 +320,20 @@ describe('correcting a list and archiving the campaign', { tags: ['medium'] }, (
 		});
 		await fireEvent.click(await archiveButton());
 		expect(screen.getByRole('dialog')).toBeTruthy();
+	});
+
+	it('has the sheet alone say that it is saving while that is open', async () => {
+		const held = Promise.withResolvers<undefined>();
+		const { wait } = openSetup(saltRoad());
+		wait.held = held.promise;
+		await typeName('Errands');
+
+		await choose(m.correct_save());
+
+		expect(sheet().getByText(m.sheet_saving())).toBeTruthy();
+		expect(main().queryByText(m.sheet_saving())).toBeNull();
+		held.resolve(undefined);
+		await showsLists('Errands', 'Places');
 	});
 
 	it('has the pencils wait for the archiving, after which there are none', async () => {
