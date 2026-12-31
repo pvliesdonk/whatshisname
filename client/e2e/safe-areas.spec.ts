@@ -301,6 +301,25 @@ test(
 );
 
 test(
+	"the sheet that corrects a campaign's name keeps clear of the home indicator",
+	{ tag: '@large' },
+	async ({ page, browserName }) => {
+		// Skipped in WebKit, which has no DevTools protocol in Playwright: see CHROMIUM_ONLY.
+		test.skip(browserName !== 'chromium', CHROMIUM_ONLY);
+		await page.goto(`/${await addressOf(page, 'setup')}`);
+		await withSafeAreas(page, PORTRAIT);
+		await page.getByRole('button', { name: m.campaign_edit() }).click();
+		const height = page.viewportSize()?.height ?? 0;
+		await expect
+			.poll(async () => {
+				const box = await page.getByRole('button', { name: m.sheet_cancel() }).boundingBox();
+				return (box?.y ?? height) + (box?.height ?? 0);
+			})
+			.toBeLessThanOrEqual(height - PORTRAIT.bottom);
+	}
+);
+
+test(
 	'the sheet that fills the screen above a keyboard keeps clear of the status bar',
 	{ tag: '@large' },
 	async ({ page, browserName }) => {

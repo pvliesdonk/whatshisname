@@ -7,13 +7,19 @@
 // view/BothTexts.svelte's, and what it says both-versions.ts's, entry-versions.ts's and
 // screen-correction.svelte.ts's.
 
+import type { UnsavedCampaignCorrection } from '#lib/campaign-correction.svelte.ts';
 import type { UnsavedText } from '#lib/journal.svelte.ts';
 import type { UnsavedMemberCorrection } from '#lib/member-correction.svelte.ts';
 import type { UnsavedEntity } from '#lib/new-entity.svelte.ts';
 import type { TypedCorrection } from '#lib/not-corrected.ts';
 
 /** What is typed somewhere, of which there can be two versions to choose from. */
-export type Typed = UnsavedText | UnsavedEntity | TypedCorrection | UnsavedMemberCorrection;
+export type Typed =
+	| UnsavedText
+	| UnsavedEntity
+	| TypedCorrection
+	| UnsavedMemberCorrection
+	| UnsavedCampaignCorrection;
 
 /**
  * Holds what the sheet with both versions is to open about. It shows only while there is

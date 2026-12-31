@@ -394,8 +394,8 @@ export async function giveSetup(
 	await page.route('**/api/campaigns', (route) => route.fulfill({ json }));
 }
 
-/** Has `answer` decide what becomes of this page's tries to bring a campaign back, so that none reaches the server. */
-export async function answerBringBack(
+/** Has `answer` decide what becomes of this page's corrections of a campaign, of which bringing it back is one, so that none reaches the server. */
+export async function answerCampaignCorrection(
 	page: Page,
 	answer: (route: Route) => unknown
 ): Promise<void> {
@@ -413,6 +413,19 @@ export async function bringBack(page: Page, route: Route): Promise<void> {
 	if (!campaign) throw new Error('the server has no campaign');
 	const answer: Schemas['Answer_CorrectedCampaign_'] = { position, data: campaign };
 	await route.fulfill({ json: answer });
+}
+
+/** Answers a correction of the campaign's name, and this page's reads from then on, as when its setup was that of `giveSetup` with this name. */
+export async function correctCampaign(page: Page, route: Route): Promise<void> {
+	const { name } = route.request().postDataJSON() as Pick<Schemas['Campaign'], 'name'>;
+	await giveSetup(page, { name });
+	const { position, data } = (await (
+		await page.request.get('/api/campaigns')
+	).json()) as Schemas['Answer_list_Campaign__'];
+	const [campaign] = data;
+	if (!campaign) throw new Error('the server has no campaign');
+	const json: Schemas['Answer_CorrectedCampaign_'] = { position, data: { ...campaign, name } };
+	await route.fulfill({ json });
 }
 
 /** Has `answer` decide what becomes of this page's starts of a session, so that none reaches the server. */
@@ -453,7 +466,7 @@ export async function answerEntryCorrection(
 	await page.route('**/api/campaigns/*/entries/*', answer);
 }
 
-/** Refuses a correction, a member's too, or bringing a campaign back, as one of fields that someone else changed meanwhile, each as it is now. */
+/** Refuses a correction, a member's or a campaign's too, or bringing a campaign back, as one of fields that someone else changed meanwhile, each as it is now. */
 export async function refuseAsChanged(
 	route: Route,
 	now:

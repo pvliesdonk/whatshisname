@@ -1138,7 +1138,7 @@ Branch `feat/734-name`, on section 33e's. Refs #734.
 
 The pencil, "Edit name and first session", and the sheet behind it, with the name alone so far. The top bar, the sheet with the campaigns and this screen have the new name without a reload. No document's title has a campaign's name in it.
 
-- **The drawings** are `SetupCampaign` and its dark one. The heading is "Name and first session" once section 33d adds the number; until then the pencil and the sheet say "Name" (Proposal). The field "Name" has the focus, and Cancel and Save stand at the right of the foot.
+- **The drawings** are `SetupCampaign` and its dark one. The heading is "Name and first session" once section 33d adds the number; until then the pencil says "Edit name" and the sheet "Name" (Proposal). The field "Name" has the focus, and Cancel and Save stand at the right of the foot.
 - **The files:**
 
 | File | What it does |
@@ -1153,8 +1153,9 @@ The pencil, "Edit name and first session", and the sheet behind it, with the nam
 - **No longer part of the campaign:** the 404 has the campaign read again, and the screen goes with it. The name stays in the storage for its user, and `look.md`, Part of no campaign, says that it is not shown there.
 - **The name's length:** the server sets no limit of its own, so the field has none.
 - **The documents** beside those of the tables above: `api.md` (what the client uses), the ontology under Member ("Not built there"), `README.md` (what the app does, and twice under The first campaign), `kept-text.md`, and in `look.md` the states of the quality floor.
-- **For section 41:** `CorrectCampaignState` goes by a `CampaignContent`, for the campaign, the user and `campaignsPosition`. An admin who is not part of the campaign has none.
-- **For section 34:** once Archive stands on this screen, saving the name and archiving have to wait for each other, as `RosterPage.svelte` does for a member.
+- **For section 33d:** the second field goes in `CampaignSheet.svelte`, whose words `campaign_edit` and `campaign_edit_heading` change with it. `UnsavedCampaignCorrection` holds the number already, and sends it once it differs. The tests' support is there: `openSetup` in `page-roster.ts`, and in `e2e/campaign.ts` `answerCampaignCorrection` and `correctCampaign`, which knows a name alone.
+- **For section 34:** once Archive stands on this screen, saving the name and archiving have to wait for each other, as `RosterPage.svelte` does for a member. After a refusal in an archived campaign the sheet goes on saying that it was archived once it was brought back, as the roster's does ([#851](https://github.com/pvliesdonk/whatshisname/issues/851)); Retry saves.
+- **For section 41:** `CorrectCampaignState` goes by a `CampaignContent`, for the campaign, the user and `campaignsPosition`. An admin who is not part of the campaign has none. `CampaignSheet.svelte` knows only what is typed, so it can be used as it is; the correction's number is empty for such an admin, and is not sent.
 
 ### 33d. feat(client): change the number of a campaign's first session
 

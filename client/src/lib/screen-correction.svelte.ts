@@ -4,7 +4,8 @@
 // What every sheet that corrects a name on a campaign's screen beside its page has in common,
 // whatever has the name: what is open, what it says of a save that failed, the choice once someone
 // else changed the name meanwhile, and what becomes of saving. What differs is with each:
-// correct-member.svelte.ts for a member. What is typed in one is in unsaved-fields.svelte.ts.
+// correct-member.svelte.ts for a member, correct-campaign.svelte.ts for the campaign. What is typed
+// in one is in unsaved-fields.svelte.ts.
 
 import type { ScreenSheetPage } from '#lib/campaign-screens.ts';
 import { ChoiceState, type Typed } from '#lib/choice.svelte.ts';

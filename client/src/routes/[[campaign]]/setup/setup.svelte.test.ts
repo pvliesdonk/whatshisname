@@ -3,10 +3,11 @@
 
 // @vitest-environment jsdom
 
-// A campaign's setup at its address: what it says, that it follows a read, where it is not, and
-// Bring back. What its route and frame share with the roster's, as when it goes, a Bring back that
-// fails and what becomes of what was typed, ../roster/roster.svelte.test.ts checks there; moving
-// between the screens in a browser: client/e2e/setup.spec.ts.
+// A campaign's setup at its address: what it says, that it follows a read, where it is not, when it
+// has a pencil, and Bring back. Correcting the name: correcting-campaign.svelte.test.ts. What its
+// route and frame share with the roster's, as when it goes, a Bring back that fails and what becomes
+// of what was typed, ../roster/roster.svelte.test.ts checks there; moving between the screens in a
+// browser: client/e2e/setup.spec.ts.
 
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -68,7 +69,7 @@ describe("a campaign's setup", { tags: ['medium'] }, () => {
 	beforeEach(setUp);
 	afterEach(tearDown);
 
-	it('has the name and the number of the first session, and nothing that changes them', async () => {
+	it('has the name, with a pencil, and the number of the first session', async () => {
 		openAt(inSaltRoad(), SETUP, afterTwoSessions());
 
 		const shown = within(await setupScreen());
@@ -78,7 +79,8 @@ describe("a campaign's setup", { tags: ['medium'] }, () => {
 		expect(shown.getByText(m.campaign_first_session({ number: 1 }))).toBeTruthy();
 		expect(shown.getAllByRole('heading')).toHaveLength(1);
 		expect(shown.getAllByRole('button').map((each) => each.getAttribute('aria-label'))).toEqual([
-			m.screen_back()
+			m.screen_back(),
+			m.campaign_edit()
 		]);
 		expect(document.title).toBe('Campaign setup · Whatshisname');
 	});
@@ -175,6 +177,7 @@ describe("an archived campaign's setup", { tags: ['medium'] }, () => {
 		expect(main.getByText(m.campaign_archived())).toBeTruthy();
 		expect(main.getByText('The Salt Road')).toBeTruthy();
 		expect(main.getByText(m.campaign_first_session({ number: 1 }))).toBeTruthy();
+		expect(main.queryByRole('button', { name: m.campaign_edit() })).toBeNull();
 	});
 
 	it('says that the campaign is in use again once Bring back worked', async () => {
@@ -184,6 +187,7 @@ describe("an archived campaign's setup", { tags: ['medium'] }, () => {
 
 		expect(await main.findByText(m.campaign_brought_back())).toBeTruthy();
 		expect(main.queryByText(m.campaign_archived())).toBeNull();
+		expect(main.getByRole('button', { name: m.campaign_edit() })).toBeTruthy();
 		expect(notebook.campaigns.map(({ archived }) => archived)).toEqual([false]);
 	});
 });
