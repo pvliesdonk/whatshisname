@@ -1242,6 +1242,8 @@ What Campaign setup does once a campaign is to be archived, without a screen: th
 
 Branch `feat/734-archive-on-setup`, on section 34a's. Refs #734.
 
+Done: [#859](https://github.com/pvliesdonk/whatshisname/pull/859).
+
 The line and the button on Campaign setup, asked once more. The campaign stays open afterwards, as section 25 shows it.
 
 - **The drawings** are `Setup`, `TabletSetup` and `SetupArchive`. Under the row with the name: a line of 1 px (`outline-variant`), "An archived campaign can be read, and not changed, until someone brings it back." (14 on 20 px, `on-surface-variant`) and 12 px below that the outlined button "Archive this campaign", 44 px high, with 16 px around the whole. The lists that the drawings have above it are sections 36 to 38's.
