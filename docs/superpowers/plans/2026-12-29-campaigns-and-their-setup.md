@@ -1089,6 +1089,8 @@ What sections 33c, 33 and 33d need to know of it:
 
 Branch `feat/734-setup`. Refs #734.
 
+Done: [#849](https://github.com/pvliesdonk/whatshisname/pull/849).
+
 Campaign setup in the menu, under Roster and above the divider, and its screen at `#/<campaign>/setup`, with the campaign's name and "First session: Session 1", as last read. Nothing on it changes yet but Bring back in the archived line, which it has as the roster does.
 
 - **The drawings** are `Setup`, `TabletSetup` and their dark ones, and `CampMenu`. The row is 60 px high at least. Leave out the pencil (section 33), and Lists, Archived lists, the line above "Archive this campaign" and that button (sections 34 to 38).
