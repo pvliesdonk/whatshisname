@@ -837,6 +837,8 @@ The user's line in the sheet of a member, and the picker "Which user is Sanne?" 
 
 Branch `feat/733-unlink-user`. Refs #733.
 
+Done: [#835](https://github.com/pvliesdonk/whatshisname/pull/835).
+
 Unlink at the user's line, asked once more, and the way out when it is yourself.
 
 - **The drawing** is `RosterUnlink`: "Unlink Joost?", "Joost no longer sees Ember Coast. What Joost wrote keeps that name, and anyone in the campaign can link them again.", Cancel with the focus, and a filled Unlink. Clear of where the first Unlink stood, for a double tap (#640).
