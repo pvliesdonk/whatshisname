@@ -605,6 +605,11 @@ describe('correctMember', { tags: ['small'] }, () => {
 			() => changedSince('q', { name: 'Nour' }),
 			{ reason: 'changed-since', position: 'q', now: { name: 'Nour' } }
 		],
+		[
+			'someone brought them back meanwhile',
+			() => changedSince('q', { archived: false }),
+			{ reason: 'changed-since', position: 'q', now: { archived: false } }
+		],
 		['the campaign is archived', campaignArchived, { reason: 'campaign-archived' }],
 		['the user was put out', noSuchCampaign, { reason: 'status', status: 404 }]
 	])('says when %s', async (_, response, failure) => {

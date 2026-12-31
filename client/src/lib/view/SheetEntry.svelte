@@ -4,6 +4,7 @@ SPDX-License-Identifier: MIT
 -->
 <script lang="ts">
 	import { Button, TextFieldMultiline } from 'm3-svelte';
+	import type { Snippet } from 'svelte';
 	import type { Entity } from '#lib/api/client.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import MentionField from './MentionField.svelte';
@@ -35,7 +36,8 @@ SPDX-License-Identifier: MIT
 		ready,
 		oncancel,
 		onsave,
-		field
+		field,
+		start
 	}: {
 		/** What the field is for. */
 		label: string;
@@ -63,6 +65,8 @@ SPDX-License-Identifier: MIT
 		onsave: () => void;
 		/** What more the field gets: whether it takes focus as it comes in, and what describes it. */
 		field?: { autofocus: true; 'aria-describedby': string };
+		/** What stands at the other end of the foot than Cancel and the button that saves. */
+		start?: Snippet | undefined;
 	} = $props();
 
 	// Once the question was answered here the field takes focus in place of the button
@@ -159,6 +163,7 @@ SPDX-License-Identifier: MIT
 {/if}
 <div class="actions" bind:this={actions}>
 	{#if offer}<MentionPopup {offer} />{/if}
+	{@render start?.()}
 	<!-- Kept while it is empty, so that what it says is announced. -->
 	<p class="saving type-body-medium" role="status">
 		{#if saving}{m.sheet_saving()}{/if}

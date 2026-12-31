@@ -3,7 +3,8 @@ SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 SPDX-License-Identifier: MIT
 -->
 <script lang="ts">
-	import { TextField } from 'm3-svelte';
+	import { Button, TextField } from 'm3-svelte';
+	import { tick } from 'svelte';
 	import type { UnsavedMemberCorrection } from '#lib/member-correction.svelte.ts';
 	import type { UnsavedMember } from '#lib/new-member.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
@@ -17,7 +18,8 @@ SPDX-License-Identifier: MIT
 	 * typed is saved. While that is under way the sheet says so and stays open; when it fails it
 	 * says why, and the button that saves becomes Retry where trying again is the same request.
 	 * When the browser refuses to keep what is typed, it says so above the field, for as long as it
-	 * does.
+	 * does. With archive it has Archive too, at the left of its foot, which leaves what is typed as
+	 * it is.
 	 */
 	let {
 		heading,
@@ -25,6 +27,7 @@ SPDX-License-Identifier: MIT
 		ready,
 		unsaved,
 		notSaved,
+		archive,
 		onsave,
 		oncancel,
 		onclose
@@ -39,6 +42,19 @@ SPDX-License-Identifier: MIT
 		unsaved: UnsavedMember | UnsavedMemberCorrection;
 		/** Why it is not saved, in the user's words, if there is a reason. */
 		notSaved: string | undefined;
+		/** Archiving the member that the sheet is of; without it the sheet has nothing of it. */
+		archive?:
+			| {
+					/** Whether that is under way. */
+					readonly saving: boolean;
+					/** Whether it cannot be chosen, since that or another try is under way. */
+					readonly waits: boolean;
+					/** Why it was not done, in the user's words, if there is a reason. */
+					readonly whyNot: string | undefined;
+					/** Called when Archive is chosen; without it there is no such button. */
+					readonly onchoose: (() => void) | undefined;
+			  }
+			| undefined;
 		/** Called to save what is typed, after which the caller closes the sheet. */
 		onsave: () => void;
 		/** Called when Cancel is chosen, before the sheet closes: what is typed is to be thrown away. */
@@ -61,6 +77,28 @@ SPDX-License-Identifier: MIT
 		start?.parentElement?.querySelector('input')?.focus();
 	}
 
+	/** Whether anything is under way, so that the sheet stays and nothing in it changes. */
+	const saving = $derived(unsaved.saving || archive?.saving === true);
+
+	// When Archive goes with the focus on it, as once a read finds the member archived.
+	const hasArchive = $derived(archive?.onchoose !== undefined);
+	$effect(() => {
+		if (!hasArchive) return undefined;
+		return () => {
+			void tick().then(() => {
+				if (document.activeElement === document.body) takeFocus();
+			});
+		};
+	});
+
+	function choose(): void {
+		if (!saving && !archive?.waits) archive?.onchoose?.();
+	}
+
+	function scrollIntoSight(element: HTMLElement): void {
+		element.scrollIntoView({ block: 'nearest' });
+	}
+
 	let foot: { keepFieldInSight: () => void } | undefined = $state();
 	// That nothing is kept pushes the field down that someone types in.
 	$effect(() => {
@@ -73,25 +111,30 @@ SPDX-License-Identifier: MIT
 	}
 </script>
 
-<Sheet bind:this={sheet} {heading} held={unsaved.saving} {onclose}>
+{#snippet archiveButton()}
+	<!-- Not disabled while it saves, which would take its focus. -->
+	<Button variant="text" aria-disabled={saving || archive?.waits} onclick={choose}>
+		{m.member_archive()}
+	</Button>
+{/snippet}
+
+<Sheet bind:this={sheet} {heading} held={saving} {onclose}>
 	<!-- Kept while it is empty, so that what it says is announced, once and not at each letter. -->
 	<div class="not-kept" aria-live="polite" bind:this={start}>
 		{#if unsaved.kept === false}<p class="type-body-medium">{m.text_not_kept()}</p>{/if}
 	</div>
 	<!-- What is being saved cannot be changed meanwhile: a name that changes before it was sent
 	     has nothing sent, and nothing would say so. -->
-	<TextField
-		label={m.member_name()}
-		bind:value={unsaved.name}
-		readonly={unsaved.saving}
-		autofocus
-	/>
+	<TextField label={m.member_name()} bind:value={unsaved.name} readonly={saving} autofocus />
+	{#if archive?.whyNot}
+		<p class="why type-body-medium" role="alert" {@attach scrollIntoSight}>{archive.whyNot}</p>
+	{/if}
 	<!-- The foot alone: without onanswer it has no field. -->
 	<SheetEntry
 		bind:this={foot}
 		label=""
 		text=""
-		saving={unsaved.saving}
+		{saving}
 		{notSaved}
 		session={undefined}
 		asks={undefined}
@@ -99,13 +142,15 @@ SPDX-License-Identifier: MIT
 		action={unsaved.retries ? m.sheet_retry() : action}
 		{ready}
 		oncancel={cancel}
+		start={hasArchive ? archiveButton : undefined}
 		{onsave}
 	/>
 </Sheet>
 
 <style>
 	/* As in the sheet that adds an entity. */
-	.not-kept p {
+	.not-kept p,
+	.why {
 		margin: 0;
 		padding: 0.75rem 1rem;
 		border-radius: var(--m3-shape-medium);

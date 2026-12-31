@@ -211,7 +211,7 @@ describe("correcting a member's name on the roster", { tags: ['medium'] }, () =>
 		await hasFocus(() => screen.getByRole('main'));
 	});
 
-	it('renames a member whom someone else archived meanwhile, and gives the focus to the screen', async () => {
+	it('renames a member whom someone else archived meanwhile, and gives the focus to Bring back in their row', async () => {
 		const notebook = saltRoad();
 		openRoster(notebook);
 		await typeName('Joost H.');
@@ -223,7 +223,10 @@ describe("correcting a member's name on the roster", { tags: ['medium'] }, () =>
 		await choose(m.correct_save());
 
 		await showsMembers('Zoë', 'Joost H.');
-		await hasFocus(() => screen.getByRole('main'));
+		const its = screen.getByRole('button', {
+			name: m.member_bring_back_name({ name: 'Joost H.' })
+		});
+		await hasFocus(() => its);
 	});
 
 	it("has the campaign's page read what became of a save that ended after the user left", async () => {

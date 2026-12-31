@@ -13,6 +13,7 @@ SPDX-License-Identifier: MIT
 	import ScreenBar from '#lib/view/ScreenBar.svelte';
 	import { AddMemberState } from '#lib/add-member.svelte.ts';
 	import { createApi, type Member } from '#lib/api/client.ts';
+	import { ArchiveMember } from '#lib/archive-member.svelte.ts';
 	import { BringBack } from '#lib/bring-back.svelte.ts';
 	import type { CampaignContent, CampaignReader, OpenCampaign } from '#lib/campaign.svelte.ts';
 	import { apiBaseUrl } from '#lib/config.ts';
@@ -24,8 +25,9 @@ SPDX-License-Identifier: MIT
 
 	/**
 	 * A campaign's roster: its members, the archived ones apart, a pencil at each of the
-	 * others to correct their name, and a button to add one (docs/design/look.md, The roster). An
-	 * archived campaign's has the line that says so, and neither of these. All of it scrolls as one.
+	 * others for the sheet that corrects their name and archives them, Bring back at each archived
+	 * one, and a button to add one (docs/design/look.md, The roster). An archived campaign's has the
+	 * line that says so, and none of these. All of it scrolls as one.
 	 */
 	let {
 		reader,
@@ -62,9 +64,13 @@ SPDX-License-Identifier: MIT
 		isGone = true;
 	});
 
-	/** Read the campaign again: not once the login has ended, when that could only fail. */
+	/** Read the campaign again, and wait for it: not once the login has ended, when that could only fail. */
+	async function readAgain(): Promise<void> {
+		if (!login.ended && !isGone) await reader.read();
+	}
+
 	function read(): void {
-		if (!login.ended && !isGone) void reader.read();
+		void readAgain();
 	}
 
 	onMount(() =>
@@ -74,12 +80,9 @@ SPDX-License-Identifier: MIT
 		})
 	);
 
-	const inUse = $derived(content.members.data.filter(({ archived }) => !archived));
-	const archivedMembers = $derived(content.members.data.filter(({ archived }) => archived));
-
-	/** Says that a member was added, or that the campaign is in use again. */
+	/** Says that a member was added, archived or brought back, or that the campaign is in use again. */
 	const lastDone = new LastDone(() => content);
-	const done = $derived(lastDone.memberAdded ?? lastDone.broughtBack);
+	const done = $derived(lastDone.ofMember ?? lastDone.broughtBack);
 	const bringBack = new BringBack(api, lastDone, {
 		get content() {
 			return own.content;
@@ -87,10 +90,18 @@ SPDX-License-Identifier: MIT
 		showInUse: (campaign) => {
 			reader.broughtBack(campaign);
 		},
-		read: async () => {
-			if (!login.ended && !isGone) await reader.read();
-		}
+		read: readAgain
 	});
+	/** Archives a member and brings one back. */
+	const archiving = new ArchiveMember(api, lastDone, {
+		get content() {
+			return isGone ? undefined : content;
+		},
+		read: readAgain,
+		follow: (member) => void follow(member)
+	});
+	const inUse = $derived(archiving.members.filter(({ archived }) => !archived));
+	const archivedMembers = $derived(archiving.members.filter(({ archived }) => archived));
 	/** The sheet that adds a member. */
 	const adding = new AddMemberState(
 		api,
@@ -119,6 +130,21 @@ SPDX-License-Identifier: MIT
 		}
 	);
 	let correctSheet: { close: () => void; takeFocus: () => void } | undefined = $state();
+	/** Archiving the member that this sheet is of: not the user's own, nor one who is archived. */
+	const archive = $derived.by(() => {
+		const id = correcting.inSheet?.member;
+		if (id === undefined) return undefined;
+		const member = inUse.find((each) => each.id === id && each.user_id !== content.user.id);
+		return {
+			saving: archiving.saving === id,
+			waits: archiving.saving !== undefined,
+			whyNot: archiving.whyNot(id),
+			onchoose:
+				member && !content.campaign.archived
+					? () => void seeThrough(archiving.send(member, true))
+					: undefined
+		};
+	});
 
 	// After each read: what was said of the campaign goes once the opposite is true, and so does a
 	// sheet with nothing typed in it once the campaign is archived.
@@ -127,6 +153,7 @@ SPDX-License-Identifier: MIT
 		untrack(() => {
 			if (archived) lastDone.forgetBroughtBack();
 			else bringBack.forget();
+			archiving.look();
 			const went = [adding.look(), correcting.look()];
 			if (went.includes(true)) void tick().then(takeFocus);
 		});
@@ -145,30 +172,60 @@ SPDX-License-Identifier: MIT
 	/** What the button to add a member stands in, while it is there. */
 	let add: HTMLElement | undefined = $state();
 
-	/** Gives focus to the screen, unless something has it. */
+	/** Gives focus to the screen, unless something has it or a sheet lies over it. */
 	function takeFocus(): void {
+		if (adding.inSheet ?? correcting.inSheet) return;
 		if (document.activeElement === document.body) main?.focus({ preventScroll: true });
 	}
 	onMount(takeFocus);
 
-	/** Gives focus to the button once the sheet has closed, if that did not get it back, or else to the screen. */
+	/** Gives focus to the button once the sheet has closed, also where a tap on it gave it none, or else to the screen. */
 	async function leaveSheet(): Promise<void> {
 		adding.closed();
 		await tick();
-		if (document.activeElement === document.body) add?.querySelector('button')?.focus();
+		add?.querySelector('button')?.focus();
 		takeFocus();
 	}
 
-	/** The rows of the members in use. */
+	/** The rows of the members in use, and of the archived ones. */
 	let rows: { focusButtonOf: (member: string) => boolean } | undefined = $state();
+	let archivedRows: typeof rows = $state();
 
-	/** Gives focus to the member's pencil once their sheet has closed, also where a tap on it gave it none, or else to the screen. */
+	/** Gives focus to the button in a member's row, wherever that is by now, or else to the screen. */
+	function focusRowOf(member: string): void {
+		if (!rows?.focusButtonOf(member) && !archivedRows?.focusButtonOf(member)) takeFocus();
+	}
+
+	/** Goes along with a member to the other list: their sheet closes, and the button there gets the focus unless the user is elsewhere by now. */
+	async function follow(member: string): Promise<void> {
+		if (isGone) return;
+		if (correcting.inSheet?.member === member) correctSheet?.close();
+		await tick();
+		const has = document.activeElement;
+		// A tap gives a button no focus in every browser: what it is in has it then.
+		if (has === document.body || has === main) focusRowOf(member);
+	}
+
+	/** Gives focus to the button in the member's row once their sheet has closed, also where a tap on it gave it none. */
 	async function leaveCorrection(): Promise<void> {
 		const member = correcting.inSheet?.member;
 		correcting.leave();
+		archiving.forget();
 		await tick();
-		if (member === undefined || !rows?.focusButtonOf(member)) takeFocus();
+		if (member === undefined) takeFocus();
+		else focusRowOf(member);
 	}
+
+	/** Saves what the sheet holds, unless the member is being archived. */
+	function saveCorrection(): void {
+		if (archive?.saving) return;
+		archiving.forget();
+		void seeThrough(correcting.save());
+	}
+
+	/** Why a member was not archived or brought back, for their row: while their sheet is open that says it. */
+	const whyNot = (member: string) =>
+		correcting.inSheet?.member === member ? undefined : archiving.whyNot(member);
 
 	// Once there is nothing to choose any more, as when another tab chose, both versions do not
 	// open by themselves for a next time, and focus goes to the name if nothing has it.
@@ -225,8 +282,11 @@ SPDX-License-Identifier: MIT
 			onedit={content.campaign.archived
 				? undefined
 				: (member: Member) => {
+						archiving.forget();
 						correcting.open(member);
 					}}
+			saving={correcting.inSheet ? undefined : archiving.saving}
+			{whyNot}
 		/>
 		{#if !content.campaign.archived}
 			<div class="add" bind:this={add}>
@@ -234,6 +294,7 @@ SPDX-License-Identifier: MIT
 					variant="tonal"
 					aria-haspopup="dialog"
 					onclick={() => {
+						archiving.forget();
 						adding.open();
 					}}
 				>
@@ -243,7 +304,16 @@ SPDX-License-Identifier: MIT
 		{/if}
 		{#if archivedMembers.length > 0}
 			<h2 class="type-title-small">{m.roster_archived()}</h2>
-			<Roster members={archivedMembers} user={content.user.id} />
+			<Roster
+				bind:this={archivedRows}
+				members={archivedMembers}
+				user={content.user.id}
+				onbringback={content.campaign.archived
+					? undefined
+					: (member: Member) => void seeThrough(archiving.send(member, false))}
+				saving={archiving.saving}
+				{whyNot}
+			/>
 		{/if}
 	</div>
 </main>
@@ -273,7 +343,8 @@ SPDX-License-Identifier: MIT
 		ready={unsaved.isComplete}
 		{unsaved}
 		notSaved={correcting.whyNot}
-		onsave={() => void seeThrough(correcting.save())}
+		{archive}
+		onsave={saveCorrection}
 		oncancel={() => {
 			correcting.discard();
 		}}

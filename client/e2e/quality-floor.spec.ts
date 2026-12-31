@@ -219,9 +219,10 @@ const JUST_OPENED: State[] = [
 	}
 ];
 
-/** Opens the roster of the campaign, with a member in every state and one with a long name. */
+/** Opens the roster of the campaign, with a member in every state and two with a long name, one of them archived. */
 async function openRoster(page: Page): Promise<void> {
-	await giveMembers(page, ['Wolfeschlegelsteinhausenbergerdorff'.repeat(3)]);
+	const name = 'Wolfeschlegelsteinhausenbergerdorff'.repeat(3);
+	await giveMembers(page, [{ name }, { name: `${name} II`, archived: true }]);
 	await page.goto(`/${await addressOf(page, 'roster')}`);
 	await expect(page.getByRole('main', { name: m.roster() })).toBeVisible();
 	await atRest(page);
@@ -280,6 +281,46 @@ const ROSTERS: State[] = [
 		name: "the sheet that corrects a member's name",
 		reach: async (page) => {
 			await openEditSheet(page);
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet of a member who is being archived',
+		reach: async (page) => {
+			await answerMemberCorrection(page, () => undefined);
+			const sheet = await openEditSheet(page);
+			await sheet.getByRole('button', { name: m.member_archive() }).click();
+			await expect(sheet.getByText(m.sheet_saving())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet of a member who was not archived',
+		reach: async (page) => {
+			await answerMemberCorrection(page, (route) => route.abort('connectionreset'));
+			const sheet = await openEditSheet(page);
+			await sheet.getByRole('button', { name: m.member_archive() }).click();
+			await expect(sheet.getByRole('alert')).toContainText(m.server_unreachable());
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the roster with an archived member who is being brought back',
+		reach: async (page) => {
+			await answerMemberCorrection(page, () => undefined);
+			await openRoster(page);
+			await page.getByRole('button', { name: m.member_bring_back_name({ name: 'Ruben' }) }).click();
+			await expect(page.getByText(m.sheet_saving())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the roster with an archived member of a long name who was not brought back',
+		reach: async (page) => {
+			await answerMemberCorrection(page, (route) => route.abort('connectionreset'));
+			await openRoster(page);
+			await page.getByRole('listitem').last().getByRole('button').click();
+			await expect(page.getByRole('alert')).toContainText(m.server_unreachable());
 			await atRest(page);
 		}
 	},
