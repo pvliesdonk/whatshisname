@@ -1,0 +1,76 @@
+<!--
+SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+SPDX-License-Identifier: MIT
+-->
+<script lang="ts">
+	import { untrack } from 'svelte';
+	import AccountMenu from '#lib/view/AccountMenu.svelte';
+	import CampaignLinks from '#lib/view/CampaignLinks.svelte';
+	import CampaignPage from '#lib/CampaignPage.svelte';
+	import NotInRoster from '#lib/view/NotInRoster.svelte';
+	import { resolve } from '$app/paths';
+	import type { Address } from '#lib/address.ts';
+	import { campaignScreens } from '#lib/campaign-screens.ts';
+	import { logOut, type Answer, type User, type VersionInfo } from '#lib/api/client.ts';
+	import { endLoginByLoggingOut, login } from '#lib/login.svelte.ts';
+
+	/**
+	 * Shows a campaign's page in a route of its layout (src/routes/[[campaign]]/+layout.svelte):
+	 * in the page's own, and in that of another screen while there is nothing for that one to show.
+	 * It adds what stands outside a campaign: the links and the login in the menu, and what a user
+	 * reads who is part of none. The layout has which campaign is open and what is typed and not
+	 * saved. The rest is CampaignPage's.
+	 */
+	let {
+		data,
+		params
+	}: {
+		/** What the layout asked the server as the notebook opened. */
+		data: {
+			readonly me: Promise<Answer<User>>;
+			readonly version: Promise<Answer<VersionInfo>>;
+		};
+		/** What the address names. */
+		params: Address;
+	} = $props();
+
+	const { api, reader, kept } = campaignScreens();
+
+	/** What was read already, for another screen, as this one took its place; none when the notebook opens here. */
+	const cameBackTo = untrack(() => (reader.open.wasRead ? reader.open : undefined));
+	/** The campaign whose content shows, for the links to its other screens. */
+	const shown = $derived(login.loggedOut ? undefined : reader.open.content?.campaign.id);
+
+	/** What went wrong with logging out, said on the page once the menu has closed. */
+	let logOutProblem: string | undefined = $state();
+</script>
+
+<!-- A page of its own for each campaign, and for the list of archived ones, so that no sheet, text or line of one is there over another. -->
+{#key reader.open}
+	<CampaignPage
+		{params}
+		{reader}
+		campaign={reader.open}
+		comesBack={reader.open === cameBackTo}
+		{kept}
+		{logOutProblem}
+	>
+		{#snippet menu(menuId: string)}
+			{#if shown !== undefined}
+				<CampaignLinks roster={resolve('/[[campaign]]/roster', { campaign: shown })} />
+			{/if}
+			<AccountMenu
+				me={data.me}
+				version={data.version}
+				loginEnded={login.ended}
+				{menuId}
+				logOut={() => logOut(api)}
+				onloggedout={endLoginByLoggingOut}
+				onproblem={(problem: string | undefined) => (logOutProblem = problem)}
+			/>
+		{/snippet}
+		{#snippet outside(user: User)}
+			<NotInRoster {user} />
+		{/snippet}
+	</CampaignPage>
+{/key}

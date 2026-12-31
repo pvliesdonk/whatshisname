@@ -135,6 +135,33 @@ export async function giveLists(page: Page, lists: readonly Schemas['List'][]): 
 	await page.route('**/api/campaigns/*/lists', (route) => route.fulfill({ json }));
 }
 
+/** Every state that a member can be in, for `giveMembers`: the page's user first, two others with a user, and three without. */
+const MEMBERS: readonly (Partial<Schemas['Member']> & Pick<Schemas['Member'], 'name'>)[] = [
+	{ name: 'Anna' },
+	{ name: 'Bram', user_id: 'user-bram' },
+	{ name: 'Joost', user_id: 'user-joost' },
+	{ name: 'Mei', waits_for: 'mei.lin' },
+	{ name: 'Sanne' },
+	{ name: 'Ruben', archived: true }
+];
+
+/**
+ * Answers this page's read of its campaign's members with one in every state, the first of them
+ * linked to the page's user, so that they are part of the campaign, and then with these.
+ */
+export async function giveMembers(page: Page, others: readonly string[] = []): Promise<void> {
+	const { id } = await servedUser(page.request);
+	const data = [...MEMBERS, ...others.map((name) => ({ name }))].map((each, at) => ({
+		id: `member-${String(at)}`,
+		user_id: at === 0 ? id : null,
+		waits_for: null,
+		archived: false,
+		...each
+	}));
+	const json: Schemas['Answer_list_Member__'] = { position: 'a-position', data };
+	await page.route('**/api/campaigns/*/members', (route) => route.fulfill({ json }));
+}
+
 /** Answers this page's read of the campaigns as it does a user who is part of none. */
 export async function giveNoCampaign(page: Page): Promise<void> {
 	const json: Schemas['Answer_list_Campaign__'] = { position: 'a-position', data: [] };

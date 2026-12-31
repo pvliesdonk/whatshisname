@@ -41,7 +41,7 @@ import { settled } from './floor.ts';
 
 type Schemas = components['schemas'];
 
-/** Opens the top bar's menu, which holds who is logged in, the version and Log out. */
+/** Opens the top bar's menu. */
 async function openMenu(page: Page): Promise<void> {
 	await page.getByRole('button', { name: m.menu() }).click();
 }

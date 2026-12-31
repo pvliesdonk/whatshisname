@@ -101,6 +101,25 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 		expect(reader.open.content?.campaignsPosition).toBe(POSITIONS.campaigns);
 	});
 
+	it('gives every member of the campaign, the archived ones too, and up to which change they are true', async () => {
+		const notebook = saltRoad();
+		notebook.members.push({
+			id: 'ruben',
+			name: 'Ruben',
+			user_id: null,
+			waits_for: null,
+			archived: true
+		});
+		const reader = readerOf(serving(notebook));
+
+		await reader.read();
+
+		expect(reader.open.content?.members).toEqual({
+			position: POSITIONS.members,
+			data: notebook.members
+		});
+	});
+
 	it('has a campaign that was brought back in use, the open one or another, until the next read', async () => {
 		const notebook = withLowTide({ archived: true });
 		const reader = readerOf(serving(notebook), { campaign: 'low-tide' });

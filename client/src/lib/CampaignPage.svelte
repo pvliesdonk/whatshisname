@@ -9,6 +9,7 @@ SPDX-License-Identifier: MIT
 	import { resolve } from '$app/paths';
 	import { placeAt, type Address, type Place } from '#lib/address.ts';
 	import ArchivedLine from '#lib/view/ArchivedLine.svelte';
+	import BehindLine from '#lib/view/BehindLine.svelte';
 	import BothTexts from '#lib/view/BothTexts.svelte';
 	import CampaignsSheet from '#lib/view/CampaignsSheet.svelte';
 	import CorrectEntrySheet from '#lib/view/CorrectEntrySheet.svelte';
@@ -892,22 +893,12 @@ SPDX-License-Identifier: MIT
 	{/each}
 {/snippet}
 
-<!-- Above the main screen and the panel, which covers it on a phone. Kept while
-     it is empty, so that what it says is announced, without interrupting. -->
-<div aria-live="polite">
-	{#if content && reader.failed && !login.ended}
-		<div class="behind">
-			<p class="type-body-medium">
-				{#if reader.failure}
-					{m.campaign_behind()} {whyFailed(reader.failure)}
-				{:else}
-					{m.campaign_reading()}
-				{/if}
-			</p>
-			{@render tryAgain()}
-		</div>
-	{/if}
-</div>
+<!-- Above the main screen and the panel, which covers it on a phone. -->
+<BehindLine
+	isBehind={content !== undefined && reader.failed && !login.ended}
+	failure={reader.failure}
+	onagain={read}
+/>
 
 <MainAndPanel
 	lists={content?.lists.data ?? []}
@@ -1188,23 +1179,6 @@ SPDX-License-Identifier: MIT
 		overflow-wrap: anywhere;
 		margin: 0;
 		padding: 1rem;
-	}
-
-	/* The window's first line while it shows, so it keeps clear of the status bar itself. */
-	.behind {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.5rem;
-		padding: calc(0.25rem + env(safe-area-inset-top)) 0.25rem 0.25rem 1rem;
-		background-color: var(--m3c-surface-container);
-		/* Try again stays on one line; the text beside it wraps. */
-		white-space: nowrap;
-	}
-
-	.behind p {
-		margin: 0;
-		white-space: normal;
 	}
 
 	.again {

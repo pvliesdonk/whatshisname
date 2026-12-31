@@ -583,7 +583,7 @@ The `CampaignReader`, what is typed (`KeptCampaigns`) and the load function move
 
 ### 28b. fix(client): let a campaign's page come back as it was left
 
-Branch `refactor/733-page-comes-back`. Refs #733.
+Branch `refactor/733-page-comes-back`. Refs #733. Done: [#824](https://github.com/pvliesdonk/whatshisname/pull/824).
 
 The page of a campaign is made anew when the user comes back to it, from another campaign and, from section 28 on, from the roster. It then shows what they left, and what became of a save that was under way.
 
@@ -600,7 +600,7 @@ Branch `feat/733-roster`. Refs #733.
 
 Roster in the menu, and its screen: the members, "You", "No user linked", "Not logged in yet", and the archived ones apart. On a tablet as drawn. In an archived campaign it is the same without what changes it.
 
-What is worked out here comes from the builder of sections 28a and 28b, who tried the routes in the browser and built nothing else of it yet. About eight files and 400 to 450 lines with styles; the coordinator of this milestone's builders accepted that size for one behaviour.
+Eight files and about 500 new lines with styles and comments, beside about 100 that only moved; the coordinator of this milestone's builders accepted 400 to 450 for one behaviour.
 
 - **The drawings** are `Roster`, `RosterDark`, `TabletRoster` and `TabletRosterDark`, and `CampMenu` for the menu. `AdminCampaign` has the same rows without the line over them, and "Archived members" for the heading: leave both to who shows the component. The screen has Back, "Roster" and the campaign's name in its bar, and no menu. The order of `CampMenu` (Logged in as, Log out, Server) differs from today's menu, which stays as it is.
 - **The route** is `[[campaign]]/roster` under the layout of section 28a. Tried in the browser: it wins at `#/<campaign>/roster` and at `#/roster`, an address with a part more gets the error page, and the layout stays as a link, Back and Forward lead between the campaign's page and the roster.
@@ -610,7 +610,7 @@ What is worked out here comes from the builder of sections 28a and 28b, who trie
 |---|---|
 | `routes/[[campaign]]/roster/+page.svelte` | The route: takes `campaignScreens()`, decides between the roster and the campaign's page, and holds `afterNavigate` |
 | `src/lib/RosterPage.svelte` | The screen: its reads, the archived line, Back and focus |
-| `src/lib/view/Roster.svelte` | The rows. It gets only the members and the user's id, since section 41 shows it to an admin who cannot read the campaign itself, and leaves the line over the rows and the heading of the archived ones to its caller |
+| `src/lib/view/Roster.svelte` | The rows. It gets only the members and the user's id, since section 41 shows it to an admin who cannot read the campaign itself, and leaves the line over the rows and the heading of the archived ones to its caller, which shows it twice: with the members in use, and with the archived ones |
 | `src/lib/view/ScreenBar.svelte` | The bar with Back, the screen's title and the campaign's name; Campaign setup (section 33) uses it too |
 | `src/lib/view/CampaignLinks.svelte` | The link to the roster, with a divider, above the menu's lines about the user, only while a campaign's content shows; sections 33 and 40 add theirs |
 | `src/lib/CampaignRoute.svelte` | The wrapper by which both routes show `CampaignPage.svelte`: the `{#key reader.open}`, the menu, what a user reads who is part of no campaign and `comesBack`, all of which `[[entity]]/+page.svelte` has now |
@@ -628,7 +628,10 @@ What is worked out here comes from the builder of sections 28a and 28b, who trie
 - **Layout:** `<main aria-labelledby tabindex="-1">` holds the bar, the archived line and the rows, and scrolls as one, as a phone's panel does; with Back inside it, a keyboard can scroll it. On a tablet the content is 640 px wide and centred. It keeps to the safe areas. The document title is "Roster · Whatshisname".
 - **Focus** goes to `main` as the screen opens, and again when Bring back or Try again had it and goes. The way back is section 28b's.
 - **Browser tests:** to the roster by the menu, and back by the bar's Back and the browser's, and Forward, with focus on both sides; a typed text that survives the way there and back in a browser that keeps nothing (`refuseToKeep`); a save under way meanwhile; put out while looking; the address of someone else's campaign; archived, with Bring back; where all stands on a phone and a tablet; the safe areas; the quality floor for a phone, a tablet and an archived campaign, light, dark and with reduced motion; and the menu in `e2e/top-bar.spec.ts`. The members that a test gives have to link the server's own user (`servedUser`), as `giveLowTide` does, or the read takes them for put out.
-- **In the documents,** also: `architecture.md` says "one page" and "the only screen of a campaign so far", and `look.md`, Top bar, lists what the menu holds "and nothing else".
+- **For sections 29 to 32:** `RosterPage.svelte` has the API client, the reads and `content.members.position`. A control in a row is a prop of `Roster.svelte`. A change that ends after the screen went calls `reader.readUnseen`, as its Bring back does. Nothing on this screen is kept in the browser yet. The document [The look](../../design/look.md), The roster, says that it changes no member.
+- **For section 33:** `ScreenBar.svelte` takes the title and the campaign's name, `m.screen_page_title` makes the document's title, `CampaignLinks.svelte` gets a prop for each address, and `CampaignRoute.svelte` shows the campaign's page while there is nothing for the screen to show. The route's `isStepForward`, `isThisPage` and `back` are the roster's own; a second screen is the moment to share them, with what `MainAndPanel.svelte` has like them.
+- **For the tests of these:** `giveMembers` in `client/e2e/campaign.ts` answers with a member in every state, and `PageInLayout.svelte` shows the roster with `isOnRoster`. A browser test that looks for Back by name needs `exact: true`, or it finds Bring back too.
+- **For section 40:** the link to all campaigns shows also without a campaign, when `CampaignRoute.svelte` leaves `CampaignLinks.svelte` out.
 
 ### 29. feat(client): add a member
 

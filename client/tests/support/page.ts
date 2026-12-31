@@ -22,7 +22,7 @@ import {
 } from './navigation.ts';
 import Page from './PageInLayout.svelte';
 
-const zoe = Promise.resolve<Answer<User>>({
+export const zoe = Promise.resolve<Answer<User>>({
 	ok: true,
 	value: {
 		id: '0193e0a0-0000-7000-8000-000000000001',

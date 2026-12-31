@@ -12,6 +12,7 @@ import { expect, test, type Locator, type Page, type Route } from '@playwright/t
 import { entry } from '../tests/support/campaign.ts';
 import { NOT_LOGGED_IN, sessionMovedOn } from '../tests/support/problems.ts';
 import {
+	addressOf,
 	answerAsRemoved,
 	answerBringBack,
 	answerCorrection,
@@ -23,6 +24,7 @@ import {
 	giveEntities,
 	giveJournal,
 	giveMatches,
+	giveMembers,
 	giveNoCampaign,
 	giveSessions,
 	latestSession,
@@ -211,6 +213,27 @@ const JUST_OPENED: State[] = [
 			await expect(
 				page.getByRole('article').getByRole('link', { name: 'The Old Mill' })
 			).toBeVisible();
+		}
+	}
+];
+
+/** Opens the roster of the campaign, with a member in every state. */
+async function openRoster(page: Page): Promise<void> {
+	await giveMembers(page);
+	await page.goto(`/${await addressOf(page, 'roster')}`);
+	await expect(page.getByRole('main', { name: m.roster() })).toBeVisible();
+	await atRest(page);
+}
+
+/** A campaign's roster, on a phone and on a tablet. */
+const ROSTERS: State[] = [
+	{ name: "the campaign's roster", reach: openRoster },
+	{
+		name: "an archived campaign's roster",
+		reach: async (page) => {
+			await giveArchived(page);
+			await openRoster(page);
+			await expect(page.getByText(m.campaign_archived())).toBeVisible();
 		}
 	}
 ];
@@ -1489,6 +1512,7 @@ const STATES: State[] = [
 		}
 	},
 	...JUST_OPENED,
+	...ROSTERS,
 	...ARCHIVED,
 	{
 		name: 'the sheet with a title and no first entry, asking a while after the latest session',
@@ -1580,6 +1604,7 @@ const TABLET_STATES: State[] = [
 	},
 	...[
 		...JUST_OPENED,
+		...ROSTERS,
 		...ARCHIVED,
 		...FIRST_ENTRIES,
 		...JOURNALS,
