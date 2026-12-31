@@ -1440,6 +1440,8 @@ What later sections need to know of it:
 
 Branch `refactor/734-choose-version`, on section 36c's. Refs #734.
 
+Done: [#869](https://github.com/pvliesdonk/whatshisname/pull/869).
+
 What the roster and Campaign setup each do around a sheet that corrects a name stands once, before section 36d brings a third such sheet, and nothing changes for a user. The tests of both screens stay as they are, which is what shows that; `ChooseVersion.svelte.test.ts` adds what none of them held, that a choice that went by itself does not open again unasked. Split off from section 36d, since a refactoring is a pull request of its own.
 
 - **The files:**
