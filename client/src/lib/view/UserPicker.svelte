@@ -16,10 +16,10 @@ SPDX-License-Identifier: MIT
 
 	/**
 	 * The sheet in which someone chooses the user of a member, as the canvas draws "Which user is
-	 * Sanne?": a field that finds a user by a part of their name or username or by their exact
+	 * Sanne?", or for a member who has no name yet: a field that finds a user by a part of their name or username or by their exact
 	 * username, the users, and Cancel. It opens with the field focused, over the sheet of the
-	 * member. A tap on a user is the whole choice: its caller links them and takes this sheet away.
-	 * While that is under way it says so and is held; when it fails it says why, and a tap tries
+	 * member. A tap on a user is the whole choice: its caller links them, or keeps them for a member
+	 * who is still to be added, and takes this sheet away. While a link is under way it says so and is held; when it fails it says why, and a tap tries
 	 * again. A user who has a member in the campaign is there with that member, and is no button.
 	 * It calls onclose when it closes: by Cancel, Esc or a tap on the scrim.
 	 */
@@ -31,7 +31,7 @@ SPDX-License-Identifier: MIT
 		onchoose,
 		onclose
 	}: {
-		/** The name of the member whose user is looked for. */
+		/** The name of the member whose user is looked for; blank while they have none. */
 		name: string;
 		/** Whom to choose from, with what is typed to find one. */
 		users: UsersToLink;
@@ -49,6 +49,9 @@ SPDX-License-Identifier: MIT
 	let sheet: { close: () => void } | undefined;
 	let body: HTMLElement | undefined = $state();
 
+	const heading = $derived(
+		name.trim() === '' ? m.users_heading_unnamed() : m.users_heading({ name })
+	);
 	const { found } = $derived(users);
 	const isBlank = $derived(users.typed.trim() === '');
 	const notRead = $derived(users.failure && whyRefused(users.failure));
@@ -103,9 +106,9 @@ SPDX-License-Identifier: MIT
 	{#if about}<span class="about type-body-medium">{about}</span>{/if}
 {/snippet}
 
-<Sheet bind:this={sheet} heading={m.users_heading({ name })} held={saving} {onclose}>
+<Sheet bind:this={sheet} {heading} held={saving} {onclose}>
 	<div class="body" bind:this={body}>
-		<!-- What a choice does, which it does at once. -->
+		<!-- What a link does, before anyone is chosen. -->
 		<p class="about type-body-medium" id={aboutId}>{m.roster_about()}</p>
 		<TextField
 			label={m.users_typed()}

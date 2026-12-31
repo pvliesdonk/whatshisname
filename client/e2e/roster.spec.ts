@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: MIT
 
 // A campaign's roster in a browser: the way there and back, with the focus and what is typed,
-// adding a member, correcting one's name, linking a user and unlinking one, archiving one and
+// adding a member, with a user or without, correcting one's name, linking a user and unlinking one, archiving one and
 // archiving yourself, and where all of it stands. When it shows, and what it says:
 // src/routes/[[campaign]]/roster/roster.svelte.test.ts, and adding-member.svelte.test.ts,
+// adding-member-with-user.svelte.test.ts,
 // correcting-member.svelte.test.ts, linking-user.svelte.test.ts, unlinking-user.svelte.test.ts,
 // archiving-member.svelte.test.ts and archiving-yourself.svelte.test.ts there.
 
@@ -459,21 +460,23 @@ test(
 const chooseButton = (page: Page) => inEditSheet(page, m.member_choose_user_name());
 const picker = (page: Page, name = 'Sanne') =>
 	page.getByRole('dialog', { name: m.users_heading({ name }) });
-const search = (page: Page) => picker(page).getByRole('textbox', { name: m.users_typed() });
-const userButton = (page: Page, name: string) =>
-	picker(page).getByRole('button', { name: new RegExp(`^${name}`) });
+const search = (page: Page, name = 'Sanne') =>
+	picker(page, name).getByRole('textbox', { name: m.users_typed() });
+const userButton = (page: Page, name: string, member = 'Sanne') =>
+	picker(page, member).getByRole('button', { name: new RegExp(`^${name}`) });
+
+/** So many users more to choose from. */
+const guestsOf = (length: number) =>
+	Array.from({ length }, (_, at) => ({
+		id: `user-guest-${String(at)}`,
+		name: `Guest ${String(at)}`,
+		preferred_username: `guest.${String(at)}`
+	}));
 
 /** Has the roster of `giveMembers` on the screen, with the users to link, of whom `guests` have no member, and Sanne's sheet open. */
 async function openSheetOfSanne(page: Page, guests = 0): Promise<void> {
 	await giveMembers(page);
-	await giveUsers(
-		page,
-		Array.from({ length: guests }, (_, at) => ({
-			id: `user-guest-${String(at)}`,
-			name: `Guest ${String(at)}`,
-			preferred_username: `guest.${String(at)}`
-		}))
-	);
+	await giveUsers(page, guestsOf(guests));
 	await page.goto(`/${await addressOf(page, 'roster')}`);
 	await pencil(page, 'Sanne').tap();
 	await expect(editedName(page)).toBeFocused();
@@ -631,6 +634,117 @@ test(
 		if (!row || !foot) throw new Error('the user or Cancel has no box');
 		expect(row.y + row.height).toBeLessThanOrEqual(foot.y);
 		expect(await picker(page).evaluate((each) => each.scrollWidth - each.clientWidth)).toBe(0);
+	}
+);
+
+const chooseInAdd = (page: Page) =>
+	memberSheet(page).getByRole('button', { name: m.member_choose_user_name() });
+/** Opens the sheet that adds a member, with Noor typed in it, over the roster and the users of `giveMembers`. */
+async function openAddSheet(
+	page: Page,
+	users: Parameters<typeof giveUsers>[1] = []
+): Promise<void> {
+	await giveMembers(page);
+	await giveUsers(page, users);
+	await page.goto(`/${await addressOf(page, 'roster')}`);
+	await addButton(page).tap();
+	await nameField(page).fill('Noor');
+}
+
+for (const { where, size } of [
+	{ where: 'on a phone', size: { width: 412, height: 915 } },
+	{ where: 'on a tablet', size: { width: 1280, height: 800 } }
+])
+	test(
+		`a member is added with their user ${where} by taps, also after a reload, and Choose stays where it was`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.setViewportSize(size);
+			const sent: unknown[] = [];
+			await answerMember(page, (route) => {
+				sent.push(route.request().postDataJSON());
+				return addMember(page, route);
+			});
+			await openAddSheet(page);
+			const right = async () => {
+				const box = await chooseInAdd(page).boundingBox();
+				return (box?.x ?? 0) + (box?.width ?? 0);
+			};
+			const before = await right();
+
+			await chooseInAdd(page).tap();
+			await expect(search(page, 'Noor')).toBeFocused();
+			await userButton(page, 'Sanne Vos', 'Noor').tap();
+			await expect(picker(page, 'Noor')).toHaveCount(0);
+			await expect(chooseInAdd(page)).toBeFocused();
+			await expect(chooseInAdd(page)).toHaveAccessibleDescription(
+				m.member_user_on_add({ user: 'Sanne Vos' })
+			);
+			expect(await right()).toBeCloseTo(before, 0);
+			expect(sent).toEqual([]);
+
+			await page.reload();
+			await addButton(page).tap();
+			await expect(memberSheet(page).getByText('Sanne Vos', { exact: true })).toBeVisible();
+			await choose(page, m.sheet_add());
+
+			await expect(memberSheet(page)).toHaveCount(0);
+			expect(sent).toEqual([expect.objectContaining({ name: 'Noor', user_id: 'user-sanne' })]);
+		}
+	);
+
+test(
+	'for a member to add, a double tap on Choose chooses nobody, and one in the picker does nothing in the sheet under it',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.clock.install();
+		const sent: unknown[] = [];
+		await answerMember(page, (route) => {
+			sent.push(route.request().postDataJSON());
+			return addMember(page, route);
+		});
+		await openAddSheet(page, guestsOf(30));
+
+		await doubleTap(page, chooseInAdd(page), /^Guest/);
+		await expect(picker(page, 'Noor')).toBeVisible();
+
+		// Add lies under the picker's Cancel, and the scrim under the users at the top.
+		const cancel = picker(page, 'Noor').getByRole('button', { name: m.sheet_cancel() });
+		await doubleTap(page, cancel, new RegExp(`^${m.sheet_add()}$`));
+		await expect(picker(page, 'Noor')).toHaveCount(0);
+		await expect(chooseInAdd(page)).toBeVisible();
+		expect(sent).toEqual([]);
+
+		await chooseInAdd(page).click();
+		await doubleTap(page, userButton(page, 'noor', 'Noor'), /^DIALOG$/);
+		await expect(
+			memberSheet(page).getByText(m.member_user_on_add({ user: 'noor.el.amrani' }))
+		).toBeVisible();
+		expect(sent).toEqual([]);
+	}
+);
+
+test(
+	'above a keyboard the sheet with a member to add and a user of a long name keeps Add in sight and scrolls down alone',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.setViewportSize({ width: 320, height: 334 });
+		await openAddSheet(page);
+		const long = 'Wolfeschlegelsteinhausenbergerdorff'.repeat(3);
+		await giveUsers(page, [{ id: 'user-long', name: long, preferred_username: long }]);
+		await chooseInAdd(page).tap();
+		await userButton(page, long, 'Noor').tap();
+		await expect(picker(page, 'Noor')).toHaveCount(0);
+
+		await expect(chooseInAdd(page)).toBeFocused();
+		await expect(
+			memberSheet(page).getByRole('button', { name: m.sheet_add(), exact: true })
+		).toBeInViewport({ ratio: 1 });
+		expect(await memberSheet(page).evaluate((each) => each.scrollWidth - each.clientWidth)).toBe(0);
+		const nobody = memberSheet(page).getByRole('button', { name: m.member_choose_nobody_name() });
+		await nobody.tap();
+		await expect(nobody).toHaveCount(0);
+		await expect(memberSheet(page).getByText(m.member_no_user())).toBeVisible();
 	}
 );
 

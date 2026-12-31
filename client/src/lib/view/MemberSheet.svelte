@@ -14,7 +14,7 @@ SPDX-License-Identifier: MIT
 
 	/**
 	 * The sheet that adds a member to the roster, or corrects one, as the canvas draws "Add a
-	 * member" and "Edit member", so far without characters, and with the member's user only where
+	 * member" and "Edit member", so far without characters, and with the member's user where
 	 * its caller gives that. It opens with the name focused, and
 	 * calls onclose when it closes: by Cancel, Esc, a tap on the scrim, or its caller once what is
 	 * typed is saved. While that is under way the sheet says so and stays open; when it fails it
@@ -26,7 +26,9 @@ SPDX-License-Identifier: MIT
 	 * name, and so does a try that failed, of which the sheet then says why. With user it has who
 	 * the member is linked to, and Choose where someone can be, which opens another sheet over this
 	 * one (UserPicker.svelte), or Unlink, which has the caller give a question that takes the same
-	 * place. There is one question at a time, since it hides what asks the other.
+	 * place. For a member who is still to be added that is who they will be linked to, with Choose and,
+	 * once someone is chosen, Nobody beside it, and Try again where the caller cannot tell who that is.
+	 * There is one question at a time, since it hides what asks the other.
 	 *
 	 * The button that does it stands at the trailing end of the question's foot, where neither the first
 	 * Archive nor the first Unlink stood, so that a double tap archives and unlinks nobody (#640).
@@ -40,6 +42,8 @@ SPDX-License-Identifier: MIT
 		archive,
 		user,
 		onpick,
+		onpicknobody,
+		onagain,
 		onasktounlink,
 		onunlink,
 		onkeep,
@@ -76,6 +80,10 @@ SPDX-License-Identifier: MIT
 		user?: UserLine | undefined;
 		/** Called when Choose is chosen. */
 		onpick?: () => void;
+		/** Called when Nobody is chosen. */
+		onpicknobody?: () => void;
+		/** Called when Try again is chosen, at why the caller cannot tell who the user is. */
+		onagain?: () => void;
 		/** Called when Unlink is chosen, for the caller to give the question. */
 		onasktounlink?: () => void;
 		/** Called when that question is answered with Unlink. */
@@ -145,17 +153,28 @@ SPDX-License-Identifier: MIT
 
 	const canPick = $derived(user?.canChoose === true);
 	const canUnlink = $derived(user?.canUnlink === true);
+	const canPickNobody = $derived(user?.canChooseNobody === true);
+	const canTryAgain = $derived(user?.canTryAgain === true);
 
-	/** Gives the name focus when a button went with it. */
-	function saveFocus(): void {
+	/** Gives something focus when a button went with it. */
+	function saveFocusBy(take: () => void): void {
 		void tick().then(() => {
-			if (document.activeElement === document.body) takeFocus();
+			if (document.activeElement === document.body) take();
 		});
 	}
+	const saveFocus = () => {
+		saveFocusBy(takeFocus);
+	};
+	const passToChoose = () => {
+		saveFocusBy(takeFocusBack);
+	};
 	// When Archive, Choose or Unlink goes with the focus on it, as once a read finds the member archived.
 	$effect(() => (hasArchive ? saveFocus : undefined));
 	$effect(() => (canPick ? saveFocus : undefined));
 	$effect(() => (canUnlink ? saveFocus : undefined));
+	// Nobody goes once it is chosen, and Try again once that worked: Choose is still there then.
+	$effect(() => (canPickNobody ? passToChoose : undefined));
+	$effect(() => (canTryAgain ? passToChoose : undefined));
 
 	function choose(): void {
 		if (waits) return;
@@ -169,6 +188,10 @@ SPDX-License-Identifier: MIT
 
 	function pick(): void {
 		if (!waits) onpick?.();
+	}
+
+	function pickNobody(): void {
+		if (!waits) onpicknobody?.();
 	}
 
 	function askToUnlink(): void {
@@ -185,6 +208,7 @@ SPDX-License-Identifier: MIT
 
 	function scrollIntoSight(element: HTMLElement): void {
 		element.scrollIntoView({ block: 'nearest' });
+		foot?.keepFieldInSight();
 	}
 
 	let foot: { keepFieldInSight: () => void } | undefined = $state();
@@ -252,6 +276,16 @@ SPDX-License-Identifier: MIT
 						<p class="type-body-large">{user.heading}</p>
 						{#if user.about}<p class="type-body-medium">{user.about}</p>{/if}
 					</div>
+					{#if user.canChooseNobody}
+						<Button
+							variant="text"
+							aria-label={m.member_choose_nobody_name()}
+							aria-disabled={waits}
+							onclick={pickNobody}
+						>
+							{m.member_choose_nobody()}
+						</Button>
+					{/if}
 					{#if user.canChoose}
 						<div bind:this={picks}>
 							<!-- Not disabled while something is under way, which would take its focus. -->
@@ -259,6 +293,7 @@ SPDX-License-Identifier: MIT
 								variant="text"
 								aria-label={m.member_choose_user_name()}
 								aria-haspopup="dialog"
+								aria-describedby={saidId}
 								aria-disabled={waits}
 								onclick={pick}
 							>
@@ -283,7 +318,12 @@ SPDX-License-Identifier: MIT
 			<div class="said" id={saidId} aria-live="polite">
 				{#if user.said}<p class="type-body-medium">{user.said}</p>{/if}
 				{#if user.whyNot}
-					<p class="why type-body-medium" role="alert" {@attach scrollIntoSight}>{user.whyNot}</p>
+					<div class="why" {@attach scrollIntoSight}>
+						<p class="type-body-medium" role="alert">{user.whyNot}</p>
+						{#if user.canTryAgain}
+							<Button variant="text" onclick={onagain}>{m.campaign_try_again()}</Button>
+						{/if}
+					</div>
 				{/if}
 			</div>
 		{/if}
@@ -342,8 +382,12 @@ SPDX-License-Identifier: MIT
 		overflow-wrap: anywhere;
 	}
 
-	.said p:not(.why) {
+	.said > p {
 		padding-inline: 1rem;
+	}
+
+	.said > p + .why {
+		margin-block-start: 0.5rem;
 	}
 
 	.said:not(:has(p)) {
@@ -381,6 +425,16 @@ SPDX-License-Identifier: MIT
 		padding: 0.75rem 1rem;
 		border-radius: var(--m3-shape-medium);
 		background-color: var(--m3c-surface-container-highest);
+	}
+
+	/* Try again stands at the end of the words, or under them where both do not fit. */
+	.said .why {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0 0.5rem;
+		overflow-wrap: anywhere;
 	}
 
 	.not-kept:not(:has(p)) {

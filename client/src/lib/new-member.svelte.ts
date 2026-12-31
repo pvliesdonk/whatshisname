@@ -66,7 +66,7 @@ const ANOTHER_REQUEST: ReadonlySet<MemberProblem['reason']> = new Set<MemberProb
 ]);
 
 /** Whether the server refused the user of a member to add. */
-function isOfUser<Problem extends { readonly reason: string }>(
+export function isOfUser<Problem extends { readonly reason: string }>(
 	problem: Problem
 ): problem is Extract<Problem, UserRefusal> {
 	return ['no-such-user', 'user-has-a-member'].includes(problem.reason);
