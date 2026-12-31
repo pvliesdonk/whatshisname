@@ -877,6 +877,8 @@ What the sheet of section 31d stands on, without a screen: `UnsavedMember` has t
 
 Branch `feat/733-add-with-user`. Refs #733.
 
+Done: [#837](https://github.com/pvliesdonk/whatshisname/pull/837).
+
 The user's line and the picker in the sheet that adds a member, as `RosterAdd` draws it.
 
 - **Nothing is linked until Add**, so the line of a chosen user does not say that they are, and offers to choose another or nobody (Proposal), and no Unlink. Nobody is a button before Choose, so that Choose does not move.
