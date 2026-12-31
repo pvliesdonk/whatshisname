@@ -18,7 +18,7 @@ SPDX-License-Identifier: MIT
 	 * corrects one: the field for the text, for an entry the session it goes into or the
 	 * question which one (capture flow, section 3), why the last save failed, and Cancel
 	 * and the button that saves. Without onanswer it has no field, as for the sheet that adds
-	 * a member, which has no text. The button waits for the answer to the question while there
+	 * a member or corrects one, which has no text. The button waits for the answer to the question while there
 	 * is a text, and the answer gives the field focus. While it is being saved it
 	 * says so, and nothing can be changed.
 	 */

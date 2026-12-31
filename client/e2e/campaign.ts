@@ -145,24 +145,33 @@ const MEMBERS: readonly (Partial<Schemas['Member']> & Pick<Schemas['Member'], 'n
 	{ name: 'Ruben', archived: true }
 ];
 
-/**
- * Answers this page's read of its campaign's members with one in every state, the first of them
- * linked to the page's user, so that they are part of the campaign, and then with these. Adding
- * one is not a read: `answerMember` says what becomes of that.
- */
-export async function giveMembers(page: Page, others: readonly string[] = []): Promise<void> {
+/** One member in every state, the first of them linked to the page's user, and then these. */
+async function membersWith(page: Page, others: readonly string[]): Promise<Schemas['Member'][]> {
 	const { id } = await servedUser(page.request);
-	const data = [...MEMBERS, ...others.map((name) => ({ name }))].map((each, at) => ({
+	return [...MEMBERS, ...others.map((name) => ({ name }))].map((each, at) => ({
 		id: `member-${String(at)}`,
 		user_id: at === 0 ? id : null,
 		waits_for: null,
 		archived: false,
 		...each
 	}));
+}
+
+/** Answers this page's reads of its campaign's members with these. */
+async function giveRoster(page: Page, data: Schemas['Member'][]): Promise<void> {
 	const json: Schemas['Answer_list_Member__'] = { position: 'a-position', data };
 	await page.route('**/api/campaigns/*/members', (route) =>
 		route.request().method() === 'GET' ? route.fulfill({ json }) : route.fallback()
 	);
+}
+
+/**
+ * Answers this page's read of its campaign's members with one in every state, the first of them
+ * linked to the page's user, so that they are part of the campaign, and then with these. Adding
+ * or correcting one is not a read: `answerMember` and `answerMemberCorrection` say what becomes of that.
+ */
+export async function giveMembers(page: Page, others: readonly string[] = []): Promise<void> {
+	await giveRoster(page, await membersWith(page, others));
 }
 
 /** Has `answer` decide what becomes of the members this page adds, so that none reaches the server. */
@@ -179,6 +188,28 @@ export async function addMember(page: Page, route: Route): Promise<void> {
 	const data = { id: 'member-added', name, user_id: null, waits_for: null, archived: false };
 	const json: Schemas['Answer_Member_'] = { position: 'a-position', data };
 	await route.fulfill({ status: 201, json });
+}
+
+/** Has `answer` decide what becomes of this page's corrections of a member, so that none reaches the server. */
+export async function answerMemberCorrection(
+	page: Page,
+	answer: (route: Route) => unknown
+): Promise<void> {
+	await page.route('**/api/campaigns/*/members/*', answer);
+}
+
+/** Answers a correction of a member's name, and this page's reads of the members from then on, as when it changed one of `giveMembers`. */
+export async function renameMember(page: Page, route: Route): Promise<void> {
+	const { name } = route.request().postDataJSON() as { name: string };
+	const id = new URL(route.request().url()).pathname.split('/').at(-1);
+	const members = (await membersWith(page, [])).map((each) =>
+		each.id === id ? { ...each, name } : each
+	);
+	await giveRoster(page, members);
+	const data = members.find((each) => each.id === id);
+	if (!data) throw new Error('that member was not given');
+	const json: Schemas['Answer_Member_'] = { position: 'a-position', data };
+	await route.fulfill({ json });
 }
 
 /** Answers this page's read of the campaigns as it does a user who is part of none. */
@@ -304,13 +335,14 @@ export async function answerEntryCorrection(
 	await page.route('**/api/campaigns/*/entries/*', answer);
 }
 
-/** Refuses a correction, or bringing a campaign back, as one of fields that someone else changed meanwhile, each as it is now. */
+/** Refuses a correction, a member's too, or bringing a campaign back, as one of fields that someone else changed meanwhile, each as it is now. */
 export async function refuseAsChanged(
 	route: Route,
 	now:
 		| Schemas['RefusedCampaignFields']
 		| Schemas['RefusedEntityFields']
 		| Schemas['RefusedEntryFields']
+		| Schemas['RefusedMemberFields']
 ): Promise<void> {
 	const refusal = changedSince('another-position', now);
 	await route.fulfill({

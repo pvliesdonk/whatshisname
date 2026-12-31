@@ -18,6 +18,7 @@ import {
 	answerCorrection,
 	answerEntryCorrection,
 	answerMember,
+	answerMemberCorrection,
 	answerStart,
 	answerText,
 	giveArchived,
@@ -218,9 +219,9 @@ const JUST_OPENED: State[] = [
 	}
 ];
 
-/** Opens the roster of the campaign, with a member in every state. */
+/** Opens the roster of the campaign, with a member in every state and one with a long name. */
 async function openRoster(page: Page): Promise<void> {
-	await giveMembers(page);
+	await giveMembers(page, ['Wolfeschlegelsteinhausenbergerdorff'.repeat(3)]);
 	await page.goto(`/${await addressOf(page, 'roster')}`);
 	await expect(page.getByRole('main', { name: m.roster() })).toBeVisible();
 	await atRest(page);
@@ -231,6 +232,15 @@ async function openMemberSheet(page: Page): Promise<Locator> {
 	await openRoster(page);
 	await page.getByRole('button', { name: m.member_add() }).click();
 	const sheet = page.getByRole('dialog', { name: m.member_add() });
+	await expect(sheet).toBeVisible();
+	return sheet;
+}
+
+/** Opens the sheet that corrects a member on the roster. */
+async function openEditSheet(page: Page): Promise<Locator> {
+	await openRoster(page);
+	await page.getByRole('button', { name: m.member_edit({ name: 'Joost' }) }).click();
+	const sheet = page.getByRole('dialog', { name: m.member_edit_heading() });
 	await expect(sheet).toBeVisible();
 	return sheet;
 }
@@ -263,6 +273,26 @@ const ROSTERS: State[] = [
 			await sheet.getByRole('button', { name: m.sheet_add(), exact: true }).click();
 			await expect(sheet.getByRole('button', { name: m.sheet_retry() })).toBeVisible();
 			await expect(sheet.getByText(m.text_not_kept())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: "the sheet that corrects a member's name",
+		reach: async (page) => {
+			await openEditSheet(page);
+			await atRest(page);
+		}
+	},
+	{
+		name: "both versions of a member's name to choose from, once someone else changed it meanwhile",
+		reach: async (page) => {
+			await answerMemberCorrection(page, (route) =>
+				refuseAsChanged(route, { name: 'Joost van Dam' })
+			);
+			const sheet = await openEditSheet(page);
+			await sheet.getByRole('textbox', { name: m.member_name() }).fill('Joost Hartman');
+			await sheet.getByRole('button', { name: m.correct_save() }).click();
+			await expect(page.getByRole('dialog', { name: m.versions_name_heading() })).toBeVisible();
 			await atRest(page);
 		}
 	}

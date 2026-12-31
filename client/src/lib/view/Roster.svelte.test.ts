@@ -3,9 +3,10 @@
 
 // @vitest-environment jsdom
 
-import { render, screen } from '@testing-library/svelte';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/svelte';
+import { describe, expect, it, vi } from 'vitest';
 import type { Member } from '#lib/api/client.ts';
+import { m } from '#lib/paraglide/messages.js';
 import Roster from './Roster.svelte';
 
 const member = (name: string, more: Partial<Member> = {}): Member => ({
@@ -46,5 +47,17 @@ describe('the rows of a roster', { tags: ['medium'] }, () => {
 				member('Mei', { archived, waits_for: 'mei.lin' })
 			])
 		).toEqual(['Ruben · No user linked', 'Joost', 'Mei · Not logged in yet']);
+	});
+	it('have a pencil each only when there is something to do with it, which gets the member', async () => {
+		const props = { members: [member('Mei'), member('Bram')], user: 'user-anna' };
+		const { rerender } = render(Roster, { props });
+		expect(screen.queryByRole('button')).toBeNull();
+		const onedit = vi.fn<(member: Member) => void>();
+		await rerender({ onedit });
+
+		await fireEvent.click(screen.getByRole('button', { name: m.member_edit({ name: 'Bram' }) }));
+
+		expect(screen.getAllByRole('button')).toHaveLength(2);
+		expect(onedit).toHaveBeenCalledExactlyOnceWith(member('Bram'));
 	});
 });

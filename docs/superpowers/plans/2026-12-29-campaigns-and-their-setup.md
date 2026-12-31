@@ -685,6 +685,8 @@ The sheet with a name. Its line for the user comes with section 31. A failed sav
 
 Branch `feat/733-keep-member-correction`. Refs #733.
 
+Done: [#828](https://github.com/pvliesdonk/whatshisname/pull/828).
+
 What the sheet of section 30b stands on, without a screen: the call that corrects a member's name, and the name that is typed, with what the user began from, until the server has it.
 
 - **It is a correction like that of an entity:** `UnsavedMemberCorrection` (`src/lib/member-correction.svelte.ts`) is a third class on `UnsavedFields`, with the one field `name`. A lost answer, a `changed-since` with both versions, a reload, a new login and another tab are then as they are for a title. `UnsavedFields` gets the kind of answer as a parameter, since this one is answered with a member and not with an entity.
@@ -697,7 +699,7 @@ Branch `feat/733-correct-member`. Refs #733.
 
 The pencil in each row, and the sheet behind it with the name. Section 30a has the call and what is typed; this one is the screen.
 
-- **The drawings** are `RosterMember` and its dark one for the sheet, `Roster`, `TabletRoster` and their dark ones for the pencil. The pencil is a button of 48 px at the end of each row of the members in use, named "Edit Joost", with the icon that Edit has in an entity's panel. The archived members have none, as drawn: they have Bring back (section 30). The sheet has the heading "Edit member", the field "Name" with the focus, and Cancel and Save at the right of its foot. Its lines "User" and "Characters", and Archive at the left of the foot, are section 31's, another milestone's and section 30's: leave them out.
+- **The drawings** are `RosterMember` and its dark one for the sheet, `Roster`, `TabletRoster` and their dark ones for the pencil. The pencil is a button at the end of each row of the members in use, named "Edit Joost", with the icon that Edit has in an entity's panel. It is 44 px and in the accent, as every icon button of the app, where the canvas draws 48 px in grey. The archived members have none, as drawn: they have Bring back (section 30). The sheet has the heading "Edit member", the field "Name" with the focus, and Cancel and Save at the right of its foot. Its lines "User" and "Characters", and Archive at the left of the foot, are section 31's, another milestone's and section 30's: leave them out.
 - **The files:**
 
 | File | What it does |
@@ -737,6 +739,8 @@ Archive in the sheet, Bring back at each archived member, and the question befor
 - **Bringing back is never refused for another member of the same user:** a user has at most one member in a campaign, archived or not, and that is checked at each link ([API](../../design/api.md), Linking a user; `_refuse_a_user_with_a_member` in `whatshisname.storage.members`). So there is no refusal to put in words here; section 31 has `user-has-a-member`.
 - **The last member with a user** can archive themselves too ([API](../../design/api.md), Correcting a member). The question says who can bring them back, as drawn, and no more.
 - **In an archived campaign** there is no Archive and no Bring back of a member. In a sheet that stays open for what is typed, Archive goes as well.
+- **What section 30b left ready:** `CorrectMemberState.inSheet` has the `member`'s id beside what is `typed`. `Roster.svelte` has `onedit` for the pencil, and Bring back is a prop like it; its `focusButtonOf(<id>)` gives focus to the button in a member's row and says whether there is one, for either list, once the read that moved the row is in the page. `MemberSheet.svelte` takes its heading, the words of its button and `ready` from its caller. Its foot is `SheetEntry.svelte`'s, which has nothing at the left but "Saving…": Archive needs a place there, for this sheet alone.
+- **For the tests:** `client/tests/support/page-roster.ts` opens the roster and finds its sheets by their heading. `client/tests/support/roster-sheet.ts` has what a sheet's state needs of that screen, for its small tests. `answerMemberCorrection` in `client/e2e/campaign.ts` answers the PATCH, and `renameMember` one with a name; `correctMemberOf` in `client/tests/support/campaign.ts` refuses anything but a name so far.
 - **The documents:** `look.md`, The roster and Correcting a member; the ontology, Member and Open; `api.md`; `architecture.md`; the threat model where it says how someone is put out; and the README.
 - **Browser tests:** Archive and Bring back on a phone and on a tablet, with focus and what is said; archiving yourself with another campaign and without one, with the address, Back, and nothing of the campaign on the page while the read is held up; a double tap on Archive in your own sheet; where the buttons stand; the safe areas; and the quality floor for the question and for the roster with Bring back.
 
