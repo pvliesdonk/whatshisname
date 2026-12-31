@@ -4,12 +4,14 @@
 // What holds for every correction that a user types and that is not saved yet, whatever
 // the fields: a lost answer, a refusal for what someone else changed meanwhile, and
 // another tab. What differs between them is with each: `correction.svelte.ts` for an
-// entity's title and summary, `entry-correction.svelte.ts` for an entry's text, and
-// `member-correction.svelte.ts` for a member's name.
+// entity's title and summary, `entry-correction.svelte.ts` for an entry's text,
+// `member-correction.svelte.ts` for a member's name, and `campaign-correction.svelte.ts`
+// for a campaign's name and the number of its first session.
 
 import type {
 	Answer,
 	Api,
+	CorrectCampaignFailure,
 	CorrectEntityFailure,
 	CorrectEntryFailure,
 	CorrectMemberFailure,
@@ -48,7 +50,9 @@ export interface FieldsChoice<Name extends string> {
 }
 
 /** Every reason why the server may not save a correction. */
-type Reason = (CorrectEntityFailure | CorrectEntryFailure | CorrectMemberFailure)['reason'];
+type Reason = (
+	CorrectCampaignFailure | CorrectEntityFailure | CorrectEntryFailure | CorrectMemberFailure
+)['reason'];
 
 /** That the campaign does not have (any more) what is to be corrected, an entity that the text mentions, or the list of one to add with it. */
 type Gone =
@@ -238,12 +242,22 @@ export abstract class UnsavedFields<
 	 * that is as it was then, once a try with another value may have arrived.
 	 */
 	get #fields(): Fields<Name> {
+		const words = this.#wordsFrom((name) => this.asSent(name, this.#words[name]));
 		return this.#fieldsWhere(
-			this.#words,
+			words,
 			(name) =>
-				this.#words[name] !== this.#start[name] ||
-				this.#sent.some((each) => each[name] !== undefined)
+				words[name] !== this.#start[name] || this.#sent.some((each) => each[name] !== undefined)
 		);
+	}
+
+	/** Whether a save sends this field. */
+	protected corrects(name: Name): boolean {
+		return this.#fields[name] !== undefined;
+	}
+
+	/** What a save sends for what is typed in a field: the same for two texts that mean the same, as "05" and "5" do for a number. */
+	protected asSent(_name: Name, text: string): string {
+		return text;
 	}
 
 	/** Whether there is nothing to save. What cannot be saved, as an emptied title, is something too. */

@@ -539,7 +539,7 @@ Bring back in the line of section 25. Files: `api/client.ts`, `campaign.svelte.t
 - **What it says** (Proposal): "The campaign is in use again." after every 200, since the answer does not tell who brought it back, by way of `LastDone`, so `last-done.svelte.ts` and `view/WhatWasDone.svelte` change too. A failure gives only its reason, in the line itself; after one that leaves open whether the try arrived, a read tells.
 - **For section 26:** `CampaignReader.broughtBack` shows a campaign in use by its id before the next read, also one that is not open. `BringBack` in `client/src/lib/bring-back.svelte.ts` brings back only the open one.
 - **For the browser tests** of sections 26 to 41: `answerBringBack` and `bringBack` in `client/e2e/campaign.ts` answer the request, because `giveArchived` archives nothing in the database that all tests share.
-- **For the page's tests:** the position of the fake server's list of campaigns changes each time `setArchived` archives them or brings them back (`archivings` in `client/tests/support/campaign.ts`).
+- **For the page's tests:** the position of the fake server's list of campaigns changes each time `setArchived` archives them or brings them back (`campaignCorrections` in `client/tests/support/campaign.ts`).
 - **On a phone** a panel whose bar stayed with a typed text has no Bring back until the user leaves the text: its foot has the bar, and the lists have the line.
 
 ### 26. feat(client): open none of the campaigns when all are archived
@@ -1030,7 +1030,7 @@ What section 33d needs to know of it:
 
 - **After the first number is changed, a read of the campaign is enough:** `SessionChoice` tells apart new numbers and a new session by the latest session's `id`. The user who changes the number is told of it too, in the bar and in the sheet that adds an entity, when they had answered. The setup screen need not say it.
 - **`CampaignSessions.renumbered`** has the choice, the number the user knew and the one it has, and `showWritten` ends it.
-- **For the tests:** `renumber(notebook, first)` in `client/tests/support/campaign.ts` moves every session's number, with those in the journals and at the entities; the fake server answers no correction of a campaign yet. In a browser test `longAgo(number)` of `client/e2e/campaign.ts` is session 3 by another number.
+- **For the tests:** `renumber(notebook, first)` in `client/tests/support/campaign.ts` moves every session's number, with those in the journals and at the entities; what the fake server answers to a correction of a campaign is under section 33b. In a browser test `longAgo(number)` of `client/e2e/campaign.ts` is session 3 by another number.
 - **The question of the session sheet** ("Start session 4?") keeps the number it was asked with, also when the numbers move while it is open. The start goes by the session it follows, so it starts the right one. On the phone where the first number is changed, that sheet is not open.
 - **A correction of an entry that is not saved** is named by its session's old number: [#843](https://github.com/pvliesdonk/whatshisname/issues/843).
 
@@ -1062,8 +1062,26 @@ What the sheets of sections 33 and 33d stand on, without a screen, as section 30
 - **The answer** is `CorrectedCampaign`, whose numbers are null for an admin who is not part of the campaign. `wordsIn` needs a word for that; the number then has not been sent. Nothing puts the answer in the place of the campaign that was read.
 - **`changed-since`** names `name`, `first_session_number` or both (`RefusedCampaignFields`), so the choice between two versions can be about either or both.
 - **The refusals:** `campaign-archived`, and the 404 of a campaign that is gone, both of which have `ScreenReads` read again; there is no `Gone` of its own for a campaign.
-- **The browser keeps it** as a seventh kind, one for each user and campaign (Proposal). As a member's name it is no place where the campaign opens by itself, and the lists do not name it. The threat model gets its row.
+- **The browser keeps it** as a seventh kind, one for each user and campaign (Proposal), under `whatshisname.<campaign>.setup.<user>`. As a member's name it is no place where the campaign opens by itself, and the lists do not name it. The threat model gets its row.
 - **For the tests:** `serving` in `client/tests/support/campaign.ts` answers no correction of a campaign but Bring back: teach it. `renumber` there moves every session's number.
+
+What sections 33c, 33 and 33d need to know of it:
+
+| For | What it gives |
+|---|---|
+| 33c | Nothing to show yet. `CampaignScreen` has the campaign read, and the screen's `onread` is where 33 has the correction take up what the browser keeps (below) |
+| 33 | The correction: `kept.in(<campaign>).setup.of({ user, title: <the campaign's name> })`, then `begin(startOfCampaign(content.campaign, content.campaignsPosition))`, which leaves alone what was typed before. `name` is the field, and `save(api, <campaign>)` sends what changed |
+| 33 | After each read `kept.in(<campaign>).setup.refresh(user.id)`, as `CorrectMemberState.look` does for a name; without it "someone else is logged in" stays said |
+| 33 | `problem` has no reason of its own for this kind: `whyRefused` has the words for all of them. A campaign that is gone is `status` with 404, and stays `mayHaveArrived` |
+| 33 | `Typed` in `choice.svelte.ts` needs `UnsavedCampaignCorrection`. |
+| 33 | The documents that say "No screen shows it yet" and "No screen types one yet": `architecture.md` and the row in the threat model. In `look.md`, Part of no campaign, what is not shown there gets this correction too |
+| 33d | `firstSessionNumber` is the field, a text as it is typed. `firstNumberIn(typed)` of `campaign-correction.svelte.ts` gives the number it says, or `undefined` for what the line has to refuse. `isComplete` is false for a blank name as well, so ask `firstNumberIn` which of the two it is |
+| 33d | `isBlank` is true for the same number typed another way: Save then only closes the sheet |
+| 33d | `choice` has `theirs`, `mine` and `besides`, each with the name, the number or both. The number in them is a text as the server writes it: "03" shows as "3" |
+| 33d and 41 | A number that the server did not give is an empty `firstSessionNumber`. It is not sent, and the name can be saved without it. A sheet without the field must not set it |
+| 41 | A correction with a number that was typed while its user was part of the campaign is still there when they are only its admin. The server answers it with 404, so that sheet has to deal with the number first. The other way round, one begun without a number has an empty one still when its user is part of the campaign by then: show them the number there is before they can type another |
+| 34 | `serving` throws at a correction with `archived` true: teach it |
+| Tests | `serving` corrects the name and the number, and refuses as the server does. `nameCampaign` and `renumber` are someone else's corrections, and both move the position of the list of campaigns, as `setArchived` does. `losingAnswers` in `client/tests/support/losing-answers.ts` is an API client that loses the first answers and has what was sent |
 
 ### 33c. feat(client): show a campaign's setup
 

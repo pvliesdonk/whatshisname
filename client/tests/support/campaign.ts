@@ -6,8 +6,8 @@
 // entity, with its first entry, and every text it is asked to; it starts a session, adds a
 // member with a user or without one, corrects an entity, an entry or a member's name, archives a
 // member and brings one back, links a user to a member and unlinks one, has a member wait for a
-// username or stop that, and brings a campaign back,
-// or refuses to, as the server does. It makes the entities that any of these texts mentions as new ones. Of the requests that arrive again it knows
+// username or stop that, corrects a campaign's name and the number of its first session, and
+// brings a campaign back, or refuses to, as the server does. It makes the entities that any of these texts mentions as new ones. Of the requests that arrive again it knows
 // only a member and a correction with those; `losingFirstAnswer` knows the first one that adds something,
 // and `losingFirstCorrection` loses the answer to the first correction.
 // It refuses every change in an archived campaign but the one that brings it back.
@@ -38,6 +38,9 @@ type Schemas = components['schemas'];
 /** The title, the summary or the list of an entity, or several of these. */
 type Fields = Schemas['RefusedEntityFields'];
 
+/** The name of a campaign, the number of its first session, whether it is archived, or several of these. */
+type CampaignFields = Schemas['RefusedCampaignFields'];
+
 /** The name of a member, whether they are archived, whom they are linked to or wait for, or several of these. */
 type MemberFields = Schemas['RefusedMemberFields'];
 
@@ -58,8 +61,8 @@ export interface Notebook {
 	/** Users whom only their exact `preferred_username` finds. */
 	otherUsers: UserNames[];
 	user: Schemas['User'];
-	/** How many times all campaigns were archived or brought back, which the position of the list of campaigns says too. */
-	archivings: number;
+	/** Every correction of a campaign so far, the oldest first: which one, and its name, the number of its first session, whether it is archived, or several of these. The position of the list of campaigns says how many there were. */
+	campaignCorrections: { campaign: string; of: CampaignFields }[];
 	/** Every correction so far, the oldest first: which entity and which of its fields, which entry, a text added to it too, or which member and which of theirs. */
 	corrections: (
 		{ entity: string; fields: Fields } | { entry: string } | { member: string; of: MemberFields }
@@ -148,7 +151,7 @@ export function saltRoad(): Notebook {
 			is_admin: false,
 			notebook_has_admin: false
 		},
-		archivings: 0,
+		campaignCorrections: [],
 		corrections: [],
 		removed: {},
 		requests: {},
@@ -225,8 +228,8 @@ export function servingBoth(
 		const isList = request.url.endsWith('/campaigns');
 		const campaigns = [...first.campaigns, ...second.campaigns];
 		// To a test that archives one of the two, the position of the list is that one's too.
-		const archivings = first.archivings + second.archivings;
-		return serving(isList ? { ...first, campaigns, archivings } : first, instead)(request);
+		const campaignCorrections = [...first.campaignCorrections, ...second.campaignCorrections];
+		return serving(isList ? { ...first, campaigns, campaignCorrections } : first, instead)(request);
 	};
 }
 
@@ -352,14 +355,28 @@ export function addSession(
 	return session;
 }
 
-/** Gives the first session another number, by which every session's moves, as a correction of the campaign does. */
+/** Corrects a campaign, as any user who is part of it can. What the numbers move is `renumber`'s. */
+function correctFieldsOfCampaign(notebook: Notebook, id: string, of: CampaignFields): void {
+	notebook.campaignCorrections.push({ campaign: id, of });
+	notebook.campaigns = notebook.campaigns.map((each) =>
+		each.id === id ? { ...each, ...of } : each
+	);
+}
+
+/** Gives the campaign, the first in the user's list, another name, as any user of it can. */
+export function nameCampaign(notebook: Notebook, name: string): void {
+	correctFieldsOfCampaign(notebook, notebook.campaigns[0]?.id ?? '', { name });
+}
+
+/** Gives the first session another number, by which every session's moves, as a correction of the campaign, the first in the user's list, does. */
 export function renumber(notebook: Notebook, first: number): void {
-	const by = first - (notebook.campaigns[0]?.first_session_number ?? 1);
-	notebook.campaigns = notebook.campaigns.map((each) => ({
-		...each,
-		first_session_number: first,
-		next_session_number: each.next_session_number + by
-	}));
+	const campaign = notebook.campaigns[0];
+	if (!campaign) throw new Error('there is no campaign whose sessions have numbers');
+	const by = first - campaign.first_session_number;
+	correctFieldsOfCampaign(notebook, campaign.id, { first_session_number: first });
+	notebook.campaigns = notebook.campaigns.map((each) =>
+		each.id === campaign.id ? { ...each, next_session_number: each.next_session_number + by } : each
+	);
 	notebook.sessions = notebook.sessions.map((each) => ({ ...each, number: each.number + by }));
 	notebook.entities = notebook.entities.map((each) => ({
 		...each,
@@ -476,7 +493,10 @@ async function append(id: string, request: Request, notebook: Notebook): Promise
 }
 
 /** The position of an answer, which says too how many corrections came before it. */
-function afterCorrections(position: string, { corrections }: Notebook): string {
+function afterCorrections(
+	position: string,
+	{ corrections }: { readonly corrections: readonly unknown[] }
+): string {
 	return corrections.length === 0 ? position : `${position}-after-${String(corrections.length)}`;
 }
 
@@ -877,7 +897,7 @@ function entityOf(id: string, notebook: Notebook): Response | undefined {
 function answerTo({ pathname: path, searchParams }: URL, notebook: Notebook): Response | undefined {
 	if (path === '/api/campaigns') {
 		const body: Schemas['Answer_list_Campaign__'] = {
-			position: afterArchivings(POSITIONS.campaigns, notebook),
+			position: afterCampaignCorrections(POSITIONS.campaigns, notebook),
 			data: notebook.campaigns
 		};
 		return Response.json(body);
@@ -947,32 +967,72 @@ async function write(
 	return path.endsWith('/sessions/start') ? start(request, notebook) : undefined;
 }
 
+/** What a request corrects of a campaign, unless this server does not take or know that. */
+async function correctionOfCampaign(request: Request): Promise<Schemas['CampaignToCorrect']> {
+	const correction = (await request.json()) as Schemas['CampaignToCorrect'];
+	const { name, first_session_number: first, archived } = correction;
+	if (Object.keys(correction).length < 2 || name?.trim() === '')
+		throw new Error('the server takes no correction of nothing, and no blank name');
+	if ('first_session_number' in correction && !(Number.isInteger(first) && isFirstNumber(first)))
+		throw new Error('the server takes no such number for a first session');
+	if (archived === true) throw new Error('this server does not know how to archive a campaign');
+	return correction;
+}
+
+const isFirstNumber = (number = -1) => number >= 0 && number <= 1_000_000;
+
 /**
- * Brings the campaigns back as they are asked to, or refuses since they were archived again after
- * `based_on`. One in use stays as it is, whatever that says (docs/design/api.md, Correcting a campaign).
+ * Corrects a campaign's name and the number of its first session, or brings the campaigns back,
+ * or refuses each that would become different and was corrected after `based_on`. An archived one
+ * takes nothing but being brought back alone (docs/design/api.md, Correcting a campaign).
  */
-async function bringBack(id: string, request: Request, notebook: Notebook): Promise<Response> {
+async function correctCampaignOf(
+	id: string,
+	request: Request,
+	notebook: Notebook
+): Promise<Response> {
 	const campaign = notebook.campaigns.find((each) => each.id === id);
 	if (!campaign) return noSuchCampaign();
-	const { based_on, ...fields } = (await request.json()) as Schemas['CampaignToCorrect'];
-	if (JSON.stringify(fields) !== '{"archived":false}')
-		throw new Error('of a campaign this server only knows how to bring it back');
-	if (campaign.archived) {
-		if (based_on !== afterArchivings(POSITIONS.campaigns, notebook))
-			return changedSince(afterArchivings('position-14', notebook), { archived: true });
-		setArchived(notebook, false);
+	const { based_on, ...sent } = await correctionOfCampaign(request);
+	if (campaign.archived && JSON.stringify(sent) !== '{"archived":false}') return campaignArchived();
+	const since = notebook.campaignCorrections
+		.slice(correctionsBefore(based_on))
+		.flatMap((each) => (each.campaign === id ? [each.of] : []));
+	const fields: CampaignFields = Object.fromEntries(
+		Object.entries(sent).filter(
+			([field, value]) => value !== campaign[field as keyof CampaignFields]
+		)
+	);
+	const refused = Object.keys(fields).filter((field) => since.some((of) => field in of));
+	if (refused.length > 0) {
+		const now = refused.map((field) => [field, campaign[field as keyof CampaignFields]]);
+		return changedSince(
+			afterCampaignCorrections('position-14', notebook),
+			Object.fromEntries(now) as CampaignFields
+		);
 	}
+	changeCampaign(id, fields, notebook);
 	const body: Schemas['Answer_CorrectedCampaign_'] = {
-		position: afterArchivings('position-13', notebook),
-		data: { ...campaign, archived: false }
+		position: afterCampaignCorrections('position-13', notebook),
+		data: notebook.campaigns.find((each) => each.id === id) ?? campaign
 	};
 	return Response.json(body);
+}
+
+/** Changes these fields of a campaign, whose sessions have to be the notebook's for a number. */
+function changeCampaign(id: string, fields: CampaignFields, notebook: Notebook): void {
+	const { name, first_session_number: first, archived } = fields;
+	if (first !== undefined && notebook.campaigns[0]?.id !== id)
+		throw new Error('this server only knows the sessions of the first campaign');
+	if (archived !== undefined) setArchived(notebook, archived);
+	if (name !== undefined) correctFieldsOfCampaign(notebook, id, { name });
+	if (first !== undefined) renumber(notebook, first);
 }
 
 /** Corrects the campaign, the entity, the entry or the member at an address, or refuses. */
 async function correctAt(path: string, request: Request, notebook: Notebook): Promise<Response> {
 	const campaign = /^\/api\/campaigns\/([^/]+)$/.exec(path)?.[1];
-	if (campaign !== undefined) return bringBack(campaign, request, notebook);
+	if (campaign !== undefined) return correctCampaignOf(campaign, request, notebook);
 	const [, what, id = ''] = /\/(entities|entries|members)\/([^/]+)$/.exec(path) ?? [];
 	if (what === 'entities') return correctOne(id, request, notebook);
 	if (what === 'members') {
@@ -1005,15 +1065,14 @@ function refusalIn(
 	return campaign.archived && method !== 'GET' ? campaignArchived() : undefined;
 }
 
-/** The position of an answer about campaigns, which says too how many times they were archived or brought back before it. */
-function afterArchivings(position: string, { archivings }: Notebook): string {
-	return archivings === 0 ? position : `${position}-after-${String(archivings)}`;
+/** The position of an answer about campaigns, which says too how many corrections of one came before it. */
+function afterCampaignCorrections(position: string, notebook: Notebook): string {
+	return afterCorrections(position, { corrections: notebook.campaignCorrections });
 }
 
 /** Someone archives every campaign of the notebook, or brings them back. */
 export function setArchived(notebook: Notebook, archived: boolean): void {
-	notebook.archivings += 1;
-	notebook.campaigns = notebook.campaigns.map((each) => ({ ...each, archived }));
+	for (const { id } of notebook.campaigns) correctFieldsOfCampaign(notebook, id, { archived });
 }
 
 /**
