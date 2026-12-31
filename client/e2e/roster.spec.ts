@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: MIT
 
 // A campaign's roster in a browser: the way there and back, with the focus and what is typed,
-// adding a member, correcting one's name, archiving one and archiving yourself, and where all of it
-// stands. When it shows, and what it says: src/routes/[[campaign]]/roster/roster.svelte.test.ts, and
-// adding-member.svelte.test.ts, correcting-member.svelte.test.ts, archiving-member.svelte.test.ts
-// and archiving-yourself.svelte.test.ts there.
+// adding a member, correcting one's name, linking a user, archiving one and archiving yourself, and
+// where all of it stands. When it shows, and what it says:
+// src/routes/[[campaign]]/roster/roster.svelte.test.ts, and adding-member.svelte.test.ts,
+// correcting-member.svelte.test.ts, linking-user.svelte.test.ts, archiving-member.svelte.test.ts and
+// archiving-yourself.svelte.test.ts there.
 
 import { m } from '#lib/paraglide/messages.js';
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
@@ -26,6 +27,7 @@ import {
 	giveMembers,
 	giveNoCampaign,
 	giveSessions,
+	giveUsers,
 	latestSession,
 	putOut,
 	refuseAsChanged,
@@ -451,6 +453,184 @@ test(
 		await expect(editSheet(page)).toHaveCount(0);
 		await expect(pencil(page, 'Joost')).toHaveCount(0);
 		await expect(roster(page)).toBeFocused();
+	}
+);
+
+const chooseButton = (page: Page) => inEditSheet(page, m.member_choose_user_name());
+const picker = (page: Page, name = 'Sanne') =>
+	page.getByRole('dialog', { name: m.users_heading({ name }) });
+const search = (page: Page) => picker(page).getByRole('textbox', { name: m.users_typed() });
+const userButton = (page: Page, name: string) =>
+	picker(page).getByRole('button', { name: new RegExp(`^${name}`) });
+
+/** Has the roster of `giveMembers` on the screen, with the users to link, of whom `guests` have no member, and Sanne's sheet open. */
+async function openSheetOfSanne(page: Page, guests = 0): Promise<void> {
+	await giveMembers(page);
+	await giveUsers(
+		page,
+		Array.from({ length: guests }, (_, at) => ({
+			id: `user-guest-${String(at)}`,
+			name: `Guest ${String(at)}`,
+			preferred_username: `guest.${String(at)}`
+		}))
+	);
+	await page.goto(`/${await addressOf(page, 'roster')}`);
+	await pencil(page, 'Sanne').tap();
+	await expect(editedName(page)).toBeFocused();
+}
+
+for (const { where, size } of [
+	{ where: 'on a phone', size: { width: 412, height: 915 } },
+	{ where: 'on a tablet', size: { width: 1280, height: 800 } }
+])
+	test(
+		`a tap on a user ${where} links them to the member, leaves a typed name, and has the focus where the user goes on`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.setViewportSize(size);
+			await answerMemberCorrection(page, (route) => correctMember(page, route));
+			await openSheetOfSanne(page);
+			await editedName(page).fill('Sanne V.');
+			const box = await chooseButton(page).boundingBox();
+			expect(box?.height).toBeCloseTo(44, 0);
+
+			// By taps, which give a button no focus in every browser.
+			await chooseButton(page).tap();
+			await expect(search(page)).toBeFocused();
+			await page.keyboard.press('Escape');
+			await expect(picker(page)).toHaveCount(0);
+			await expect(chooseButton(page)).toBeFocused();
+			await chooseButton(page).tap();
+			await search(page).fill('vos');
+			await userButton(page, 'Sanne Vos').tap();
+
+			await expect(picker(page)).toHaveCount(0);
+			await expect(editedName(page)).toBeFocused();
+			await expect(editedName(page)).toHaveValue('Sanne V.');
+			await expect(chooseButton(page)).toHaveCount(0);
+			const line = editSheet(page).getByRole('region', { name: m.member_user() });
+			await expect(line).toContainText('Sanne Vos');
+			await expect(line).toContainText('sanne');
+			await expect(editedName(page)).toHaveAccessibleDescription(
+				m.member_linked({ name: 'Sanne', user: 'Sanne Vos' })
+			);
+
+			await page.reload();
+			await expect(
+				page.getByRole('listitem').filter({ hasText: 'Sanne' }).getByText(m.member_no_user())
+			).toHaveCount(0);
+			await pencil(page, 'Sanne').tap();
+			await expect(line).toContainText('Sanne Vos');
+			await expect(editedName(page)).toHaveValue('Sanne V.');
+		}
+	);
+
+test(
+	'the keyboard passes the users who have a member by in the picker',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await openSheetOfSanne(page);
+		await chooseButton(page).press('Enter');
+		await expect(picker(page).getByRole('listitem')).toHaveCount(5);
+
+		const passed: string[] = [];
+		for (let time = 0; time < 3; time += 1) {
+			await page.keyboard.press('Tab');
+			passed.push(await page.evaluate(() => document.activeElement?.textContent.trim() ?? ''));
+		}
+
+		expect(passed[0]).toBe('noor.el.amrani');
+		expect(passed[1]).toContain('Sanne Vos');
+		expect(passed[2]).toBe(m.sheet_cancel());
+	}
+);
+
+/** What lies at a place on the screen: the words of a button, or else the kind of element, which is a dialog for its scrim. */
+const at = (page: Page, x: number, y: number) =>
+	page.evaluate(
+		([across, down]) => {
+			const element = document.elementFromPoint(across, down);
+			return (element?.closest('button')?.textContent ?? element?.tagName ?? '').trim();
+		},
+		[x, y] as const
+	);
+
+/** Taps this twice, in a page whose clock is installed, the second time once `under` lies there instead. */
+async function doubleTap(page: Page, target: Locator, under: RegExp): Promise<void> {
+	await target.tap({ trial: true });
+	const box = await target.boundingBox();
+	if (!box) throw new Error('there is nothing to tap');
+	const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+	// However slow the machine is, no time passes for the page between the two.
+	await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+	await page.touchscreen.tap(x, y);
+	await expect.poll(() => at(page, x, y)).toMatch(under);
+	await page.touchscreen.tap(x, y);
+	await page.clock.resume();
+}
+
+for (const { where, size } of [
+	{ where: 'on a phone', size: { width: 412, height: 915 } },
+	{ where: 'on a tablet', size: { width: 1280, height: 800 } }
+])
+	test(
+		`a double tap ${where} on Choose chooses nobody, and one in the picker does nothing in the sheet under it`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.setViewportSize(size);
+			await page.clock.install();
+			const sent: unknown[] = [];
+			await answerMemberCorrection(page, (route) => {
+				sent.push(route.request().postDataJSON());
+				return correctMember(page, route);
+			});
+			await openSheetOfSanne(page, 30);
+			await editedName(page).fill('Sanne V.');
+
+			await doubleTap(page, chooseButton(page), /^Guest/);
+			await expect(picker(page)).toBeVisible();
+			await expect(picker(page).getByRole('button', { name: m.sheet_cancel() })).toBeEnabled();
+			expect(sent).toEqual([]);
+
+			// Save lies under the picker's Cancel.
+			const cancel = picker(page).getByRole('button', { name: m.sheet_cancel() });
+			await doubleTap(page, cancel, new RegExp(`^${m.correct_save()}$`));
+			await expect(picker(page)).toHaveCount(0);
+			await expect(chooseButton(page)).toBeVisible();
+			expect(sent).toEqual([]);
+
+			// And the scrim under the users at the top, where a tap closes the sheet.
+			await chooseButton(page).click();
+			await doubleTap(page, userButton(page, 'noor'), /^DIALOG$/);
+			await expect(picker(page)).toHaveCount(0);
+			await expect(editSheet(page).getByText('noor.el.amrani', { exact: true })).toBeVisible();
+			await expect(editedName(page)).toHaveValue('Sanne V.');
+			expect(sent).toEqual([{ based_on: 'a-position', user_id: 'user-noor' }]);
+		}
+	);
+
+test(
+	'above a keyboard the picker keeps its Cancel in sight while many users with long names scroll, by the keyboard too',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.setViewportSize({ width: 320, height: 334 });
+		await openSheetOfSanne(page, 30);
+		const long = 'Wolfeschlegelsteinhausenbergerdorff'.repeat(3);
+		await giveUsers(page, [{ id: 'user-long', name: long, preferred_username: long }]);
+		await chooseButton(page).tap();
+		const cancel = picker(page).getByRole('button', { name: m.sheet_cancel() });
+		const last = userButton(page, long);
+		await expect(last).toBeAttached();
+		await expect(cancel).toBeInViewport({ ratio: 1 });
+
+		for (let time = 0; time < 3; time += 1) await page.keyboard.press('Tab');
+
+		await expect(last).toBeFocused();
+		await expect(cancel).toBeInViewport({ ratio: 1 });
+		const [row, foot] = [await last.boundingBox(), await cancel.boundingBox()];
+		if (!row || !foot) throw new Error('the user or Cancel has no box');
+		expect(row.y + row.height).toBeLessThanOrEqual(foot.y);
+		expect(await picker(page).evaluate((each) => each.scrollWidth - each.clientWidth)).toBe(0);
 	}
 );
 

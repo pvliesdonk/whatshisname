@@ -11,23 +11,26 @@ SPDX-License-Identifier: MIT
 	import MemberSheet from '#lib/view/MemberSheet.svelte';
 	import Roster from '#lib/view/Roster.svelte';
 	import ScreenBar from '#lib/view/ScreenBar.svelte';
+	import UserPicker from '#lib/view/UserPicker.svelte';
 	import { AddMemberState } from '#lib/add-member.svelte.ts';
-	import { createApi, type Member } from '#lib/api/client.ts';
+	import { createApi, type Member, type UserToLink } from '#lib/api/client.ts';
 	import { ArchiveMember } from '#lib/archive-member.svelte.ts';
 	import { BringBack } from '#lib/bring-back.svelte.ts';
 	import type { CampaignContent, CampaignReader, OpenCampaign } from '#lib/campaign.svelte.ts';
+	import { ChooseUserState } from '#lib/choose-user.svelte.ts';
 	import { apiBaseUrl } from '#lib/config.ts';
 	import { CorrectMemberState } from '#lib/correct-member.svelte.ts';
 	import type { KeptCampaigns } from '#lib/kept-campaigns.svelte.ts';
 	import { LastDone } from '#lib/last-done.svelte.ts';
 	import { endLogin, login, onShownAgain } from '#lib/login.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
+	import { stopSecondTaps } from '#lib/view/double-tap.ts';
 
 	/**
-	 * A campaign's roster: its members, the archived ones apart, a pencil at each of the
-	 * others for the sheet that corrects their name and archives them, Bring back at each archived
-	 * one, and a button to add one (docs/design/look.md, The roster). An archived campaign's has the
-	 * line that says so, and none of these. All of it scrolls as one.
+	 * A campaign's roster: its members, the archived ones apart, a pencil at each of the others for
+	 * the sheet that corrects their name, links a user to them and archives them, Bring back at each
+	 * archived one, and a button to add one (docs/design/look.md, The roster). An archived campaign's
+	 * has the line that says so, and none of these. All of it scrolls as one.
 	 */
 	let {
 		reader,
@@ -113,8 +116,21 @@ SPDX-License-Identifier: MIT
 		},
 		leave: leaveCampaign
 	});
-	const inUse = $derived(archiving.members.filter(({ archived }) => !archived));
-	const archivedMembers = $derived(archiving.members.filter(({ archived }) => archived));
+	/** The user of the member whose sheet is open, and the sheet in which one is chosen. */
+	const choosing = new ChooseUserState(api, {
+		get content() {
+			return isGone ? undefined : content;
+		},
+		get members() {
+			return archiving.members;
+		},
+		read: readAgain
+	});
+	onDestroy(() => {
+		choosing.leave();
+	});
+	const inUse = $derived(choosing.members.filter(({ archived }) => !archived));
+	const archivedMembers = $derived(choosing.members.filter(({ archived }) => archived));
 	/** The sheet that adds a member. */
 	const adding = new AddMemberState(
 		api,
@@ -142,7 +158,8 @@ SPDX-License-Identifier: MIT
 			close: () => correctSheet?.close()
 		}
 	);
-	let correctSheet: { close: () => void; takeFocus: () => void } | undefined = $state();
+	let correctSheet:
+		{ close: () => void; takeFocus: () => void; takeFocusBack: () => void } | undefined = $state();
 	/** Archiving the member that this sheet is of, unless they are archived. The user is asked once more about their own, since they then leave the campaign. */
 	const archive = $derived.by(() => {
 		const id = correcting.inSheet?.member;
@@ -162,7 +179,10 @@ SPDX-License-Identifier: MIT
 					: undefined,
 			onchoose:
 				member && !content.campaign.archived
-					? () => void seeThrough(archiving.send(member, true))
+					? () => {
+							choosing.forget();
+							void seeThrough(archiving.send(member, true));
+						}
 					: undefined
 		};
 	});
@@ -175,8 +195,11 @@ SPDX-License-Identifier: MIT
 			if (archived) lastDone.forgetBroughtBack();
 			else bringBack.forget();
 			archiving.look();
-			const went = [adding.look(), correcting.look()];
-			if (went.includes(true)) void tick().then(takeFocus);
+			choosing.look();
+			const [addingWent, correctingWent] = [adding.look(), correcting.look()];
+			// Not whenever no sheet is open: the member's row may say why a link failed.
+			if (correctingWent) choosing.leave();
+			if (addingWent || correctingWent) void tick().then(takeFocus);
 		});
 	});
 
@@ -188,6 +211,8 @@ SPDX-License-Identifier: MIT
 		await change;
 		if (isGone && !login.ended) await reader.readUnseen(own.id);
 	}
+
+	const stopSecondTap = stopSecondTaps();
 
 	let main: HTMLElement | undefined = $state();
 	/** What the button to add a member stands in, while it is there. */
@@ -231,22 +256,54 @@ SPDX-License-Identifier: MIT
 	async function leaveCorrection(): Promise<void> {
 		const member = correcting.inSheet?.member;
 		correcting.leave();
+		choosing.leave();
 		archiving.forget();
 		await tick();
 		if (member === undefined) takeFocus();
 		else focusRowOf(member);
 	}
 
-	/** Saves what the sheet holds, unless the member is being archived. */
+	/** Saves what the sheet holds, unless the member is being archived or linked. */
 	function saveCorrection(): void {
-		if (archive?.saving) return;
+		if (archive?.saving || choosing.line?.saving) return;
 		archiving.forget();
+		choosing.forget();
 		void seeThrough(correcting.save());
 	}
 
-	/** Why a member was not archived or brought back, for their row: while their sheet is open that says it. */
+	/** Why a member was not archived, brought back or linked, for their row: while their sheet is open that says it. */
 	const whyNot = (member: string) =>
-		correcting.inSheet?.member === member ? undefined : archiving.whyNot(member);
+		correcting.inSheet?.member === member
+			? undefined
+			: (archiving.whyNot(member) ?? choosing.whyNot(member));
+
+	/** Brings an archived member back, unless a try is under way for one, which is then left as it is. */
+	function bringMemberBack(member: Member): void {
+		choosing.forget();
+		void seeThrough(archiving.send(member, false));
+	}
+
+	/** Opens the sheet that corrects a member. */
+	function correct(member: Member): void {
+		archiving.forget();
+		correcting.open(member);
+		choosing.enter(member.id);
+	}
+
+	/** Opens the sheet over that one, to choose the member's user. */
+	function pickUser(): void {
+		archiving.forget();
+		choosing.ask();
+	}
+
+	// However that sheet goes, the focus is back in the one under it. That one can go with it.
+	const isPicking = $derived(choosing.picking !== undefined);
+	$effect(() => {
+		if (!isPicking) return undefined;
+		return () => {
+			void tick().then(() => correctSheet?.takeFocusBack());
+		};
+	});
 
 	// Once there is nothing to choose any more, as when another tab chose, both versions do not
 	// open by themselves for a next time, and focus goes to the name if nothing has it.
@@ -275,6 +332,9 @@ SPDX-License-Identifier: MIT
 	<title>{m.screen_page_title({ screen: m.roster(), app: m.app_title() })}</title>
 </svelte:head>
 
+<!-- A tap here can bring what archives, links or throws away under the finger. -->
+<svelte:window onclickcapture={stopSecondTap} onkeydowncapture={stopSecondTap} />
+
 <BehindLine {isBehind} failure={reader.failure} onagain={read} />
 
 <!-- Takes focus as it opens, so that a screen reader starts at its title and a keyboard at Back;
@@ -300,13 +360,8 @@ SPDX-License-Identifier: MIT
 			bind:this={rows}
 			members={inUse}
 			user={content.user.id}
-			onedit={content.campaign.archived
-				? undefined
-				: (member: Member) => {
-						archiving.forget();
-						correcting.open(member);
-					}}
-			saving={correcting.inSheet ? undefined : archiving.saving}
+			onedit={content.campaign.archived ? undefined : correct}
+			saving={correcting.inSheet ? undefined : (archiving.saving ?? choosing.saving)}
 			{whyNot}
 		/>
 		{#if !content.campaign.archived}
@@ -316,6 +371,7 @@ SPDX-License-Identifier: MIT
 					aria-haspopup="dialog"
 					onclick={() => {
 						archiving.forget();
+						choosing.forget();
 						adding.open();
 					}}
 				>
@@ -329,9 +385,7 @@ SPDX-License-Identifier: MIT
 				bind:this={archivedRows}
 				members={archivedMembers}
 				user={content.user.id}
-				onbringback={content.campaign.archived
-					? undefined
-					: (member: Member) => void seeThrough(archiving.send(member, false))}
+				onbringback={content.campaign.archived ? undefined : bringMemberBack}
 				saving={archiving.saving}
 				{whyNot}
 			/>
@@ -365,11 +419,27 @@ SPDX-License-Identifier: MIT
 		{unsaved}
 		notSaved={correcting.whyNot}
 		{archive}
+		user={choosing.line}
+		onpick={pickUser}
 		onsave={saveCorrection}
 		oncancel={() => {
 			correcting.discard();
 		}}
 		onclose={() => void leaveCorrection()}
+	/>
+{/if}
+
+{#if choosing.picking}
+	{const { member, users, saving, whyNot: why } = $derived(choosing.picking)}
+	<UserPicker
+		name={member.name}
+		{users}
+		{saving}
+		whyNot={why}
+		onchoose={(user: UserToLink) => void seeThrough(choosing.choose(user))}
+		onclose={() => {
+			choosing.close();
+		}}
 	/>
 {/if}
 

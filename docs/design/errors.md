@@ -118,7 +118,7 @@ Two more fields show that member: `data`, the member as the campaign's members h
 }
 ```
 
-A client can offer what its user is likely to want: to bring that member back when they are archived, or to unlink the user from them first.
+A client can offer what its user is likely to want: to bring that member back when they are archived, or to unlink the user from them first. The notebook's own names the member, and offers neither there ([The look](look.md), Linking a user).
 
 ### member-is-linked
 

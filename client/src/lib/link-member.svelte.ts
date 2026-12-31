@@ -58,7 +58,7 @@ interface KnownLink {
 }
 
 /** Whether a member can be linked: they have no user, and wait for none, whose name a link would take away. */
-function canBeLinked({ user_id, waits_for }: LinkedTo): boolean {
+export function canBeLinked({ user_id, waits_for }: LinkedTo): boolean {
 	return user_id === null && waits_for === null;
 }
 
@@ -85,7 +85,7 @@ function wordsForMeanwhile(name: string, { user_id, waits_for }: LinkedTo): stri
 }
 
 /** The words for a user who has a member in the campaign. */
-function wordsForTaken(user: UserToLink, { name, archived }: Member): string {
+export function wordsForTaken(user: UserToLink, { name, archived }: Member): string {
 	const named = { user: shownNameOf(user), name };
 	return archived ? m.member_user_taken_archived(named) : m.member_user_taken(named);
 }

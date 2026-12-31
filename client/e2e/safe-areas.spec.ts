@@ -13,6 +13,7 @@ import {
 	giveEntities,
 	giveMembers,
 	giveSessions,
+	giveUsers,
 	latestSession,
 	servedCampaign
 } from './campaign.ts';
@@ -240,6 +241,14 @@ test(
 			page,
 			Array.from({ length: 20 }, (_, at) => ({ name: `Guest ${String(at)}` }))
 		);
+		await giveUsers(
+			page,
+			Array.from({ length: 20 }, (_, at) => ({
+				id: `user-guest-${String(at)}`,
+				name: `Guest ${String(at)}`,
+				preferred_username: null
+			}))
+		);
 		await page.goto(`/${await addressOf(page, 'roster')}`);
 		const main = page.getByRole('main', { name: m.roster() });
 		await expect(main).toBeVisible();
@@ -264,6 +273,19 @@ test(
 				.toBeLessThanOrEqual(height - PORTRAIT.bottom);
 			await cancel.click();
 		}
+
+		await page.getByRole('button', { name: m.member_edit({ name: 'Sanne' }) }).click();
+		await page.getByRole('button', { name: m.member_choose_user_name() }).click();
+		const picker = page.getByRole('dialog', { name: m.users_heading({ name: 'Sanne' }) });
+		await expect(picker.getByText('Sanne Vos')).toBeVisible();
+		await expect
+			.poll(async () => {
+				const box = await picker.getByRole('button', { name: m.sheet_cancel() }).boundingBox();
+				return (box?.y ?? height) + (box?.height ?? 0);
+			})
+			.toBeLessThanOrEqual(height - PORTRAIT.bottom);
+		await page.keyboard.press('Escape');
+		await page.keyboard.press('Escape');
 
 		await page.getByRole('button', { name: m.member_edit({ name: 'Anna' }) }).click();
 		await page.getByRole('button', { name: m.member_archive() }).click();

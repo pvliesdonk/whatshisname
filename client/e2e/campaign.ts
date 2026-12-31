@@ -182,6 +182,51 @@ export async function giveMembers(page: Page, others: readonly GivenMember[] = [
 	await giveRoster(page, await membersWith(page, others));
 }
 
+/** A user to give the page, for `giveUsers`. */
+type GivenUser = Omit<Schemas['UserToLink'], 'member'>;
+
+/** The users of `giveMembers`, but the page's own, and two who have no member there, one of them without a name. */
+const USERS: readonly GivenUser[] = [
+	{ id: 'user-bram', name: 'Bram de Wit', preferred_username: 'bram' },
+	{ id: 'user-joost', name: 'Joost Hartman', preferred_username: 'joost.hartman' },
+	{ id: 'user-noor', name: null, preferred_username: 'noor.el.amrani' },
+	{ id: 'user-sanne', name: 'Sanne Vos', preferred_username: 'sanne' }
+];
+
+/** Answers this page's reads of the users to link with these, who have these members: all of them, or whoever has the username that it asks for. */
+async function giveUsersOf(
+	page: Page,
+	members: readonly Schemas['Member'][],
+	users: readonly GivenUser[]
+): Promise<void> {
+	const data = users.map((user) => ({
+		...user,
+		member: members.find(({ user_id }) => user_id === user.id) ?? null
+	}));
+	await page.route('**/api/campaigns/*/users*', (route) => {
+		const username = new URL(route.request().url()).searchParams.get('preferred_username');
+		const asked = username?.trim().toLowerCase();
+		const json: Schemas['Answer_list_UserToLink__'] = {
+			position: 'a-position',
+			data: data.filter(
+				({ preferred_username }) => asked === undefined || preferred_username === asked
+			)
+		};
+		return route.fulfill({ json });
+	});
+}
+
+/** Answers this page's reads of the users to link with the page's own, those of the members of `giveMembers`, two who have none there, and then these. */
+export async function giveUsers(
+	page: Page,
+	others: readonly GivenUser[] = [],
+	members: readonly GivenMember[] = []
+): Promise<void> {
+	const { id, name } = await servedUser(page.request);
+	const own = { id, name, preferred_username: TESTS_USER };
+	await giveUsersOf(page, await membersWith(page, members), [own, ...USERS, ...others]);
+}
+
 /** Has `answer` decide what becomes of the members this page adds, so that none reaches the server. */
 export async function answerMember(page: Page, answer: (route: Route) => unknown): Promise<void> {
 	await page.route('**/api/campaigns/*/members', (route) =>
@@ -206,15 +251,19 @@ export async function answerMemberCorrection(
 	await page.route('**/api/campaigns/*/members/*', answer);
 }
 
-/** Answers a correction of a member, their name or whether they are archived, and this page's reads of the members from then on, as when it changed one of `giveMembers`. */
+/** Answers a correction of a member, their name, their user or whether they are archived, and this page's reads of the members, and after a link of the users to link, from then on, as when it changed one of `giveMembers`. */
 export async function correctMember(page: Page, route: Route): Promise<void> {
-	const { name, archived } = route.request().postDataJSON() as Partial<Schemas['Member']>;
+	const { name, archived, user_id } = route.request().postDataJSON() as Partial<Schemas['Member']>;
 	const id = new URL(route.request().url()).pathname.split('/').at(-1);
 	const members = await membersWith(page, []);
 	const data = members.find((each) => each.id === id);
 	if (!data) throw new Error('that member was not given');
 	if (name !== undefined) data.name = name;
 	if (archived !== undefined) data.archived = archived;
+	if (user_id !== undefined) {
+		data.user_id = user_id;
+		await giveUsersOf(page, members, USERS);
+	}
 	await giveRoster(page, members);
 	const json: Schemas['Answer_Member_'] = { position: 'a-position', data };
 	await route.fulfill({ json });
