@@ -811,6 +811,8 @@ What the picker of section 31 does once a user is chosen, without a screen: the 
 
 Branch `feat/733-link-user`. Refs #733.
 
+Done: [#834](https://github.com/pvliesdonk/whatshisname/pull/834).
+
 The user's line in the sheet of a member, and the picker "Which user is Sanne?" behind Choose. Only the sheet that corrects a member: section 31d has the one that adds one.
 
 - **The drawings** are `RosterMember` for the line, `RosterAdd` for a member without a user ("No user linked", "A name in the roster, until you link one.", Choose), and `RosterUser` and `RosterRefusedTaken` for the picker, each with its dark one. Leave out "Characters", and Unlink until section 31b.
