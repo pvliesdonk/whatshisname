@@ -1053,6 +1053,8 @@ What the roster had to itself and a second screen needs too stands apart, and no
 
 Branch `feat/734-keep-name`. Refs #734.
 
+Done: [#847](https://github.com/pvliesdonk/whatshisname/pull/847).
+
 What the sheets of sections 33 and 33d stand on, without a screen, as section 30a did for a member's name.
 
 - **A fourth class on `UnsavedFields`,** with the two fields `name` and `first_session_number`, as an entity's correction has a title and a summary. Only what changed is sent. Both are words there: the number is kept as it is typed, and is a number only in the request and out of the answer (`wordsIn`).
