@@ -1,11 +1,11 @@
 # Campaigns and their setup: plan
 
-Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues in 63 pull requests, one of them the fix of #763 that section 33 begins with. Sections 1 to 22b were one stack, merged into the integration branch on 30 December 2026; from section 23 on each issue has a stack of its own (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
+Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues in 66 pull requests, one of them the fix of #763 that section 33 begins with. Sections 1 to 22b were one stack, merged into the integration branch on 30 December 2026; from section 23 on each issue has a stack of its own (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
 
 - **The integration branch** is `integration/campaigns-and-their-setup` ([how](../../contribute/integration-branches.md)). It is the base of section 1 and of the first section of each later stack; every other section's base is the branch of the section above it on this page.
-- **The stacks from section 23 on:** 23 to 26 ([#732](https://github.com/pvliesdonk/whatshisname/issues/732), with 24a, 25a and 25b, and with 23b for [#635](https://github.com/pvliesdonk/whatshisname/issues/635)), 27 to 32 ([#733](https://github.com/pvliesdonk/whatshisname/issues/733), with 28a, 28b, 29a, 30a, 30b, 30c, 31a, 31e, 31b, 31c and 31d), the fix of [#763](https://github.com/pvliesdonk/whatshisname/issues/763), 33 to 39 ([#734](https://github.com/pvliesdonk/whatshisname/issues/734)), 40 to 42 ([#735](https://github.com/pvliesdonk/whatshisname/issues/735)), and 43 and 44 ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)). The agent merges each into the integration branch once every pull request in it is settled, and the next starts from there.
+- **The stacks from section 23 on:** 23 to 26 ([#732](https://github.com/pvliesdonk/whatshisname/issues/732), with 24a, 25a and 25b, and with 23b for [#635](https://github.com/pvliesdonk/whatshisname/issues/635)), 27 to 32 ([#733](https://github.com/pvliesdonk/whatshisname/issues/733), with 28a, 28b, 29a, 30a, 30b, 30c, 31a, 31e, 31b, 31c, 31d, 32a, 32b and 32c), the fix of [#763](https://github.com/pvliesdonk/whatshisname/issues/763), 33 to 39 ([#734](https://github.com/pvliesdonk/whatshisname/issues/734)), 40 to 42 ([#735](https://github.com/pvliesdonk/whatshisname/issues/735)), and 43 and 44 ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)). The agent merges each into the integration branch once every pull request in it is settled, and the next starts from there.
 - **The order** follows GitHub's issue dependencies, with one more that they do not have: the choice of a campaign (#732) stands on archiving one (#728), whose Bring back it shows.
-- **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it: section 16 became 16a and 16b, section 23 became 21b, 23 and 23b, the first of them before section 22, which needs to know the open campaign, section 22 became 22 and 22b, section 24 became 24a and 24, section 25 became 25a, 25 and 25b, section 28 became 28a, 28b and 28, section 29 became 29a and 29, section 30 became 30a, 30b, 30c and 30, and section 31 became 31a, 31e, 31, 31b, 31c and 31d, of which 31e, split off last, comes before 31. The numbers after them stayed.
+- **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it: section 16 became 16a and 16b, section 23 became 21b, 23 and 23b, the first of them before section 22, which needs to know the open campaign, section 22 became 22 and 22b, section 24 became 24a and 24, section 25 became 25a, 25 and 25b, section 28 became 28a, 28b and 28, section 29 became 29a and 29, section 30 became 30a, 30b, 30c and 30, section 31 became 31a, 31e, 31, 31b, 31c and 31d, of which 31e, split off last, comes before 31, and section 32 became 32a, 32b, 32c and 32. The numbers after them stayed.
 - **One subagent builds each pull request** and answers its hosted review. The next one starts once the one below is self-reviewed and pushed, and is pushed once that one is settled.
 - **A section is marked done in the pull request above it,** the last of a stack in the first of the next stack. The builder adds "For later sections" where it settled something a later one needs.
 - **Every section ends with the same task**: run the gates and the `self-reviewing` skill, against the pull request's base, as `AGENTS.md`, "Hard PR Acceptance Gates", says (gate 7 for the browser tests), fix or justify every finding, wait until the pull request below is settled, push, open the pull request as a draft on its base, add it to its stack from the second one on (`gh stack link --base integration/campaigns-and-their-setup`), and take it through the `shipping-prs` skill, steps 5 and 6, until it is settled.
@@ -903,18 +903,63 @@ The user's line and the picker in the sheet that adds a member, as `RosterAdd` d
 - **The documents** that say that a member who is added in the app is linked to nobody: the README, `look.md` (Adding a member) and the ontology; and those that say that no screen lets a user choose one yet: `threat-model.md` (Today, the row under Assets, T26: "so far no screen shows that user, and none is sent"), `login.md` and `architecture.md` (`UnsavedMember`).
 - **For the tests:** `serving` adds a member with a `user_id`, in the server's order of refusals, and still refuses a `waits_for`. `SANNE`, `MEILIN` and `linksIn` are in `client/tests/support/adding-members.ts`.
 
-### 32. feat(client): let a member wait for a username
+### 32a. feat(client): send a wait for a username
+
+Branch `feat/733-send-wait`. Refs #733.
+
+What the screens of sections 32b and 32 do once someone is to be waited for, without a screen: the calls, and `LinkMember` (`src/lib/link-member.svelte.ts`), which has a member wait and takes the username away as it links and unlinks.
+
+- **`wait(id, username)`** sends `waits_for` alone, without the spaces around it, for a member who is known to have no user and to wait for nobody. **`stopWaiting(id, username)`** sends null, for one who waits for the username that the user who asks saw.
+- **An answer can be another than was asked.** A user who has the username by then is linked at once, and one who was linked before the username was taken away stays: `said` says so, by the answer. Who that is stands in the member's line, once the list is read, and Unlink starts from that answer.
+- **After a lost answer** a read that finds a user linked cannot tell whose doing that is, so the words are true of both: "“Joost” was linked to a user meanwhile."
+- **A member who waits is linked to a user, or waits for another username, only after Remove** (Proposal), as the issue has Remove alone: the user then sees which username goes.
+- **`username-waited-for`** names the member who waits, archived or not, and what to do there first. Whoever has the username and a member already is named by that username, since nothing else is known of them.
+- **For section 32c:** `username-waited-for` is a part of `LinkMemberFailure`, and `refusalToLink` in `api/client.ts` reads it: `AddMemberFailure` and `refusalToAddMember` need it too. The words for it, and for whoever has the username and a member, are in `link-member.svelte.ts` (`wordsForWaitedFor`, `wordsForTaken`); the first is not exported yet.
+- **For the tests:** `serving` corrects a `waits_for`, in the server's order of refusals, and still refuses one in an addition. `logInAs` in `client/tests/support/campaign.ts` is someone who logs in for the first time, and is linked to who waits for them.
+
+### 32b. feat(client): let a member on the roster wait for a username
+
+Branch `feat/733-wait-on-roster`. Refs #733.
+
+"Nobody with this username has logged in yet. The first who does is linked to Sanne.", with the button to wait, and the waiting member's sheet with the username and Remove. Only in the sheet that corrects a member.
+
+- **The drawings** are `RosterRefusedUnknown` for the picker, with "Wait for sannevos" as a filled button beside Cancel, and `RosterWaiting` for the sheet: the username, "Not logged in yet. The first who logs in with this username is linked." and Remove. Each has its dark one. Leave out "Characters".
+- **It is clear before the tap** what waiting does: whoever first logs in with that username reads and changes everything in the campaign, and a typing mistake lets in whoever has the mistyped one. The username stands there exactly as it was typed, without the spaces around it.
+- **The button is there by `UsersToLink.unknown` alone**, and not by nobody being found: "ann" is a part of "Sanne", and someone can still be waited for as "ann". It goes as soon as the text changes. Nothing moves under a finger as it comes. Take the username from `unknown` as it is tapped.
+- **It is a callback of `UserPicker.svelte`** that only `RosterPage.svelte` gives for the sheet that corrects a member. Without it the picker has no button and says nothing of who is linked first, so the sheet that adds one gains nothing before section 32. The callback goes through `ChooseUserState` to `LinkMember.wait`.
+- **When someone logged in meanwhile** the picker closes, the sheet says that they are linked, and the line has their names once they are read, with Unlink.
+- **Remove** stands where Unlink does (`UserLine`), and goes to `LinkMember.stopWaiting` with the username that the line shows. It asks nothing first (Proposal), since it puts nobody out and the username can be typed again. When a user was linked meanwhile the sheet says so, and the line offers Unlink.
+- **`canChoose` stays as it is:** a member who waits gets no Choose. Focus goes to the name, or to Choose, where Remove went.
+- **A read that finds a waiting member linked by a login** shows who it is, also while the sheet is open: `#findNames` reads the names.
+- **What cannot be changed:** an archived member has no sheet; in an archived campaign the line of a member who waits still says what is so, without Remove, and not that a login links them, since it does not until the campaign is brought back.
+- **The documents** say what the sheet that corrects a member does: the README, `look.md` (The roster says that the username is not shown, which stays true of the row; Linking a user), the ontology, `api.md`, `errors.md` (`username-waited-for`: what a client can offer), `login.md`, `architecture.md` (`LinkMember`: "No screen has a member wait") and the threat model (T21, T25, T29). The sheet that adds a member has no waiting until section 32, and they say that too.
+- **For the browser tests:** `giveUsers` and `correctMember` in `client/e2e/campaign.ts` need a `waits_for`.
+
+### 32c. feat(client): keep the username that a member to add waits for
+
+Branch `feat/733-keep-wait`. Refs #733.
+
+What the sheet of section 32 stands on, without a screen, as section 31c did for a user.
+
+- **`UnsavedMember` has the username to wait for**, never beside a user: in what is kept and its check in `kept-texts.svelte.ts`, in the request, in the comparison that tells a repeat, in `isBlank`, and in what stays after an earlier try arrived. `MemberToAdd` in `api/client.ts` picks no `waits_for` yet, and `AddMemberFailure` has no `username-waited-for`; its words are in `link-member.svelte.ts`.
+- **It is what a person typed**, and not the server's word on who someone is, so there is nobody to recognise. Judge what someone who can write the browser's storage gains by it: they could have a member wait for their own username under a trusted name (threat model, T26, T29). Hold it to the standard of the kept user: nothing is sent that the user did not see, a username that came from storage or another tab included.
+- **A refusal** leaves the name and the `request_id`, as after `no-such-user`; the username goes, or stays to be seen, as the section decides.
+- **The answer can be a linked member**, when someone logged in with the username meanwhile.
+- **For the tests:** `serving` refuses a `waits_for` in an addition: teach it, a repeat by it included.
+
+### 32. feat(client): add a member who waits for a username
 
 Branch `feat/733-wait`. Closes #733.
 
-"Nobody with this username has logged in yet." with the button to wait for it, and the waiting member's sheet with the username and Remove. When the user logged in meanwhile, the answer is a linked member and the screen shows that.
+The button to wait and the username in the sheet that adds a member. Nothing waits until Add.
 
-What section 31d left for it:
-
-- **The button to wait** goes in `UserPicker.svelte`, which both sheets share, under "Nobody with this username has logged in yet." (`users.unknown`), with a callback that `RosterPage.svelte` answers per sheet, as it does `onchoose` in `picking`. In the sheet that corrects a member it goes to the server at once, through `ChooseUserState` and `LinkMember`; in the one that adds a member it is kept until Add, through `UserToAdd`.
-- **In the sheet that adds a member** the line of a username to wait for comes from `UserToAdd.#wordsOf`, and Nobody takes it away. There is nobody to recognise then, so `unknown` is `undefined` and Add does not wait.
-- **`UnsavedMember` has no `waits_for`.** It needs one, never beside a user, wherever the user is now: in what is kept and its check in `kept-texts.svelte.ts`, in the request and in the comparison that tells a repeat, in `isBlank`, and in what stays after an earlier try arrived. `MemberToAdd` in `api/client.ts` picks no `waits_for`, and `AddMemberFailure` has no `username-waited-for`.
-- **For the tests:** `serving` refuses a `waits_for`, and `addMember` of `client/e2e/campaign.ts` answers with `waits_for: null` always.
+- **The callback of `UserPicker.svelte`** (section 32b) is given for this sheet too, by `picking` in `RosterPage.svelte`, and keeps the username through `UserToAdd`, as `choose` keeps a user. Without a name typed the words of who is linked need a form of their own, as the picker's heading has.
+- **The line of a username to wait for** comes from `UserToAdd.#wordsOf`, and Nobody takes it away. It says what happens on Add. `unknown` is `undefined` then, and Add waits only for what section 32c asks.
+- **When someone logged in with it meanwhile**, the member is added and linked at once, and the roster says so.
+- **`username-waited-for`** names the member who waits, archived or not, in this sheet too.
+- **The documents:** all that still says that no member can be added so: the README, `look.md` (Adding a member), the ontology, `api.md`, `errors.md`, `login.md`, `storage.md`, `architecture.md` and the threat model. They then describe the roster as a whole as it is. The roster file goes in section 43.
+- **As it completes #733**, the issue's Desired outcome is read line by line against the app, and the report has each line as held or not.
+- **For the tests:** `addMember` of `client/e2e/campaign.ts` answers with `waits_for: null` always.
 
 ## The campaign's setup (#734)
 

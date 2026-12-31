@@ -5,7 +5,8 @@
 // routes under /api/campaigns and for /api/me (docs/design/api.md). It adds every
 // entity, with its first entry, and every text it is asked to; it starts a session, adds a
 // member with a user or without one, corrects an entity, an entry or a member's name, archives a
-// member and brings one back, links a user to a member and unlinks one, and brings a campaign back,
+// member and brings one back, links a user to a member and unlinks one, has a member wait for a
+// username or stop that, and brings a campaign back,
 // or refuses to, as the server does. It makes the entities that any of these texts mentions as new ones. Of the requests that arrive again it knows
 // only a member and a correction with those; `losingFirstAnswer` knows the first one that adds something,
 // and `losingFirstCorrection` loses the answer to the first correction.
@@ -28,7 +29,8 @@ import {
 	savedAndRemoved,
 	savedBefore,
 	sessionMovedOn,
-	userHasAMember
+	userHasAMember,
+	usernameWaitedFor
 } from './problems.ts';
 
 type Schemas = components['schemas'];
@@ -630,7 +632,7 @@ export function archive(notebook: Notebook, id: string, archived = true): void {
 	correctFieldsOf(notebook, id, { archived });
 }
 
-/** Links a member to a user, or to none, or has them wait for a username, as any user of the campaign can. */
+/** Links a member to a user, or to none, or has them wait for a username, as any user of the campaign can, or as a login does. */
 export function link(
 	notebook: Notebook,
 	id: string,
@@ -642,6 +644,62 @@ export function link(
 	const isChange = ([field, value]: [string, unknown]) =>
 		value !== before?.[field as keyof typeof fields];
 	correctFieldsOf(notebook, id, Object.fromEntries(Object.entries(fields).filter(isChange)));
+}
+
+/** A username in the form in which the server tells it from others: capitals and the spaces around it make no difference. */
+const comparable = (username: string) => username.trim().toLowerCase().toUpperCase();
+
+/** Whether two usernames are one to the server. */
+const isSameUsername = (one: string | null, other: string) =>
+	one !== null && comparable(one) === comparable(other);
+
+/** The user who has a username: of several the first, where the server means the last who logged in. */
+function userNamed(username: string, { usersToLink, otherUsers }: Notebook) {
+	return [...usersToLink, ...otherUsers].find((each) =>
+		isSameUsername(each.preferred_username, username)
+	);
+}
+
+/**
+ * Someone logs in for the first time, and is linked to the member who waits for their username, unless
+ * the campaign is archived or they have a member there (docs/design/api.md, Waiting for a user).
+ */
+export function logInAs(notebook: Notebook, user: UserNames): void {
+	notebook.otherUsers.push(user);
+	const username = user.preferred_username;
+	const waits = notebook.members.find(
+		({ waits_for }) => username !== null && isSameUsername(waits_for, username)
+	);
+	const isPassedOver =
+		notebook.campaigns.some(({ archived }) => archived) ||
+		notebook.members.some(({ user_id }) => user_id === user.id);
+	if (waits && !isPassedOver) link(notebook, waits.id, user.id);
+}
+
+/** What a correction puts in the place of a member's link, a username that a user has being that user; `undefined` when it puts nothing there. */
+function linkAskedFor(
+	{ user_id, waits_for }: Pick<Schemas['MemberToCorrect'], 'user_id' | 'waits_for'>,
+	notebook: Notebook
+): Pick<Schemas['Member'], 'user_id' | 'waits_for'> | undefined {
+	if (user_id) return { user_id, waits_for: null };
+	if (typeof waits_for !== 'string') return undefined;
+	const user = userNamed(waits_for, notebook);
+	return user
+		? { user_id: user.id, waits_for: null }
+		: { user_id: null, waits_for: waits_for.trim() };
+}
+
+/** The refusal to have a member wait for a username, if there is one (docs/design/api.md, Waiting for a user). */
+function refusalToWait(
+	username: string,
+	member: Schemas['Member'],
+	notebook: Notebook
+): Response | undefined {
+	const waits = notebook.members.find(
+		({ id, waits_for }) => id !== member.id && isSameUsername(waits_for, username)
+	);
+	if (waits) return usernameWaitedFor(waits, afterCorrections('position-12', notebook));
+	return member.user_id === null ? undefined : memberIsLinked();
 }
 
 /** The refusal of a link that would make this member different, if there is one (docs/design/api.md, Linking a user). */
@@ -657,10 +715,31 @@ function refusalToLink(
 	return member.user_id === null ? undefined : memberIsLinked();
 }
 
+/** The refusal of what a correction makes of a member's link, if it changes that and there is one. */
+function refusalOfLink(
+	{ user_id, waits_for }: MemberFields,
+	member: Schemas['Member'],
+	notebook: Notebook
+): Response | undefined {
+	if (user_id) return refusalToLink(user_id, member, notebook);
+	return waits_for ? refusalToWait(waits_for, member, notebook) : undefined;
+}
+
+/** What a request corrects of a member, unless this server does not take that. */
+async function correctionOfMember(request: Request): Promise<Schemas['MemberToCorrect']> {
+	const correction = (await request.json()) as Schemas['MemberToCorrect'];
+	if (Object.keys(correction).length < 2 || correction.waits_for?.trim() === '')
+		throw new Error('the server takes no correction of nothing, and no blank username');
+	if ('user_id' in correction && 'waits_for' in correction)
+		throw new Error('this server does not know how to correct both of a member at once');
+	return correction;
+}
+
 /**
- * Corrects a member's name, whether they are archived and which user they are linked to, or refuses
- * each that would become different and was corrected after `based_on` (docs/design/api.md, Correcting a
- * member). A link takes away the name that they wait for; unlinking leaves that alone. A user who
+ * Corrects a member's name, whether they are archived, which user they are linked to and which
+ * username they wait for, or refuses each that would become different and was corrected after
+ * `based_on` (docs/design/api.md, Correcting a member). A link takes away the username that they wait
+ * for; unlinking leaves that alone. A user who
  * archives their own member or unlinks themselves is not given the campaign any more.
  */
 async function correctMemberOf(
@@ -668,22 +747,13 @@ async function correctMemberOf(
 	request: Request,
 	notebook: Notebook
 ): Promise<Response> {
-	const { based_on, name, archived, user_id, ...others } =
-		(await request.json()) as Schemas['MemberToCorrect'];
-	const isEmpty = [name, archived, user_id].every((each) => each === undefined);
-	if (isEmpty || Object.keys(others).length > 0)
-		throw new Error(
-			'of a member this server only knows how to correct the name, archive them, and link or unlink a user'
-		);
+	const { based_on, ...asked } = await correctionOfMember(request);
 	const member = notebook.members.find((each) => each.id === id);
 	if (!member) return noSuchMember();
 	const since = notebook.corrections
 		.slice(correctionsBefore(based_on))
 		.flatMap((each) => ('member' in each && each.member === id ? [each.of] : []));
-	const waits_for = user_id ? null : undefined;
-	const sent = Object.entries({ name, archived, user_id, waits_for }).filter(
-		([, value]) => value !== undefined
-	);
+	const sent = Object.entries({ ...asked, ...linkAskedFor(asked, notebook) });
 	const isChange = ([field, value]: [string, unknown]) =>
 		value !== member[field as keyof MemberFields];
 	const fields: MemberFields = Object.fromEntries(sent.filter(isChange));
@@ -695,7 +765,7 @@ async function correctMemberOf(
 			Object.fromEntries(now) as MemberFields
 		);
 	}
-	const refusal = fields.user_id ? refusalToLink(fields.user_id, member, notebook) : undefined;
+	const refusal = refusalOfLink(fields, member, notebook);
 	if (refusal) return refusal;
 	if (Object.keys(fields).length > 0) correctFieldsOf(notebook, id, fields);
 	const body: Schemas['Answer_Member_'] = {
@@ -711,14 +781,9 @@ async function correctMemberOf(
  * and for a blank one nobody, which the server refuses.
  */
 function usersFor(username: string | null, notebook: Notebook): Schemas['UserToLink'][] {
-	const { members, usersToLink, otherUsers } = notebook;
-	const comparable = (name: string | null) => name?.trim().toLowerCase();
-	const found =
-		username === null
-			? usersToLink
-			: [...usersToLink, ...otherUsers]
-					.filter((each) => comparable(each.preferred_username) === comparable(username))
-					.slice(0, 1);
+	const { members, usersToLink } = notebook;
+	const exact = username === null ? undefined : userNamed(username, notebook);
+	const found = username === null ? usersToLink : exact ? [exact] : [];
 	return found.map((each) => ({
 		...each,
 		member: members.find(({ user_id }) => user_id === each.id) ?? null

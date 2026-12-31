@@ -62,6 +62,11 @@ export interface LinkToMake {
 	readonly based_on: string;
 	readonly user_id: string;
 }
+/** The username that a member is to wait for, and the position of the read in which the member had no user and waited for nobody. */
+export interface WaitToMake {
+	readonly based_on: string;
+	readonly waits_for: string;
+}
 /** What can be corrected of an entity: only the fields that a correction is about. */
 export type EntityFields = Readonly<components['schemas']['RefusedEntityFields']>;
 /** The fields to correct, and the position of the read that the user started from. */
@@ -216,16 +221,19 @@ export type CorrectMemberFailure =
 	| { reason: 'changed-since'; position: string; now: MemberFields };
 
 /**
- * Why a user was not linked to a member, or not unlinked: a failure any call can have, the campaign does not have
- * the member, the user cannot be linked, or the member is linked to someone else. When whom the member
+ * Why a user was not linked to a member or not unlinked, or why a member was not made to wait for a
+ * username or to stop that: a failure any call can have, the campaign does not have the member, the
+ * user cannot be linked, another member there waits for the username, who is `member`, archived or
+ * not, or the member is linked to someone else. When whom the member
  * is linked to or waits for was changed after `based_on`, `now` is what it was at `position`: both
  * null for a member who was linked and unlinked again, or of whom the server cannot tell what was
- * changed (docs/design/errors.md, changed-since). Unlinking is not refused for the user or for
- * another member. Nothing is saved after any of these.
+ * changed (docs/design/errors.md, changed-since). Unlinking and taking a username away are not
+ * refused for the user or for another member. Nothing is saved after any of these.
  */
 export type LinkMemberFailure =
 	| Failure
 	| UserRefusal
+	| { reason: 'username-waited-for'; member: Member }
 	| { reason: 'no-such-member' }
 	| { reason: 'member-is-linked' }
 	| { reason: 'changed-since'; position: string; now: LinkedTo };
@@ -784,10 +792,15 @@ export function correctMember(
 const MEMBER_IS_LINKED: components['schemas']['MemberIsLinked']['type'] =
 	'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#member-is-linked';
 
-/** The refusals that linking a user to a member, or unlinking one, has beside those of any call. */
+const USERNAME_WAITED_FOR: components['schemas']['UsernameWaitedFor']['type'] =
+	'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#username-waited-for';
+
+/** The refusals that a change of whom a member is linked to or waits for has beside those of any call. */
 function refusalToLink(error: unknown): Exclude<LinkMemberFailure, Failure> | undefined {
 	if (notThere(error) === NO_SUCH_MEMBER) return { reason: 'no-such-member' };
 	if (isProblem(error, MEMBER_IS_LINKED)) return { reason: 'member-is-linked' };
+	if (isProblem<components['schemas']['UsernameWaitedFor']>(error, USERNAME_WAITED_FOR))
+		return { reason: 'username-waited-for', member: error.data };
 	if (isProblem<components['schemas']['ChangedSince_RefusedMemberFields_']>(error, CHANGED_SINCE)) {
 		// One that is left out is null: a member never has both, and one who had neither has it null still.
 		const { user_id = null, waits_for = null } = error.data;
@@ -824,6 +837,37 @@ export function unlinkMember(
 	basedOn: string
 ): Promise<Answer<Read<Member>, LinkMemberFailure>> {
 	const correction = { based_on: basedOn, user_id: null };
+	return answerOf(patchMember(api, campaign, member, correction), refusalToLink);
+}
+
+/**
+ * Ask the server to have a member who was read without a user, and who waited for nobody, wait for a
+ * username (docs/design/api.md, Waiting for a user). When a user has it by then, the member is linked
+ * to them at once: the answer has their `user_id`, and a `waits_for` of null. The same can be sent
+ * again after any failure, as a link can.
+ */
+export function waitForUsername(
+	api: Api,
+	campaign: string,
+	member: string,
+	wait: WaitToMake
+): Promise<Answer<Read<Member>, LinkMemberFailure>> {
+	return answerOf(patchMember(api, campaign, member, wait), refusalToLink);
+}
+
+/**
+ * Ask the server to have a member wait for nobody any more (docs/design/api.md, Waiting for a user).
+ * It changes nothing for one who was linked to a user meanwhile: the answer then has their `user_id`.
+ *
+ * @param basedOn - The position of the read in which the member waited for the username that is to go.
+ */
+export function stopWaiting(
+	api: Api,
+	campaign: string,
+	member: string,
+	basedOn: string
+): Promise<Answer<Read<Member>, LinkMemberFailure>> {
+	const correction = { based_on: basedOn, waits_for: null };
 	return answerOf(patchMember(api, campaign, member, correction), refusalToLink);
 }
 
