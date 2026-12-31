@@ -3,8 +3,8 @@
 
 // @vitest-environment jsdom
 
-// What the page's tests do not see of this sheet: the entities its field offers for an @, and
-// how it shows one that is still to be made.
+// What the page's tests do not see of this sheet: the entities its field offers for an @, how
+// it shows one that is still to be made, and the number of a campaign's first session.
 
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -62,6 +62,29 @@ describe('the sheet with both versions', { tags: ['medium'] }, () => {
 
 		expect(text).toBe('@[e:inn] ');
 		expect(screen.queryByRole('listbox')).toBeNull();
+	});
+
+	it("shows the number of a campaign's first session under the name, and by itself", () => {
+		const number = (first: number) => m.campaign_first_number({ number: first });
+		render(BothTexts, {
+			heading: m.versions_name_number_heading(),
+			about: m.versions_about(),
+			savedLabel: m.versions_now(),
+			saved: { title: 'The Old Road', number: number(4) },
+			typed: { number: number(0) },
+			entities: [],
+			add: m.versions_save(),
+			onadd: vi.fn(),
+			onleave: vi.fn(),
+			onclose: vi.fn()
+		});
+		const words = (label: string) =>
+			[...screen.getByRole('group', { name: label }).querySelectorAll('p')].map(
+				(line) => line.textContent
+			);
+
+		expect(words(m.versions_now())).toEqual([m.versions_now(), 'The Old Road', number(4)]);
+		expect(words(m.both_yours())).toEqual([m.both_yours(), number(0)]);
 	});
 
 	it('names an entity that is still to be made, and one that the saved version made', () => {

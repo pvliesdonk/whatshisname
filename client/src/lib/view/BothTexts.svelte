@@ -3,10 +3,12 @@ SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 SPDX-License-Identifier: MIT
 -->
 <script lang="ts" module>
-	/** One of two versions: an entry's text, the name of a member or a campaign, or of an entity what there is to choose. */
+	/** One of two versions: an entry's text, the name of a member, or of an entity or a campaign what there is to choose. */
 	export interface Version {
 		/** The title of an entity, or the name of a member or a campaign. */
 		readonly title?: string | undefined;
+		/** The number of a campaign's first session, in words that say what it is. */
+		readonly number?: string | undefined;
 		/** The name of its list. */
 		readonly list?: string | undefined;
 		/** Shown as it is: a summary has no mentions. */
@@ -111,8 +113,9 @@ SPDX-License-Identifier: MIT
 	}
 </script>
 
-{#snippet version({ title, list, summary, text: words }: Version)}
+{#snippet version({ title, number, list, summary, text: words }: Version)}
 	{#if title !== undefined}<p class="title">{title}</p>{/if}
+	{#if number !== undefined}<p>{number}</p>{/if}
 	{#if list !== undefined}<p class="list type-body-medium">{list}</p>{/if}
 	{#if summary}
 		<p class="words">{summary}</p>

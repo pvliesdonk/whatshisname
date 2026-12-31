@@ -243,7 +243,7 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 				typed: [mug.title, 'Burned down.'],
 				theirs: { ...better, summary: 'Rebuilt.' },
 				heading: { name: m.versions_both_heading() },
-				shown: [`${better.title}  Rebuilt.`, `${mug.title}  Burned down.`],
+				shown: [`${better.title} Rebuilt.`, `${mug.title} Burned down.`],
 				said: () =>
 					`${m.correct_title_changed(better)} ${m.correct_summary_changed({ summary: 'Rebuilt.' })}`
 			}
@@ -261,7 +261,11 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 
 				const versions = await versionsOf(heading);
 				const version = (name: string) =>
-					within(versions).getByRole('group', { name }).textContent.replace(name, '').trim();
+					within(versions)
+						.getByRole('group', { name })
+						.textContent.replace(name, '')
+						.replace(/\s+/g, ' ')
+						.trim();
 				expect([version(m.versions_now()), version(m.both_yours())]).toEqual(shown);
 				expect(document.activeElement).toBe(within(versions).getByText(m.versions_about()));
 				expect(screen.queryByRole('alert')).toBeNull();

@@ -136,7 +136,7 @@ SPDX-License-Identifier: MIT
 {/if}
 
 {#if correcting.versions}
-	<!-- A name mentions nothing. -->
+	<!-- A name and a number mention nothing. -->
 	<BothTexts
 		{...correcting.versions}
 		entities={[]}
