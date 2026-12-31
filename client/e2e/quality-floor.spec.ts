@@ -21,6 +21,7 @@ import {
 	answerMemberCorrection,
 	answerStart,
 	answerText,
+	correctMember,
 	giveArchived,
 	giveCampaigns,
 	giveEntities,
@@ -29,6 +30,7 @@ import {
 	giveMembers,
 	giveNoCampaign,
 	giveSessions,
+	giveUsers,
 	latestSession,
 	loseFirstAnswer,
 	refuseAsChanged,
@@ -223,6 +225,7 @@ const JUST_OPENED: State[] = [
 async function openRoster(page: Page): Promise<void> {
 	const name = 'Wolfeschlegelsteinhausenbergerdorff'.repeat(3);
 	await giveMembers(page, [{ name }, { name: `${name} II`, archived: true }]);
+	await giveUsers(page);
 	await page.goto(`/${await addressOf(page, 'roster')}`);
 	await expect(page.getByRole('main', { name: m.roster() })).toBeVisible();
 	await atRest(page);
@@ -253,6 +256,24 @@ async function openOwnQuestion(page: Page): Promise<Locator> {
 	const question = page.getByRole('dialog', { name: m.member_archive_yourself() });
 	await expect(question).toBeVisible();
 	return question;
+}
+
+/** Opens the sheet of a member without a user, and in it the picker, with users in every state and one with a long name. */
+async function openPicker(page: Page): Promise<Locator> {
+	const sheet = await openEditSheet(page, 'Sanne');
+	const long = 'Wolfeschlegelsteinhausenbergerdorff'.repeat(3);
+	await giveUsers(
+		page,
+		[
+			{ id: 'user-long', name: long, preferred_username: long },
+			{ id: 'user-old', name: 'Old Tom', preferred_username: 'tom' }
+		],
+		[{ name: 'Tom', user_id: 'user-old', archived: true }]
+	);
+	await sheet.getByRole('button', { name: m.member_choose_user_name() }).click();
+	const picker = page.getByRole('dialog', { name: m.users_heading({ name: 'Sanne' }) });
+	await expect(picker.getByText(m.users_taken_archived({ name: 'Tom' }))).toBeVisible();
+	return picker;
 }
 
 /** A campaign's roster, on a phone and on a tablet. */
@@ -290,6 +311,73 @@ const ROSTERS: State[] = [
 		name: "the sheet that corrects a member's name",
 		reach: async (page) => {
 			await openEditSheet(page);
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet of a member who can be linked to a user',
+		reach: async (page) => {
+			const sheet = await openEditSheet(page, 'Sanne');
+			await expect(sheet.getByText(m.member_no_user_about())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet of a member who was just linked to a user',
+		reach: async (page) => {
+			await answerMemberCorrection(page, (route) => correctMember(page, route));
+			const picker = await openPicker(page);
+			await picker.getByRole('button', { name: /^Sanne Vos/ }).click();
+			await expect(picker).toHaveCount(0);
+			await expect(
+				page.getByText(m.member_linked({ name: 'Sanne', user: 'Sanne Vos' }))
+			).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the picker of the user of a member',
+		reach: async (page) => {
+			await openPicker(page);
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the picker with a username that nobody has',
+		reach: async (page) => {
+			const picker = await openPicker(page);
+			await picker.getByRole('textbox').fill('nobody.here');
+			await expect(picker.getByText(m.users_nobody())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the picker while a user is being linked',
+		reach: async (page) => {
+			await answerMemberCorrection(page, () => undefined);
+			const picker = await openPicker(page);
+			await picker.getByRole('button', { name: /^Sanne Vos/ }).click();
+			await expect(picker.getByText(m.sheet_saving())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the picker with a user who was not linked',
+		reach: async (page) => {
+			await answerMemberCorrection(page, (route) => route.abort('connectionreset'));
+			const picker = await openPicker(page);
+			await picker.getByRole('button', { name: /^Sanne Vos/ }).click();
+			await expect(picker.getByRole('alert')).toContainText(m.server_unreachable());
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the picker whose users could not be read',
+		reach: async (page) => {
+			const sheet = await openEditSheet(page, 'Sanne');
+			await page.route('**/api/campaigns/*/users*', (route) => route.abort('connectionreset'));
+			await sheet.getByRole('button', { name: m.member_choose_user_name() }).click();
+			await expect(page.getByRole('button', { name: m.campaign_try_again() })).toBeVisible();
 			await atRest(page);
 		}
 	},

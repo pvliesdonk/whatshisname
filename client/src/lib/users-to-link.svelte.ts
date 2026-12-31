@@ -118,6 +118,11 @@ export class UsersToLink {
 		return this.#typed.trim();
 	}
 
+	/** Whether the server was asked for the text that is typed now, as a username, and answered or failed to. */
+	get answered(): boolean {
+		return this.#lookup !== undefined;
+	}
+
 	/** Why the list could not be read, or else why nobody knows who has the username that is typed. */
 	get failure(): Failure | undefined {
 		if (this.#listFailure) return this.#listFailure;

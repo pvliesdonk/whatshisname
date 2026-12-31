@@ -181,6 +181,21 @@ describe('the users to link', { tags: ['small'] }, () => {
 		expect([users.unknown, users.failure]).toEqual([undefined, undefined]);
 	});
 
+	it('say whether the server answered for the text that is typed now, also that it could not', async () => {
+		const { users, type } = usersOf(saltRoad(), (asked) =>
+			asked === 'lost' ? lost() : Promise.resolve()
+		);
+		await users.read();
+		expect(users.answered).toBe(false);
+
+		await type('sanne');
+		expect(users.answered).toBe(true);
+		users.typed = 'lost';
+		expect(users.answered).toBe(false);
+		await vi.advanceTimersByTimeAsync(TYPING_PAUSE);
+		expect(users.answered).toBe(true);
+	});
+
 	it.each([
 		['a newer text', 'sanne', ['Sanne Vos']],
 		['an emptied one', '', ['Sanne Vos', 'Zoë']]

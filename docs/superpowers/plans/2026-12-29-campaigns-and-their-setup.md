@@ -793,6 +793,8 @@ What the picker of section 31 stands on, without a screen: the two reads of the 
 
 Branch `feat/733-send-link`. Refs #733.
 
+Done: [#833](https://github.com/pvliesdonk/whatshisname/pull/833).
+
 What the picker of section 31 does once a user is chosen, without a screen: the call, and `LinkMember` (`src/lib/link-member.svelte.ts`), which sends a link and holds what became of it, as `ArchiveMember` does for archiving.
 
 - **Its call is its own** beside `correctMember`: `linkMember` sends `based_on` and `user_id` alone, never null, and has the failures `no-such-user`, `user-has-a-member`, `member-is-linked` and a `changed-since` that says whom the member is linked to or waits for. A rename and archiving never get these.
@@ -822,6 +824,12 @@ The user's line in the sheet of a member, and the picker "Which user is Sanne?" 
 - **When nobody is found** it says so, by the username once that is `unknown`, and nothing of waiting: "also when they have not logged in yet" and "The first who does is linked" are section 32's.
 - **In an archived campaign** Choose goes from a sheet that stays open for what is typed, as Archive does, and the picker with it.
 - **The documents:** the README ("Temporary: the campaign's members"), `look.md`, the ontology, `api.md` and `errors.md` where they say what the client does, `login.md` ("no screen shows others' yet"), `architecture.md`, and the threat model: T21 for what is not sent as someone else, T25 for what is typed, and among what users cannot expect the line about a proxy's log, which names only titles and what follows an `@`.
+- **The picker is a sheet of its own** (Proposal), over the member's, as both versions of a name are (`BothTexts.svelte`): what is typed in the first stays as it is, and Esc leads back to it.
+- **What a link does** (Proposal) stands in the picker in the roster's words, "Whoever is linked to a user reads everything in this campaign and can change it.", since nothing can unlink a user in the app before section 31b.
+- **A double tap** (Proposal) is stopped by time and place on the whole roster screen (`view/double-tap.ts`), since users lie wherever Choose is and Save lies under the picker's Cancel.
+- **For sections 31b and 31d:** the user's line is a prop of `MemberSheet.svelte` (`user`, with `onpick`), and `ChooseUserState` holds it for the member whose sheet is open. A member to add has no id yet, so section 31d gives `UserPicker.svelte` a `UsersToLink` of its own and takes `onchoose` as the choice, without a link. Unlink stands where Choose is, and a double tap on it is stopped already.
+- **For section 32:** `UsersToLink.unknown` is the username that nobody has, and the picker says so only when nobody else is found either; the words for a member who waits are in `ChooseUserState` (`line`), without a Choose.
+- **For the browser tests:** `giveUsers` in `client/e2e/campaign.ts` answers for the users to link of the members of `giveMembers`, and `correctMember` links one of them. Two taps at one place within half a second count as a double tap in a browser test too.
 
 ### 31b. feat(client): unlink a user from a member
 
