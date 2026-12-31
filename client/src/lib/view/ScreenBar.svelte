@@ -7,7 +7,7 @@ SPDX-License-Identifier: MIT
 	import { Button, Icon } from 'm3-svelte';
 	import { m } from '#lib/paraglide/messages.js';
 
-	/** The bar of a campaign's screen beside its page: Back, the screen's title and the campaign's name. */
+	/** The bar of a campaign's screen beside its page: Back, the screen's title and, where the screen itself does not say it first, the campaign's name. */
 	let {
 		title,
 		titleId,
@@ -18,8 +18,8 @@ SPDX-License-Identifier: MIT
 		title: string;
 		/** The heading's id, for what it names. */
 		titleId: string;
-		/** The campaign's name. */
-		campaign: string;
+		/** The campaign's name; without it the bar has the title alone. */
+		campaign?: string | undefined;
 		/** Called when Back is chosen. */
 		onback: () => void;
 	} = $props();
@@ -31,7 +31,7 @@ SPDX-License-Identifier: MIT
 	</Button>
 	<div>
 		<h1 id={titleId} class="type-title-large">{title}</h1>
-		<p class="type-body-medium">{campaign}</p>
+		{#if campaign !== undefined}<p class="type-body-medium">{campaign}</p>{/if}
 	</div>
 </header>
 

@@ -9,15 +9,20 @@ SPDX-License-Identifier: MIT
 
 	/** What the top bar's menu holds above the user's own lines: the links to the campaign's other screens. */
 	let {
-		roster
+		roster,
+		setup
 	}: {
 		/** The address of the campaign's roster, from resolve(). */
 		roster: string;
+		/** The address of the campaign's setup, from resolve(). */
+		setup: string;
 	} = $props();
 </script>
 
-<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the caller's, which passes an address from resolve() -->
+<!-- eslint-disable svelte/no-navigation-without-resolve -- the caller's, which passes addresses from resolve() -->
 <a class="m3-layer type-body-large" href={roster}>{m.roster()}</a>
+<a class="m3-layer type-body-large" href={setup}>{m.campaign_setup()}</a>
+<!-- eslint-enable svelte/no-navigation-without-resolve -->
 <hr />
 
 <style>
