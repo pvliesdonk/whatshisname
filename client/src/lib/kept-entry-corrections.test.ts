@@ -21,6 +21,7 @@ import type { UnsavedEntryCorrection } from './entry-correction.svelte.ts';
 import {
 	KeptCorrections,
 	KeptEntryCorrections,
+	KeptMemberCorrections,
 	KeptMembers,
 	KeptSheets,
 	KeptTexts
@@ -290,7 +291,7 @@ describe('KeptEntryCorrections', { tags: ['small'] }, () => {
 
 		const allKept = () => Object.fromEntries(Object.entries(sessionStorage));
 
-		/** One of each: a text for the inn, one in the sheet, a correction of the inn, one of its entry, and a member. */
+		/** One of each: a text for the inn, one in the sheet, a correction of the inn, one of its entry, a member, and a correction of one. */
 		function keepOneOfEach() {
 			const storage = () => sessionStorage;
 			const inn = { user: 'user-zoe', entity: 'inn', title: 'The Bitter Cup' };
@@ -301,6 +302,10 @@ describe('KeptEntryCorrections', { tags: ['small'] }, () => {
 			correction.title = 'The Bitter Mug';
 			open(loaded()).text = 'Burned down.';
 			new KeptMembers(storage).ofUser('user-zoe').name = 'Noor';
+			const joost = { user: 'user-zoe', member: 'joost', title: 'Joost' };
+			const renaming = new KeptMemberCorrections(storage).of(joost);
+			renaming.begin({ position: 'p', name: 'Joost' });
+			renaming.name = 'Joost H.';
 			return allKept();
 		}
 
@@ -309,10 +314,11 @@ describe('KeptEntryCorrections', { tags: ['small'] }, () => {
 			['what is typed to add an entity', KeptSheets],
 			['the corrections of entities', KeptCorrections],
 			['the corrections of entries', KeptEntryCorrections],
-			['the member that is being added', KeptMembers]
+			['the member that is being added', KeptMembers],
+			["the corrections of members' names", KeptMemberCorrections]
 		])('%s find their own alone, and leave the others as they are', (_, Kept) => {
 			const before = keepOneOfEach();
-			expect(Object.keys(before)).toHaveLength(5);
+			expect(Object.keys(before)).toHaveLength(6);
 			const kept = new Kept(() => sessionStorage);
 
 			use(kept);

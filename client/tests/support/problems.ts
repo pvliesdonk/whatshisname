@@ -70,6 +70,7 @@ export function changedSince(
 		| components['schemas']['RefusedCampaignFields']
 		| components['schemas']['RefusedEntityFields']
 		| components['schemas']['RefusedEntryFields']
+		| components['schemas']['RefusedMemberFields']
 ): Response {
 	const problem: Omit<components['schemas']['ChangedSince_RefusedEntityFields_'], 'data'> & {
 		data: typeof now;
@@ -121,6 +122,11 @@ export function noSuchEntity(): Response {
 /** What the server answers to the correction of an entry the campaign does not have. */
 export function noSuchEntry(): Response {
 	return notThere('There is no such entry in this campaign');
+}
+
+/** What the server answers to the correction of a member the campaign does not have. */
+export function noSuchMember(): Response {
+	return notThere('There is no such member in this campaign');
 }
 
 /** What the server answers to a text for a session the campaign does not have. */

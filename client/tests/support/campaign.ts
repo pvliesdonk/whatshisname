@@ -4,7 +4,7 @@
 // A server that has a campaign, for tests that read one: a stand-in for the
 // routes under /api/campaigns and for /api/me (docs/design/api.md). It adds every
 // entity, with its first entry, and every text it is asked to; it starts a session, adds a
-// member, corrects an entity or an entry, and brings a campaign back, or refuses to, as the server does. It makes the
+// member, corrects an entity, an entry or a member's name, and brings a campaign back, or refuses to, as the server does. It makes the
 // entities that any of these texts mentions as new ones. Of the requests that arrive again it knows
 // only a member and a correction with those; `losingFirstAnswer` knows the first one that adds something.
 // It refuses every change in an archived campaign but the one that brings it back.
@@ -19,6 +19,7 @@ import {
 	noSuchEntity,
 	noSuchEntry,
 	noSuchList,
+	noSuchMember,
 	noSuchSession,
 	savedAndRemoved,
 	savedBefore,
@@ -42,8 +43,8 @@ export interface Notebook {
 	user: Schemas['User'];
 	/** How many times all campaigns were archived or brought back, which the position of the list of campaigns says too. */
 	archivings: number;
-	/** Every correction so far, the oldest first: which entity and which of its fields, or which entry, a text added to it too. */
-	corrections: ({ entity: string; fields: Fields } | { entry: string })[];
+	/** Every correction so far, the oldest first: which entity and which of its fields, which entry, a text added to it too, or which member's name. */
+	corrections: ({ entity: string; fields: Fields } | { entry: string } | { member: string })[];
 	/** By its id, each entry that was removed, with its entity's id. */
 	removed: Record<string, { entity: string; entry: Schemas['Entry'] }>;
 	/** By its `request_id`, each correction that made entities, as it was sent. */
@@ -589,6 +590,41 @@ async function correctEntryOf(id: string, request: Request, notebook: Notebook):
 	return Response.json(body);
 }
 
+/** Corrects a member's name, as any user of the campaign can. */
+export function rename(notebook: Notebook, id: string, name: string): void {
+	notebook.corrections.push({ member: id });
+	notebook.members = notebook.members.map((each) => (each.id === id ? { ...each, name } : each));
+}
+
+/**
+ * Corrects a member's name, or refuses when it would become different and was corrected after
+ * `based_on` (docs/design/api.md, Correcting a member).
+ */
+async function correctMemberOf(
+	id: string,
+	request: Request,
+	notebook: Notebook
+): Promise<Response> {
+	const { based_on, name, ...others } = (await request.json()) as Schemas['MemberToCorrect'];
+	if (name === undefined || Object.keys(others).length > 0)
+		throw new Error('of a member this server only knows how to correct the name');
+	const member = notebook.members.find((each) => each.id === id);
+	if (!member) return noSuchMember();
+	const isRefused = notebook.corrections
+		.slice(correctionsBefore(based_on))
+		.some((each) => 'member' in each && each.member === id);
+	if (name !== member.name) {
+		if (isRefused)
+			return changedSince(afterCorrections('position-12', notebook), { name: member.name });
+		rename(notebook, id, name);
+	}
+	const body: Schemas['Answer_Member_'] = {
+		position: afterCorrections('position-16', notebook),
+		data: { ...member, name }
+	};
+	return Response.json(body);
+}
+
 /** The answer to a read of one of a campaign's parts, or `undefined` for one it does not have. */
 function partOf(part: string, query: URLSearchParams, notebook: Notebook): Response | undefined {
 	switch (part) {
@@ -615,7 +651,7 @@ function partOf(part: string, query: URLSearchParams, notebook: Notebook): Respo
 		}
 		case 'members': {
 			const body: Schemas['Answer_list_Member__'] = {
-				position: POSITIONS.members,
+				position: afterCorrections(POSITIONS.members, notebook),
 				data: notebook.members
 			};
 			return Response.json(body);
@@ -722,12 +758,13 @@ async function bringBack(id: string, request: Request, notebook: Notebook): Prom
 	return Response.json(body);
 }
 
-/** Corrects the campaign, the entity or the entry at an address, or refuses. */
+/** Corrects the campaign, the entity, the entry or the member at an address, or refuses. */
 async function correctAt(path: string, request: Request, notebook: Notebook): Promise<Response> {
 	const campaign = /^\/api\/campaigns\/([^/]+)$/.exec(path)?.[1];
 	if (campaign !== undefined) return bringBack(campaign, request, notebook);
-	const [, what, id = ''] = /\/(entities|entries)\/([^/]+)$/.exec(path) ?? [];
+	const [, what, id = ''] = /\/(entities|entries|members)\/([^/]+)$/.exec(path) ?? [];
 	if (what === 'entities') return correctOne(id, request, notebook);
+	if (what === 'members') return correctMemberOf(id, request, notebook);
 	return what ? correctEntryOf(id, request, notebook) : new Response(null, { status: 404 });
 }
 
