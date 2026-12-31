@@ -158,6 +158,64 @@ describe("the campaign's sessions", { tags: ['small'] }, () => {
 		expect(seen(sessions)).toEqual(shown);
 	});
 
+	describe('once they have other numbers than the user was told', () => {
+		const renumbered = (number: number) => read({ ...second, number });
+
+		it.each([
+			[2, { session_id: 'session-2' }, 1],
+			[3, { start: { follows: 'session-2', date: '2026-12-24' } }, 2]
+		])('have a text go into session %i as it was chosen', async (chosen, goesInto, number) => {
+			vi.setSystemTime(ASKS_FROM);
+			const { sessions, reader } = sessionsOf(read(second), renumbered(1));
+			sessions.lookAtClock();
+			sessions.answer(chosen);
+			await reader.read();
+
+			expect(await sessions.ofText()).toEqual(goesInto);
+			expect([sessions.forEntry, sessions.asks]).toEqual([number, undefined]);
+			expect(sessions.renumbered).toMatchObject({ before: chosen, number });
+		});
+
+		it('have the read before a start tell it, and the start go where the user chose', async () => {
+			vi.setSystemTime(ASKS_FROM);
+			const { sessions } = sessionsOf(read(second), renumbered(3));
+			sessions.lookAtClock();
+			sessions.answer(3);
+			expect(sessions.renumbered).toBeUndefined();
+
+			expect(await sessions.ofText()).toEqual({
+				start: { follows: 'session-2', date: '2026-12-24' }
+			});
+
+			expect(sessions.renumbered).toEqual({ choice: 'next', before: 3, number: 4 });
+		});
+
+		it('say so until a text is saved', () => {
+			vi.setSystemTime(ASKS_FROM);
+			const { sessions, reader } = sessionsOf(read(second));
+			sessions.lookAtClock();
+			sessions.answer(2);
+			reader.content = renumbered(3);
+			expect(sessions.renumbered).toEqual({ choice: 'this', before: 2, number: 3 });
+
+			sessions.showWritten({ ...second, number: 3 });
+
+			expect([sessions.forEntry, sessions.renumbered]).toEqual([3, undefined]);
+		});
+
+		it('take the number that a saved text tells, and say it then', () => {
+			vi.setSystemTime(ASKS_FROM);
+			const { sessions } = sessionsOf(read(second));
+			sessions.lookAtClock();
+			sessions.answer(2);
+
+			sessions.showWritten({ ...second, number: 5 });
+
+			expect([sessions.latest?.number, sessions.forEntry]).toEqual([5, 5]);
+			expect(sessions.renumbered).toEqual({ choice: 'this', before: 2, number: 5 });
+		});
+	});
+
 	describe('for a text that is saved now', () => {
 		it('is the latest one while it need not be asked, without another read', async () => {
 			const { sessions, reader } = sessionsOf(read(second));

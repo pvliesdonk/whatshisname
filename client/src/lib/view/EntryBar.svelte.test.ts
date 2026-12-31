@@ -37,6 +37,7 @@ function bar(props: { asks?: Asks; onanswer?: (session: number) => void } = {}) 
 
 describe("the bar that adds to tonight's entry", { tags: ['medium'] }, () => {
 	afterEach(() => {
+		vi.useRealTimers();
 		vi.unstubAllGlobals();
 	});
 
@@ -45,6 +46,41 @@ describe("the bar that adds to tonight's entry", { tags: ['medium'] }, () => {
 
 		expect(field().placeholder).toBe(m.bar_placeholder({ number: 13 }));
 	});
+
+	it.each([
+		['this', m.bar_renumbered({ before: 14, number: 13 })],
+		['next', m.bar_next_renumbered({ number: 13 })]
+	] as const)(
+		'says politely that the session chosen as “%s” has another number, apart from what became of the text',
+		async (choice, words) => {
+			vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+			const text = new UnsavedText();
+			const props = {
+				text,
+				entities: [],
+				session: 13,
+				asks: undefined,
+				renumbered: { choice, before: 14, number: 13 },
+				onanswer: vi.fn(),
+				onsave: vi.fn()
+			};
+			const { rerender } = render(EntryBar, props);
+			// The region is there before the words are, which a screen reader then says.
+			expect(screen.queryByText(words)).toBeNull();
+
+			vi.runAllTimers();
+			flushSync();
+
+			const said = screen.getByText(words);
+			expect(said.getAttribute('aria-live')).toBe('polite');
+			text.added = { session: 13, wasThere: false };
+			flushSync();
+			expect(screen.getByRole('status').textContent.trim()).toBe(m.bar_added({ number: 13 }));
+			expect(screen.getByText(words)).toBe(said);
+			await rerender({ ...props, renumbered: undefined });
+			expect(screen.queryByText(words)).toBeNull();
+		}
+	);
 
 	it('waits for text before it sends: blanks are none', async () => {
 		bar();

@@ -10,7 +10,7 @@ import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { login } from '#lib/login.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
-import { addSession, type Notebook } from '../../../../tests/support/campaign.ts';
+import { addSession, renumber, type Notebook } from '../../../../tests/support/campaign.ts';
 import { standInForDialogs } from '../../../../tests/support/dialog.ts';
 import { inSaltRoad, leaveFor } from '../../../../tests/support/navigation.ts';
 import {
@@ -275,6 +275,92 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			expect(screen.getByText(m.session_takes_entries())).toBeTruthy();
 			cleanup();
 			takeAway();
+		});
+
+		describe('and the sessions get other numbers once the user answered', () => {
+			it.each([
+				{
+					chosen: m.session_add({ number: 2 }),
+					first: 0,
+					number: 1,
+					words: m.bar_renumbered({ before: 2, number: 1 }),
+					goesInto: { session_id: 'second' }
+				},
+				{
+					chosen: m.session_start({ number: 3 }),
+					first: 2,
+					number: 4,
+					words: m.bar_next_renumbered({ number: 4 }),
+					goesInto: { start: { follows: 'second' } }
+				}
+			])(
+				'goes on with “$chosen” as session $number, asks nothing, and says so until then',
+				async ({ chosen, first, number, words, goesInto }) => {
+					const notebook = withJournal();
+					const { sent } = open(notebook);
+					await type('Dark by nine.');
+					await press(chosen);
+					renumber(notebook, first);
+
+					returnToThePage();
+
+					expect(await screen.findByText(words)).toBeTruthy();
+					expect((await field()).placeholder).toBe(m.bar_placeholder({ number }));
+					expect(screen.queryByRole('button', { name: m.session_add({ number }) })).toBeNull();
+					await press(m.bar_send());
+					await vi.waitFor(() => {
+						expect(state()).toBe(m.bar_added({ number }));
+					});
+					expect(sent).toMatchObject([goesInto]);
+					expect(screen.queryByText(words)).toBeNull();
+				}
+			);
+
+			it('says it to a page loaded later, in the sheet that adds an entity too', async () => {
+				const notebook = withJournal();
+				const { unmount } = open(notebook);
+				await fireEvent.click(await asksFor(2));
+				unmount();
+				renumber(notebook, 4);
+				open(notebook);
+				expect(await screen.findByText(m.bar_renumbered({ before: 2, number: 5 }))).toBeTruthy();
+
+				const sheet = await openAddSheet();
+
+				const inSheet = await sheet.findByText(m.sheet_session_was({ number: 5, before: 2 }));
+				expect(inSheet).toBeTruthy();
+			});
+
+			it('says it once the answer to a text is the first to tell', async () => {
+				const notebook = withJournal();
+				open(notebook);
+				await type('Dark by nine.');
+				await press(m.session_add({ number: 2 }));
+				renumber(notebook, 2);
+
+				await press(m.bar_send());
+
+				expect(await screen.findByText(m.bar_renumbered({ before: 2, number: 3 }))).toBeTruthy();
+				expect(state()).toBe(m.bar_added({ number: 3 }));
+				expect(screen.getByRole('button', { name: m.session_name({ number: 3 }) })).toBeTruthy();
+			});
+
+			it('asks about a session that another user started since, by its new number', async () => {
+				const notebook = withJournal();
+				open(notebook);
+				await fireEvent.click(await asksFor(2));
+				renumber(notebook, 0);
+				addSession(notebook, '2026-12-24', '2026-12-25T16:00:00.000Z');
+
+				returnToThePage();
+
+				// Its number is the one that the user chose, and it is not the session they chose.
+				await vi.waitFor(() => {
+					expect(screen.getByRole('button', { name: m.session_start({ number: 3 }) })).toBeTruthy();
+				});
+				expect(await asksFor(2)).toBeTruthy();
+				expect(screen.getByRole('button', { name: m.session_name({ number: 2 }) })).toBeTruthy();
+			});
 		});
 
 		/** ＋ tapped beside the open panel, and the sheet it opens. */

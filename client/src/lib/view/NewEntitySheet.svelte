@@ -10,6 +10,7 @@ SPDX-License-Identifier: MIT
 	import type { Entity, List } from '#lib/api/client.ts';
 	import type { Match, UnsavedEntity } from '#lib/new-entity.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
+	import type { Renumbered } from '#lib/session-choice.svelte.ts';
 	import Sheet from './Sheet.svelte';
 	import SheetEntry from './SheetEntry.svelte';
 	import type { SessionView } from './types.ts';
@@ -42,6 +43,7 @@ SPDX-License-Identifier: MIT
 		notSaved,
 		matches,
 		session,
+		renumbered,
 		asks,
 		onanswer,
 		onsave,
@@ -62,6 +64,8 @@ SPDX-License-Identifier: MIT
 		matches: readonly Entity[];
 		/** The number of the session the text goes into, if that is known. */
 		session?: number | undefined;
+		/** The session new entries go into by the user's answer, once it has another number than they know it by. */
+		renumbered?: Renumbered | undefined;
 		/** The latest session and the next one's number, when a text asks which it goes into. */
 		asks?: { latest: SessionView; next: number } | undefined;
 		/** Called with the session new entries go into once the question is answered; without it there is no field for a text. */
@@ -180,6 +184,7 @@ SPDX-License-Identifier: MIT
 			saving={text.saving}
 			{notSaved}
 			{session}
+			{renumbered}
 			{asks}
 			{onanswer}
 			action={text.retries && !text.saving ? m.sheet_retry() : m.sheet_add()}
@@ -239,6 +244,7 @@ SPDX-License-Identifier: MIT
 			saving={unsaved.saving}
 			{notSaved}
 			{session}
+			{renumbered}
 			{asks}
 			{onanswer}
 			action={unsaved.retries ? m.sheet_retry() : m.sheet_add()}
