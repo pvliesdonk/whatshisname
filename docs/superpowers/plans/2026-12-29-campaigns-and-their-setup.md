@@ -727,6 +727,8 @@ The pencil in each row, and the sheet behind it with the name. Section 30a has t
 
 Branch `feat/733-archive-member`. Refs #733.
 
+Done: [#830](https://github.com/pvliesdonk/whatshisname/pull/830).
+
 Archive in the sheet of anyone but yourself, and Bring back at each archived member. Archiving yourself leaves the campaign, which is most of the work and touches other files: section 30 has it.
 
 - **The drawings** are `RosterMember` for Archive, a text button at the left of the sheet's foot, and `Roster` for Bring back, a text button 44 px high at the end of an archived member's row.
@@ -745,7 +747,7 @@ Archive in the sheet of anyone but yourself, and Bring back at each archived mem
 - **For section 31:** `MemberSheet.svelte` takes `archive`, and has room above it for the user's line. While `archive.saving` or `unsaved.saving` holds, the sheet is held and its field read-only: a link under way has to do the same, and `saveCorrection` in `RosterPage.svelte` has to wait for it.
 - **For sections 31 and 32:** `ArchiveMember.members` is what the roster shows, and a link has to go through it, or read again, before its row is right.
 - **For section 41:** `Roster.svelte` takes `onbringback`, `saving` and `whyNot` as props. `ArchiveMember` takes the campaign's content, with `campaign`, `user` and `members`, which an admin's screen has to give in that shape.
-- **For the browser tests:** `correctMember` in `client/e2e/campaign.ts` answers a PATCH with a name or `archived`. `giveMembers` takes members with their fields. The name "Back" of the bar's button needs `exact: true` beside "Bring back".
+- **For the browser tests:** `correctMember` in `client/e2e/campaign.ts` answers a PATCH with a name or `archived`. It starts from the members of `giveMembers` without the extra ones at each PATCH, so a second change in one test loses the first, and the extra members with it. `giveMembers` takes members with their fields. The name "Back" of the bar's button needs `exact: true` beside "Bring back".
 
 ### 30. feat(client): archive yourself
 
