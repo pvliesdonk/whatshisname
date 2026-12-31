@@ -164,6 +164,24 @@ describe('the page', { tags: ['medium'] }, () => {
 		});
 	});
 
+	it('takes the identifier away once a read finds an admin, and gives the focus of Copy to the page', async () => {
+		const notebook = { ...saltRoad(), campaigns: [] };
+		vi.stubGlobal('fetch', serving(notebook));
+		renderWith(answered);
+		(await screen.findByRole('button', { name: m.not_in_roster_copy_label() })).focus();
+		notebook.user = { ...notebook.user, notebook_has_admin: true };
+
+		returnToThePage();
+
+		await vi.waitFor(() => {
+			expect(screen.queryByText('subject-z')).toBeNull();
+		});
+		expect(screen.getByRole('definition').textContent).toBe('zoe');
+		await vi.waitFor(() => {
+			expect(document.activeElement).toBe(screen.getByRole('main'));
+		});
+	});
+
 	it('takes the campaign off the screen once a read finds the user in none, and gives the focus to the page', async () => {
 		const notebook = saltRoad();
 		vi.stubGlobal('fetch', serving(notebook));
@@ -185,7 +203,7 @@ describe('the page', { tags: ['medium'] }, () => {
 		['ends on its own', false],
 		['is ended by logging out', true]
 	])(
-		'takes the subject of a user in no campaign off too when the login %s',
+		'takes the username and the subject of a user in no campaign off too when the login %s',
 		async (_, loggedOut) => {
 			vi.stubGlobal('fetch', serving({ ...saltRoad(), campaigns: [] }));
 			renderWith(answered);
@@ -196,6 +214,7 @@ describe('the page', { tags: ['medium'] }, () => {
 			flushSync();
 
 			expect(screen.queryByText('subject-z')).toBeNull();
+			expect(screen.queryByText('zoe')).toBeNull();
 			expect(screen.queryByText(m.in_no_campaign())).toBeNull();
 		}
 	);

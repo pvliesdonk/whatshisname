@@ -67,7 +67,7 @@ SPDX-License-Identifier: MIT
 			/>
 		{/snippet}
 		{#snippet outside(user: User)}
-			<NotInRoster subject={user.subject} />
+			<NotInRoster {user} />
 		{/snippet}
 	</CampaignPage>
 {/key}

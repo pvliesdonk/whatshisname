@@ -544,7 +544,7 @@ Bring back in the line of section 25. Files: `api/client.ts`, `campaign.svelte.t
 
 ### 26. feat(client): open none of the campaigns when all are archived
 
-Branch `feat/732-none-in-use`. Closes #732.
+Branch `feat/732-none-in-use`. Closes #732. Done: [#818](https://github.com/pvliesdonk/whatshisname/pull/818).
 
 "None of your campaigns is in use" over the list of them. None opens by itself, also not the last one open on this device.
 
@@ -565,6 +565,11 @@ Branch `feat/732-none-in-use`. Closes #732.
 Branch `feat/733-in-none`. Refs #733.
 
 `NotInRoster.svelte` says whom to ask, with the user's username; their identifier with Copy only while the notebook has no admin. A user without a `preferred_username` gets no line for it.
+
+- **The identifier is the subject,** which `WHATSHISNAME_ADMINS` takes, and not the notebook's own identifier of the user.
+- **The words over it and the layout** are the canvas's (`CampNone`, `CampNoAdmin`).
+- **For sections 28 to 32:** the page sends a user to someone in the campaign, who can add them only through the API until these are there. The README says so (Temporary: the campaign's members), and `login.md` (Telling the client) says that no screen shows others' usernames: correct both.
+- **For section 43:** the README's ways to find a subject are in the part on the roster file, step 2, and `WHATSHISNAME_ADMINS` points there: keep them when that part goes.
 
 ### 28. feat(client): show a campaign's roster
 
