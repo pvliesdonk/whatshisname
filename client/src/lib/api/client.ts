@@ -55,6 +55,13 @@ export type MemberFields = Readonly<
 export type MemberToCorrect = Readonly<
 	Pick<components['schemas']['MemberToCorrect'], 'based_on' | 'name' | 'archived'>
 >;
+/** Which user a member is linked to, by their id, or else the username they wait for; both null for neither. */
+export type LinkedTo = Readonly<Pick<Member, 'user_id' | 'waits_for'>>;
+/** The user to link to a member, by their id, and the position of the read in which the member had none. */
+export interface LinkToMake {
+	readonly based_on: string;
+	readonly user_id: string;
+}
 /** What can be corrected of an entity: only the fields that a correction is about. */
 export type EntityFields = Readonly<components['schemas']['RefusedEntityFields']>;
 /** The fields to correct, and the position of the read that the user started from. */
@@ -198,6 +205,22 @@ export type CorrectMemberFailure =
 	| Failure
 	| { reason: 'no-such-member' }
 	| { reason: 'changed-since'; position: string; now: MemberFields };
+
+/**
+ * Why a user was not linked to a member: a failure any call can have, the campaign does not have
+ * the member, the notebook does not have the user, the user has a member in the campaign already,
+ * who is `member`, archived or not, or the member is linked to someone else. When whom the member
+ * is linked to or waits for was changed after `based_on`, `now` is what it was at `position`: both
+ * null for a member who was linked and unlinked again, or of whom the server cannot tell what was
+ * changed (docs/design/errors.md, changed-since). Nothing is saved after any of these.
+ */
+export type LinkMemberFailure =
+	| Failure
+	| { reason: 'no-such-member' }
+	| { reason: 'no-such-user' }
+	| { reason: 'user-has-a-member'; member: Member }
+	| { reason: 'member-is-linked' }
+	| { reason: 'changed-since'; position: string; now: LinkedTo };
 
 /** The session a start means, and whether it was there before the start arrived. */
 export interface StartedSession {
@@ -708,6 +731,20 @@ function refusalToCorrectMember(
 	return undefined;
 }
 
+/** Sends a correction of a member, whatever it is of, and waits no longer than a save may take. */
+function patchMember(
+	api: Api,
+	campaign: string,
+	member: string,
+	correction: components['schemas']['MemberToCorrect']
+) {
+	return api.PATCH('/api/campaigns/{campaign_id}/members/{member_id}', {
+		params: { path: { campaign_id: campaign, member_id: member } },
+		body: correction,
+		signal: AbortSignal.timeout(SAVE_TIMEOUT)
+	});
+}
+
 /**
  * Ask the server to correct a member's name, also of one who is archived, to archive one or to
  * bring one back (docs/design/api.md, Correcting a member). The same correction can be sent again after any failure, as one of an
@@ -719,14 +756,45 @@ export function correctMember(
 	member: string,
 	correction: MemberToCorrect
 ): Promise<Answer<Read<Member>, CorrectMemberFailure>> {
-	return answerOf(
-		api.PATCH('/api/campaigns/{campaign_id}/members/{member_id}', {
-			params: { path: { campaign_id: campaign, member_id: member } },
-			body: correction,
-			signal: AbortSignal.timeout(SAVE_TIMEOUT)
-		}),
-		refusalToCorrectMember
-	);
+	return answerOf(patchMember(api, campaign, member, correction), refusalToCorrectMember);
+}
+
+const NO_SUCH_USER: components['schemas']['NoSuchUser']['type'] =
+	'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#no-such-user';
+
+const USER_HAS_A_MEMBER: components['schemas']['UserHasAMember']['type'] =
+	'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#user-has-a-member';
+
+const MEMBER_IS_LINKED: components['schemas']['MemberIsLinked']['type'] =
+	'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#member-is-linked';
+
+/** The refusals that linking a user to a member has beside those of any call. */
+function refusalToLink(error: unknown): Exclude<LinkMemberFailure, Failure> | undefined {
+	if (notThere(error) === NO_SUCH_MEMBER) return { reason: 'no-such-member' };
+	if (isProblem(error, NO_SUCH_USER)) return { reason: 'no-such-user' };
+	if (isProblem<components['schemas']['UserHasAMember']>(error, USER_HAS_A_MEMBER))
+		return { reason: 'user-has-a-member', member: error.data };
+	if (isProblem(error, MEMBER_IS_LINKED)) return { reason: 'member-is-linked' };
+	if (isProblem<components['schemas']['ChangedSince_RefusedMemberFields_']>(error, CHANGED_SINCE)) {
+		// One that is left out was not changed since the member had neither, so it is null still.
+		const { user_id = null, waits_for = null } = error.data;
+		return { reason: 'changed-since', position: error.position, now: { user_id, waits_for } };
+	}
+	return undefined;
+}
+
+/**
+ * Ask the server to link a user to a member who was read without one and who waited for nobody
+ * (docs/design/api.md, Linking a user). It never puts the user in the place of another. The same link
+ * can be sent again after any failure: one that arrived before changes nothing.
+ */
+export function linkMember(
+	api: Api,
+	campaign: string,
+	member: string,
+	link: LinkToMake
+): Promise<Answer<Read<Member>, LinkMemberFailure>> {
+	return answerOf(patchMember(api, campaign, member, link), refusalToLink);
 }
 
 /** The refusal that bringing a campaign back has beside those of any call. */
