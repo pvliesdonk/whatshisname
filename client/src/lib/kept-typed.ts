@@ -9,6 +9,7 @@ import {
 	KeptCampaignCorrections,
 	KeptCorrections,
 	KeptEntryCorrections,
+	KeptListCorrections,
 	KeptLists,
 	KeptMemberCorrections,
 	KeptMembers,
@@ -40,6 +41,8 @@ export class KeptTyped {
 	readonly setup: KeptCampaignCorrections;
 	/** The list that is being added. */
 	readonly lists: KeptLists;
+	/** The corrections of lists, their names and whether they have a checkbox. */
+	readonly listCorrections: KeptListCorrections;
 
 	/** The campaign's id; none for what names no campaign. */
 	readonly campaign: string | undefined;
@@ -58,6 +61,7 @@ export class KeptTyped {
 		this.memberNames = new KeptMemberCorrections(storage, campaign);
 		this.setup = new KeptCampaignCorrections(storage, campaign);
 		this.lists = new KeptLists(storage, campaign);
+		this.listCorrections = new KeptListCorrections(storage, campaign);
 	}
 
 	/** Whether anything that a user typed waits here. */
@@ -65,7 +69,7 @@ export class KeptTyped {
 		return this.#all.some((kept) => kept.waitingOf(user).length > 0);
 	}
 
-	/** Moves what a user typed to a campaign's, where it belongs there and there is a place for it. What is typed of members, of a new list and of the campaign itself always named its campaign. */
+	/** Moves what a user typed to a campaign's, where it belongs there and there is a place for it. What is typed of members, of lists and of the campaign itself always named its campaign. */
 	moveTo(into: KeptTyped, user: string, belongs: (waiting: AnyWaiting) => boolean): void {
 		this.texts.moveTo(into.texts, user, belongs);
 		this.sheets.moveTo(into.sheets, user, belongs);
@@ -109,7 +113,8 @@ export class KeptTyped {
 			this.members,
 			this.memberNames,
 			this.setup,
-			this.lists
+			this.lists,
+			this.listCorrections
 		];
 	}
 }

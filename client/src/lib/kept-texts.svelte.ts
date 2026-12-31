@@ -3,10 +3,10 @@
 
 // What is typed and not saved, kept in the browser until the server has it: the
 // texts for entities' journals, what the sheet holds that adds an entity, the
-// corrections of entities' titles and summaries, of entries, of members' names and of the
-// campaign itself, and the member and the list that are being added. What a browser keeps, when,
-// and how it refuses: docs/design/reference/kept-text.md. What is kept, for how long, and who can
-// read it: docs/design/threat-model.md, Assets, On the phone.
+// corrections of entities' titles and summaries, of entries, of members' names, of lists and of
+// the campaign itself, and the member and the list that are being added. What a browser keeps,
+// when, and how it refuses: docs/design/reference/kept-text.md. What is kept, for how long, and
+// who can read it: docs/design/threat-model.md, Assets, On the phone.
 
 import { SvelteMap } from 'svelte/reactivity';
 import type { EntityToAdd, TextToAdd } from '#lib/api/client.ts';
@@ -28,6 +28,12 @@ import {
 	type EntryCorrectionAsTyped
 } from '#lib/entry-correction.svelte.ts';
 import { UnsavedText, type TextAsTyped } from '#lib/journal.svelte.ts';
+import {
+	LIST_FIELDS,
+	UnsavedListCorrection,
+	isCheckboxWord,
+	type ListCorrectionAsTyped
+} from '#lib/list-correction.svelte.ts';
 import {
 	MEMBER_FIELDS,
 	UnsavedMemberCorrection,
@@ -84,7 +90,8 @@ const KINDS = [
 	'member',
 	'rename',
 	'setup',
-	'list'
+	'list',
+	'list-correction'
 ] as const;
 
 /**
@@ -625,6 +632,39 @@ export class KeptMemberCorrections extends KeptByPlace<
 	}
 }
 
+/** The place of a correction of a list. */
+export interface ListPlace extends TypedBy {
+	/** The id of the list. */
+	readonly list: string;
+	/** The list's name as it was when the correction was typed. */
+	readonly title: string;
+}
+
+/** Keeps the corrections of lists a user types, the name and whether there is a checkbox: one for each list. */
+export class KeptListCorrections extends KeptByPlace<
+	ListCorrectionAsTyped,
+	UnsavedListCorrection,
+	ListPlace
+> {
+	/**
+	 * @param storage - Gives the browser's storage, which may refuse.
+	 * @param campaign - The id of the campaign they are typed in; none for what names no campaign.
+	 */
+	constructor(storage: () => Storage, campaign?: string) {
+		super(
+			{
+				prefix: prefixOf('list-correction', campaign),
+				ids: ['list'],
+				names: ['title'],
+				isKept: isKeptListCorrection,
+				open: (keeper, kept) => new UnsavedListCorrection(keeper, kept),
+				toSave: (correction) => correction
+			},
+			storage
+		);
+	}
+}
+
 /** The place of a correction of a campaign, which is the one it is kept in. */
 export interface CampaignPlace extends TypedBy {
 	/** The campaign's name as it was when the correction was typed. */
@@ -662,7 +702,7 @@ export type TypedIn =
 	| { readonly sheet: UnsavedEntity };
 
 /**
- * Where a user typed last, of all that is not saved except what is typed of members, of a new list and of the
+ * Where a user typed last, of all that is not saved except what is typed of members, of lists and of the
  * campaign itself, as far as this page knows; `undefined` with nothing to go on with. A sheet turned
  * to an entity without a text for it is nothing.
  */
@@ -830,6 +870,16 @@ const MEMBER_RULES: FieldRules<(typeof MEMBER_FIELDS)[number]> = {
 
 function isKeptMemberCorrection(value: unknown): value is Kept<MemberCorrectionAsTyped> {
 	return areKeptFields(value, MEMBER_RULES);
+}
+
+/** A list's name can be any text, as a member's can; whether it has a checkbox is one of two words. */
+const LIST_RULES: FieldRules<(typeof LIST_FIELDS)[number]> = {
+	names: LIST_FIELDS,
+	isField: (value, name) => (name === 'has_checkbox' ? isCheckboxWord(value) : isText(value))
+};
+
+function isKeptListCorrection(value: unknown): value is Kept<ListCorrectionAsTyped> {
+	return areKeptFields(value, LIST_RULES);
 }
 
 /** A campaign's name can be any text, as a member's can, and so can what is typed as a number. */

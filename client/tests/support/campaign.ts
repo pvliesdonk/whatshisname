@@ -6,7 +6,7 @@
 // entity, with its first entry, and every text it is asked to; it starts a session, adds a
 // member with a user or without one, adds a list, corrects an entity, an entry or a member's name, archives a
 // member and brings one back, links a user to a member and unlinks one, has a member wait for a
-// username or stop that, corrects a campaign's name and the number of its first session, and
+// username or stop that, corrects a list's name and whether it has a checkbox, corrects a campaign's name and the number of its first session, and
 // archives a campaign or brings it back, or refuses to, as the server does. It makes the entities that any of these texts mentions as new ones. Of the requests that arrive again it knows
 // only a member, a list and a correction with those; `losingFirstAnswer` knows the first one that adds something,
 // and `losingFirstCorrection` loses the answer to the first correction.
@@ -45,6 +45,9 @@ type CampaignFields = Schemas['RefusedCampaignFields'];
 /** The name of a member, whether they are archived, whom they are linked to or wait for, or several of these. */
 type MemberFields = Schemas['RefusedMemberFields'];
 
+/** The name of a list, whether it has a checkbox, or both. */
+type ListFields = Pick<Schemas['RefusedListFields'], 'name' | 'has_checkbox'>;
+
 /** A user as others see them. */
 type UserNames = Schemas['UserWithName'];
 
@@ -64,9 +67,12 @@ export interface Notebook {
 	user: Schemas['User'];
 	/** Every correction of a campaign so far, the oldest first: which one, and its name, the number of its first session, whether it is archived, or several of these. The position of the list of campaigns says how many there were. */
 	campaignCorrections: { campaign: string; of: CampaignFields }[];
-	/** Every correction so far, the oldest first: which entity and which of its fields, which entry, a text added to it too, or which member and which of theirs. */
+	/** Every correction so far, the oldest first: which entity and which of its fields, which entry, a text added to it too, which member and which of theirs, or which list and which of its fields. */
 	corrections: (
-		{ entity: string; fields: Fields } | { entry: string } | { member: string; of: MemberFields }
+		| { entity: string; fields: Fields }
+		| { entry: string }
+		| { member: string; of: MemberFields }
+		| { list: string; of: ListFields }
 	)[];
 	/** By its id, each entry that was removed, with its entity's id. */
 	removed: Record<string, { entity: string; entry: Schemas['Entry'] }>;
@@ -840,7 +846,7 @@ function partOf(part: string, query: URLSearchParams, notebook: Notebook): Respo
 	switch (part) {
 		case 'lists': {
 			const body: Schemas['Answer_list_List__'] = {
-				position: POSITIONS.lists,
+				position: afterCorrections(POSITIONS.lists, notebook),
 				data: notebook.lists
 			};
 			return Response.json(body);
@@ -958,6 +964,68 @@ async function addMember(request: Request, notebook: Notebook): Promise<Response
 	return answerAdded(member, 201);
 }
 
+/** A list's name in the form in which the server tells it from others. */
+const comparableName = (name: string) => name.trim().toLowerCase();
+
+/** The one of these lists that has a name, if one does. */
+const listWithName = (lists: readonly Schemas['List'][], name: string) =>
+	lists.find((each) => comparableName(each.name) === comparableName(name));
+
+/** Corrects a list's name or whether it has a checkbox, as any user of the campaign can. */
+export function changeList(notebook: Notebook, id: string, of: ListFields): void {
+	notebook.corrections.push({ list: id, of });
+	notebook.lists = notebook.lists.map((each) => (each.id === id ? { ...each, ...of } : each));
+}
+
+/** What a request corrects of a list, unless the server does not take that or this one does not know it. */
+async function correctionOfList(request: Request): Promise<{ based_on: string } & ListFields> {
+	const correction = (await request.json()) as Schemas['ListToCorrect'];
+	const { name, has_checkbox } = correction;
+	const known = ['based_on', 'name', 'has_checkbox'];
+	if (Object.keys(correction).some((field) => !known.includes(field)))
+		throw new Error('this server does not know how to move or archive a list');
+	if (Object.keys(correction).length < 2 || name?.trim() === '')
+		throw new Error('the server takes no correction of nothing, and no blank name');
+	if ('has_checkbox' in correction && typeof has_checkbox !== 'boolean')
+		throw new Error('the server takes nothing but a boolean for the checkbox');
+	return correction;
+}
+
+/**
+ * Corrects a list's name and whether it has a checkbox, or refuses each that would become different
+ * and was corrected after `based_on`, and then a name that another list in use has, unless the list
+ * is archived (docs/design/api.md, Correcting a list). It keeps its place.
+ */
+async function correctListOf(id: string, request: Request, notebook: Notebook): Promise<Response> {
+	const { based_on, ...sent } = await correctionOfList(request);
+	const list = notebook.lists.find((each) => each.id === id);
+	if (!list) return noSuchList();
+	const since = notebook.corrections
+		.slice(correctionsBefore(based_on))
+		.flatMap((each) => ('list' in each && each.list === id ? [each.of] : []));
+	const fields: ListFields = Object.fromEntries(
+		Object.entries(sent).filter(([field, value]) => value !== list[field as keyof ListFields])
+	);
+	const refused = Object.keys(fields).filter((field) => since.some((of) => field in of));
+	if (refused.length > 0) {
+		const now = refused.map((field) => [field, list[field as keyof ListFields]]);
+		return changedSince(
+			afterCorrections('position-12', notebook),
+			Object.fromEntries(now) as ListFields
+		);
+	}
+	const others = notebook.lists.filter((each) => each.id !== id && !each.archived);
+	const taken =
+		list.archived || fields.name === undefined ? undefined : listWithName(others, fields.name);
+	if (taken) return listNameTaken(taken, afterCorrections('position-12', notebook));
+	if (Object.keys(fields).length > 0) changeList(notebook, id, fields);
+	const body: Schemas['Answer_List_'] = {
+		position: afterCorrections('position-19', notebook),
+		data: { ...list, ...fields }
+	};
+	return Response.json(body);
+}
+
 /** The answer to a request that added this list, now or, for a repeat, before. */
 function answerAddedList(list: Schemas['List'], status: 200 | 201): Response {
 	const body: Schemas['Answer_List_'] = { position: 'position-18', data: list };
@@ -998,9 +1066,8 @@ async function addList(request: Request, notebook: Notebook): Promise<Response> 
 		const known = notebook.lists.find(({ id }) => id === before.id);
 		return known && before.sent === sent ? answerAddedList(known, 200) : savedBefore(known ?? null);
 	}
-	const comparable = (each: string) => each.trim().toLowerCase();
 	const inUse = notebook.lists.filter(({ archived }) => !archived);
-	const taken = inUse.find((each) => comparable(each.name) === comparable(name));
+	const taken = listWithName(inUse, name);
 	if (taken) return listNameTaken(taken);
 	const id = `added-list-${String(notebook.lists.length)}`;
 	const place = (inUse.at(-1)?.place ?? 0) + 1;
@@ -1085,23 +1152,32 @@ function changeCampaign(id: string, fields: CampaignFields, notebook: Notebook):
 	if (first !== undefined) renumber(notebook, first);
 }
 
-/** Corrects the campaign, the entity, the entry or the member at an address, or refuses. */
+/** Corrects a member, and gives the campaign no more to a user who has no member in use there by then. */
+async function correctMemberAt(
+	path: string,
+	id: string,
+	request: Request,
+	notebook: Notebook
+): Promise<Response> {
+	const isPartOf = () =>
+		notebook.members.some((each) => each.user_id === notebook.user.id && !each.archived);
+	const wasPartOf = isPartOf();
+	const answer = await correctMemberOf(id, request, notebook);
+	if (wasPartOf && !isPartOf())
+		notebook.campaigns = notebook.campaigns.filter(
+			(each) => !path.startsWith(`/api/campaigns/${each.id}/`)
+		);
+	return answer;
+}
+
+/** Corrects the campaign, the entity, the entry, the member or the list at an address, or refuses. */
 async function correctAt(path: string, request: Request, notebook: Notebook): Promise<Response> {
 	const campaign = /^\/api\/campaigns\/([^/]+)$/.exec(path)?.[1];
 	if (campaign !== undefined) return correctCampaignOf(campaign, request, notebook);
-	const [, what, id = ''] = /\/(entities|entries|members)\/([^/]+)$/.exec(path) ?? [];
+	const [, what, id = ''] = /\/(entities|entries|members|lists)\/([^/]+)$/.exec(path) ?? [];
 	if (what === 'entities') return correctOne(id, request, notebook);
-	if (what === 'members') {
-		const isPartOf = () =>
-			notebook.members.some((each) => each.user_id === notebook.user.id && !each.archived);
-		const wasPartOf = isPartOf();
-		const answer = await correctMemberOf(id, request, notebook);
-		if (wasPartOf && !isPartOf())
-			notebook.campaigns = notebook.campaigns.filter(
-				(each) => !path.startsWith(`/api/campaigns/${each.id}/`)
-			);
-		return answer;
-	}
+	if (what === 'lists') return correctListOf(id, request, notebook);
+	if (what === 'members') return correctMemberAt(path, id, request, notebook);
 	return what ? correctEntryOf(id, request, notebook) : new Response(null, { status: 404 });
 }
 

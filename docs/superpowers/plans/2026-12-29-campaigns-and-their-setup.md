@@ -1416,6 +1416,23 @@ What 36d stands on, without a screen: `correctList` in `api/client.ts` for the n
 - **The refusals:** `changed-since` with the fields that someone else changed, `list-name-taken` with the list that has the name, and a 404 for a list that is not there. After `list-name-taken` nothing arrived of that try.
 - **Only what changed is sent,** with `based_on`. An archived list takes any name, and `list-name-taken` comes as it is brought back: that is section 38's.
 - **For the tests:** `serving` learns to correct a list, by what is said of a member there. `serving` keeps the places, for section 37.
+- **Built alone:** beside its call and its class it changes `unsaved-fields.svelte.ts`, `kept-texts.svelte.ts` and `kept-typed.ts`, five source files before 36d's screen begins.
+- **The browser keeps it as a ninth kind** (Proposal), one for each user and list, under `whatshisname.<campaign>.list-correction.<user>.<list>`. As a member's name it is no place where the campaign opens by itself.
+- **After `list-name-taken`** what is typed counts as never tried (Proposal), as for a list to add, so the button is Save and not Retry, also in a page loaded later, which does not know why. Another tab that was open on it during the try can still say Retry, as after any refusal of a correction, which sends the same and is safe. The refusal is over once another name is typed, here or in another tab.
+- **For a list that is not there** the button is Retry (Proposal), as for a member who is not.
+
+What later sections need to know of it:
+
+| Section | What it finds |
+|---|---|
+| 36d | The correction: `kept.in(<campaign>).listCorrections.of({ user, list: <the list's id>, title: <its name> })`, then `begin(startOfList(<list>, content.lists.position))`, which leaves alone what was typed before. `name`, `hasCheckbox`, `saving`, `kept` and `retries` are what `ListSheet` asks for, and `save(api, <campaign>, <list>)` sends what changed. After each read `listCorrections.refresh(user.id)`, as for the campaign's own correction |
+| 36d | `problem.list` is the list that has the name, only while `problem.reason` is `list-name-taken`. `whyRefused` has words for `no-such-list` that are about an entity's list ("not_saved_no_list"), so this sheet needs its own |
+| 36d | Only the name can be in `choice.theirs`: a checkbox that someone else set is as the user began from or as they want it, so it is saved without a question. It is in `choice.besides` when it goes with the name, as a word: "true" or "false" |
+| 36d | `changed-since` goes before `list-name-taken`, so a name can be refused for the second reason after the user chose their own version for the first |
+| 36d | `Typed` in `choice.svelte.ts` needs `UnsavedListCorrection`. "No screen shows it yet" in `architecture.md` and "No screen types one yet" in the threat model go |
+| 36d | In a sheet, what can be tapped scrolls into sight on focus for `:focus-visible` alone, or the press moves it from under the finger and the tap is lost |
+| 37 and 38 | `correctList` takes the name and the checkbox alone: `ListFields` and `ListToCorrect` in `api/client.ts` get `place` and `archived`, and `last-list-in-use` is not told apart yet. A correction in `UnsavedFields` is something typed and kept; a move and an Archive are not, as `ArchiveMember` shows |
+| 37 and 38 | In the tests `serving` refuses to know `place` and `archived` in a correction of a list, and keeps every place: teach it. `changeList` is someone else's correction, and the position of the lists says how many there were |
 
 ### 36d. feat(client): correct a list's name and checkbox
 

@@ -53,6 +53,14 @@ export type MemberToAdd = Readonly<
 export type ListToAdd = Readonly<
 	Pick<components['schemas']['ListToAdd'], 'request_id' | 'name' | 'has_checkbox'>
 >;
+/** What can be corrected of a list in its sheet: its name, and whether its entities have a checkbox. */
+export type ListFields = Readonly<
+	Pick<components['schemas']['RefusedListFields'], 'name' | 'has_checkbox'>
+>;
+/** The fields to correct of a list, and the position of the read that the user started from. */
+export type ListToCorrect = Readonly<
+	Pick<components['schemas']['ListToCorrect'], 'based_on' | 'name' | 'has_checkbox'>
+>;
 /** What can be corrected of a campaign beside whether it is archived: its name, and the number of its first session. */
 export type CampaignFields = Readonly<
 	Pick<components['schemas']['RefusedCampaignFields'], 'name' | 'first_session_number'>
@@ -254,6 +262,18 @@ export type AddListFailure =
 	| { reason: 'list-name-taken'; list: List }
 	| { reason: 'saved-before'; saved: List }
 	| { reason: 'saved-elsewhere' };
+
+/**
+ * Why a list was not corrected: a failure any call can have, the campaign does not have the list,
+ * another list in use has the name, which is `list`, or some of the fields were changed after
+ * `based_on`: those are in `now`, as they were at `position`. Nothing of the correction is saved
+ * after any refusal (docs/design/errors.md, list-name-taken and changed-since).
+ */
+export type CorrectListFailure =
+	| Failure
+	| { reason: 'no-such-list' }
+	| { reason: 'list-name-taken'; list: List }
+	| { reason: 'changed-since'; position: string; now: ListFields };
 
 /**
  * A member who was added, as they are now, and whether an earlier try had added them already: then
@@ -840,6 +860,36 @@ export function correctEntity(
 			signal: AbortSignal.timeout(SAVE_TIMEOUT)
 		}),
 		refusalToCorrect
+	);
+}
+
+/** The refusals that correcting a list has beside those of any call. */
+function refusalToCorrectList(error: unknown): Exclude<CorrectListFailure, Failure> | undefined {
+	if (notThere(error) === NO_SUCH_LIST) return { reason: 'no-such-list' };
+	if (isProblem<components['schemas']['ListNameTaken']>(error, LIST_NAME_TAKEN))
+		return { reason: 'list-name-taken', list: error.data };
+	if (isProblem<components['schemas']['ChangedSince_RefusedListFields_']>(error, CHANGED_SINCE))
+		return { reason: 'changed-since', position: error.position, now: error.data };
+	return undefined;
+}
+
+/**
+ * Ask the server to correct a list's name, whether it has a checkbox, or both (docs/design/api.md,
+ * Correcting a list). The same correction can be sent again after any failure, as one of an entity can.
+ */
+export function correctList(
+	api: Api,
+	campaign: string,
+	list: string,
+	correction: ListToCorrect
+): Promise<Answer<Read<List>, CorrectListFailure>> {
+	return answerOf(
+		api.PATCH('/api/campaigns/{campaign_id}/lists/{list_id}', {
+			params: { path: { campaign_id: campaign, list_id: list } },
+			body: correction,
+			signal: AbortSignal.timeout(SAVE_TIMEOUT)
+		}),
+		refusalToCorrectList
 	);
 }
 
