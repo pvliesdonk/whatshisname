@@ -923,6 +923,8 @@ What the screens of sections 32b and 32 do once someone is to be waited for, wit
 
 Branch `feat/733-wait-on-roster`. Refs #733.
 
+Done: [#840](https://github.com/pvliesdonk/whatshisname/pull/840).
+
 "Nobody with this username has logged in yet. The first who does is linked to Sanne.", with the button to wait, and the waiting member's sheet with the username and Remove. Only in the sheet that corrects a member.
 
 - **The drawings** are `RosterRefusedUnknown` for the picker, with "Wait for sannevos" as a filled button beside Cancel, and `RosterWaiting` for the sheet: the username, "Not logged in yet. The first who logs in with this username is linked." and Remove. Each has its dark one. Leave out "Characters".
