@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: MIT
 
 // A campaign's roster in a browser: the way there and back, with the focus and what is typed,
-// adding a member, with a user or without, correcting one's name, linking a user and unlinking one, archiving one and
-// archiving yourself, and where all of it stands. When it shows, and what it says:
+// adding a member, with a user or without, correcting one's name, linking a user and unlinking one,
+// having one wait for a username, archiving one and archiving yourself, and where all of it stands. When it shows, and what it says:
 // src/routes/[[campaign]]/roster/roster.svelte.test.ts, and adding-member.svelte.test.ts,
 // adding-member-with-user.svelte.test.ts,
 // correcting-member.svelte.test.ts, linking-user.svelte.test.ts, unlinking-user.svelte.test.ts,
+// waiting-for-username.svelte.test.ts,
 // archiving-member.svelte.test.ts and archiving-yourself.svelte.test.ts there.
 
 import { m } from '#lib/paraglide/messages.js';
@@ -473,6 +474,9 @@ const guestsOf = (length: number) =>
 		preferred_username: `guest.${String(at)}`
 	}));
 
+/** In a low window: opens the picker by a key, since Choose can lie where Sanne's pencil was, and a tap there would be the second of a double tap. */
+const openPickerInLowWindow = (page: Page) => chooseButton(page).press('Enter');
+
 /** Has the roster of `giveMembers` on the screen, with the users to link, of whom `guests` have no member, and Sanne's sheet open. */
 async function openSheetOfSanne(page: Page, guests = 0): Promise<void> {
 	await giveMembers(page);
@@ -620,7 +624,7 @@ test(
 		await openSheetOfSanne(page, 30);
 		const long = 'Wolfeschlegelsteinhausenbergerdorff'.repeat(3);
 		await giveUsers(page, [{ id: 'user-long', name: long, preferred_username: long }]);
-		await chooseButton(page).tap();
+		await openPickerInLowWindow(page);
 		const cancel = picker(page).getByRole('button', { name: m.sheet_cancel() });
 		const last = userButton(page, long);
 		await expect(last).toBeAttached();
@@ -636,6 +640,188 @@ test(
 		expect(await picker(page).evaluate((each) => each.scrollWidth - each.clientWidth)).toBe(0);
 	}
 );
+
+const removeButton = (page: Page) => inEditSheet(page, m.member_remove_username_name());
+const waitButton = (page: Page, username: string) =>
+	picker(page).getByRole('button', { name: m.users_wait({ username }), exact: true });
+const nobodyYet = (page: Page) =>
+	picker(page).getByText(m.users_nobody_waits({ name: 'Sanne' }), { exact: true });
+
+const LONG_USERNAME = 'Wolfeschlegelsteinhausenbergerdorff'.repeat(3);
+for (const { where, size, text, username } of [
+	{ where: 'on a phone', size: { width: 412, height: 915 }, text: '100%', username: 'ann' },
+	{ where: 'on a tablet', size: { width: 1280, height: 800 }, text: '100%', username: 'ann' },
+	{ where: 'above a keyboard', size: { width: 412, height: 334 }, text: '100%', username: 'ann' },
+	{
+		where: 'on a narrow phone with large text and a long username',
+		size: { width: 320, height: 640 },
+		text: '200%',
+		username: LONG_USERNAME
+	},
+	{
+		where: 'on a phone where nobody matches',
+		size: { width: 412, height: 915 },
+		text: '100%',
+		username: 'sannevos'
+	},
+	{
+		where: 'on a tablet where nobody matches',
+		size: { width: 1280, height: 800 },
+		text: '100%',
+		username: 'sannevos'
+	}
+])
+	test(
+		`the button to wait ${where} comes without moving the field, Cancel or a user who is found`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.setViewportSize(size);
+			await openSheetOfSanne(page);
+			await giveUsers(page, [
+				{ id: 'user-long', name: 'Anna Wolf', preferred_username: `${LONG_USERNAME}.anna` }
+			]);
+			await page.addStyleTag({ content: `:root { font-size: ${text}; }` });
+			const answer = Promise.withResolvers<undefined>();
+			await page.route('**/api/campaigns/*/users?*', async (route) => {
+				await answer.promise;
+				await route.fallback();
+			});
+			await openPickerInLowWindow(page);
+			const cancel = picker(page).getByRole('button', { name: m.sheet_cancel() });
+			await expect(userButton(page, 'Anna Wolf')).toBeAttached();
+			const asked = page.waitForRequest(/preferred_username=/);
+			await search(page).fill(username);
+			await asked;
+			await cancel.tap({ trial: true });
+			const found = await userButton(page, 'Anna Wolf').all();
+			expect(found).toHaveLength(username === 'sannevos' ? 0 : 1);
+			const boxes = () =>
+				Promise.all([search(page), cancel, ...found].map((each) => each.boundingBox()));
+			const before = await boxes();
+			await expect(waitButton(page, username)).toHaveCount(0);
+
+			answer.resolve(undefined);
+
+			await expect(nobodyYet(page)).toBeVisible();
+			await expect(waitButton(page, username)).toBeVisible();
+			expect(await boxes()).toEqual(before);
+			expect(await picker(page).evaluate((each) => each.scrollWidth - each.clientWidth)).toBe(0);
+		}
+	);
+
+test(
+	'above a keyboard the button to wait is in sight with the field and what it does, where nobody is found',
+	{ tag: '@large' },
+	async ({ page }) => {
+		// What a keyboard left of the page on the owner's phone (#548).
+		await page.setViewportSize({ width: 411, height: 334 });
+		await openSheetOfSanne(page);
+		await openPickerInLowWindow(page);
+
+		await search(page).fill('sannevos');
+
+		const wait = waitButton(page, 'sannevos');
+		for (const each of [
+			search(page),
+			picker(page).getByText(m.roster_about()),
+			nobodyYet(page),
+			wait
+		])
+			await expect(each).toBeInViewport({ ratio: 1 });
+		const [button, cancel] = [
+			await wait.boundingBox(),
+			await picker(page).getByRole('button', { name: m.sheet_cancel() }).boundingBox()
+		];
+		if (!button || !cancel) throw new Error('the button to wait or Cancel has no box');
+		expect(button.y + button.height).toBeLessThanOrEqual(cancel.y);
+	}
+);
+
+for (const { where, size } of [
+	{ where: 'on a phone', size: { width: 412, height: 915 } },
+	{ where: 'on a tablet', size: { width: 1280, height: 800 } }
+])
+	test(
+		`a member waits for a username ${where} by a tap, and one who waits has Remove, which leaves Choose in its place`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.setViewportSize(size);
+			const sent: unknown[] = [];
+			await answerMemberCorrection(page, (route) => {
+				sent.push(route.request().postDataJSON());
+				return correctMember(page, route);
+			});
+			await openSheetOfSanne(page);
+			await chooseButton(page).tap();
+			await search(page).fill('SanneVos');
+			const wait = waitButton(page, 'SanneVos');
+			await expect(wait).toBeVisible();
+			await wait.tap({ trial: true });
+			expect((await wait.boundingBox())?.height).toBeCloseTo(44, 0);
+
+			await wait.tap();
+
+			await expect(picker(page)).toHaveCount(0);
+			await expect(editedName(page)).toBeFocused();
+			await expect(editedName(page)).toHaveAccessibleDescription(
+				m.member_waits({ name: 'Sanne', username: 'SanneVos' })
+			);
+			await expect(editSheet(page).getByText('SanneVos', { exact: true })).toBeVisible();
+			await removeButton(page).tap({ trial: true });
+			const remove = await removeButton(page).boundingBox();
+			await removeButton(page).tap();
+
+			await expect(chooseButton(page)).toBeFocused();
+			await expect(chooseButton(page)).toHaveAccessibleDescription(
+				m.member_waits_no_more({ name: 'Sanne', username: 'SanneVos' })
+			);
+			const choose = await chooseButton(page).boundingBox();
+			if (!remove || !choose) throw new Error('Remove or Choose has no box');
+			expect(remove.height).toBeCloseTo(44, 0);
+			expect(choose.x + choose.width).toBeCloseTo(remove.x + remove.width, 0);
+			expect(sent).toEqual([
+				{ based_on: 'a-position', waits_for: 'SanneVos' },
+				{ based_on: 'a-position', waits_for: null }
+			]);
+		}
+	);
+
+for (const { where, size } of [
+	{ where: 'on a phone', size: { width: 412, height: 915 } },
+	{ where: 'on a tablet', size: { width: 1280, height: 800 } }
+])
+	test(
+		`a double tap ${where} on the button to wait, or on Remove, does nothing to what comes under it`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.setViewportSize(size);
+			await page.clock.install();
+			const sent: unknown[] = [];
+			await answerMemberCorrection(page, (route) => {
+				sent.push(route.request().postDataJSON());
+				return correctMember(page, route);
+			});
+			await openSheetOfSanne(page);
+			await editedName(page).fill('Sanne V.');
+			await chooseButton(page).tap();
+			await search(page).fill('noor');
+			await expect(waitButton(page, 'noor')).toBeVisible();
+
+			await doubleTap(page, waitButton(page, 'noor'), /^(?!Wait for)/);
+			await expect(picker(page)).toHaveCount(0);
+			await expect(removeButton(page)).toBeVisible();
+			await expect(editedName(page)).toHaveValue('Sanne V.');
+			await doubleTap(page, removeButton(page), new RegExp(`^${m.member_choose_user()}$`));
+
+			await expect(chooseButton(page)).toBeFocused();
+			await expect(picker(page)).toHaveCount(0);
+			await expect(editedName(page)).toHaveValue('Sanne V.');
+			expect(sent).toEqual([
+				{ based_on: 'a-position', waits_for: 'noor' },
+				{ based_on: 'a-position', waits_for: null }
+			]);
+		}
+	);
 
 const chooseInAdd = (page: Page) =>
 	memberSheet(page).getByRole('button', { name: m.member_choose_user_name() });

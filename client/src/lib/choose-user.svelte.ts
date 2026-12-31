@@ -3,9 +3,9 @@
 
 // The user's line in the sheet that corrects a member on the roster, the picker behind its Choose
 // and the question behind its Unlink: what the line and the question say, which of the two is open,
-// and what becomes of a choice and of an answer. How they look is view/MemberSheet.svelte's and
-// view/UserPicker.svelte's, whom to choose from is users-to-link.svelte.ts's, and linking and
-// unlinking are link-member.svelte.ts's.
+// and what becomes of a choice, of a username to wait for and of an answer. How they look is
+// view/MemberSheet.svelte's and view/UserPicker.svelte's, whom to choose from is
+// users-to-link.svelte.ts's, and linking, unlinking and waiting are link-member.svelte.ts's.
 
 import type { Api, Member, UserToLink } from '#lib/api/client.ts';
 import type { CampaignContent } from '#lib/campaign.svelte.ts';
@@ -21,15 +21,15 @@ export interface ChooseUserPage extends Omit<LinkMemberPage, 'read'> {
 
 /** What the member's sheet has of their user. */
 export interface UserLine {
-	/** Who they are linked to, or that they are to nobody. */
+	/** Who they are linked to or wait for, or that it is nobody. */
 	readonly heading: string;
 	/** What more there is to say of that. */
 	readonly about: string | undefined;
-	/** Whether a user is being linked to this member, or theirs unlinked. */
+	/** Whether that is being changed for this member. */
 	readonly saving: boolean;
-	/** Whether nobody can be chosen or unlinked now, since a try is under way, for this member or another. */
+	/** Whether none of that can be changed now, since a try is under way, for this member or another. */
 	readonly waits: boolean;
-	/** That a user was linked or unlinked, if that was done last. */
+	/** What the last try did, if that was done last. */
 	readonly said: string | undefined;
 	/** Why the last try failed, if it did; while the picker is open that says it. */
 	readonly whyNot: string | undefined;
@@ -41,6 +41,8 @@ export interface UserLine {
 	readonly canTryAgain?: boolean;
 	/** Whether the user they have can be unlinked. */
 	readonly canUnlink: boolean;
+	/** The username that the member waits for, while it can be taken away. */
+	readonly removable?: string | undefined;
 	/** What is asked before that user is unlinked, while it is asked and while what was asked is under way. */
 	readonly question: Question | undefined;
 }
@@ -122,7 +124,7 @@ function questionOf(
 	};
 }
 
-/** Holds the user of the member whose sheet is open, and has one chosen and linked, or unlinked. */
+/** Holds the user of the member whose sheet is open, has one chosen and linked, or unlinked, and has the member wait for a username. */
 export class ChooseUserState {
 	readonly #api: Api;
 	readonly #page: ChooseUserPage;
@@ -135,7 +137,7 @@ export class ChooseUserState {
 	#asked: Asked | undefined = $state.raw();
 
 	/**
-	 * @param api - The server that has the users, and is asked to link and unlink one.
+	 * @param api - The server that has the users, and is asked to change whom a member has.
 	 * @param page - What the screen knows and does for it.
 	 */
 	constructor(api: Api, page: ChooseUserPage) {
@@ -161,7 +163,7 @@ export class ChooseUserState {
 		return this.#linking.members;
 	}
 
-	/** The id of the member to whom a user is being linked, or whose user is being unlinked, if one is. */
+	/** The id of the member whose user, or the username they wait for, is being changed, if one is. */
 	get saving(): string | undefined {
 		return this.#linking.saving;
 	}
@@ -179,6 +181,7 @@ export class ChooseUserState {
 			whyNot: this.picking ? undefined : this.whyNot(member.id),
 			canChoose,
 			canUnlink: this.#canUnlink,
+			removable: this.#isInUse ? (member.waits_for ?? undefined) : undefined,
 			question: this.#question
 		};
 	}
@@ -191,7 +194,7 @@ export class ChooseUserState {
 		return { member, users: open.users, saving, whyNot };
 	}
 
-	/** Why the last try to link a user to this member, or to unlink theirs, failed, if it did. */
+	/** Why the last try to change whom this member has or waits for failed, if it did. */
 	whyNot(member: string): string | undefined {
 		return this.#linking.whyNot(member);
 	}
@@ -232,6 +235,16 @@ export class ChooseUserState {
 	/** Link the user who was chosen to the member. */
 	async choose(user: UserToLink): Promise<void> {
 		if (this.#open) await this.#linking.send(this.#open.member, user);
+	}
+
+	/** Have the member wait for a username that no user has, as it stood where the user chose to. */
+	async wait(username: string): Promise<void> {
+		if (this.#open) await this.#linking.wait(this.#open.member, username);
+	}
+
+	/** Take away the username that the member waits for, as the line showed it. */
+	async stopWaiting(username: string): Promise<void> {
+		if (this.#open) await this.#linking.stopWaiting(this.#open.member, username);
 	}
 
 	/** Ask whether to unlink the user whom the member has. */
@@ -297,9 +310,18 @@ export class ChooseUserState {
 		return questionOf(member, content, this.#listed(asked.user));
 	}
 
-	/** Who this member is linked to, by the names in the list: the user's identifier is on no screen. */
+	/**
+	 * Who this member is linked to, by the names in the list: the user's identifier is on no screen.
+	 * Or the username they wait for, which a login links to nobody while the campaign is archived.
+	 */
 	#wordsOf(member: Member, canChoose: boolean): Pick<UserLine, 'heading' | 'about'> {
-		if (member.waits_for !== null) return { heading: m.member_not_logged_in(), about: undefined };
+		if (member.waits_for !== null)
+			return {
+				heading: member.waits_for,
+				about: this.#page.content?.campaign.archived
+					? m.member_waiting_about_archived()
+					: m.member_waiting_about()
+			};
 		if (member.user_id === null)
 			return {
 				heading: m.member_no_user(),

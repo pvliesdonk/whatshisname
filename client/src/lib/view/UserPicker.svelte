@@ -16,11 +16,16 @@ SPDX-License-Identifier: MIT
 
 	/**
 	 * The sheet in which someone chooses the user of a member, as the canvas draws "Which user is
-	 * Sanne?", or for a member who has no name yet: a field that finds a user by a part of their name or username or by their exact
-	 * username, the users, and Cancel. It opens with the field focused, over the sheet of the
+	 * Sanne?", or for a member who has no name yet: a field that finds a user by a part of their name
+	 * or username or by their exact username, the users, and Cancel. It opens with the field focused, over the sheet of the
 	 * member. A tap on a user is the whole choice: its caller links them, or keeps them for a member
 	 * who is still to be added, and takes this sheet away. While a link is under way it says so and is held; when it fails it says why, and a tap tries
 	 * again. A user who has a member in the campaign is there with that member, and is no button.
+	 * With onwait the member can wait for a username that no user has yet: once the server said that
+	 * of what is typed, the sheet says who is linked first and has a button for it, after the users
+	 * who are found. A place is kept for both from the first letter on, so that neither the field nor
+	 * a user moves from under a finger as they come; and they are not in the foot, where the canvas draws the button, since
+	 * a long username or large text would have that cover what is typed.
 	 * It calls onclose when it closes: by Cancel, Esc or a tap on the scrim.
 	 */
 	let {
@@ -29,35 +34,44 @@ SPDX-License-Identifier: MIT
 		saving,
 		whyNot,
 		onchoose,
+		onwait,
 		onclose
 	}: {
 		/** The name of the member whose user is looked for; blank while they have none. */
 		name: string;
 		/** Whom to choose from, with what is typed to find one. */
 		users: UsersToLink;
-		/** Whether a link is under way. */
+		/** Whether a link or a wait is under way. */
 		saving: boolean;
 		/** Why the last try failed, in the user's words, if it did. */
 		whyNot: string | undefined;
 		/** Called with the user who is tapped. */
 		onchoose: (user: UserToLink) => void;
+		/** Called with the username to wait for, as it stood on the button; without it there is no such button, and nothing says who is linked first. */
+		onwait?: ((username: string) => void) | undefined;
 		/** Called once the sheet has closed by the user. */
 		onclose: () => void;
 	} = $props();
 
 	const aboutId = $props.id();
+	const waitId = `${aboutId}-wait`;
 	let sheet: { close: () => void } | undefined;
 	let body: HTMLElement | undefined = $state();
+	/** What the button to wait stands in, while there is a place for it. */
+	let waiting: HTMLElement | undefined = $state();
 
 	const heading = $derived(
 		name.trim() === '' ? m.users_heading_unnamed() : m.users_heading({ name })
 	);
-	const { found } = $derived(users);
+	const { found, unknown } = $derived(users);
 	const isBlank = $derived(users.typed.trim() === '');
 	const notRead = $derived(users.failure && whyRefused(users.failure));
-	/** That nobody is found, which everyone sees. */
+	/** Whether the button to wait has a place, there or not: the sheet grows upwards, so that its coming would put it where the field was. */
+	const hasRoom = $derived(onwait !== undefined && !isBlank);
+	const nobodyWaits = $derived(m.users_nobody_waits({ name }));
+	/** That nobody is found, which everyone sees, where nobody can be waited for. */
 	const nobody = $derived(
-		found.length === 0 && users.unknown !== undefined ? m.users_nobody() : undefined
+		!onwait && found.length === 0 && unknown !== undefined ? m.users_nobody() : undefined
 	);
 	/** What a search came to, for a screen reader alone: once the server answered after a pause in typing, not at each letter. */
 	const outcome = $derived.by(() => {
@@ -82,17 +96,27 @@ SPDX-License-Identifier: MIT
 		if (!saving) onchoose(user);
 	}
 
+	function wait(): void {
+		if (!saving && unknown !== undefined) onwait?.(unknown);
+	}
+
 	function scrollIntoSight(element: HTMLElement): void {
 		element.scrollIntoView({ block: 'nearest' });
 	}
 
 	// A new answer can take away the user who has keyboard focus, or make them one who cannot be
-	// chosen.
+	// chosen, and take away the button to wait, which keeps its place, and in some browsers its focus.
 	$effect.pre(() => {
 		// Read first, so that this runs again whenever they change.
+		const isUnknown = unknown !== undefined;
 		if (found.length === 0 && !body) return;
 		const focused = document.activeElement;
-		if (!(focused instanceof HTMLButtonElement) || !body?.contains(focused)) return;
+		if (!(focused instanceof HTMLButtonElement)) return;
+		if (waiting?.contains(focused)) {
+			if (!isUnknown) void tick().then(() => body?.querySelector('input')?.focus());
+			return;
+		}
+		if (!body?.contains(focused)) return;
 		void tick().then(() => {
 			if (document.activeElement !== document.body) return;
 			(focused.isConnected ? focused : body?.querySelector('input'))?.focus();
@@ -163,6 +187,32 @@ SPDX-License-Identifier: MIT
 		{/if}
 		{#if isBlank && users.listed}
 			<p class="missing about type-body-medium">{m.users_missing()}</p>
+		{/if}
+		{#if onwait}
+			<div class={{ wait: true, room: hasRoom }} bind:this={waiting}>
+				<!-- Kept while it is empty, so that what it says is announced. -->
+				<div
+					class="about words type-body-medium"
+					id={waitId}
+					aria-live="polite"
+					data-words={hasRoom ? nobodyWaits : undefined}
+				>
+					{#if unknown !== undefined}<p>{nobodyWaits}</p>{/if}
+				</div>
+				{#if hasRoom}
+					<div class="button" aria-hidden={unknown === undefined}>
+						<!-- Not disabled while it saves, which would take its focus. -->
+						<Button
+							variant="filled"
+							aria-describedby="{aboutId} {waitId}"
+							aria-disabled={saving}
+							onclick={wait}
+						>
+							{m.users_wait({ username: unknown ?? users.typed.trim() })}
+						</Button>
+					</div>
+				{/if}
+			</div>
 		{/if}
 	</div>
 	<div class="foot">
@@ -275,6 +325,58 @@ SPDX-License-Identifier: MIT
 
 	.missing {
 		padding-inline: 1rem;
+	}
+
+	.wait {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		gap: 0.5rem;
+	}
+
+	.wait:not(.room) {
+		margin-block-start: calc(-1rem + min(0.5rem, var(--sheet-tight)));
+	}
+
+	/* Under the field, where nobody is found. */
+	.outcome + .room {
+		margin-block-start: calc(-0.625rem + min(0.25rem, var(--sheet-tight)));
+	}
+
+	/* As high as what it will say, before it says it. */
+	.words {
+		box-sizing: border-box;
+		display: grid;
+		width: 100%;
+		padding-inline: 1rem;
+	}
+
+	.words::before {
+		content: attr(data-words);
+		visibility: hidden;
+	}
+
+	.words::before,
+	.words > p {
+		grid-area: 1 / 1;
+	}
+
+	/* A username is spelled as it was typed, also with more spaces than one in it, and a long one
+	   makes the button higher. */
+	.button {
+		max-width: 100%;
+		white-space: pre-wrap;
+	}
+
+	/* A place for the button before it is there, and after it went. */
+	.button[aria-hidden='true'] {
+		visibility: hidden;
+	}
+
+	.wait > .button > :global(.m3-container) {
+		height: auto;
+		min-height: 2.75rem;
+		padding-block: 0.5rem;
 	}
 
 	/* Cancel stays in reach at the foot of the sheet while the users scroll, and where the sheet
