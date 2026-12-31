@@ -1224,6 +1224,8 @@ What later sections need to know of it:
 
 Branch `feat/734-archive-campaign`, on section 33d's. Refs #734.
 
+Done: [#858](https://github.com/pvliesdonk/whatshisname/pull/858).
+
 What Campaign setup does once a campaign is to be archived, without a screen: the call, and `ArchiveCampaign` (`src/lib/archive-campaign.svelte.ts`), which was `BringBack` and does both ways.
 
 - **One for both**, so that archiving and bringing back wait for each other and a double tap sends one request: `archive()`, `bringBack()`, one `saving`, and why the last try failed for each (`whyNotArchived`, `whyNotBroughtBack`).
