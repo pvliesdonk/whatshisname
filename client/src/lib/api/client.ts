@@ -43,9 +43,9 @@ export type TextToAdd = Pick<components['schemas']['TextToAdd'], 'request_id' | 
 export type EntityToAdd = Omit<components['schemas']['EntityToAdd'], 'first_entry'> & {
 	readonly first_entry?: { readonly text: string } & SessionOfText;
 };
-/** A member to add to a campaign, by the name the campaign has for them. */
+/** A member to add to a campaign, by the name the campaign has for them, with the id of their user or without one. */
 export type MemberToAdd = Readonly<
-	Pick<components['schemas']['MemberToAdd'], 'request_id' | 'name'>
+	Pick<components['schemas']['MemberToAdd'], 'request_id' | 'name' | 'user_id'>
 >;
 /** What can be corrected of a member: their name, and whether they are archived. */
 export type MemberFields = Readonly<
@@ -188,13 +188,22 @@ export type CorrectEntryFailure =
 export type BringBackFailure = Failure | { reason: 'changed-since' };
 
 /**
- * Why a member was not added: a failure any call can have, or an earlier request with this
- * `request_id` and another name was saved after all. It added `saved`, as they are now, or
- * something of a campaign that the user is not part of, which is all that is said of it
- * (docs/design/errors.md, request-id-reused).
+ * Why a user cannot be linked to any member of the campaign: the notebook does not have them, or
+ * they have a member there already, who is `member`, archived or not (docs/design/errors.md,
+ * no-such-user and user-has-a-member).
+ */
+export type UserRefusal =
+	{ reason: 'no-such-user' } | { reason: 'user-has-a-member'; member: Member };
+
+/**
+ * Why a member was not added: a failure any call can have, their user cannot be linked, or an
+ * earlier request with this `request_id` and another name or user was saved after all. It added
+ * `saved`, as they are now, or something of a campaign that the user is not part of, which is all
+ * that is said of it (docs/design/errors.md, request-id-reused). After a refusal of their user
+ * the `request_id` is still free.
  */
 export type AddMemberFailure =
-	Failure | { reason: 'saved-before'; saved: Member } | { reason: 'saved-elsewhere' };
+	Failure | UserRefusal | { reason: 'saved-before'; saved: Member } | { reason: 'saved-elsewhere' };
 
 /**
  * Why a member was not corrected: a failure any call can have, the campaign does not have the
@@ -208,8 +217,7 @@ export type CorrectMemberFailure =
 
 /**
  * Why a user was not linked to a member, or not unlinked: a failure any call can have, the campaign does not have
- * the member, the notebook does not have the user, the user has a member in the campaign already,
- * who is `member`, archived or not, or the member is linked to someone else. When whom the member
+ * the member, the user cannot be linked, or the member is linked to someone else. When whom the member
  * is linked to or waits for was changed after `based_on`, `now` is what it was at `position`: both
  * null for a member who was linked and unlinked again, or of whom the server cannot tell what was
  * changed (docs/design/errors.md, changed-since). Unlinking is not refused for the user or for
@@ -217,9 +225,8 @@ export type CorrectMemberFailure =
  */
 export type LinkMemberFailure =
 	| Failure
+	| UserRefusal
 	| { reason: 'no-such-member' }
-	| { reason: 'no-such-user' }
-	| { reason: 'user-has-a-member'; member: Member }
 	| { reason: 'member-is-linked' }
 	| { reason: 'changed-since'; position: string; now: LinkedTo };
 
@@ -574,10 +581,24 @@ export function addEntity(
 	);
 }
 
+const NO_SUCH_USER: components['schemas']['NoSuchUser']['type'] =
+	'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#no-such-user';
+
+const USER_HAS_A_MEMBER: components['schemas']['UserHasAMember']['type'] =
+	'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#user-has-a-member';
+
+/** The refusals of a user to link, to a new member or to one who is there. */
+function refusalOfUser(error: unknown): UserRefusal | undefined {
+	if (isProblem(error, NO_SUCH_USER)) return { reason: 'no-such-user' };
+	if (isProblem<components['schemas']['UserHasAMember']>(error, USER_HAS_A_MEMBER))
+		return { reason: 'user-has-a-member', member: error.data };
+	return undefined;
+}
+
 /** The refusals that adding a member has beside those of any call. */
 function refusalToAddMember(error: unknown): Exclude<AddMemberFailure, Failure> | undefined {
 	if (!isProblem<components['schemas']['RequestIdReused_Member_']>(error, REQUEST_ID_REUSED))
-		return undefined;
+		return refusalOfUser(error);
 	return error.data ? { reason: 'saved-before', saved: error.data } : { reason: 'saved-elsewhere' };
 }
 
@@ -760,28 +781,19 @@ export function correctMember(
 	return answerOf(patchMember(api, campaign, member, correction), refusalToCorrectMember);
 }
 
-const NO_SUCH_USER: components['schemas']['NoSuchUser']['type'] =
-	'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#no-such-user';
-
-const USER_HAS_A_MEMBER: components['schemas']['UserHasAMember']['type'] =
-	'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#user-has-a-member';
-
 const MEMBER_IS_LINKED: components['schemas']['MemberIsLinked']['type'] =
 	'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#member-is-linked';
 
 /** The refusals that linking a user to a member, or unlinking one, has beside those of any call. */
 function refusalToLink(error: unknown): Exclude<LinkMemberFailure, Failure> | undefined {
 	if (notThere(error) === NO_SUCH_MEMBER) return { reason: 'no-such-member' };
-	if (isProblem(error, NO_SUCH_USER)) return { reason: 'no-such-user' };
-	if (isProblem<components['schemas']['UserHasAMember']>(error, USER_HAS_A_MEMBER))
-		return { reason: 'user-has-a-member', member: error.data };
 	if (isProblem(error, MEMBER_IS_LINKED)) return { reason: 'member-is-linked' };
 	if (isProblem<components['schemas']['ChangedSince_RefusedMemberFields_']>(error, CHANGED_SINCE)) {
 		// One that is left out is null: a member never has both, and one who had neither has it null still.
 		const { user_id = null, waits_for = null } = error.data;
 		return { reason: 'changed-since', position: error.position, now: { user_id, waits_for } };
 	}
-	return undefined;
+	return refusalOfUser(error);
 }
 
 /**

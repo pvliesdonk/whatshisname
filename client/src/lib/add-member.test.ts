@@ -6,7 +6,9 @@
 // the roster in src/routes/[[campaign]]/roster/adding-member.svelte.test.ts.
 
 import { afterEach, describe, expect, it } from 'vitest';
+import { SANNE } from '../../tests/support/adding-members.ts';
 import {
+	link,
 	logInAsJoost,
 	losingFirstAnswer,
 	saltRoad,
@@ -150,6 +152,51 @@ describe('the sheet that adds a member', { tags: ['small'] }, () => {
 		await sheet.save();
 
 		expect(sheet.whyNot).toBe(keptToo(m.not_saved_elsewhere()));
+	});
+
+	it.each([
+		['has a member', SANNE, m.member_user_taken({ user: 'Sanne Vos', name: 'Joost' })],
+		[
+			'is not there',
+			{ ...SANNE, id: 'user-gone' },
+			m.not_saved_no_user_to_add({ user: 'Sanne Vos' })
+		]
+	])('names the user who was refused, since they %s', async (_, user, why) => {
+		const notebook = saltRoad();
+		link(notebook, 'joost', 'user-sanne');
+		const { sheet, type } = await sheetOver(notebook);
+		type('Noor').user = user;
+
+		await sheet.save();
+
+		expect(sheet.whyNot).toBe(keptToo(why));
+		expect(sheet.inSheet?.name).toBe('Noor');
+	});
+
+	it('says nothing of a failed try while there is a user and no name', async () => {
+		const { sheet, type } = await sheetOver(saltRoad(), losingFirstAnswer(saltRoad()));
+		const typed = type('Sanne');
+		typed.user = SANNE;
+		await sheet.save();
+		expect(sheet.whyNot).toBe(keptToo(m.server_unreachable()));
+
+		typed.name = '';
+
+		expect(sheet.whyNot).toBeUndefined();
+	});
+
+	it('stays with a user and no name in an archived campaign, and sends nothing', async () => {
+		const notebook = saltRoad();
+		const { page, readAgain, sheet, type } = await sheetOver(notebook);
+		type('').user = SANNE;
+		await sheet.save();
+		expect(sheet.whyNot).toBeUndefined();
+		expect(page.read).not.toHaveBeenCalled();
+		setArchived(notebook, true);
+
+		expect(await readAgain()).toBe(false);
+
+		expect(sheet.whyNot).toBe(keptToo(m.not_saved_archived()));
 	});
 
 	it('says nothing of a name that was emptied after a failed try', async () => {

@@ -105,7 +105,10 @@ function wordsForMeanwhile(wish: Wish, now: LinkedTo): string {
 }
 
 /** The words for a user who has a member in the campaign. */
-export function wordsForTaken(user: UserToLink, { name, archived }: Member): string {
+export function wordsForTaken(
+	user: Pick<UserToLink, 'name' | 'preferred_username'>,
+	{ name, archived }: Member
+): string {
 	const named = { user: shownNameOf(user), name };
 	return archived ? m.member_user_taken_archived(named) : m.member_user_taken(named);
 }

@@ -592,7 +592,22 @@ describe('addMember', { tags: ['small'] }, () => {
 		expect(await request?.json()).toEqual(toAdd);
 	});
 
+	it('posts the user with the name', async () => {
+		const withUser = { ...toAdd, user_id: 'user-s' };
+		const server = answering(() => Response.json({ position: 'p', data: noor }, { status: 201 }));
+
+		await addMember(createApi({ baseUrl: BASE, fetch: server.fetch }), 'salt-road', withUser);
+
+		expect(await server.requests[0]?.json()).toEqual(withUser);
+	});
+
 	it.each([
+		['the notebook has no such user', noSuchUser, { reason: 'no-such-user' }],
+		[
+			'the user has a member there',
+			() => userHasAMember(noor),
+			{ reason: 'user-has-a-member', member: noor }
+		],
 		[
 			'an earlier try with another name was saved',
 			() => savedBefore(noor),

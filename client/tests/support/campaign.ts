@@ -4,8 +4,9 @@
 // A server that has a campaign, for tests that read one: a stand-in for the
 // routes under /api/campaigns and for /api/me (docs/design/api.md). It adds every
 // entity, with its first entry, and every text it is asked to; it starts a session, adds a
-// member, corrects an entity, an entry or a member's name, archives a member and brings one back, links a user to a member and unlinks one, and brings a campaign back, or refuses to, as the server does. It makes the
-// entities that any of these texts mentions as new ones. Of the requests that arrive again it knows
+// member with a user or without one, corrects an entity, an entry or a member's name, archives a
+// member and brings one back, links a user to a member and unlinks one, and brings a campaign back,
+// or refuses to, as the server does. It makes the entities that any of these texts mentions as new ones. Of the requests that arrive again it knows
 // only a member and a correction with those; `losingFirstAnswer` knows the first one that adds something,
 // and `losingFirstCorrection` loses the answer to the first correction.
 // It refuses every change in an archived campaign but the one that brings it back.
@@ -65,8 +66,8 @@ export interface Notebook {
 	removed: Record<string, { entity: string; entry: Schemas['Entry'] }>;
 	/** By its `request_id`, each correction that made entities, as it was sent. */
 	requests: Record<string, string>;
-	/** By its `request_id`, each member that was added: the id, and the name that was sent. */
-	addedMembers: Record<string, { id: string; name: string }>;
+	/** By its `request_id`, each member that was added: the id, and the name and the user that were sent. */
+	addedMembers: Record<string, { id: string; name: string; user_id: string | undefined }>;
 }
 
 /** The positions of the reads: another one each, as when a change came in between. */
@@ -803,30 +804,35 @@ function answerTo({ pathname: path, searchParams }: URL, notebook: Notebook): Re
 	return entity === undefined ? partOf(part, searchParams, notebook) : entityOf(entity, notebook);
 }
 
+/** The answer to a request that added this member, now or, for a repeat, before. */
+function answerAdded(member: Schemas['Member'], status: 200 | 201): Response {
+	const body: Schemas['Answer_Member_'] = { position: 'position-15', data: member };
+	return Response.json(body, { status });
+}
+
 /**
- * Adds a member with a name alone, answers a repeat with the member as they are now, or refuses
- * a request that came before with another name (docs/design/api.md, Adding a member).
+ * Adds a member with a name, and with a user or without one, answers a repeat with the member as
+ * they are now, or refuses a request that came before with another name or user, and then a user who
+ * cannot be linked (docs/design/api.md, Adding a member).
  */
 async function addMember(request: Request, notebook: Notebook): Promise<Response> {
-	const { request_id, name, ...others } = (await request.json()) as Schemas['MemberToAdd'];
+	const { request_id, name, user_id, ...others } = (await request.json()) as Schemas['MemberToAdd'];
 	if (Object.keys(others).length > 0)
-		throw new Error('of a member this server only knows how to add the name');
+		throw new Error('of a member this server only knows how to add the name and the user');
 	const before = notebook.addedMembers[request_id];
-	const known = notebook.members.find(({ id }) => id === before?.id);
-	if (before && before.name !== name) return savedBefore(known ?? null);
-	const member = known ?? {
-		id: `added-member-${String(notebook.members.length)}`,
-		name,
-		user_id: null,
-		waits_for: null,
-		archived: false
-	};
-	if (!known) {
-		notebook.members = [...notebook.members, member];
-		notebook.addedMembers[request_id] = { id: member.id, name };
+	if (before) {
+		const known = notebook.members.find(({ id }) => id === before.id);
+		const isRepeat = before.name === name && before.user_id === user_id;
+		return known && isRepeat ? answerAdded(known, 200) : savedBefore(known ?? null);
 	}
-	const body: Schemas['Answer_Member_'] = { position: 'position-15', data: member };
-	return Response.json(body, { status: known ? 200 : 201 });
+	const id = `added-member-${String(notebook.members.length)}`;
+	const added = { id, name, user_id: null, waits_for: null, archived: false };
+	const refusal = user_id && refusalToLink(user_id, added, notebook);
+	if (refusal) return refusal;
+	const member = { ...added, user_id: user_id ?? null };
+	notebook.members = [...notebook.members, member];
+	notebook.addedMembers[request_id] = { id, name, user_id };
+	return answerAdded(member, 201);
 }
 
 /** What a write is answered with, or `undefined` for an address that takes none. */

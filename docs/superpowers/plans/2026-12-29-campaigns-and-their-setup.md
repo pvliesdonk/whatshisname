@@ -867,6 +867,9 @@ What the sheet of section 31d stands on, without a screen: `UnsavedMember` has t
 - **Kept in the browser** (Proposal): the user's `id` with the name and username they were chosen by, so that the sheet can show them before the list is read. The threat model gets it in the row of the name and at T26.
 - **Its refusals** are `no-such-user` and `user-has-a-member`; the `request_id` is still free after either. Take the user away then and keep the name.
 - **With a user chosen and no name typed** it is not blank for keeping, and still cannot be sent.
+- **Names that only the browser kept are not enough to send a user** (Proposal). A user who is linked is let into the campaign, so whoever can write the browser's storage could have someone else let in under a trusted name. Nothing is sent until the server gave this page the names for that `id`, and those take the place of the kept ones.
+- **After either refusal** the `request_id` stays, since an earlier try may still arrive, and what is left counts as never tried: the button is Add, in a later page too. `problem.user` is who it was, for the words.
+- **An earlier try that arrived with the same user** (Proposal): nobody is chosen any more then, since that member has them.
 
 ### 31d. feat(client): add a member with their user
 
@@ -877,7 +880,21 @@ The user's line and the picker in the sheet that adds a member, as `RosterAdd` d
 - **Nothing is linked until Add**, so the line of a chosen user does not say that they are, and offers to choose another or nobody (Proposal), and no Unlink.
 - **The picker's heading** has the name that is typed; without one it needs words of its own.
 - **After a refusal** the name stays, the sheet says why, and the list is read again.
-- **The documents** that say that a member who is added in the app is linked to nobody: the README, `look.md` (Adding a member) and the ontology.
+- **What the sheet has** of `UnsavedMember` (`adding.inSheet`):
+
+| Name | For |
+|---|---|
+| `user: ChosenUser \| undefined` | Who is chosen: `id`, `name` and `preferred_username`, for `shownNameOf`. Set it to what `onchoose` of the picker gives, or to `undefined` for nobody. That also ends the words of a refusal of the one before |
+| `recognise(users: readonly ChosenUser[]): void` | To be called with the users that the server gave, after each read of them: it takes their names for the one who is chosen, and does nothing when they are not among these |
+| `isUserKnown: boolean` | Whether the server gave this page the names of who is chosen: true after a choice, false for one whom the browser kept, or another tab chose, until `recognise` finds them |
+| `isReady: boolean` | Whether Add can be chosen: a name, and nobody chosen or one who is known. `RosterPage.svelte` has it as `ready` already |
+| `isBlank`, `hasName` | Nothing to keep, and whether there is a name. With a user alone the sheet stays open in an archived campaign |
+
+- **A user whom the browser kept has to be recognised before Add:** as the sheet opens, and when `isUserKnown` becomes false while it is open, read the list and call `recognise(users.listed)`. Who is not in it can be one who was found by their exact username: ask `readUserByUsername` for the kept `preferred_username` and call `recognise` with what it gives. When neither has that `id`, choose nobody and say so. Until it is known, show no kept name as who will be let in, and say why Add waits; when the list cannot be read, say that. The words "You can try again" (`not_saved_unconfirmed`) stand there too then.
+- **The words for a refusal** are in `AddMemberState.whyNot` already, by the user's name; reading the campaign and the list after it is this section's, since `save` returns before the read then.
+- **The words for an earlier try that arrived** speak of the name alone: "“Sanne” is on the roster already. Add puts what you typed there as one more." With only the user changed since, or chosen since, that would add a second Sanne, where linking the first one is what is meant: this section's words say so.
+- **The documents** that say that a member who is added in the app is linked to nobody: the README, `look.md` (Adding a member) and the ontology; and those that say that no screen lets a user choose one yet: `threat-model.md` (Today, the row under Assets, T26: "so far no screen shows that user, and none is sent"), `login.md` and `architecture.md` (`UnsavedMember`).
+- **For the tests:** `serving` adds a member with a `user_id`, in the server's order of refusals, and still refuses a `waits_for`. `SANNE`, `MEILIN` and `linksIn` are in `client/tests/support/adding-members.ts`.
 
 ### 32. feat(client): let a member wait for a username
 

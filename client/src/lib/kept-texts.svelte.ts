@@ -32,7 +32,7 @@ import {
 	type EntityContent,
 	type EntityKeeper
 } from '#lib/new-entity.svelte.ts';
-import { UnsavedMember, type MemberAsTyped } from '#lib/new-member.svelte.ts';
+import { UnsavedMember, type ChosenUser, type MemberAsTyped } from '#lib/new-member.svelte.ts';
 import type { FieldsAsTyped } from '#lib/unsaved-fields.svelte.ts';
 
 /** What is kept under one key, so that no crash can part it, by a title to name it by. */
@@ -674,12 +674,21 @@ function isKeptMember(value: unknown): value is Kept<MemberAsTyped> {
 	return (
 		isRecord(value) &&
 		isText(value['title']) &&
-		isFilled(value['name']) &&
+		isText(value['name']) &&
+		(isFilled(value['name']) || value['user'] !== undefined) &&
+		isAbsentOr(value['user'], isChosenUser) &&
 		isRequestId(value['requestId']) &&
 		isAbsentOr(value['tried'], isFlag) &&
 		isAbsentOr(value['sent'], isFlag) &&
 		isAbsentOr(value['arrived'], isText)
 	);
+}
+
+/** Whether a value is a user, with a name or a username to show them by. */
+function isChosenUser(value: unknown): value is ChosenUser {
+	if (!isRecord(value) || !isFilled(value['id'])) return false;
+	const names = [value['name'], value['preferred_username']];
+	return names.every((name) => name === null || isText(name)) && names.some(isFilled);
 }
 
 /** Which fields a correction has, and what is right for each. */

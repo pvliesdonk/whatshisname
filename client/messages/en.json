@@ -120,6 +120,7 @@
 	"not_saved_no_entry": "This entry is no longer there.",
 	"not_saved_no_member": "This member is no longer there.",
 	"not_saved_no_user": "This user is no longer there. Choose someone else.",
+	"not_saved_no_user_to_add": "{user} is no longer there. Choose someone else, or add the member without a user.",
 	"not_saved_no_mention": "The text mentions an entity that is not in the notebook. Take that mention out, and save again.",
 	"not_saved_no_mention_list": "The text mentions a new entity for a list that is no longer there. Take that mention out, and save again.",
 	"mention_unlinked": "Nothing tells any more which entity “{title}” is, so in your text it is no longer a mention. Type @ there to mention it again.",

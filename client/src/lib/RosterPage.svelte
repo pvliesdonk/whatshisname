@@ -409,7 +409,7 @@ SPDX-License-Identifier: MIT
 		bind:this={sheet}
 		heading={m.member_add()}
 		action={m.sheet_add()}
-		ready={!adding.inSheet.isBlank}
+		ready={adding.inSheet.isReady}
 		unsaved={adding.inSheet}
 		notSaved={adding.whyNot}
 		onsave={() => void seeThrough(adding.save())}

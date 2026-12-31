@@ -38,7 +38,10 @@ function matches({ name, preferred_username }: UserToLink, folded: string): bool
 }
 
 /** What to call a user: their name, or their username when the login service gives none. The server lists nobody without either. */
-export function shownNameOf({ name, preferred_username }: UserToLink): string {
+export function shownNameOf({
+	name,
+	preferred_username
+}: Pick<UserToLink, 'name' | 'preferred_username'>): string {
 	return name ?? preferred_username ?? '';
 }
 

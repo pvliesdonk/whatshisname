@@ -5,15 +5,28 @@
 // keeps of it is in kept-members.test.ts.
 
 import { describe, expect, it } from 'vitest';
-import { askingToAdd, namesIn } from '../../tests/support/adding-members.ts';
-import { losingFirstAnswer, saltRoad, serving, setArchived } from '../../tests/support/campaign.ts';
+import {
+	askingToAdd,
+	linksIn,
+	MEILIN,
+	namesIn,
+	SANNE
+} from '../../tests/support/adding-members.ts';
+import {
+	link,
+	losingFirstAnswer,
+	saltRoad,
+	serving,
+	setArchived
+} from '../../tests/support/campaign.ts';
 import { savedBefore } from '../../tests/support/problems.ts';
-import { UnsavedMember } from './new-member.svelte.ts';
+import { UnsavedMember, type ChosenUser } from './new-member.svelte.ts';
 
-/** What someone typed as a name. */
-function typed(name: string): UnsavedMember {
+/** What someone typed as a name, and the user they chose, if they did. */
+function typed(name: string, user?: ChosenUser): UnsavedMember {
 	const member = new UnsavedMember();
 	member.name = name;
+	if (user) member.user = user;
 	return member;
 }
 
@@ -157,5 +170,150 @@ describe('UnsavedMember', { tags: ['small'] }, () => {
 		member.name = '';
 
 		expect([member.arrived, member.problem]).toEqual([undefined, undefined]);
+	});
+
+	describe('with a user', () => {
+		it('adds the member with them, and leaves nothing of either', async () => {
+			const notebook = saltRoad();
+			const { api, sent } = askingToAdd(serving(notebook));
+			const member = typed('Sanne', SANNE);
+
+			const saved = await member.save(api, 'salt-road');
+
+			expect(saved?.data.user_id).toBe('user-sanne');
+			expect(sent).toMatchObject([{ name: 'Sanne', user_id: 'user-sanne' }]);
+			expect([member.isBlank, member.user]).toEqual([true, undefined]);
+		});
+
+		it('sends no user once nobody is chosen again', async () => {
+			const { api, sent } = askingToAdd(serving(saltRoad()));
+			const member = typed('Sanne', SANNE);
+
+			member.user = undefined;
+			await member.save(api, 'salt-road');
+
+			expect(Object.keys(sent[0] ?? {}).toSorted()).toEqual(['name', 'request_id']);
+		});
+
+		it('is not blank without a name, and is not sent', async () => {
+			const { api, sent } = askingToAdd(serving(saltRoad()));
+			const member = typed(' ', SANNE);
+
+			expect(await member.save(api, 'salt-road')).toBeUndefined();
+
+			expect([member.isBlank, member.isReady, member.tried]).toEqual([false, false, false]);
+			expect(sent).toEqual([]);
+		});
+
+		it('adds them once when it is sent again after a lost answer', async () => {
+			const notebook = saltRoad();
+			const { api, sent } = askingToAdd(losingFirstAnswer(notebook));
+			const member = typed('Sanne', SANNE);
+			await member.save(api, 'salt-road');
+			expect([member.user?.id, member.retries]).toEqual(['user-sanne', true]);
+
+			await member.save(api, 'salt-road');
+
+			expect(sent[1]).toEqual(sent[0]);
+			expect(linksIn(notebook).slice(2)).toEqual([['Sanne', 'user-sanne']]);
+		});
+
+		it('is another request with someone else, of which an earlier try may have arrived', async () => {
+			const notebook = saltRoad();
+			const { api } = askingToAdd(losingFirstAnswer(notebook));
+			const member = typed('Sanne', SANNE);
+			await member.save(api, 'salt-road');
+			member.user = MEILIN;
+
+			await member.save(api, 'salt-road');
+
+			expect(member.problem?.reason).toBe('saved-before');
+			expect([member.arrived, member.user.id]).toEqual(['Sanne', 'user-meilin']);
+			await member.save(api, 'salt-road');
+			expect(linksIn(notebook).slice(2)).toEqual([
+				['Sanne', 'user-sanne'],
+				['Sanne', 'user-meilin']
+			]);
+		});
+
+		it('lets go of a user whom the member of an earlier try has', async () => {
+			const notebook = saltRoad();
+			const { api } = askingToAdd(losingFirstAnswer(notebook));
+			const member = typed('Sanne', SANNE);
+			await member.save(api, 'salt-road');
+			member.name = 'Sanne V.';
+
+			await member.save(api, 'salt-road');
+
+			expect([member.arrived, member.name, member.user]).toEqual(['Sanne', 'Sanne V.', undefined]);
+		});
+
+		it('keeps the name when the user has a member, and adds that alone only once it is sent again', async () => {
+			const notebook = saltRoad();
+			link(notebook, 'joost', 'user-sanne');
+			const { api, sent } = askingToAdd(serving(notebook));
+			const member = typed('Sanne', SANNE);
+
+			expect(await member.save(api, 'salt-road')).toBeUndefined();
+
+			expect(member.problem).toMatchObject({
+				reason: 'user-has-a-member',
+				member: { name: 'Joost' },
+				user: { name: 'Sanne Vos' }
+			});
+			expect([member.name, member.user]).toEqual(['Sanne', undefined]);
+			expect([member.tried, member.retries]).toEqual([false, false]);
+			expect(sent).toHaveLength(1);
+			await member.save(api, 'salt-road');
+			expect(sent[1]).toEqual({ request_id: sent[0]?.request_id, name: 'Sanne' });
+			expect(linksIn(notebook).at(-1)).toEqual(['Sanne', null]);
+		});
+
+		it('adds nobody twice when a try without the user was lost before one with them is refused', async () => {
+			const notebook = saltRoad();
+			const server = serving(notebook);
+			const late: Request[] = [];
+			const { api } = askingToAdd((request) => {
+				if (request.method !== 'POST' || late.length > 0) return server(request);
+				late.push(request);
+				return Promise.reject(new TypeError('connection lost'));
+			});
+			const member = typed('Noor');
+			await member.save(api, 'salt-road');
+			member.user = SANNE;
+			link(notebook, 'joost', 'user-sanne');
+			await member.save(api, 'salt-road');
+			expect(member.problem?.reason).toBe('user-has-a-member');
+
+			// The first one arrives only now.
+			for (const request of late) await server(request);
+			await member.save(api, 'salt-road');
+
+			expect(namesIn(notebook)).toEqual(['Joost', 'Zoë', 'Noor']);
+		});
+
+		it('says no more why a user was refused once someone else is chosen', async () => {
+			const { api } = askingToAdd(serving(saltRoad()));
+			const member = typed('Noor', { ...SANNE, id: 'user-gone' });
+			await member.save(api, 'salt-road');
+			expect(member.problem).toMatchObject({
+				reason: 'no-such-user',
+				user: { name: 'Sanne Vos' }
+			});
+
+			member.user = MEILIN;
+
+			expect(member.problem).toBeUndefined();
+		});
+
+		it('still says why nothing arrived when someone else is chosen', async () => {
+			const { api } = askingToAdd(losingFirstAnswer(saltRoad()));
+			const member = typed('Sanne', SANNE);
+			await member.save(api, 'salt-road');
+
+			member.user = MEILIN;
+
+			expect(member.problem?.reason).toBe('unreachable');
+		});
 	});
 });
