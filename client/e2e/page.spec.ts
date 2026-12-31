@@ -1065,7 +1065,7 @@ test(
 	{ tag: '@large' },
 	async ({ page }) => {
 		const list = await giveOldMill(page);
-		// Only the page's load asks for the version. Who is logged in (/api/me) is asked with each
+		// Only the load of the layout above the page asks for the version. Who is logged in (/api/me) is asked with each
 		// read of the campaign too, and opening an entity is one.
 		let asked = 0;
 		page.on('request', (request) => {
@@ -1079,7 +1079,8 @@ test(
 		await expect(panel).toBeFocused();
 		expect(new URL(page.url()).hash).toBe(await addressOf(page, 'old-mill'));
 		await expect(page).toHaveTitle('The Old Mill · Whatshisname');
-		// The page stayed: its own load did not ask again.
+		// Nothing was loaded afresh: that load did not ask again. That the page itself stayed is
+		// screens.spec.ts's, by its list and how far that was scrolled.
 		expect(asked).toBe(1);
 
 		await page.reload();

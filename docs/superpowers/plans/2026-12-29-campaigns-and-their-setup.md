@@ -1,11 +1,11 @@
 # Campaigns and their setup: plan
 
-Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues in 52 pull requests, one of them the fix of #763 that section 33 begins with. Sections 1 to 22b were one stack, merged into the integration branch on 30 December 2026; from section 23 on each issue has a stack of its own (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
+Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues in 53 pull requests, one of them the fix of #763 that section 33 begins with. Sections 1 to 22b were one stack, merged into the integration branch on 30 December 2026; from section 23 on each issue has a stack of its own (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
 
 - **The integration branch** is `integration/campaigns-and-their-setup` ([how](../../contribute/integration-branches.md)). It is the base of section 1 and of the first section of each later stack; every other section's base is the branch of the section above it on this page.
-- **The stacks from section 23 on:** 23 to 26 ([#732](https://github.com/pvliesdonk/whatshisname/issues/732), with 24a, 25a and 25b, and with 23b for [#635](https://github.com/pvliesdonk/whatshisname/issues/635)), 27 to 32 ([#733](https://github.com/pvliesdonk/whatshisname/issues/733)), the fix of [#763](https://github.com/pvliesdonk/whatshisname/issues/763), 33 to 39 ([#734](https://github.com/pvliesdonk/whatshisname/issues/734)), 40 to 42 ([#735](https://github.com/pvliesdonk/whatshisname/issues/735)), and 43 and 44 ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)). The agent merges each into the integration branch once every pull request in it is settled, and the next starts from there.
+- **The stacks from section 23 on:** 23 to 26 ([#732](https://github.com/pvliesdonk/whatshisname/issues/732), with 24a, 25a and 25b, and with 23b for [#635](https://github.com/pvliesdonk/whatshisname/issues/635)), 27 to 32 ([#733](https://github.com/pvliesdonk/whatshisname/issues/733), with 28a), the fix of [#763](https://github.com/pvliesdonk/whatshisname/issues/763), 33 to 39 ([#734](https://github.com/pvliesdonk/whatshisname/issues/734)), 40 to 42 ([#735](https://github.com/pvliesdonk/whatshisname/issues/735)), and 43 and 44 ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)). The agent merges each into the integration branch once every pull request in it is settled, and the next starts from there.
 - **The order** follows GitHub's issue dependencies, with one more that they do not have: the choice of a campaign (#732) stands on archiving one (#728), whose Bring back it shows.
-- **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it: section 16 became 16a and 16b, section 23 became 21b, 23 and 23b, the first of them before section 22, which needs to know the open campaign, section 22 became 22 and 22b, section 24 became 24a and 24, and section 25 became 25a, 25 and 25b. The numbers after them stayed.
+- **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it: section 16 became 16a and 16b, section 23 became 21b, 23 and 23b, the first of them before section 22, which needs to know the open campaign, section 22 became 22 and 22b, section 24 became 24a and 24, section 25 became 25a, 25 and 25b, and section 28 became 28a and 28. The numbers after them stayed.
 - **One subagent builds each pull request** and answers its hosted review. The next one starts once the one below is self-reviewed and pushed, and is pushed once that one is settled.
 - **A section is marked done in the pull request above it,** the last of a stack in the first of the next stack. The builder adds "For later sections" where it settled something a later one needs.
 - **Every section ends with the same task**: run the gates and the `self-reviewing` skill, against the pull request's base, as `AGENTS.md`, "Hard PR Acceptance Gates", says (gate 7 for the browser tests), fix or justify every finding, wait until the pull request below is settled, push, open the pull request as a draft on its base, add it to its stack from the second one on (`gh stack link --base integration/campaigns-and-their-setup`), and take it through the `shipping-prs` skill, steps 5 and 6, until it is settled.
@@ -562,14 +562,23 @@ Branch `feat/732-none-in-use`. Closes #732. Done: [#818](https://github.com/pvli
 
 ### 27. feat(client): tell a user without a campaign whom to ask
 
-Branch `feat/733-in-none`. Refs #733.
+Branch `feat/733-in-none`. Refs #733. Done: [#821](https://github.com/pvliesdonk/whatshisname/pull/821).
 
 `NotInRoster.svelte` says whom to ask, with the user's username; their identifier with Copy only while the notebook has no admin. A user without a `preferred_username` gets no line for it.
 
 - **The identifier is the subject,** which `WHATSHISNAME_ADMINS` takes, and not the notebook's own identifier of the user.
 - **The words over it and the layout** are the canvas's (`CampNone`, `CampNoAdmin`).
-- **For sections 28 to 32:** the page sends a user to someone in the campaign, who can add them only through the API until these are there. The README says so (Temporary: the campaign's members), and `login.md` (Telling the client) says that no screen shows others' usernames: correct both.
-- **For section 43:** the README's ways to find a subject are in the part on the roster file, step 2, and `WHATSHISNAME_ADMINS` points there: keep them when that part goes.
+- **For sections 29 to 32:** the page sends a user to someone in the campaign, who can add them only through the API until these are there. The README (Temporary: the campaign's members) and the look (Part of no campaign, "through the API so far") say so, and `login.md` (Telling the client) says that no screen shows others' usernames: correct each in the section that makes it untrue.
+- **For section 43:** the README explains how to find a subject in the part on the roster file, step 2, and `WHATSHISNAME_ADMINS` points there: keep that text when the part goes.
+
+### 28a. refactor(client): keep what a campaign's screens share above them
+
+Branch `refactor/733-shared-above`. Refs #733.
+
+The `CampaignReader`, what is typed (`KeptCampaigns`) and the load function move from the page `[[campaign]]/[[entity]]/` to a layout in `[[campaign]]/`, which gives the first two to its screens as a context (`src/lib/campaign-screens.ts`). There is one screen until section 28, so nothing changes for a user; what the page's tests and the browser tests check stays as it is.
+
+- **Why a layout:** SvelteKit takes a page away as a link leads to another route, and what it holds with it. In a browser that keeps nothing, a text that is typed would be lost by a look at the roster ([reference](../../design/reference/sveltekit-hash-navigation.md), Two routes under one layout).
+- **For sections 28 and 33:** a page under the layout takes the context with `campaignScreens()` and has the answers for the menu in its `data`. The tests render a page in its layout by `client/tests/support/PageInLayout.svelte`.
 
 ### 28. feat(client): show a campaign's roster
 
@@ -578,6 +587,16 @@ Branch `feat/733-roster`. Refs #733.
 Roster in the menu, and its screen: the members, "You", "No user linked", "Not logged in yet", and the archived ones apart. On a tablet as drawn. In an archived campaign it is the same without what changes it.
 
 - **The roster is a component that is given its campaign** and what may be changed, since section 41 shows it to an admin who cannot read the campaign itself.
+- **The drawings** are `Roster`, `RosterDark`, `TabletRoster` and `TabletRosterDark`, and `CampMenu` for the menu. `AdminCampaign` has the same rows without the line over them, and "Archived members" for the heading: leave both to who shows the component. The screen has Back, "Roster" and the campaign's name in its bar, and no menu.
+- **The route** is `[[campaign]]/roster` under the layout of section 28a. Tried in the browser: it wins at `#/<campaign>/roster` and at `#/roster`, an address with a part more gets the error page, and the layout stays as a link, Back and Forward lead between the campaign's page and the roster.
+- **Where the address leads to no campaign of the user's** (Proposal), the campaign's page shows, exactly as at `#/<not theirs>/<entity>`, by the same component and without a step to another address. So it does for someone who is put out while they look at the roster, or who is part of none, or whose campaigns are all archived.
+- **`#/roster` without a campaign** (Proposal) says "There is no campaign or entity to show at this address.", as any other first part that names nothing. `CampaignPage.svelte` does so by itself when it is given `roster` for the part that names nothing.
+- **The members come with the read of the campaign** (Proposal): `readPartsOf` in `campaign.svelte.ts` reads them already and keeps nothing of them. The component gets only the members and the user.
+- **The archived line** is the whole line of section 25b, with Bring back, which works on the roster too (Proposal).
+- **Coming back from the roster** opens no panel and no sheet by itself, also when something is typed and not saved (Proposal). `CampaignPage.svelte` is made anew then, with the same `OpenCampaign`, whose `isFirst` still says that the page opened with it: without a change there `Opening` leads to the text typed last.
+- **A save that ends after its page went** (`isGone`) reads nothing, so the page that the user came back to by then does not show the entry it added. Have it read again. The text itself, with whether it is being saved, is in `KeptCampaigns` and shows on both.
+- **In a browser test** the members that a test gives have to link the server's own user (`servedUser`), as `giveLowTide` does, or the read takes them for put out.
+- **Files:** `routes/[[campaign]]/roster/+page.svelte`, a component of the screen beside `CampaignPage.svelte`, `view/Roster.svelte`, `campaign.svelte.ts`, `CampaignPage.svelte`, the menu's item, and what the page of `[[entity]]/` gives `CampaignPage.svelte`, which both routes need then.
 
 ### 29. feat(client): add a member
 

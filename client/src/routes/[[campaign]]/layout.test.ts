@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: MIT
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { PageLoad } from './$types';
+import type { LayoutLoad } from './$types';
 import type { User } from '#lib/api/client.ts';
 import { login } from '#lib/login.svelte.ts';
-import { notLoggedIn } from '../../../../tests/support/problems.ts';
-import { load } from './+page.ts';
+import { notLoggedIn } from '../../../tests/support/problems.ts';
+import { load } from './+layout.ts';
 
-type LoadEvent = Parameters<PageLoad>[0];
+type LoadEvent = Parameters<LayoutLoad>[0];
 
 const zoe: User = {
 	id: '0193e0a0-0000-7000-8000-000000000001',
@@ -19,7 +19,7 @@ const zoe: User = {
 	notebook_has_admin: false
 };
 
-describe('the page’s load function', { tags: ['small'] }, () => {
+describe('the load function above a campaign’s screens', { tags: ['small'] }, () => {
 	afterEach(() => {
 		vi.unstubAllEnvs();
 		login.ended = false;

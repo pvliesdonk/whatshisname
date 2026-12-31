@@ -83,7 +83,7 @@ This page records what `openapi-typescript` writes into `client/src/lib/api/gene
 
 - Covers: the interfaces the generator emits, how an operation id is used, optional and required properties, OpenAPI versions, the header, whether the output is stable; openapi-fetch's addressing, result object, and its handling of error statuses, network failures, non-JSON and empty bodies, `baseUrl` and `fetch`; what the types check in the client's tests, and what published practice calls a contract test between the server and the client (added 22 December 2026).
 - Does not cover: generator flags beyond `--default-non-nullable`, openapi-fetch middleware other than `onResponse`, `parseAs` values other than the default, request bodies and parameters as sent.
-- Depended on by: `client/src/lib/api/client.ts` (`createApi`, `readVersion`), `client/src/routes/[[campaign]]/[[entity]]/+page.ts`, `Makefile` (`generate-api-schema`, `api-client`, `contract`), `client/eslint.config.js` (the restricted imports), `.agents/skills/changing-the-api/SKILL.md`.
+- Depended on by: `client/src/lib/api/client.ts` (`createApi`, `readVersion`), `client/src/routes/[[campaign]]/+layout.ts`, `Makefile` (`generate-api-schema`, `api-client`, `contract`), `client/eslint.config.js` (the restricted imports), `.agents/skills/changing-the-api/SKILL.md`.
 
 The client's own tests are Vitest tests, which `[pins: ...]` cannot name (the checker accepts only pytest paths). Where one asserts a claim, it is named in prose: "asserted by" and the test's title in `client/src/lib/api/client.test.ts`.
 

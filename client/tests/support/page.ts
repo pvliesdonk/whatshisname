@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// The main page (src/routes/[[campaign]]/[[entity]]/+page.svelte, with src/lib/CampaignPage.svelte in it) in
-// jsdom, for its tests: the set-up and the clean-up of each, how to come to it, and what more than
-// one of their files does there. Each file puts SvelteKit's router in place itself (navigation.ts).
+// The main page (src/routes/[[campaign]]/[[entity]]/+page.svelte, with src/lib/CampaignPage.svelte in it, in
+// the layout of its route) in jsdom, for its tests: the set-up and the clean-up of each, how to come to
+// it, and what more than one of their files does there. Each file puts SvelteKit's router in place itself
+// (navigation.ts).
 
 import { cleanup, render, screen, within } from '@testing-library/svelte';
 import { expect, vi } from 'vitest';
@@ -19,7 +20,7 @@ import {
 	resetNavigation,
 	type Place
 } from './navigation.ts';
-import Page from '../../src/routes/[[campaign]]/[[entity]]/+page.svelte';
+import Page from './PageInLayout.svelte';
 
 const zoe = Promise.resolve<Answer<User>>({
 	ok: true,
