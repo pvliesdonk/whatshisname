@@ -4,9 +4,9 @@
 // What is typed and not saved, kept in the browser until the server has it: the
 // texts for entities' journals, what the sheet holds that adds an entity, the
 // corrections of entities' titles and summaries, of entries, of members' names and of the
-// campaign itself, and the member that is being added. What a browser keeps, when, and how
-// it refuses: docs/design/reference/kept-text.md. What is kept, for how long, and who can read it:
-// docs/design/threat-model.md, Assets, On the phone.
+// campaign itself, and the member and the list that are being added. What a browser keeps, when,
+// and how it refuses: docs/design/reference/kept-text.md. What is kept, for how long, and who can
+// read it: docs/design/threat-model.md, Assets, On the phone.
 
 import { SvelteMap } from 'svelte/reactivity';
 import type { EntityToAdd, TextToAdd } from '#lib/api/client.ts';
@@ -39,6 +39,7 @@ import {
 	type EntityContent,
 	type EntityKeeper
 } from '#lib/new-entity.svelte.ts';
+import { UnsavedList, type ListAsTyped } from '#lib/new-list.svelte.ts';
 import { UnsavedMember, type ChosenUser, type MemberAsTyped } from '#lib/new-member.svelte.ts';
 import type { FieldsAsTyped } from '#lib/unsaved-fields.svelte.ts';
 
@@ -75,7 +76,16 @@ interface Kind<Typed, Text extends Unsaved<Typed>, Where extends TypedBy> {
 }
 
 /** Each kind, as the keys name it. */
-const KINDS = ['text', 'sheet', 'correction', 'entry', 'member', 'rename', 'setup'] as const;
+const KINDS = [
+	'text',
+	'sheet',
+	'correction',
+	'entry',
+	'member',
+	'rename',
+	'setup',
+	'list'
+] as const;
 
 /**
  * What the keys of a kind start with, in a campaign. Without one, as they did until 30 December
@@ -449,7 +459,7 @@ export class KeptTexts extends KeptByPlace<TextAsTyped, UnsavedText> {
 	}
 }
 
-/** Where a user types what is not there yet, an entity or a member, so without an id: there is one sheet for each. */
+/** Where a user types what is not there yet, an entity, a member or a list, so without an id: there is one sheet for each. */
 const inSheet = (user: string): Place => ({ user, entity: 'new', title: '' });
 
 /** Keeps what a user types in the sheet that adds an entity, turned into writing on another one or not: one for each user. */
@@ -557,6 +567,31 @@ export class KeptMembers extends KeptByPlace<MemberAsTyped, UnsavedMember> {
 	}
 }
 
+/** Keeps the list that a user types and has not added: one for each user. */
+export class KeptLists extends KeptByPlace<ListAsTyped, UnsavedList> {
+	/**
+	 * @param storage - Gives the browser's storage, which may refuse.
+	 * @param campaign - The id of the campaign it is added to; none for what names no campaign.
+	 */
+	constructor(storage: () => Storage, campaign?: string) {
+		super(
+			{
+				prefix: prefixOf('list', campaign),
+				...ABOUT_ENTITY,
+				isKept: isKeptList,
+				open: (keeper, kept) => new UnsavedList(keeper, kept),
+				toSave: (list) => list
+			},
+			storage
+		);
+	}
+
+	/** The list that a user types; a new one each time while nothing is typed. */
+	ofUser(user: string): UnsavedList {
+		return this.of(inSheet(user));
+	}
+}
+
 /** The place of a correction of a member's name. */
 export interface MemberPlace extends TypedBy {
 	/** The id of the member. */
@@ -627,7 +662,7 @@ export type TypedIn =
 	| { readonly sheet: UnsavedEntity };
 
 /**
- * Where a user typed last, of all that is not saved except what is typed of members and of the
+ * Where a user typed last, of all that is not saved except what is typed of members, of a new list and of the
  * campaign itself, as far as this page knows; `undefined` with nothing to go on with. A sheet turned
  * to an entity without a text for it is nothing.
  */
@@ -716,6 +751,18 @@ function isKeptMember(value: unknown): value is Kept<MemberAsTyped> {
 		isText(value['name']) &&
 		(isFilled(value['name']) || hasLink(value)) &&
 		isLinkOrNone(value) &&
+		isRequestId(value['requestId']) &&
+		[value['tried'], value['sent']].every((flag) => isAbsentOr(flag, isFlag)) &&
+		isAbsentOr(value['arrived'], isText)
+	);
+}
+
+function isKeptList(value: unknown): value is Kept<ListAsTyped> {
+	return (
+		isRecord(value) &&
+		isText(value['title']) &&
+		isFilled(value['name']) &&
+		isFlag(value['hasCheckbox']) &&
 		isRequestId(value['requestId']) &&
 		[value['tried'], value['sent']].every((flag) => isAbsentOr(flag, isFlag)) &&
 		isAbsentOr(value['arrived'], isText)
