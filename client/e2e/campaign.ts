@@ -253,18 +253,21 @@ export async function answerMemberCorrection(
 }
 
 /**
- * Answers a correction of a member, their name, their user or whether they are archived, and from then
- * on this page's reads of the members, and after a link or an unlinking of the users to link, as when
- * it changed one of `giveMembers`.
+ * Answers a correction of a member, their name, their user, the username they wait for, which nobody
+ * has, or whether they are archived, and from then on this page's reads of the members, and after a
+ * link or an unlinking of the users to link, as when it changed one of `giveMembers`.
  */
 export async function correctMember(page: Page, route: Route): Promise<void> {
-	const { name, archived, user_id } = route.request().postDataJSON() as Partial<Schemas['Member']>;
+	const { name, archived, user_id, waits_for } = route.request().postDataJSON() as Partial<
+		Schemas['Member']
+	>;
 	const id = new URL(route.request().url()).pathname.split('/').at(-1);
 	const members = await membersWith(page, []);
 	const data = members.find((each) => each.id === id);
 	if (!data) throw new Error('that member was not given');
 	if (name !== undefined) data.name = name;
 	if (archived !== undefined) data.archived = archived;
+	if (waits_for !== undefined) data.waits_for = waits_for;
 	if (user_id !== undefined) {
 		data.user_id = user_id;
 		await giveUsersOf(page, members, USERS);

@@ -1,13 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// The user's line in a member's sheet, and when the picker and the question about unlinking are open, without a screen. What is said
-// of each way that a link can end: link-member.test.ts; whom the picker finds: users-to-link.test.ts.
+// The user's line in a member's sheet, and when the picker and the question about unlinking are open,
+// without a screen. What is said of each way that a link or a wait can end: link-member.test.ts; whom the picker finds: users-to-link.test.ts.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	archive,
 	link,
+	logInAs,
 	saltRoad,
 	serving,
 	setArchived,
@@ -135,20 +136,69 @@ describe("the user's line of a member", { tags: ['small'] }, () => {
 		expect(choosing.line).toMatchObject({ heading: m.member_has_user(), about: undefined });
 	});
 
-	it('of a member who waits says so, and nobody can be chosen', async () => {
+	it('of a member who waits has the username as it was typed, which can be taken away, and nobody can be chosen', async () => {
 		const notebook = saltRoad();
-		link(notebook, 'joost', null, 'noor');
+		link(notebook, 'joost', null, '“Noor” O’Brien');
 		const { choosing } = await openRoster(notebook);
 
 		choosing.enter('joost');
 		choosing.ask();
 
 		expect(choosing.line).toMatchObject({
-			heading: m.member_not_logged_in(),
-			about: undefined,
-			canChoose: false
+			heading: '“Noor” O’Brien',
+			about: m.member_waiting_about(),
+			canChoose: false,
+			removable: '“Noor” O’Brien'
 		});
 		expect(choosing.picking).toBeUndefined();
+	});
+
+	it.each<[string, (notebook: Notebook) => void, string]>([
+		[
+			'the campaign, where no login links them',
+			(notebook) => {
+				setArchived(notebook, true);
+			},
+			m.member_waiting_about_archived()
+		],
+		[
+			'the member, whom a login links all the same',
+			(notebook) => {
+				archive(notebook, 'joost');
+			},
+			m.member_waiting_about()
+		]
+	])('cannot take a username away once a read finds archived %s', async (_, change, about) => {
+		const notebook = saltRoad();
+		link(notebook, 'joost', null, 'noor');
+		const { choosing, readPage } = await openRoster(notebook);
+		choosing.enter('joost');
+		change(notebook);
+
+		await readPage();
+
+		expect(choosing.line).toMatchObject({ heading: 'noor', about, removable: undefined });
+	});
+
+	it('has the names of who logged in with the username, once a read finds them linked', async () => {
+		const notebook = saltRoad();
+		link(notebook, 'joost', null, 'noor');
+		const { choosing, readPage } = await openRoster(notebook);
+		choosing.enter('joost');
+		const noor = { id: 'user-noor', name: 'Noor El Amrani', preferred_username: 'noor' };
+		notebook.usersToLink.push(noor);
+		logInAs(notebook, noor);
+
+		await readPage();
+
+		await vi.waitFor(() => {
+			expect(choosing.line).toMatchObject({
+				heading: 'Noor El Amrani',
+				about: 'noor',
+				canUnlink: true,
+				removable: undefined
+			});
+		});
 	});
 
 	it.each<[string, (notebook: Notebook) => void]>([
@@ -281,6 +331,88 @@ describe('the picker of a member', { tags: ['small'] }, () => {
 
 		expect(choosing.line?.canChoose).toBe(true);
 		expect(choosing.picking).toBeUndefined();
+	});
+});
+
+describe('a username to wait for', { tags: ['small'] }, () => {
+	it('closes the picker once the member waits, and can be taken away again', async () => {
+		const { choosing, notebook, pickForJoost } = await openRoster();
+		await pickForJoost();
+
+		await choosing.wait('Noor');
+
+		expect(notebook.members[0]?.waits_for).toBe('Noor');
+		expect(choosing.picking).toBeUndefined();
+		expect(choosing.line).toMatchObject({
+			heading: 'Noor',
+			said: m.member_waits({ name: 'Joost', username: 'Noor' })
+		});
+
+		await choosing.stopWaiting('Noor');
+
+		expect(notebook.members[0]?.waits_for).toBeNull();
+		expect(choosing.line).toMatchObject({
+			heading: m.member_no_user(),
+			said: m.member_waits_no_more({ name: 'Joost', username: 'Noor' }),
+			canChoose: true,
+			removable: undefined
+		});
+	});
+
+	it('closes the picker when someone has logged in with it by then, and the line has them', async () => {
+		const { choosing, notebook, pickForJoost } = await openRoster();
+		await pickForJoost();
+		notebook.usersToLink.push({ id: 'user-noor', name: 'Noor', preferred_username: 'noor' });
+
+		await choosing.wait('noor');
+
+		expect(choosing.picking).toBeUndefined();
+		expect(choosing.line).toMatchObject({
+			heading: 'Noor',
+			about: 'noor',
+			said: m.member_linked_at_once({ name: 'Joost', username: 'noor' }),
+			canUnlink: true
+		});
+	});
+
+	it('leaves the picker open, which says why, when another member waits for it', async () => {
+		const { choosing, notebook, pickForJoost } = await openRoster();
+		await pickForJoost();
+		const other = { id: 'other', name: 'Joost', user_id: null, waits_for: 'noor' };
+		notebook.members.push({ ...other, archived: false });
+
+		await choosing.wait('Noor');
+
+		const whyNot = m.member_username_taken({ name: 'Joost', username: 'noor' });
+		expect(choosing.picking?.whyNot).toBe(whyNot);
+		expect(choosing.line?.whyNot).toBeUndefined();
+	});
+
+	it('closes the picker when someone else was first, and the line says why', async () => {
+		const { choosing, notebook, pickForJoost } = await openRoster();
+		await pickForJoost();
+		link(notebook, 'joost', 'user-sanne');
+
+		await choosing.wait('noor');
+
+		expect(choosing.picking).toBeUndefined();
+		expect(choosing.line?.whyNot).toBe(m.member_linked_by_now({ name: 'Joost' }));
+	});
+
+	it('leaves who logged in with it as they are, and says so', async () => {
+		const notebook = saltRoad();
+		link(notebook, 'joost', null, 'sanne');
+		const { choosing } = await openRoster(notebook);
+		choosing.enter('joost');
+		link(notebook, 'joost', 'user-sanne');
+
+		await choosing.stopWaiting('sanne');
+
+		expect(notebook.members[0]?.user_id).toBe('user-sanne');
+		expect(choosing.line).toMatchObject({ heading: 'Sanne Vos', canUnlink: true });
+		expect([choosing.line?.said, choosing.line?.whyNot]).toContain(
+			m.member_linked_by_now({ name: 'Joost' })
+		);
 	});
 });
 

@@ -388,7 +388,28 @@ const ROSTERS: State[] = [
 		reach: async (page) => {
 			const picker = await openPicker(page);
 			await picker.getByRole('textbox').fill('nobody.here');
-			await expect(picker.getByText(m.users_nobody())).toBeVisible();
+			await expect(picker.getByText(m.users_nobody_waits({ name: 'Sanne' }))).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the picker with a long username that nobody has, beside a user who has it in theirs',
+		reach: async (page) => {
+			const picker = await openPicker(page);
+			await picker.getByRole('textbox').fill('Wolfeschlegelsteinhausenbergerdorff'.repeat(2));
+			await expect(picker.getByRole('button', { name: /^Wait for/ })).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet of a member who waits for a long username',
+		reach: async (page) => {
+			await openRoster(page);
+			const username = `“${'Wolfeschlegelsteinhausenbergerdorff'.repeat(3)}”`;
+			await giveMembers(page, [{ name: 'Tom', waits_for: username }]);
+			await page.reload();
+			await page.getByRole('button', { name: m.member_edit({ name: 'Tom' }) }).click();
+			await expect(page.getByRole('dialog').getByText(username)).toBeVisible();
 			await atRest(page);
 		}
 	},

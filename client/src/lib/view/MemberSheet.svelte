@@ -26,8 +26,9 @@ SPDX-License-Identifier: MIT
 	 * name, and so does a try that failed, of which the sheet then says why. With user it has who
 	 * the member is linked to, and Choose where someone can be, which opens another sheet over this
 	 * one (UserPicker.svelte), or Unlink, which has the caller give a question that takes the same
-	 * place. For a member who is still to be added that is who they will be linked to, with Choose and,
-	 * once someone is chosen, Nobody beside it, and Try again where the caller cannot tell who that is.
+	 * place, or Remove for a username that the member waits for, which asks nothing first. For a
+	 * member who is still to be added that is who they will be linked to, with Choose and, once
+	 * someone is chosen, Nobody beside it, and Try again where the caller cannot tell who that is.
 	 * There is one question at a time, since it hides what asks the other.
 	 *
 	 * The button that does it stands at the trailing end of the question's foot, where neither the first
@@ -47,6 +48,7 @@ SPDX-License-Identifier: MIT
 		onasktounlink,
 		onunlink,
 		onkeep,
+		onremove,
 		onsave,
 		oncancel,
 		onclose
@@ -90,6 +92,8 @@ SPDX-License-Identifier: MIT
 		onunlink?: () => void;
 		/** Called when that question is answered with Cancel. */
 		onkeep?: () => void;
+		/** Called when Remove is chosen, with the username that stood beside it. */
+		onremove?: (username: string) => void;
 		/** Called to save what is typed, after which the caller closes the sheet. */
 		onsave: () => void;
 		/** Called when Cancel is chosen, before the sheet closes: what is typed is to be thrown away. */
@@ -125,7 +129,7 @@ SPDX-License-Identifier: MIT
 
 	/** Whether anything is under way, so that the sheet stays and nothing in it changes. */
 	const saving = $derived(unsaved.saving || archive?.saving === true || user?.saving === true);
-	/** Whether nothing can be archived, linked or unlinked now, since something is under way, for this member or another. */
+	/** Whether nothing can be changed but the name now, since something is under way, for this member or another. */
 	const waits = $derived(saving || archive?.waits === true || user?.waits === true);
 
 	const hasArchive = $derived(archive?.onchoose !== undefined);
@@ -153,6 +157,7 @@ SPDX-License-Identifier: MIT
 
 	const canPick = $derived(user?.canChoose === true);
 	const canUnlink = $derived(user?.canUnlink === true);
+	const canRemove = $derived(user?.removable !== undefined);
 	const canPickNobody = $derived(user?.canChooseNobody === true);
 	const canTryAgain = $derived(user?.canTryAgain === true);
 
@@ -172,9 +177,11 @@ SPDX-License-Identifier: MIT
 	$effect(() => (hasArchive ? saveFocus : undefined));
 	$effect(() => (canPick ? saveFocus : undefined));
 	$effect(() => (canUnlink ? saveFocus : undefined));
-	// Nobody goes once it is chosen, and Try again once that worked: Choose is still there then.
+	// Nobody goes once it is chosen, and Try again once that worked: Choose is still there then. It
+	// takes the place of Remove, unless a user was linked meanwhile.
 	$effect(() => (canPickNobody ? passToChoose : undefined));
 	$effect(() => (canTryAgain ? passToChoose : undefined));
+	$effect(() => (canRemove ? passToChoose : undefined));
 
 	function choose(): void {
 		if (waits) return;
@@ -200,6 +207,10 @@ SPDX-License-Identifier: MIT
 
 	function unlink(): void {
 		if (!waits) onunlink?.();
+	}
+
+	function remove(): void {
+		if (!waits && user?.removable !== undefined) onremove?.(user.removable);
 	}
 
 	function focus(element: HTMLElement): void {
@@ -309,6 +320,16 @@ SPDX-License-Identifier: MIT
 						>
 							{m.member_unlink()}
 						</Button>
+					{:else if user.removable !== undefined}
+						<!-- Not disabled while something is under way, which would take its focus. -->
+						<Button
+							variant="text"
+							aria-label={m.member_remove_username_name()}
+							aria-disabled={waits}
+							onclick={remove}
+						>
+							{m.member_remove_username()}
+						</Button>
 					{/if}
 				</div>
 			</section>
@@ -380,6 +401,11 @@ SPDX-License-Identifier: MIT
 		flex: 1 1 8rem;
 		min-width: 0;
 		overflow-wrap: anywhere;
+	}
+
+	/* A username is spelled as it was typed, also with more spaces than one in it. */
+	.words p:first-child {
+		white-space: pre-wrap;
 	}
 
 	.said > p {

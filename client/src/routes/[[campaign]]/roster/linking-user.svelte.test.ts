@@ -229,7 +229,7 @@ describe('linking a user to a member on the roster', { tags: ['medium'] }, () =>
 		await picker().findByText(m.member_user_taken({ user: 'Zoë', name: 'Zoë' }));
 		await type('noor');
 
-		await picker().findByText(m.users_nobody());
+		await picker().findByText(m.users_nobody_waits({ name: 'Joost' }));
 		expect(shown()).toEqual([]);
 	});
 

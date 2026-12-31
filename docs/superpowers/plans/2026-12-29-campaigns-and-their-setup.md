@@ -907,6 +907,8 @@ The user's line and the picker in the sheet that adds a member, as `RosterAdd` d
 
 Branch `feat/733-send-wait`. Refs #733.
 
+Done: [#838](https://github.com/pvliesdonk/whatshisname/pull/838).
+
 What the screens of sections 32b and 32 do once someone is to be waited for, without a screen: the calls, and `LinkMember` (`src/lib/link-member.svelte.ts`), which has a member wait and takes the username away as it links and unlinks.
 
 - **`wait(id, username)`** sends `waits_for` alone, without the spaces around it, for a member who is known to have no user and to wait for nobody. **`stopWaiting(id, username)`** sends null, for one who waits for the username that the user who asks saw.
@@ -935,6 +937,13 @@ Branch `feat/733-wait-on-roster`. Refs #733.
 - **The documents** say what the sheet that corrects a member does: the README, `look.md` (The roster says that the username is not shown, which stays true of the row; Linking a user), the ontology, `api.md`, `errors.md` (`username-waited-for`: what a client can offer), `login.md`, `architecture.md` (`LinkMember`: "No screen has a member wait") and the threat model (T21, T25, T29). The sheet that adds a member has no waiting until section 32, and they say that too.
 - **For the browser tests:** `giveUsers` and `correctMember` in `client/e2e/campaign.ts` need a `waits_for`.
 
+As built, it differs from the above in this:
+
+- **The button is not beside Cancel** (Proposal), but with its words in what scrolls, after the users who match. With text at 200% on a phone 320 px wide the foot covered the field. Its place is kept from the first letter on, so that neither a user nor the field moves as the answer comes; for a username that somebody has it stays empty.
+- **The words stand beside matches too** (Proposal), so that the button is never there without them.
+- **In an archived campaign** the line says "Nobody with this username is linked until the campaign is brought back." (Proposal).
+- **`username-waited-for` says "Another member, “Bram”, …"** (Proposal), since the member who waits can have the same name as the one it is asked for.
+
 ### 32c. feat(client): keep the username that a member to add waits for
 
 Branch `feat/733-keep-wait`. Refs #733.
@@ -953,13 +962,14 @@ Branch `feat/733-wait`. Closes #733.
 
 The button to wait and the username in the sheet that adds a member. Nothing waits until Add.
 
-- **The callback of `UserPicker.svelte`** (section 32b) is given for this sheet too, by `picking` in `RosterPage.svelte`, and keeps the username through `UserToAdd`, as `choose` keeps a user. Without a name typed the words of who is linked need a form of their own, as the picker's heading has.
+- **The callback of `UserPicker.svelte`** (section 32b), `onwait`, is given for this sheet too, by `picking` in `RosterPage.svelte`, where it is `undefined` in the branch of `adding.user.picking`. It keeps the username through `UserToAdd`, as `choose` keeps a user. The picker then has the button, its words, their place and their focus without a change of its own but one: `users_nobody_waits` names the member, so it needs a form for a blank name, as the picker's heading has. `users_nobody`, which only a picker without `onwait` says, goes then.
+- **What the sheet shows** comes from `MemberSheet.svelte` as it is: the line's heading keeps the spaces in a username. `UserLine.removable` gives Remove, which stands where Choose does; this sheet has Choose with Nobody beside it instead, and leaves `removable` out.
 - **The line of a username to wait for** comes from `UserToAdd.#wordsOf`, and Nobody takes it away. It says what happens on Add. `unknown` is `undefined` then, and Add waits only for what section 32c asks.
 - **When someone logged in with it meanwhile**, the member is added and linked at once, and the roster says so.
 - **`username-waited-for`** names the member who waits, archived or not, in this sheet too.
 - **The documents:** all that still says that no member can be added so: the README, `look.md` (Adding a member), the ontology, `api.md`, `errors.md`, `login.md`, `storage.md`, `architecture.md` and the threat model. They then describe the roster as a whole as it is. The roster file goes in section 43.
 - **As it completes #733**, the issue's Desired outcome is read line by line against the app, and the report has each line as held or not.
-- **For the tests:** `addMember` of `client/e2e/campaign.ts` answers with `waits_for: null` always.
+- **For the tests:** `addMember` of `client/e2e/campaign.ts` answers with `waits_for: null` always. `waiting-for-username.svelte.test.ts` has a test that this sheet has no button and promises none, which goes.
 
 ## The campaign's setup (#734)
 

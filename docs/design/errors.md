@@ -128,7 +128,7 @@ A client can offer what its user is likely to want: to bring that member back wh
 
 `https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#username-waited-for`, status 409. The request has a member wait for a `preferred_username` that no user has yet, and another member of the campaign waits for it already, however its capitals are written ([API](api.md), Waiting for a user). A login could link only one of the two. Nothing of the request is saved.
 
-Two more fields show the member who waits: `data`, as the campaign's members have them, archived or not, and `position`, up to which change that is true. A client can offer to take the name away from that one first.
+Two more fields show the member who waits: `data`, as the campaign's members have them, archived or not, and `position`, up to which change that is true. A client can offer to take the name away from that one first. The notebook's own names that member and says to do it there, or to bring them back for it when they are archived, and leaves what was typed where it can be changed ([The look](look.md), Waiting for a username). It asks for this in the sheet of a member on the roster only, not yet in the one that adds a member.
 
 ### campaign-archived
 
