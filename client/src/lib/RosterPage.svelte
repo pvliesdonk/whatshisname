@@ -28,9 +28,9 @@ SPDX-License-Identifier: MIT
 
 	/**
 	 * A campaign's roster: its members, the archived ones apart, a pencil at each of the others for
-	 * the sheet that corrects their name, links a user to them and archives them, Bring back at each
-	 * archived one, and a button to add one (docs/design/look.md, The roster). An archived campaign's
-	 * has the line that says so, and none of these. All of it scrolls as one.
+	 * the sheet that corrects their name, links a user to them or unlinks theirs, and archives them,
+	 * Bring back at each archived one, and a button to add one (docs/design/look.md, The roster). An
+	 * archived campaign's has the line that says so, and none of these. All of it scrolls as one.
 	 */
 	let {
 		reader,
@@ -85,6 +85,11 @@ SPDX-License-Identifier: MIT
 		if (!login.ended) await reader.read();
 	}
 
+	/** Takes note that the user asks to leave the campaign, before the server is asked. */
+	function startLeaving(): void {
+		reader.startLeaving(content.campaign.id);
+	}
+
 	onMount(() =>
 		onShownAgain(document, () => {
 			kept.showAgain(content.user.id);
@@ -111,12 +116,10 @@ SPDX-License-Identifier: MIT
 		},
 		read: readAgain,
 		follow: (member) => void follow(member),
-		startLeaving: () => {
-			reader.startLeaving(content.campaign.id);
-		},
+		startLeaving,
 		leave: leaveCampaign
 	});
-	/** The user of the member whose sheet is open, and the sheet in which one is chosen. */
+	/** The user of the member whose sheet is open, the sheet in which one is chosen, and the question before one is unlinked. */
 	const choosing = new ChooseUserState(api, {
 		get content() {
 			return isGone ? undefined : content;
@@ -124,7 +127,9 @@ SPDX-License-Identifier: MIT
 		get members() {
 			return archiving.members;
 		},
-		read: readAgain
+		read: readAgain,
+		startLeaving,
+		leave: leaveCampaign
 	});
 	onDestroy(() => {
 		choosing.leave();
@@ -197,7 +202,7 @@ SPDX-License-Identifier: MIT
 			archiving.look();
 			choosing.look();
 			const [addingWent, correctingWent] = [adding.look(), correcting.look()];
-			// Not whenever no sheet is open: the member's row may say why a link failed.
+			// Not whenever no sheet is open: the member's row may say why linking or unlinking failed.
 			if (correctingWent) choosing.leave();
 			if (addingWent || correctingWent) void tick().then(takeFocus);
 		});
@@ -263,7 +268,7 @@ SPDX-License-Identifier: MIT
 		else focusRowOf(member);
 	}
 
-	/** Saves what the sheet holds, unless the member is being archived or linked. */
+	/** Saves what the sheet holds, unless the member is being archived, linked or unlinked. */
 	function saveCorrection(): void {
 		if (archive?.saving || choosing.line?.saving) return;
 		archiving.forget();
@@ -271,7 +276,7 @@ SPDX-License-Identifier: MIT
 		void seeThrough(correcting.save());
 	}
 
-	/** Why a member was not archived, brought back or linked, for their row: while their sheet is open that says it. */
+	/** Why a member was not archived, brought back, linked or unlinked, for their row: while their sheet is open that says it. */
 	const whyNot = (member: string) =>
 		correcting.inSheet?.member === member
 			? undefined
@@ -296,7 +301,13 @@ SPDX-License-Identifier: MIT
 		choosing.ask();
 	}
 
-	// However that sheet goes, the focus is back in the one under it. That one can go with it.
+	/** Has the sheet ask whether to unlink the member's user. */
+	function askToUnlink(): void {
+		archiving.forget();
+		choosing.askToUnlink();
+	}
+
+	// However the sheet to choose a user goes, the focus is back in the one under it. That one can go with it.
 	const isPicking = $derived(choosing.picking !== undefined);
 	$effect(() => {
 		if (!isPicking) return undefined;
@@ -332,7 +343,7 @@ SPDX-License-Identifier: MIT
 	<title>{m.screen_page_title({ screen: m.roster(), app: m.app_title() })}</title>
 </svelte:head>
 
-<!-- A tap here can bring what archives, links or throws away under the finger. -->
+<!-- A tap here can bring what archives, links, unlinks or throws away under the finger. -->
 <svelte:window onclickcapture={stopSecondTap} onkeydowncapture={stopSecondTap} />
 
 <BehindLine {isBehind} failure={reader.failure} onagain={read} />
@@ -421,6 +432,11 @@ SPDX-License-Identifier: MIT
 		{archive}
 		user={choosing.line}
 		onpick={pickUser}
+		onasktounlink={askToUnlink}
+		onunlink={() => void seeThrough(choosing.unlink())}
+		onkeep={() => {
+			choosing.keep();
+		}}
 		onsave={saveCorrection}
 		oncancel={() => {
 			correcting.discard();

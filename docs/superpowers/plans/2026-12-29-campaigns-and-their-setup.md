@@ -811,6 +811,8 @@ What the picker of section 31 does once a user is chosen, without a screen: the 
 
 Branch `feat/733-link-user`. Refs #733.
 
+Done: [#834](https://github.com/pvliesdonk/whatshisname/pull/834).
+
 The user's line in the sheet of a member, and the picker "Which user is Sanne?" behind Choose. Only the sheet that corrects a member: section 31d has the one that adds one.
 
 - **The drawings** are `RosterMember` for the line, `RosterAdd` for a member without a user ("No user linked", "A name in the roster, until you link one.", Choose), and `RosterUser` and `RosterRefusedTaken` for the picker, each with its dark one. Leave out "Characters", and Unlink until section 31b.
@@ -843,7 +845,15 @@ Unlink at the user's line, asked once more, and the way out when it is yourself.
 - **Unlinking yourself leaves the campaign**, and the question says so in words of its own (Proposal), as `RosterYourself` does: you no longer see it, and another member or an admin can link you again. `reader.startLeaving(id)` before the request and `leaveCampaign()` in `RosterPage.svelte` after it, as in section 30; `reader.hasLeft` and `CampaignReader.leave` do the rest. It holds for whoever is linked by the time of the request.
 - **The question's markup** is in `MemberSheet.svelte`, by `archive.question`: make it serve both, and keep it one question at a time.
 - **It goes with `based_on`**, so a user whom someone else linked meanwhile is not unlinked unseen: a `changed-since` reads again, and the user chooses again.
-- **For the tests:** `serving` stops giving the campaign once the user's own member is unlinked, as once it is archived; `archiveYourself` in `client/e2e/campaign.ts` is the example for the browser tests.
+- **For the tests:** `serving` stops giving the campaign once the user's own member is unlinked, as once it is archived; `archiveYourself` in `client/e2e/campaign.ts` is the example for the browser tests. That is `putYourselfOut` now, and answers either.
+- **The question's words** (Proposal) are not the drawing's where those are not always true ([look](../../design/look.md), Unlinking a user): an admin still sees that there is a campaign and who is in it, what was written has the member's name and not the user's, and a user who shares no campaign with the others is found by their exact username alone.
+- **The question is about one user** (Proposal): once a read finds another one linked, it goes, and does not come back for that one.
+- **Its state** is in `ChooseUserState` (`line.question`, `askToUnlink`, `unlink`, `keep`), and `LinkMember.unlink` sends it, with the call `unlinkMember`, apart from `linkMember`, whose `user_id` stays never null. `LinkMember` has `startLeaving` and `leave` from its page, as `ArchiveMember` has.
+- **Unlinking leaves `waits_for` alone:** the member waits for nobody after it, since one who is linked does not wait.
+- **For section 31d:** a member to add gets no Unlink as long as its `UserLine` has `canUnlink` false.
+- **For section 32:** in `MemberSheet.svelte` everything that changes the member waits by `waits`, and a question of any kind goes through `question`. `serving` takes a `user_id` of null, and still refuses a `waits_for`.
+- **For section 40:** once an admin sees every campaign on a screen, "You then no longer see Ember Coast." of archiving yourself is not true of an admin.
+- **For the component tests:** `openToLeave`, `hearing` and `lowTide` in `client/tests/support/page-roster.ts` are what leaving a campaign is tested with.
 
 ### 31c. feat(client): keep the user of a member to add
 

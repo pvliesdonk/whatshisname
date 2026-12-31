@@ -382,6 +382,24 @@ const ROSTERS: State[] = [
 		}
 	},
 	{
+		name: 'the question before a user with a long name is unlinked',
+		reach: async (page) => {
+			await openRoster(page);
+			const user = 'Wolfeschlegelsteinhausenbergerdorff'.repeat(3);
+			await giveMembers(page, [{ name: 'Tom', user_id: 'user-long' }]);
+			await giveUsers(page, [{ id: 'user-long', name: user, preferred_username: user }]);
+			await page.reload();
+			await page.getByRole('button', { name: m.member_edit({ name: 'Tom' }) }).click();
+			const sheet = page.getByRole('dialog', { name: m.member_edit_heading() });
+			await expect(sheet.getByText(user).first()).toBeVisible();
+			await sheet.getByRole('button', { name: m.member_unlink_name() }).click();
+			await expect(
+				page.getByRole('dialog', { name: m.member_unlink_question({ user }) })
+			).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
 		name: 'the question before the user archives themselves',
 		reach: async (page) => {
 			await openOwnQuestion(page);

@@ -207,12 +207,13 @@ export type CorrectMemberFailure =
 	| { reason: 'changed-since'; position: string; now: MemberFields };
 
 /**
- * Why a user was not linked to a member: a failure any call can have, the campaign does not have
+ * Why a user was not linked to a member, or not unlinked: a failure any call can have, the campaign does not have
  * the member, the notebook does not have the user, the user has a member in the campaign already,
  * who is `member`, archived or not, or the member is linked to someone else. When whom the member
  * is linked to or waits for was changed after `based_on`, `now` is what it was at `position`: both
  * null for a member who was linked and unlinked again, or of whom the server cannot tell what was
- * changed (docs/design/errors.md, changed-since). Nothing is saved after any of these.
+ * changed (docs/design/errors.md, changed-since). Unlinking is not refused for the user or for
+ * another member. Nothing is saved after any of these.
  */
 export type LinkMemberFailure =
 	| Failure
@@ -768,7 +769,7 @@ const USER_HAS_A_MEMBER: components['schemas']['UserHasAMember']['type'] =
 const MEMBER_IS_LINKED: components['schemas']['MemberIsLinked']['type'] =
 	'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#member-is-linked';
 
-/** The refusals that linking a user to a member has beside those of any call. */
+/** The refusals that linking a user to a member, or unlinking one, has beside those of any call. */
 function refusalToLink(error: unknown): Exclude<LinkMemberFailure, Failure> | undefined {
 	if (notThere(error) === NO_SUCH_MEMBER) return { reason: 'no-such-member' };
 	if (isProblem(error, NO_SUCH_USER)) return { reason: 'no-such-user' };
@@ -776,7 +777,7 @@ function refusalToLink(error: unknown): Exclude<LinkMemberFailure, Failure> | un
 		return { reason: 'user-has-a-member', member: error.data };
 	if (isProblem(error, MEMBER_IS_LINKED)) return { reason: 'member-is-linked' };
 	if (isProblem<components['schemas']['ChangedSince_RefusedMemberFields_']>(error, CHANGED_SINCE)) {
-		// One that is left out was not changed since the member had neither, so it is null still.
+		// One that is left out is null: a member never has both, and one who had neither has it null still.
 		const { user_id = null, waits_for = null } = error.data;
 		return { reason: 'changed-since', position: error.position, now: { user_id, waits_for } };
 	}
@@ -795,6 +796,23 @@ export function linkMember(
 	link: LinkToMake
 ): Promise<Answer<Read<Member>, LinkMemberFailure>> {
 	return answerOf(patchMember(api, campaign, member, link), refusalToLink);
+}
+
+/**
+ * Ask the server to unlink the user whom a member has (docs/design/api.md, Correcting a member). It
+ * can be sent again after any failure: a member who has no user stays as they are, also one who waits
+ * for someone by now.
+ *
+ * @param basedOn - The position of the read in which the member had the user whom it is about.
+ */
+export function unlinkMember(
+	api: Api,
+	campaign: string,
+	member: string,
+	basedOn: string
+): Promise<Answer<Read<Member>, LinkMemberFailure>> {
+	const correction = { based_on: basedOn, user_id: null };
+	return answerOf(patchMember(api, campaign, member, correction), refusalToLink);
 }
 
 /** The refusal that bringing a campaign back has beside those of any call. */

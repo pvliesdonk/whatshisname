@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// Linking a user to a member, without a screen, against a server that refuses as the real one does.
+// Linking a user to a member and unlinking one, without a screen, against a server that refuses as the real one does.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -45,6 +45,7 @@ async function openRoster() {
 		() => sessionStorage
 	);
 	const read = vi.fn(readAgain);
+	const [startLeaving, leave] = [vi.fn<() => void>(), vi.fn(() => Promise.resolve())];
 	const linking = new LinkMember(api, {
 		get content() {
 			return page.content;
@@ -52,7 +53,9 @@ async function openRoster() {
 		get members() {
 			return page.content.members.data;
 		},
-		read
+		read,
+		startLeaving,
+		leave
 	});
 	/** What the roster shows of Joost, and what became of the last try. */
 	const now = () => {
@@ -64,7 +67,7 @@ async function openRoster() {
 			whyNot: linking.whyNot('joost')
 		};
 	};
-	return { linking, net, notebook, now, page, read, readAgain, sent };
+	return { leave, linking, net, notebook, now, page, read, readAgain, sent, startLeaving };
 }
 
 const done = (user = sanne.id, called = 'Sanne Vos', name = 'Joost') => ({
@@ -410,5 +413,169 @@ describe('a link whose answer is lost', { tags: ['small'] }, () => {
 		await linking.send('joost', sanne);
 
 		expect(now()).toEqual(done());
+	});
+});
+
+/** The roster as Zoë reads it once Joost is linked to Sanne. */
+async function openLinked() {
+	const roster = await openRoster();
+	link(roster.notebook, 'joost', sanne.id);
+	await roster.readAgain();
+	return roster;
+}
+const unlinked = (waitsFor: string | null = null) => ({
+	linkedTo: null,
+	waitsFor,
+	said: m.member_unlinked({ name: 'Joost' }),
+	whyNot: undefined
+});
+
+describe('unlinking the user of a member', { tags: ['small'] }, () => {
+	it('sends that alone, with what the user saw, says so and reads again', async () => {
+		const { leave, linking, now, page, read, sent, startLeaving } = await openLinked();
+		const { position } = page.content.members;
+
+		await linking.unlink('joost', sanne.id);
+
+		expect(sent).toEqual([{ based_on: position, user_id: null }]);
+		expect(now()).toEqual(unlinked());
+		expect(read).toHaveBeenCalledOnce();
+		expect(startLeaving).not.toHaveBeenCalled();
+		expect(leave).not.toHaveBeenCalled();
+	});
+
+	it('starts from the answer to a link, and a link from its answer, while no read succeeds', async () => {
+		const { linking, net, now, sent } = await openRoster();
+		net.instead = noReadAfter(sent);
+
+		await linking.send('joost', sanne);
+		await linking.unlink('joost', sanne.id);
+		expect(now()).toEqual(unlinked());
+		await linking.send('joost', meilin);
+
+		expect(now()).toEqual(done(meilin.id, 'meilin'));
+		expect(sent).toHaveLength(3);
+	});
+
+	it('sends nothing when the member has another user than the one who was seen, or none', async () => {
+		const { linking, sent } = await openLinked();
+
+		await linking.unlink('joost', meilin.id);
+		await linking.unlink('nobody', sanne.id);
+
+		expect(sent).toEqual([]);
+	});
+
+	it('waits for a link that is under way', async () => {
+		const { linking, net, sent } = await openRoster();
+		const { promise, resolve } = Promise.withResolvers<undefined>();
+		net.instead = onPatch(() => promise);
+		const first = linking.send('joost', sanne);
+
+		await linking.unlink('zoe', 'user-zoe');
+
+		resolve(undefined);
+		await first;
+		expect(sent).toHaveLength(1);
+	});
+
+	it('leaves whom someone else linked meanwhile, and says so', async () => {
+		const { linking, net, notebook, now, sent } = await openLinked();
+		link(notebook, 'joost', meilin.id);
+		net.instead = noReadAfter(sent);
+
+		await linking.unlink('joost', sanne.id);
+
+		expect(now()).toEqual(failed(m.member_linked_meanwhile({ name: 'Joost' }), meilin.id));
+		expect(notebook.members[0]?.user_id).toBe(meilin.id);
+	});
+
+	it('says that another may have been linked when the same user is again, and unlinks when asked again', async () => {
+		const { linking, notebook, now } = await openLinked();
+		link(notebook, 'joost', meilin.id);
+		link(notebook, 'joost', sanne.id);
+
+		await linking.unlink('joost', sanne.id);
+		expect(now()).toEqual(failed(m.member_maybe_relinked({ name: 'Joost' }), sanne.id));
+		await linking.unlink('joost', sanne.id);
+
+		expect(now()).toEqual(unlinked());
+	});
+
+	it.each([null, 'noor'])(
+		'is done when someone else unlinked them already, and had them wait for %s',
+		async (waitsFor) => {
+			const { linking, notebook, now } = await openLinked();
+			link(notebook, 'joost', null, waitsFor);
+
+			await linking.unlink('joost', sanne.id);
+
+			expect(now()).toEqual(unlinked(waitsFor));
+			expect(notebook.members[0]?.waits_for).toBe(waitsFor);
+		}
+	);
+
+	it('says why it did not arrive, and can be tried again', async () => {
+		const { linking, net, now } = await openLinked();
+		net.instead = onPatch(lost);
+
+		await linking.unlink('joost', sanne.id);
+		expect(now()).toEqual(failed(m.server_unreachable(), sanne.id));
+		net.instead = () => undefined;
+		await linking.unlink('joost', sanne.id);
+
+		expect(now()).toEqual(unlinked());
+	});
+
+	it('says that it was done when only the answer was lost', async () => {
+		const { linking, net, notebook, now } = await openLinked();
+		net.instead = onPatch(() => {
+			link(notebook, 'joost', null);
+			return lost();
+		});
+
+		await linking.unlink('joost', sanne.id);
+
+		expect(now()).toEqual(unlinked());
+	});
+
+	it('says who is linked by then when the answer was lost and someone else was linked', async () => {
+		const { linking, net, notebook, now } = await openLinked();
+		net.instead = onPatch(() => {
+			link(notebook, 'joost', meilin.id);
+			return lost();
+		});
+
+		await linking.unlink('joost', sanne.id);
+
+		expect(now()).toEqual(failed(m.member_linked_meanwhile({ name: 'Joost' }), meilin.id));
+	});
+});
+
+describe('unlinking yourself', { tags: ['small'] }, () => {
+	it('is noted before the request, and leaves the campaign after it without a word or a read', async () => {
+		const { leave, linking, net, read, startLeaving } = await openRoster();
+		net.instead = onPatch(() => {
+			expect(startLeaving).toHaveBeenCalledOnce();
+			expect(leave).not.toHaveBeenCalled();
+			return undefined;
+		});
+
+		await linking.unlink('zoe', 'user-zoe');
+
+		expect(leave).toHaveBeenCalledOnce();
+		expect(read).not.toHaveBeenCalled();
+		expect(linking.said('zoe')).toBeUndefined();
+	});
+
+	it('does not leave when it did not arrive, and reads what became of it', async () => {
+		const { leave, linking, net, read } = await openRoster();
+		net.instead = onPatch(lost);
+
+		await linking.unlink('zoe', 'user-zoe');
+
+		expect(leave).not.toHaveBeenCalled();
+		expect(read).toHaveBeenCalledOnce();
+		expect(linking.whyNot('zoe')).toBe(m.server_unreachable());
 	});
 });

@@ -1,17 +1,19 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// Linking a user to a member who has none, on the roster: whether a try is under way, why the last
-// one failed, whom the last one linked, and what the roster shows until it is read again. Whom to
-// choose from is users-to-link.svelte.ts's.
+// Linking a user to a member who has none, and unlinking the one a member has, on the roster:
+// whether a try is under way, why the last one failed, what the last one did, and what the roster
+// shows until it is read again. Whom to choose from is users-to-link.svelte.ts's.
 
 import {
 	linkMember,
+	unlinkMember,
 	type Api,
 	type LinkedTo,
 	type LinkMemberFailure,
 	type Member,
 	type Read,
+	type User,
 	type UserToLink
 } from '#lib/api/client.ts';
 import type { CampaignContent } from '#lib/campaign.svelte.ts';
@@ -28,12 +30,18 @@ export interface LinkMemberPage {
 	readonly members: readonly Member[];
 	/** Reads the campaign and the users to link again, and settles once both reads have ended. */
 	readonly read: () => Promise<void>;
+	/** Takes note, before the server is asked, that the user asks to leave the campaign by unlinking themselves. */
+	readonly startLeaving: () => void;
+	/** Has the page let go of the campaign, once the user is no part of it any more, and go on elsewhere. */
+	readonly leave: () => Promise<void>;
 }
 
-/** Whom a try is to link to which member. */
+/** What a try is to make of a member's link. */
 interface Wish {
+	/** The member as the user saw them. */
 	readonly member: Member;
-	readonly user: UserToLink;
+	/** Whom to link to them, or null to unlink the user they have. */
+	readonly user: UserToLink | null;
 }
 
 /** Why a try did not do it, as far as is known. */
@@ -62,6 +70,16 @@ export function canBeLinked({ user_id, waits_for }: LinkedTo): boolean {
 	return user_id === null && waits_for === null;
 }
 
+/** Whether a member's link is what a try was to make of it. */
+const isDone = ({ user }: Wish, now: LinkedTo) => now.user_id === (user?.id ?? null);
+
+/** Whether a member's link is still what the try started from. */
+const isAsBefore = ({ member, user }: Wish, now: LinkedTo) =>
+	user ? canBeLinked(now) : now.user_id === member.user_id;
+
+/** Whether it takes the user out of the campaign: it unlinks themselves. */
+const isLeaving = ({ member, user }: Wish, { id }: User) => user === null && member.user_id === id;
+
 /** Whether a problem is over once the campaign could be read: the login is this user's, and the campaign shows whether it is archived. */
 function endsWithRead({ reason }: Problem): boolean {
 	return ['another-user', 'login-ended', 'campaign-archived'].includes(reason);
@@ -73,13 +91,15 @@ function asksForRead(problem: Problem): boolean {
 }
 
 /**
- * The words for a member whom someone else linked, or had wait, since the user saw that they were
- * free. One who is free now was linked and unlinked again, unless the server could not tell what
+ * The words for a member whom someone else linked, or had wait, since the user saw whether they had
+ * a user. One whose link is the same now had another meanwhile, unless the server could not tell what
  * happened since (docs/design/errors.md, changed-since).
  */
-function wordsForMeanwhile(name: string, { user_id, waits_for }: LinkedTo): string {
-	if (user_id !== null) return m.member_linked_meanwhile({ name });
-	return waits_for === null
+function wordsForMeanwhile(wish: Wish, now: LinkedTo): string {
+	const { name } = wish.member;
+	if (wish.user === null && isAsBefore(wish, now)) return m.member_maybe_relinked({ name });
+	if (now.user_id !== null) return m.member_linked_meanwhile({ name });
+	return now.waits_for === null
 		? m.member_maybe_linked_meanwhile({ name })
 		: m.member_waits_meanwhile({ name });
 }
@@ -91,24 +111,25 @@ export function wordsForTaken(user: UserToLink, { name, archived }: Member): str
 }
 
 /** The words for a problem: only the reason, since without an answer nobody knows whether it was done. */
-function wordsFor({ member: { name }, user }: Wish, problem: Problem): string | undefined {
+function wordsFor(wish: Wish, problem: Problem): string | undefined {
+	const { member, user } = wish;
 	switch (problem.reason) {
 		case 'no-such-member':
 			return m.not_saved_no_member();
 		case 'no-such-user':
 			return m.not_saved_no_user();
 		case 'user-has-a-member':
-			return wordsForTaken(user, problem.member);
+			return user ? wordsForTaken(user, problem.member) : undefined;
 		case 'member-is-linked':
-			return m.member_linked_meanwhile({ name });
+			return m.member_linked_meanwhile({ name: member.name });
 		case 'changed-since':
-			return wordsForMeanwhile(name, problem.now);
+			return wordsForMeanwhile(wish, problem.now);
 		default:
 			return whyRefused(problem);
 	}
 }
 
-/** Links a user to a member, one at a time, and holds what became of the last try. */
+/** Links a user to a member or unlinks one, one at a time, and holds what became of the last try. */
 export class LinkMember {
 	readonly #api: Api;
 	readonly #page: LinkMemberPage;
@@ -147,12 +168,15 @@ export class LinkMember {
 		return wordsFor(this.#failed.wish, this.#failed.problem);
 	}
 
-	/** That a user was linked to this member, if that was done last and is still so. */
+	/** That a user was linked to this member, or that theirs was unlinked, if that was done last and is still so. */
 	said(member: string): string | undefined {
-		const user = this.#done?.user;
+		const done = this.#done;
 		const now = this.#find(member);
-		if (!user || this.#done?.member.id !== member || now?.user_id !== user.id) return undefined;
-		return m.member_linked({ name: now.name, user: shownNameOf(user) });
+		if (done?.member.id !== member || !now || !isDone(done, now)) return undefined;
+		const { name } = now;
+		return done.user
+			? m.member_linked({ name, user: shownNameOf(done.user) })
+			: m.member_unlinked({ name });
 	}
 
 	/** Stop saying what became of the last try, as the user goes on. */
@@ -171,23 +195,50 @@ export class LinkMember {
 	 * @param user - Whom to link, as the users to link have them.
 	 */
 	async send(id: string, user: UserToLink): Promise<void> {
-		const { content } = this.#page;
 		const member = this.#find(id);
-		if (this.#underWay || !content || !member) return;
-		if (!canBeLinked(member) || user.member) return;
-		const wish = { member, user };
-		const based_on = this.#knownOf(id)?.position ?? content.members.position;
+		if (member && canBeLinked(member) && !user.member) await this.#try({ member, user });
+	}
+
+	/**
+	 * Unlink the user of a member, as `send` links one. It does nothing either once the member is
+	 * known to be linked to someone else than the user who asks saw. Users who unlink themselves leave
+	 * the campaign, and nothing is said of it here.
+	 *
+	 * @param id - The member's id.
+	 * @param user - The id of the user whom the user who asks saw that they have.
+	 */
+	async unlink(id: string, user: string): Promise<void> {
+		const member = this.#find(id);
+		if (member?.user_id === user) await this.#try({ member, user: null });
+	}
+
+	async #try(wish: Wish): Promise<void> {
+		const { content } = this.#page;
+		if (this.#underWay || !content) return;
+		const { id } = wish.member;
+		const position = this.#knownOf(id)?.position ?? content.members.position;
+		const leaves = isLeaving(wish, content.user);
+		if (leaves) this.#page.startLeaving();
 		this.#underWay = wish;
 		this.forget();
 		const answer =
 			(await notTheirs(this.#api, content.user.id)) ??
-			(await linkMember(this.#api, content.campaign.id, id, { based_on, user_id: user.id }));
+			(await this.#ask(wish, content.campaign.id, position));
 		this.#underWay = undefined;
-		if (answer.ok) {
+		if (!answer.ok) await this.#learnFrom(wish, answer);
+		else if (leaves) await this.#page.leave();
+		else {
 			this.#learn(id, answer.value.data, answer.value.position);
 			this.#done = wish;
 			await this.#page.read();
-		} else await this.#learnFrom(wish, answer);
+		}
+	}
+
+	/** Asks the server, from this position on. */
+	#ask({ member: { id }, user }: Wish, campaign: string, based_on: string) {
+		return user
+			? linkMember(this.#api, campaign, id, { based_on, user_id: user.id })
+			: unlinkMember(this.#api, campaign, id, based_on);
 	}
 
 	/**
@@ -199,7 +250,7 @@ export class LinkMember {
 		if (!this.#failed || !content || content.members === this.#failed.after) return;
 		const { wish, problem } = this.#failed;
 		const now = this.#find(wish.member.id);
-		if (now?.user_id === wish.user.id) {
+		if (now && isDone(wish, now)) {
 			this.#failed = undefined;
 			this.#done = wish;
 		} else if (content.campaign.archived || endsWithRead(problem)) this.#failed = undefined;
@@ -212,9 +263,9 @@ export class LinkMember {
 	/** What a problem is once the campaign was read, by what the member is linked to now; none when it is over. */
 	#problemNow({ wish, problem }: Failed, now: Member, position: string): Problem | undefined {
 		const isOfLink = ['changed-since', 'member-is-linked'].includes(problem.reason);
-		if (isOfLink || !canBeLinked(now)) return { reason: 'changed-since', position, now };
+		if (isOfLink || !isAsBefore(wish, now)) return { reason: 'changed-since', position, now };
 		if (problem.reason !== 'user-has-a-member') return problem;
-		const member = this.members.find(({ user_id }) => user_id === wish.user.id);
+		const member = this.members.find(({ user_id }) => user_id === wish.user?.id);
 		return member && { ...problem, member };
 	}
 

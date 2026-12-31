@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// The user's line in a member's sheet and when the picker is open, without a screen. What is said
+// The user's line in a member's sheet, and when the picker and the question about unlinking are open, without a screen. What is said
 // of each way that a link can end: link-member.test.ts; whom the picker finds: users-to-link.test.ts.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -39,7 +39,9 @@ async function openRoster(notebook: Notebook = saltRoad()) {
 		get members() {
 			return page.content.members.data;
 		},
-		read: () => readPage()
+		read: () => readPage(),
+		startLeaving: vi.fn<() => void>(),
+		leave: () => Promise.resolve()
 	});
 	/** Reads the campaign, as when the page is shown again. */
 	const readPage = async () => {
@@ -99,7 +101,9 @@ describe("the user's line of a member", { tags: ['small'] }, () => {
 			waits: false,
 			said: undefined,
 			whyNot: undefined,
-			canChoose: true
+			canChoose: true,
+			canUnlink: false,
+			question: undefined
 		});
 		expect(countUsersRead()).toBe(0);
 	});
@@ -277,5 +281,174 @@ describe('the picker of a member', { tags: ['small'] }, () => {
 
 		expect(choosing.line?.canChoose).toBe(true);
 		expect(choosing.picking).toBeUndefined();
+	});
+});
+
+describe('the question before a user is unlinked', { tags: ['small'] }, () => {
+	const joost = { campaign: 'The Salt Road', name: 'Joost' };
+	const about = (user: string) => m.member_unlink_about({ user, ...joost });
+
+	/** Opens the sheet of a member, and has it ask once the users were read. */
+	async function askOf(notebook: Notebook, member = 'joost') {
+		const roster = await openRoster(notebook);
+		roster.choosing.enter(member);
+		await vi.waitFor(() => {
+			expect(roster.countUsersRead()).toBe(1);
+		});
+		// The answer to that read.
+		await roster.readPage();
+		roster.choosing.askToUnlink();
+		return roster;
+	}
+
+	it.each([
+		[
+			'who has a name and a username',
+			'user-sanne',
+			m.member_unlink_question({ user: 'Sanne Vos' }),
+			`${about('Sanne Vos')} ${m.member_link_again()}`
+		],
+		[
+			'without a username, who may not be found again',
+			'user-anneke',
+			m.member_unlink_question({ user: 'Anneke' }),
+			`${about('Anneke')} ${m.member_link_again_maybe()}`
+		],
+		[
+			'whose names are not known',
+			'user-unknown',
+			m.member_unlink_unknown(),
+			`${m.member_unlink_unknown_about(joost)} ${m.member_link_again_maybe()}`
+		]
+	])('names a user %s', async (_, user, heading, says) => {
+		const notebook = withJoostLinked(user);
+		notebook.usersToLink.push({ id: 'user-anneke', name: 'Anneke', preferred_username: null });
+
+		const { choosing } = await askOf(notebook);
+
+		expect(choosing.line?.canUnlink).toBe(true);
+		expect(choosing.line?.question).toEqual({ heading, about: says });
+	});
+
+	it.each([
+		['zoe', m.member_link_you_again()],
+		[null, m.member_link_you_again_maybe()]
+	])('says to yourself that you leave, when your username is %s', async (username, again) => {
+		const notebook = saltRoad();
+		notebook.user = { ...notebook.user, preferred_username: username };
+
+		const { choosing } = await askOf(notebook, 'zoe');
+
+		const leaves = m.member_unlink_yourself_about({ campaign: 'The Salt Road', name: 'Zoë' });
+		expect(choosing.line?.question).toEqual({
+			heading: m.member_unlink_yourself(),
+			about: `${leaves} ${again}`
+		});
+	});
+
+	it('is not there for a member without a user, who cannot be unlinked', async () => {
+		const { choosing } = await openRoster();
+		choosing.enter('joost');
+
+		choosing.askToUnlink();
+
+		expect(choosing.line).toMatchObject({ canUnlink: false, question: undefined });
+	});
+
+	it('goes with Cancel and as the sheet is left, and unlinks nobody then', async () => {
+		const { choosing, notebook } = await askOf(withJoostLinked('user-sanne'));
+
+		choosing.keep();
+		expect(choosing.line?.question).toBeUndefined();
+		await choosing.unlink();
+		choosing.askToUnlink();
+		choosing.enter('joost');
+
+		expect(choosing.line?.question).toBeUndefined();
+		expect(notebook.members[0]?.user_id).toBe('user-sanne');
+	});
+
+	it.each<[string, (notebook: Notebook) => void, (notebook: Notebook) => void]>([
+		[
+			'another user',
+			(notebook) => {
+				link(notebook, 'joost', 'user-meilin');
+			},
+			(notebook) => {
+				link(notebook, 'joost', 'user-sanne');
+			}
+		],
+		[
+			'the member archived',
+			(notebook) => {
+				archive(notebook, 'joost');
+			},
+			(notebook) => {
+				archive(notebook, 'joost', false);
+			}
+		],
+		[
+			'the campaign archived',
+			(notebook) => {
+				setArchived(notebook, true);
+			},
+			(notebook) => {
+				setArchived(notebook, false);
+			}
+		]
+	])('goes for good once a read finds %s', async (_, change, changeBack) => {
+		const { choosing, notebook, readPage } = await askOf(withJoostLinked('user-sanne'));
+		change(notebook);
+
+		await readPage();
+		expect(choosing.line?.question).toBeUndefined();
+		await choosing.unlink();
+		changeBack(notebook);
+		await readPage();
+
+		expect(choosing.line?.question).toBeUndefined();
+		expect(notebook.members[0]?.user_id).toBe('user-sanne');
+	});
+
+	it('stays while it is under way, sends one request, and is over then', async () => {
+		const { choosing, net, notebook } = await askOf(withJoostLinked('user-sanne'));
+		const { promise, resolve } = Promise.withResolvers<undefined>();
+		net.held = promise;
+		net.holds = ({ method }) => method === 'PATCH';
+		const before = notebook.corrections.length;
+
+		const tries = [choosing.unlink(), choosing.unlink()];
+
+		expect(choosing.line).toMatchObject({ saving: true, waits: true });
+		expect(choosing.line?.question).toBeDefined();
+		resolve(undefined);
+		await Promise.all(tries);
+		expect(notebook.corrections).toHaveLength(before + 1);
+		expect(choosing.line).toMatchObject({
+			heading: m.member_no_user(),
+			said: m.member_unlinked({ name: 'Joost' }),
+			canChoose: true,
+			canUnlink: false,
+			question: undefined
+		});
+	});
+
+	it('is over after a try that failed, and is asked again for the next one', async () => {
+		const { choosing, notebook } = await askOf(withJoostLinked('user-sanne'));
+		link(notebook, 'joost', 'user-meilin');
+		link(notebook, 'joost', 'user-sanne');
+
+		await choosing.unlink();
+		expect(choosing.line).toMatchObject({
+			question: undefined,
+			whyNot: m.member_maybe_relinked({ name: 'Joost' })
+		});
+		await choosing.unlink();
+		expect(notebook.members[0]?.user_id).toBe('user-sanne');
+		choosing.askToUnlink();
+		expect(choosing.line?.whyNot).toBeUndefined();
+		await choosing.unlink();
+
+		expect(notebook.members[0]?.user_id).toBeNull();
 	});
 });

@@ -11,17 +11,20 @@ import { fireEvent, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { m } from '#lib/paraglide/messages.js';
 import {
-	leaveForLowTide,
 	losingFirstCorrection,
 	saltRoad,
 	serving,
 	servingBoth,
-	setArchived,
-	type Notebook
+	setArchived
 } from '../../../../tests/support/campaign.ts';
-import { leaveForAddress, navigation, type Place } from '../../../../tests/support/navigation.ts';
+import { navigation } from '../../../../tests/support/navigation.ts';
 import { keptKeys, returnToThePage, settled } from '../../../../tests/support/page.ts';
-import { openRoster, sheetNamed } from '../../../../tests/support/page-roster.ts';
+import {
+	hearing,
+	lowTide,
+	openToLeave as open,
+	sheetNamed
+} from '../../../../tests/support/page-roster.ts';
 import { setUpWriting, tearDownWriting } from '../../../../tests/support/page-writing.ts';
 
 vi.mock(
@@ -37,40 +40,6 @@ const hasFocus = (element: () => HTMLElement) =>
 	vi.waitFor(() => {
 		expect(document.activeElement).toBe(element());
 	});
-
-/** Low Tide, which has the user as a member too. */
-function lowTide(): Notebook {
-	const notebook = saltRoad();
-	leaveForLowTide(notebook);
-	return notebook;
-}
-
-/** Everything that the page says from now on, each time that anything on it changes. */
-function hearing(): () => string {
-	const heard = [document.body.textContent];
-	new MutationObserver(() => heard.push(document.body.textContent)).observe(document.body, {
-		childList: true,
-		characterData: true,
-		subtree: true
-	});
-	return () => heard.join('\n');
-}
-
-/** The roster on this server, whose navigations go where they lead. */
-function open(notebook: Notebook, server = serving(notebook)) {
-	const page = openRoster(notebook, server);
-	const goTo = async (params: Place['params'], isOnRoster = false, type = 'popstate') => {
-		leaveForAddress(params, type);
-		await page.rerender({ params, isOnRoster });
-	};
-	navigation.goto.mockImplementation(async (...[to]: unknown[]) => {
-		// SvelteKit's too changes the page only later.
-		await Promise.resolve();
-		const [, campaign] = String(to).split('/');
-		await goTo(campaign ? { campaign } : {}, false, 'goto');
-	});
-	return { ...page, goTo };
-}
 
 /** Opens the user's own sheet, and has it ask. */
 async function ask(): Promise<void> {
