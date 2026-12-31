@@ -1,13 +1,16 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// Linking a user to a member who has none, and unlinking the one a member has, on the roster:
-// whether a try is under way, why the last one failed, what the last one did, and what the roster
-// shows until it is read again. Whom to choose from is users-to-link.svelte.ts's.
+// Linking a user to a member who has none, unlinking the one a member has, having a member wait for a
+// username that no user has yet, and taking that username away, on the roster: whether a try is
+// under way, why the last one failed, what the last one did, and what the roster shows until it is
+// read again. Whom to choose from is users-to-link.svelte.ts's.
 
 import {
 	linkMember,
+	stopWaiting,
 	unlinkMember,
+	waitForUsername,
 	type Api,
 	type LinkedTo,
 	type LinkMemberFailure,
@@ -36,12 +39,24 @@ export interface LinkMemberPage {
 	readonly leave: () => Promise<void>;
 }
 
-/** What a try is to make of a member's link. */
+/** What a try is to make of whom a member is linked to or waits for. */
+type Change =
+	| { readonly to: 'link'; readonly user: UserToLink }
+	| { readonly to: 'unlink' }
+	| { readonly to: 'wait'; readonly username: string }
+	| { readonly to: 'stop-waiting' };
+
+/** A change that a user asked for. */
 interface Wish {
 	/** The member as the user saw them. */
 	readonly member: Member;
-	/** Whom to link to them, or null to unlink the user they have. */
-	readonly user: UserToLink | null;
+	readonly change: Change;
+}
+
+/** A try that was done, and what the member's link was after it: not always what was asked, since a user can have the username by then. */
+interface Done {
+	readonly wish: Wish;
+	readonly now: LinkedTo;
 }
 
 /** Why a try did not do it, as far as is known. */
@@ -70,15 +85,42 @@ export function canBeLinked({ user_id, waits_for }: LinkedTo): boolean {
 	return user_id === null && waits_for === null;
 }
 
+/** A username in the form in which the server tells it from others: capitals and the spaces around it make no difference. In capitals, small letters first, for ß. */
+const comparable = (username: string) => username.trim().toLowerCase().toUpperCase();
+
+/** Whether two usernames are one to the server. */
+const isSameUsername = (one: string, other: string) => comparable(one) === comparable(other);
+
 /** Whether a member's link is what a try was to make of it. */
-const isDone = ({ user }: Wish, now: LinkedTo) => now.user_id === (user?.id ?? null);
+function isDone({ change }: Wish, now: LinkedTo): boolean {
+	switch (change.to) {
+		case 'link':
+			return now.user_id === change.user.id;
+		case 'unlink':
+			return now.user_id === null;
+		case 'wait':
+			return now.waits_for !== null && isSameUsername(now.waits_for, change.username);
+		case 'stop-waiting':
+			return now.waits_for === null;
+	}
+}
 
 /** Whether a member's link is still what the try started from. */
-const isAsBefore = ({ member, user }: Wish, now: LinkedTo) =>
-	user ? canBeLinked(now) : now.user_id === member.user_id;
+function isAsBefore({ member, change }: Wish, now: LinkedTo): boolean {
+	switch (change.to) {
+		case 'link':
+		case 'wait':
+			return canBeLinked(now);
+		case 'unlink':
+			return now.user_id === member.user_id;
+		case 'stop-waiting':
+			return now.waits_for === member.waits_for;
+	}
+}
 
 /** Whether it takes the user out of the campaign: it unlinks themselves. */
-const isLeaving = ({ member, user }: Wish, { id }: User) => user === null && member.user_id === id;
+const isLeaving = ({ member, change }: Wish, { id }: User) =>
+	change.to === 'unlink' && member.user_id === id;
 
 /** Whether a problem is over once the campaign could be read: the login is this user's, and the campaign shows whether it is archived. */
 function endsWithRead({ reason }: Problem): boolean {
@@ -90,18 +132,47 @@ function asksForRead(problem: Problem): boolean {
 	return problem.reason === 'status' ? problem.status >= 500 : !endsWithRead(problem);
 }
 
+/** The words for a member who has a user by now whom the one who asked has not seen: another one, unless they were waited for. */
+function wordsForLinked({ member: { name }, change }: Wish): string {
+	return change.to === 'wait' || change.to === 'stop-waiting'
+		? m.member_linked_by_now({ name })
+		: m.member_linked_meanwhile({ name });
+}
+
 /**
- * The words for a member whom someone else linked, or had wait, since the user saw whether they had
- * a user. One whose link is the same now had another meanwhile, unless the server could not tell what
- * happened since (docs/design/errors.md, changed-since).
+ * The words for a member whom someone else linked, or had wait, since the user saw whom they were
+ * linked to or waited for. One whose link is the same now had another meanwhile, unless the server
+ * could not tell what happened since (docs/design/errors.md, changed-since).
  */
 function wordsForMeanwhile(wish: Wish, now: LinkedTo): string {
-	const { name } = wish.member;
-	if (wish.user === null && isAsBefore(wish, now)) return m.member_maybe_relinked({ name });
-	if (now.user_id !== null) return m.member_linked_meanwhile({ name });
-	return now.waits_for === null
-		? m.member_maybe_linked_meanwhile({ name })
+	const {
+		member: { name },
+		change
+	} = wish;
+	if (change.to === 'unlink' && isAsBefore(wish, now)) return m.member_maybe_relinked({ name });
+	if (now.user_id !== null) return wordsForLinked(wish);
+	if (now.waits_for === null) return m.member_maybe_linked_meanwhile({ name });
+	return change.to === 'stop-waiting'
+		? m.member_username_changed({ name, username: now.waits_for })
 		: m.member_waits_meanwhile({ name });
+}
+
+/** The words for what a try did, about a member by the name they have now. */
+function wordsForDone({ wish: { member, change }, now }: Done, name: string): string {
+	switch (change.to) {
+		case 'link':
+			return m.member_linked({ name, user: shownNameOf(change.user) });
+		case 'unlink':
+			return m.member_unlinked({ name });
+		case 'wait':
+			return now.waits_for === null
+				? m.member_linked_at_once({ name, username: change.username })
+				: m.member_waits({ name, username: now.waits_for });
+		case 'stop-waiting':
+			return now.user_id === null
+				? m.member_waits_no_more({ name, username: member.waits_for ?? '' })
+				: m.member_linked_by_now({ name });
+	}
 }
 
 /** The words for a user who has a member in the campaign. */
@@ -113,18 +184,37 @@ export function wordsForTaken(
 	return archived ? m.member_user_taken_archived(named) : m.member_user_taken(named);
 }
 
+/** The words for a username that another member of the campaign waits for. */
+function wordsForWaitedFor({ name, waits_for, archived }: Member): string {
+	const named = { name, username: waits_for ?? '' };
+	return archived ? m.member_username_taken_archived(named) : m.member_username_taken(named);
+}
+
+/** The words for whoever has a member in the campaign: the user who was chosen, or who has the username by now. */
+function wordsForTakenBy(change: Change, member: Member): string | undefined {
+	switch (change.to) {
+		case 'link':
+			return wordsForTaken(change.user, member);
+		case 'wait':
+			return wordsForTaken({ name: null, preferred_username: change.username }, member);
+		default:
+			return undefined;
+	}
+}
+
 /** The words for a problem: only the reason, since without an answer nobody knows whether it was done. */
 function wordsFor(wish: Wish, problem: Problem): string | undefined {
-	const { member, user } = wish;
 	switch (problem.reason) {
 		case 'no-such-member':
 			return m.not_saved_no_member();
 		case 'no-such-user':
 			return m.not_saved_no_user();
 		case 'user-has-a-member':
-			return user ? wordsForTaken(user, problem.member) : undefined;
+			return wordsForTakenBy(wish.change, problem.member);
+		case 'username-waited-for':
+			return wordsForWaitedFor(problem.member);
 		case 'member-is-linked':
-			return m.member_linked_meanwhile({ name: member.name });
+			return wordsForLinked(wish);
 		case 'changed-since':
 			return wordsForMeanwhile(wish, problem.now);
 		default:
@@ -132,7 +222,10 @@ function wordsFor(wish: Wish, problem: Problem): string | undefined {
 	}
 }
 
-/** Links a user to a member or unlinks one, one at a time, and holds what became of the last try. */
+/**
+ * Links a user to a member or unlinks one, has a member wait for a username or takes that away, one at
+ * a time, and holds what became of the last try.
+ */
 export class LinkMember {
 	readonly #api: Api;
 	readonly #page: LinkMemberPage;
@@ -140,7 +233,7 @@ export class LinkMember {
 	#underWay: Wish | undefined = $state.raw();
 	#failed: Failed | undefined = $state.raw();
 	/** The last try, once it was done. */
-	#done: Wish | undefined = $state.raw();
+	#done: Done | undefined = $state.raw();
 	#known: readonly KnownLink[] = $state.raw([]);
 
 	/**
@@ -157,7 +250,7 @@ export class LinkMember {
 		return this.#underWay?.member.id;
 	}
 
-	/** The members as the roster shows them, with whom each is linked to by what the server said since they were read. */
+	/** The members as the roster shows them, with whom each is linked to or waits for by what the server said since they were read. */
 	get members(): readonly Member[] {
 		return this.#page.members.map((each) => {
 			const now = this.#knownOf(each.id)?.now;
@@ -171,15 +264,13 @@ export class LinkMember {
 		return wordsFor(this.#failed.wish, this.#failed.problem);
 	}
 
-	/** That a user was linked to this member, or that theirs was unlinked, if that was done last and is still so. */
+	/** What the last try did, if that was for this member and whom they are linked to or wait for is still as it was then. */
 	said(member: string): string | undefined {
 		const done = this.#done;
 		const now = this.#find(member);
-		if (done?.member.id !== member || !now || !isDone(done, now)) return undefined;
-		const { name } = now;
-		return done.user
-			? m.member_linked({ name, user: shownNameOf(done.user) })
-			: m.member_unlinked({ name });
+		if (done?.wish.member.id !== member || !now) return undefined;
+		const isStill = now.user_id === done.now.user_id && now.waits_for === done.now.waits_for;
+		return isStill ? wordsForDone(done, now.name) : undefined;
 	}
 
 	/** Stop saying what became of the last try, as the user goes on. */
@@ -199,7 +290,8 @@ export class LinkMember {
 	 */
 	async send(id: string, user: UserToLink): Promise<void> {
 		const member = this.#find(id);
-		if (member && canBeLinked(member) && !user.member) await this.#try({ member, user });
+		if (member && canBeLinked(member) && !user.member)
+			await this.#try({ member, change: { to: 'link', user } });
 	}
 
 	/**
@@ -212,7 +304,34 @@ export class LinkMember {
 	 */
 	async unlink(id: string, user: string): Promise<void> {
 		const member = this.#find(id);
-		if (member?.user_id === user) await this.#try({ member, user: null });
+		if (member?.user_id === user) await this.#try({ member, change: { to: 'unlink' } });
+	}
+
+	/**
+	 * Have a member wait for a username that no user has, as `send` links one: not a member who is
+	 * linked or waits already. When a user has it by then, the server links them at once, and that is
+	 * what is said of it.
+	 *
+	 * @param id - The member's id.
+	 * @param username - The username, as the user who asks saw it. The spaces around it are left out, and a blank one is not sent.
+	 */
+	async wait(id: string, username: string): Promise<void> {
+		const member = this.#find(id);
+		const change = { to: 'wait', username: username.trim() } as const;
+		if (member && canBeLinked(member) && change.username) await this.#try({ member, change });
+	}
+
+	/**
+	 * Take away the username that a member waits for, unless they are known to wait for another than
+	 * the user who asks saw, or for none. One who was linked to a user meanwhile stays linked, and
+	 * that is what is said of it.
+	 *
+	 * @param id - The member's id.
+	 * @param username - The username that the user who asks saw.
+	 */
+	async stopWaiting(id: string, username: string): Promise<void> {
+		const member = this.#find(id);
+		if (member?.waits_for === username) await this.#try({ member, change: { to: 'stop-waiting' } });
 	}
 
 	async #try(wish: Wish): Promise<void> {
@@ -232,16 +351,23 @@ export class LinkMember {
 		else if (leaves) await this.#page.leave();
 		else {
 			this.#learn(id, answer.value.data, answer.value.position);
-			this.#done = wish;
+			this.#done = { wish, now: answer.value.data };
 			await this.#page.read();
 		}
 	}
 
 	/** Asks the server, from this position on. */
-	#ask({ member: { id }, user }: Wish, campaign: string, based_on: string) {
-		return user
-			? linkMember(this.#api, campaign, id, { based_on, user_id: user.id })
-			: unlinkMember(this.#api, campaign, id, based_on);
+	#ask({ member: { id }, change }: Wish, campaign: string, based_on: string) {
+		switch (change.to) {
+			case 'link':
+				return linkMember(this.#api, campaign, id, { based_on, user_id: change.user.id });
+			case 'unlink':
+				return unlinkMember(this.#api, campaign, id, based_on);
+			case 'wait':
+				return waitForUsername(this.#api, campaign, id, { based_on, waits_for: change.username });
+			case 'stop-waiting':
+				return stopWaiting(this.#api, campaign, id, based_on);
+		}
 	}
 
 	/**
@@ -255,7 +381,7 @@ export class LinkMember {
 		const now = this.#find(wish.member.id);
 		if (now && isDone(wish, now)) {
 			this.#failed = undefined;
-			this.#done = wish;
+			this.#done = { wish, now };
 		} else if (content.campaign.archived || endsWithRead(problem)) this.#failed = undefined;
 		else if (now) {
 			const left = this.#problemNow(this.#failed, now, content.members.position);
@@ -267,8 +393,12 @@ export class LinkMember {
 	#problemNow({ wish, problem }: Failed, now: Member, position: string): Problem | undefined {
 		const isOfLink = ['changed-since', 'member-is-linked'].includes(problem.reason);
 		if (isOfLink || !isAsBefore(wish, now)) return { reason: 'changed-since', position, now };
-		if (problem.reason !== 'user-has-a-member') return problem;
-		const member = this.members.find(({ user_id }) => user_id === wish.user?.id);
+		if (problem.reason !== 'user-has-a-member' && problem.reason !== 'username-waited-for')
+			return problem;
+		const { user_id, waits_for } = problem.member;
+		const member = this.members.find(
+			(each) => each.user_id === user_id && isSameUsername(each.waits_for ?? '', waits_for ?? '')
+		);
 		return member && { ...problem, member };
 	}
 

@@ -109,6 +109,21 @@ export function userHasAMember(
 	return Response.json(problem, { status: problem.status });
 }
 
+/** What the server answers to a wait for a username that another member of the campaign waits for already, with that member. */
+export function usernameWaitedFor(
+	member: components['schemas']['Member'],
+	position = 'a-position'
+): Response {
+	const problem: components['schemas']['UsernameWaitedFor'] = {
+		type: 'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#username-waited-for',
+		title: 'Another member of the campaign waits for that name',
+		status: 409,
+		position,
+		data: member
+	};
+	return Response.json(problem, { status: problem.status });
+}
+
 /** What the server answers to a link of a member who is linked to another user. */
 export function memberIsLinked(): Response {
 	const problem: components['schemas']['MemberIsLinked'] = {

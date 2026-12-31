@@ -12,6 +12,7 @@ import {
 	noSuchMember,
 	noSuchUser,
 	userHasAMember,
+	usernameWaitedFor,
 	noSuchList,
 	noSuchMention,
 	noSuchSession,
@@ -41,7 +42,9 @@ import {
 	correctMember,
 	createApi,
 	linkMember,
+	stopWaiting,
 	unlinkMember,
+	waitForUsername,
 	logOut,
 	readCampaigns,
 	readCurrentUser,
@@ -766,6 +769,55 @@ describe('unlinkMember', { tags: ['small'] }, () => {
 			position: 'q',
 			now: { user_id: 'user-b', waits_for: null }
 		});
+	});
+});
+
+describe('waitForUsername', { tags: ['small'] }, () => {
+	const sanne = { id: 'sanne', name: 'Sanne', user_id: null, waits_for: 'noor', archived: false };
+	const toWait = { based_on: 'p', waits_for: 'noor' };
+	const haveSanneWait = (fetch: (request: Request) => Promise<Response>) =>
+		waitForUsername(createApi({ baseUrl: BASE, fetch }), 'salt-road', 'sanne', toWait);
+
+	it('patches the username alone, and gives the member as they are then', async () => {
+		const body = { position: 'q', data: sanne };
+		const server = answering(() => Response.json(body));
+
+		expect(await haveSanneWait(server.fetch)).toEqual({ ok: true, value: body });
+
+		const [request] = server.requests;
+		expect([request?.method, request?.url]).toEqual([
+			'PATCH',
+			'http://api.test/api/campaigns/salt-road/members/sanne'
+		]);
+		expect(await request?.json()).toEqual(toWait);
+	});
+
+	it('says who waits for the username already', async () => {
+		const mei = { ...sanne, id: 'mei', name: 'Mei', archived: true };
+
+		expect(await haveSanneWait(answering(() => usernameWaitedFor(mei)).fetch)).toEqual({
+			ok: false,
+			reason: 'username-waited-for',
+			member: mei
+		});
+	});
+});
+
+describe('stopWaiting', { tags: ['small'] }, () => {
+	it('patches the username alone, with null, and gives the member as they are then', async () => {
+		const data = { id: 'sanne', name: 'Sanne', user_id: null, waits_for: null, archived: false };
+		const body = { position: 'q', data };
+		const server = answering(() => Response.json(body));
+		const api = createApi({ baseUrl: BASE, fetch: server.fetch });
+
+		expect(await stopWaiting(api, 'salt-road', 'sanne', 'p')).toEqual({ ok: true, value: body });
+
+		const [request] = server.requests;
+		expect([request?.method, request?.url]).toEqual([
+			'PATCH',
+			'http://api.test/api/campaigns/salt-road/members/sanne'
+		]);
+		expect(await request?.json()).toEqual({ based_on: 'p', waits_for: null });
 	});
 });
 

@@ -1,12 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// Linking a user to a member and unlinking one, without a screen, against a server that refuses as the real one does.
+// Linking a user to a member, unlinking one, having a member wait for a username and taking that
+// away, without a screen, against a server that refuses as the real one does.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	archive,
 	link,
+	logInAs,
 	logInAsJoost,
 	rename,
 	saltRoad,
@@ -549,6 +551,272 @@ describe('unlinking the user of a member', { tags: ['small'] }, () => {
 		await linking.unlink('joost', sanne.id);
 
 		expect(now()).toEqual(failed(m.member_linked_meanwhile({ name: 'Joost' }), meilin.id));
+	});
+});
+
+/** Noor, who logs in for the first time while a test runs. */
+const noor = { id: 'user-noor', name: 'Noor', preferred_username: 'Noor' };
+/** What the roster shows of Joost after a change of whom he waits for. */
+const saying = (said: string, linkedTo: string | null, waitsFor: string | null) => ({
+	linkedTo,
+	waitsFor,
+	said,
+	whyNot: undefined
+});
+const waiting = (username = 'noor') =>
+	saying(m.member_waits({ name: 'Joost', username }), null, username);
+/** Puts one more member on the roster, San, who has no user and waits for this username or for none. */
+function addSan(notebook: ReturnType<typeof saltRoad>, waits_for: string | null, archived = false) {
+	notebook.members.push({ id: 'san', name: 'San', user_id: null, waits_for, archived });
+}
+
+describe('having a member wait for a username', { tags: ['small'] }, () => {
+	it('sends that alone, as typed but for the spaces around it, says so and reads again', async () => {
+		const { linking, now, page, read, sent } = await openRoster();
+		const { position } = page.content.members;
+
+		await linking.wait('joost', ' Noor ');
+
+		expect(sent).toEqual([{ based_on: position, waits_for: 'Noor' }]);
+		expect(now()).toEqual(waiting('Noor'));
+		expect(read).toHaveBeenCalledOnce();
+	});
+
+	it.each([true, false])(
+		'says that someone was linked at once who logged in meanwhile, whether a read succeeds: %s',
+		async (reads) => {
+			const { linking, net, notebook, now, sent } = await openRoster();
+			logInAs(notebook, noor);
+			if (!reads) net.instead = noReadAfter(sent);
+
+			await linking.wait('joost', 'noor');
+
+			const said = m.member_linked_at_once({ name: 'Joost', username: 'noor' });
+			expect(now()).toEqual(saying(said, noor.id, null));
+		}
+	);
+
+	it('unlinks who was linked at once, from its answer on, while no read succeeds', async () => {
+		const { linking, net, notebook, now, sent } = await openRoster();
+		logInAs(notebook, noor);
+		net.instead = noReadAfter(sent);
+		await linking.wait('joost', 'noor');
+
+		await linking.unlink('joost', noor.id);
+
+		expect(now()).toEqual(unlinked());
+	});
+
+	it('shows who logged in once a read finds them, and says no more that the member waits', async () => {
+		const { linking, notebook, now, readAgain } = await openRoster();
+		await linking.wait('joost', 'noor');
+		logInAs(notebook, noor);
+
+		await readAgain();
+		linking.look();
+
+		expect(now()).toEqual(failed(undefined, noor.id));
+	});
+
+	it('sends nothing for a blank username, or a member who is linked or waits', async () => {
+		const { linking, notebook, readAgain, sent } = await openRoster();
+		await linking.wait('joost', '  ');
+		await linking.wait('zoe', 'noor');
+		link(notebook, 'joost', null, 'mei');
+		await readAgain();
+
+		await linking.wait('joost', 'noor');
+
+		expect(sent).toEqual([]);
+	});
+
+	it.each<[string, [string | null, string | null], () => string]>([
+		['linked someone', ['user-bram', null], () => m.member_linked_by_now({ name: 'Joost' })],
+		[
+			'had them wait for another username',
+			[null, 'mei'],
+			() => m.member_waits_meanwhile({ name: 'Joost' })
+		]
+	])('leaves it when someone else %s meanwhile, and says so', async (_, [user, waits], why) => {
+		const { linking, notebook, now } = await openRoster();
+		link(notebook, 'joost', user, waits);
+
+		await linking.wait('joost', 'noor');
+
+		expect(now()).toEqual(failed(why(), user, waits));
+		expect(notebook.members[0]).toMatchObject({ user_id: user, waits_for: waits });
+	});
+
+	it.each([
+		['Noor', 'noor'],
+		['STRASSE', 'straße']
+	])('is done when someone else had them wait for %s, which is %s too', async (theirs, typed) => {
+		const { linking, notebook, now } = await openRoster();
+		link(notebook, 'joost', null, theirs);
+
+		await linking.wait('joost', typed);
+
+		expect(now()).toEqual(waiting(theirs));
+	});
+
+	it.each([
+		[false, m.member_username_taken],
+		[true, m.member_username_taken_archived]
+	])(
+		'names who waits for it already, until a read finds that they do not: archived %s',
+		async (archived, words) => {
+			const { linking, notebook, now, readAgain } = await openRoster();
+			addSan(notebook, 'Noor', archived);
+
+			await linking.wait('joost', 'noor');
+
+			expect(now()).toEqual(failed(words({ name: 'San', username: 'Noor' })));
+			link(notebook, 'san', null, 'noor');
+			await readAgain();
+			linking.look();
+			expect(now()).toEqual(failed(words({ name: 'San', username: 'noor' })));
+			link(notebook, 'san', null);
+			await readAgain();
+			linking.look();
+			expect(now()).toEqual(failed(undefined));
+		}
+	);
+
+	it('names the member of whoever has the username by then, by that username', async () => {
+		const { linking, notebook, now } = await openRoster();
+		addSan(notebook, null);
+		logInAs(notebook, noor);
+		link(notebook, 'san', noor.id);
+
+		await linking.wait('joost', 'noor');
+
+		expect(now()).toEqual(failed(m.member_user_taken({ user: 'noor', name: 'San' })));
+	});
+
+	it('says why it did not arrive, and can be tried again', async () => {
+		const { linking, net, now } = await openRoster();
+		net.instead = onPatch(lost);
+		await linking.wait('joost', 'noor');
+		expect(now()).toEqual(failed(m.server_unreachable()));
+		net.instead = () => undefined;
+
+		await linking.wait('joost', 'noor');
+
+		expect(now()).toEqual(waiting());
+	});
+
+	it.each([
+		['that the member waits', null, 'noor', waiting()],
+		// It can be by this wait, or by someone else.
+		[
+			'that they are linked',
+			noor.id,
+			null,
+			failed(m.member_linked_by_now({ name: 'Joost' }), noor.id)
+		]
+	])('says %s once a read finds so after a lost answer', async (_, user, waits, shown) => {
+		const { linking, net, notebook, now } = await openRoster();
+		net.instead = onPatch(() => {
+			link(notebook, 'joost', user, waits);
+			return lost();
+		});
+
+		await linking.wait('joost', 'noor');
+
+		expect(now()).toEqual(shown);
+	});
+});
+
+/** The roster as Zoë reads it while Joost waits for noor. */
+async function openWaiting() {
+	const roster = await openRoster();
+	link(roster.notebook, 'joost', null, 'noor');
+	await roster.readAgain();
+	return roster;
+}
+const waitsNoMore = () =>
+	saying(m.member_waits_no_more({ name: 'Joost', username: 'noor' }), null, null);
+
+describe('taking away the username that a member waits for', { tags: ['small'] }, () => {
+	it('sends that alone, with what the user saw, says so and reads again', async () => {
+		const { linking, now, page, read, sent } = await openWaiting();
+		const { position } = page.content.members;
+
+		await linking.stopWaiting('joost', 'noor');
+
+		expect(sent).toEqual([{ based_on: position, waits_for: null }]);
+		expect(now()).toEqual(waitsNoMore());
+		expect(read).toHaveBeenCalledOnce();
+	});
+
+	it('says that someone is linked who logged in meanwhile, and can unlink them', async () => {
+		const { linking, net, notebook, now, sent } = await openWaiting();
+		logInAs(notebook, noor);
+		net.instead = noReadAfter(sent);
+
+		await linking.stopWaiting('joost', 'noor');
+		expect(now()).toEqual(saying(m.member_linked_by_now({ name: 'Joost' }), noor.id, null));
+		await linking.unlink('joost', noor.id);
+
+		expect(now()).toEqual(unlinked());
+	});
+
+	it('sends nothing for another username than the one who asks saw, or a member who waits for none', async () => {
+		const { linking, sent } = await openWaiting();
+
+		await linking.stopWaiting('joost', 'mei');
+		await linking.stopWaiting('zoe', 'noor');
+
+		expect(sent).toEqual([]);
+	});
+
+	it.each(['mei', 'noor'])(
+		'leaves %s, for whom someone else had them wait meanwhile, says so, and takes that away when asked again',
+		async (username) => {
+			const { linking, notebook, now } = await openWaiting();
+			link(notebook, 'joost', null);
+			link(notebook, 'joost', null, username);
+
+			await linking.stopWaiting('joost', 'noor');
+			const why = m.member_username_changed({ name: 'Joost', username });
+			expect(now()).toEqual(failed(why, null, username));
+			expect(notebook.members[0]?.waits_for).toBe(username);
+			await linking.stopWaiting('joost', username);
+
+			const said = m.member_waits_no_more({ name: 'Joost', username });
+			expect(now()).toEqual(saying(said, null, null));
+		}
+	);
+
+	it('says why it did not arrive, and can be tried again', async () => {
+		const { linking, net, now } = await openWaiting();
+		net.instead = onPatch(lost);
+		await linking.stopWaiting('joost', 'noor');
+		expect(now()).toEqual(failed(m.server_unreachable(), null, 'noor'));
+		net.instead = () => undefined;
+
+		await linking.stopWaiting('joost', 'noor');
+
+		expect(now()).toEqual(waitsNoMore());
+	});
+
+	it.each([
+		['that they wait no more', null, waitsNoMore()],
+		[
+			'that they are linked',
+			noor.id,
+			saying(m.member_linked_by_now({ name: 'Joost' }), noor.id, null)
+		]
+	])('says %s once a read finds so after a lost answer', async (_, user, shown) => {
+		const { linking, net, notebook, now } = await openWaiting();
+		net.instead = onPatch(() => {
+			link(notebook, 'joost', user);
+			return lost();
+		});
+
+		await linking.stopWaiting('joost', 'noor');
+
+		expect(now()).toEqual(shown);
 	});
 });
 
