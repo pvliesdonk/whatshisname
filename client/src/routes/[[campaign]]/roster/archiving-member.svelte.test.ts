@@ -173,14 +173,10 @@ describe('archiving a member on the roster', { tags: ['medium'] }, () => {
 		await rowSays('Mei');
 	});
 
-	it("is not there in the user's own sheet, nor in that of a new member", async () => {
+	it('is not there in the sheet of a new member', async () => {
 		openRoster(saltRoad());
-		await openSheet('Zoë');
-		noArchive();
-		await fireEvent.click(button(m.sheet_cancel()));
-		await vi.waitFor(noSheet);
 
-		await fireEvent.click(screen.getByRole('button', { name: m.member_add() }));
+		await fireEvent.click(await screen.findByRole('button', { name: m.member_add() }));
 
 		const adding = within(screen.getByRole('dialog', { name: m.member_add() }));
 		expect(adding.queryByRole('button', { name: m.member_archive() })).toBeNull();

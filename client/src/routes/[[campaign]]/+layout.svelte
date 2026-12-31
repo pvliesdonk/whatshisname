@@ -4,6 +4,8 @@ SPDX-License-Identifier: MIT
 -->
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { CampaignReader, readIdsOf } from '#lib/campaign.svelte.ts';
 	import { setCampaignScreens } from '#lib/campaign-screens.ts';
 	import { createApi } from '#lib/api/client.ts';
@@ -45,6 +47,17 @@ SPDX-License-Identifier: MIT
 			reader.goTo(params);
 			if (!login.ended) void reader.read();
 		});
+	});
+
+	// The address of a campaign that the user left gives way to the front page's, without a step in the
+	// history: right after they left, and when Back leads to one of its addresses later. Until then,
+	// and if it fails, the page shows at it what it does at that one (CampaignRoute.svelte).
+	const isAtLeft = $derived(reader.hasLeft(params.campaign));
+	$effect(() => {
+		if (!isAtLeft) return;
+		goto(resolve('/[[campaign]]/[[entity]]', {}), { replace: true, reset: false }).catch(
+			() => undefined
+		);
 	});
 
 	setCampaignScreens({ api, reader, kept });

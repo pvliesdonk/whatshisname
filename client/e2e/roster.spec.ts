@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: MIT
 
 // A campaign's roster in a browser: the way there and back, with the focus and what is typed,
-// adding a member, correcting one's name and archiving one, and where all of it stands. When it
-// shows, and what it says: src/routes/[[campaign]]/roster/roster.svelte.test.ts, and
-// adding-member.svelte.test.ts, correcting-member.svelte.test.ts and
-// archiving-member.svelte.test.ts there.
+// adding a member, correcting one's name, archiving one and archiving yourself, and where all of it
+// stands. When it shows, and what it says: src/routes/[[campaign]]/roster/roster.svelte.test.ts, and
+// adding-member.svelte.test.ts, correcting-member.svelte.test.ts, archiving-member.svelte.test.ts
+// and archiving-yourself.svelte.test.ts there.
 
 import { m } from '#lib/paraglide/messages.js';
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
@@ -17,11 +17,14 @@ import {
 	answerMember,
 	answerMemberCorrection,
 	answerText,
+	archiveYourself,
 	bringBack,
 	correctMember,
 	giveArchived,
 	giveEntities,
+	giveLowTide,
 	giveMembers,
+	giveNoCampaign,
 	giveSessions,
 	latestSession,
 	putOut,
@@ -522,6 +525,217 @@ for (const { where, size } of [
 			await expect(bringBackOf(page, 'Joost')).toHaveCount(0);
 		}
 	);
+
+const question = (page: Page) => page.getByRole('dialog', { name: m.member_archive_yourself() });
+
+/** Goes from the lists to the roster, and has the user's own sheet ask whether to archive them. */
+async function askToArchiveYourself(page: Page): Promise<void> {
+	await page.goto(`/${await addressOf(page)}`);
+	await chooseRoster(page);
+	await pencil(page, 'Anna').click();
+	await inEditSheet(page, m.member_archive()).click();
+	await expect(question(page).getByRole('button', { name: m.sheet_cancel() })).toBeFocused();
+}
+const confirm = (page: Page) =>
+	question(page).getByRole('button', { name: m.member_archive(), exact: true }).click();
+
+/** Keeps everything that is ever on the page from now on, for `hasShown`. */
+async function watchPage(page: Page): Promise<void> {
+	await page.evaluate(() => {
+		const shown = [document.body.innerText];
+		Object.assign(globalThis, { shown });
+		new MutationObserver(() => shown.push(document.body.innerText)).observe(document.body, {
+			childList: true,
+			characterData: true,
+			subtree: true
+		});
+	});
+}
+const hasShown = (page: Page, text: string) =>
+	page.evaluate(
+		(looksFor) => (globalThis as unknown as { shown: string[] }).shown.join().includes(looksFor),
+		text
+	);
+
+test(
+	'archiving yourself leads to the page of a user who is part of none, in the place of the roster, and Back shows nothing of the campaign',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await giveMembers(page);
+		const { name } = await servedCampaign(page.request);
+		const read = Promise.withResolvers<undefined>();
+		await answerMemberCorrection(page, async (route) => {
+			await archiveYourself(page, route);
+			await page.route('**/api/campaigns', async (list) => {
+				await read.promise;
+				await list.fallback();
+			});
+		});
+		await askToArchiveYourself(page);
+		const steps = await page.evaluate(() => history.length);
+		await watchPage(page);
+
+		await confirm(page);
+
+		await expect(page.getByText(m.campaign_reading())).toBeVisible();
+		await expect(page.getByText(name)).toHaveCount(0);
+		await expect(page.getByText('Joost')).toHaveCount(0);
+		await expect(page.getByRole('main')).toBeFocused();
+		await expect.poll(() => hashOf(page)).toBe('#/');
+		read.resolve(undefined);
+		const inNone = page.getByRole('region', { name: m.in_no_campaign() });
+		await expect(inNone).toBeVisible();
+		await expect(page.getByRole('main')).toBeFocused();
+		expect(await page.evaluate(() => history.length)).toBe(steps);
+
+		await page.goBack();
+
+		await expect.poll(() => hashOf(page)).toBe('#/');
+		await expect(inNone).toBeVisible();
+		await expect(page.getByText(name)).toHaveCount(0);
+		expect(await hasShown(page, m.address_not_there())).toBe(false);
+	}
+);
+
+test(
+	"archiving yourself opens another campaign of the user's, and so does Back to the one they left",
+	{ tag: '@large' },
+	async ({ page }) => {
+		await giveMembers(page);
+		const { campaign } = await giveLowTide(page);
+		const { name } = await servedCampaign(page.request);
+		await answerMemberCorrection(page, (route) => archiveYourself(page, route, [campaign]));
+		await askToArchiveYourself(page);
+		await watchPage(page);
+
+		await confirm(page);
+
+		const heading = page.getByRole('heading', { level: 1 });
+		await expect(heading).toHaveText(campaign.name);
+		await expect.poll(() => hashOf(page)).toBe(`#/${campaign.id}`);
+		await expect(page.getByRole('main')).toBeFocused();
+
+		await page.goBack();
+
+		await expect.poll(() => hashOf(page)).toBe(`#/${campaign.id}`);
+		await expect(heading).toHaveText(campaign.name);
+		await expect(page.getByText(name)).toHaveCount(0);
+		expect(await hasShown(page, m.address_not_there())).toBe(false);
+	}
+);
+
+test(
+	'archiving yourself shows nothing of the campaign when nothing can be read after it, nor by Back',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await giveMembers(page);
+		const { name } = await servedCampaign(page.request);
+		await answerMemberCorrection(page, async (route) => {
+			await archiveYourself(page, route);
+			await page.route('**/api/campaigns', (list) => list.abort('connectionreset'));
+		});
+		await askToArchiveYourself(page);
+
+		await confirm(page);
+
+		const alert = page.getByRole('alert').filter({ hasText: m.campaign_not_read() });
+		await expect(alert).toBeVisible();
+		await expect(page.getByText(name)).toHaveCount(0);
+		await page.goBack();
+		await expect.poll(() => hashOf(page)).toBe('#/');
+		await expect(alert).toBeVisible();
+		await expect(page.getByText(name)).toHaveCount(0);
+		await giveNoCampaign(page);
+		await page.getByRole('button', { name: m.campaign_try_again() }).click();
+		await expect(page.getByRole('region', { name: m.in_no_campaign() })).toBeVisible();
+	}
+);
+
+test(
+	'a lost answer to archiving yourself ends where a read finds the user',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await giveMembers(page);
+		let hasArrived = false;
+		await answerMemberCorrection(page, async (route) => {
+			if (hasArrived) await putOut(page);
+			hasArrived = true;
+			await route.abort('connectionreset');
+		});
+		await askToArchiveYourself(page);
+		await watchPage(page);
+
+		// The first try never arrives.
+		await confirm(page);
+		await expect(editSheet(page).getByRole('alert')).toContainText(m.server_unreachable());
+		await expect(editedName(page)).toBeFocused();
+		await inEditSheet(page, m.member_archive()).click();
+		await confirm(page);
+
+		await expect(page.getByRole('region', { name: m.in_no_campaign() })).toBeVisible();
+		await expect.poll(() => hashOf(page)).toBe('#/');
+		expect(await hasShown(page, m.address_not_there())).toBe(false);
+	}
+);
+
+for (const { where, size, text } of [
+	{ where: 'on a phone', size: { width: 412, height: 915 }, text: '100%' },
+	{ where: 'on a narrow phone with large text', size: { width: 320, height: 640 }, text: '200%' },
+	{ where: 'on a tablet', size: { width: 1280, height: 800 }, text: '100%' }
+])
+	test(
+		`a double tap on Archive in your own sheet ${where} archives nobody, and leaves the question to be read`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.setViewportSize(size);
+			await giveMembers(page);
+			let tries = 0;
+			await answerMemberCorrection(page, () => {
+				tries += 1;
+			});
+			await page.goto(`/${await addressOf(page, 'roster')}`);
+			await page.addStyleTag({ content: `:root { font-size: ${text}; }` });
+			await pencil(page, 'Anna').click();
+			await expect(editedName(page)).toBeFocused();
+			const archive = inEditSheet(page, m.member_archive());
+			await archive.click({ trial: true });
+			const box = await archive.boundingBox();
+			if (!box) throw new Error('Archive has no box');
+
+			for (const across of [0.1, 0.5, 0.9]) {
+				await page.mouse.click(box.x + box.width * across, box.y + box.height / 2, {
+					clickCount: 2
+				});
+				await expect(question(page)).toBeVisible();
+				await question(page).getByRole('button', { name: m.sheet_cancel() }).click();
+				await expect(editedName(page)).toBeFocused();
+			}
+
+			expect(tries).toBe(0);
+		}
+	);
+
+test(
+	'the question before you archive yourself breaks a long name of the campaign',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await giveMembers(page);
+		const name = 'Wolfeschlegelsteinhausenbergerdorff'.repeat(4);
+		await page.route('**/api/campaigns', async (route) => {
+			const response = await route.fetch();
+			const json = (await response.json()) as { data: object[] };
+			await route.fulfill({
+				response,
+				json: { ...json, data: json.data.map((each) => ({ ...each, name })) }
+			});
+		});
+
+		await askToArchiveYourself(page);
+
+		await expect(question(page).getByText(name)).toBeVisible();
+		expect(await question(page).evaluate((each) => each.scrollWidth - each.clientWidth)).toBe(0);
+	}
+);
 
 for (const { where, size, column } of [
 	{ where: 'on a phone', size: { width: 412, height: 915 }, column: { x: 0, width: 412 } },

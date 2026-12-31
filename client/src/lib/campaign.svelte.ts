@@ -69,6 +69,18 @@ interface Found {
 	readonly noneInUse?: NoneInUse;
 }
 
+/** That a user asked to leave a campaign. */
+interface Leaving {
+	readonly campaign: string;
+	readonly user: string | undefined;
+}
+
+/** The user whom a read last found, with what was known by then of the entities that they mention. */
+interface LastSeen {
+	readonly user: string;
+	readonly entities: readonly Entity[];
+}
+
 /**
  * What the reads gave of the campaign that is open: one object for as long as that is the same
  * campaign, also before it is known and while the user is part of none. Another campaign gets one
@@ -91,14 +103,26 @@ export class OpenCampaign {
 	lostEntities: readonly Entity[] = $state.raw([]);
 	/** The campaign's id, from the first read that gave one on if it was not known before, also once the user is part of none. */
 	id: string | undefined = $state.raw();
+	/** Whom a read found in the campaign that the user left for this one, if they did. */
+	readonly #before: LastSeen | undefined;
 
 	/**
 	 * @param isFirst - Whether no other campaign was open before.
 	 * @param id - The campaign's id, when it is known before it is read.
+	 * @param left - What the user left, if this one is open since: a user who turns out to be part
+	 *     of none has the titles of its entities still, for what they typed there.
 	 */
-	constructor(isFirst: boolean, id?: string) {
+	constructor(isFirst: boolean, id?: string, left?: OpenCampaign) {
 		this.isFirst = isFirst;
 		this.id = id;
+		this.#before = left?.lastSeen;
+	}
+
+	/** Whom the last read that did not fail found, with the entities as they are known. */
+	get lastSeen(): LastSeen | undefined {
+		const { content, outsider } = this;
+		if (content) return { user: content.user.id, entities: content.entities.data };
+		return outsider ? { user: outsider.id, entities: this.lostEntities } : this.#before;
 	}
 
 	/** Whether a read gave what to show of it, also that the user is part of none or that none is in use. */
@@ -114,9 +138,8 @@ export class OpenCampaign {
 
 	/** Take what a read found, of this campaign or of none. */
 	take({ content, outsider, noneInUse }: Found): void {
-		const before = this.content?.user ?? this.outsider;
-		const known = this.content?.entities.data ?? this.lostEntities;
-		this.lostEntities = outsider && outsider.id === before?.id ? known : [];
+		const before = this.lastSeen;
+		this.lostEntities = outsider && outsider.id === before?.user ? before.entities : [];
 		this.content = content;
 		this.outsider = outsider;
 		this.noneInUse = noneInUse;
@@ -144,7 +167,7 @@ function inUse(campaign: Campaign, id: string): Campaign {
 export class CampaignReader {
 	/** What the reads gave of it. Another object only once another campaign was read, or none is to be open any more, or the address leads elsewhere. */
 	open: OpenCampaign = $state.raw(new OpenCampaign(true));
-	/** Every campaign of the user's, as the last read that did not fail found them, but for one brought back since. */
+	/** Every campaign of the user's, as the last read that did not fail found them, but for one brought back or left since. */
 	campaigns: readonly Campaign[] = $state.raw([]);
 	/** Why the last read failed; none while one is under way or after one that did not. */
 	failure: Failure | undefined = $state.raw();
@@ -156,11 +179,14 @@ export class CampaignReader {
 	/** How many changes ended after their screen went, for whatever a screen shows beside the campaign: it reads that again. */
 	endedUnseen: number = $state(0);
 
+	/** Which campaigns were asked to be left, by whom, whatever became of that. */
+	#leaving: readonly Leaving[] = $state.raw([]);
+
 	readonly #api: Api;
 	readonly #address: () => Address;
 	readonly #last: LastCampaign;
-	/** The id of the user that the last read found in a campaign. */
-	#user: string | undefined;
+	/** The id of the user whom the last read that did not fail found, in a campaign or in none. */
+	#user: string | undefined = $state.raw();
 	/** How many reads were asked for: the number of the latest. */
 	#asked = 0;
 
@@ -192,6 +218,49 @@ export class CampaignReader {
 	/** Open what an address leads to, a campaign or none, in the place of the open one. It is still to be read. */
 	goTo(address: Address): void {
 		this.open = new OpenCampaign(false, this.#campaignAt(address)?.id);
+		this.failure = undefined;
+		this.failed = false;
+	}
+
+	/**
+	 * Take note that the user asks to leave a campaign, before the server is asked: the answer can be
+	 * lost, and then a read finds first that they left. The note stays after a try that failed, since
+	 * an earlier one can still arrive.
+	 */
+	startLeaving(id: string): void {
+		if (!this.#asksToLeave(id))
+			this.#leaving = [...this.#leaving, { campaign: id, user: this.#user }];
+	}
+
+	/** Whether the user who is logged in, as last read, asked to leave a campaign. */
+	#asksToLeave(id: string): boolean {
+		return this.#leaving.some(({ campaign, user }) => campaign === id && user === this.#user);
+	}
+
+	/**
+	 * Whether the user asked to leave a campaign and is not part of it any more. Its address then
+	 * leads where the front page's does: they know that there is such a campaign. Another user who
+	 * logs in is told what anyone is.
+	 *
+	 * @param id - What an address names first.
+	 */
+	hasLeft(id: string | undefined): boolean {
+		if (id === undefined || !this.#asksToLeave(id)) return false;
+		return !this.campaigns.some((each) => each.id === id);
+	}
+
+	/**
+	 * Let go of a campaign that the user left, at once: nothing of it shows from here on, nor does
+	 * a read that was under way bring it back. If it was open, what the front page leads to is open
+	 * in its place. The caller reads that.
+	 */
+	leave(id: string): void {
+		this.startLeaving(id);
+		this.#asked += 1;
+		this.reading = false;
+		this.campaigns = this.campaigns.filter((each) => each.id !== id);
+		if (this.open.id !== id) return;
+		this.open = new OpenCampaign(false, this.#campaignAt({})?.id, this.open);
 		this.failure = undefined;
 		this.failed = false;
 	}
@@ -239,7 +308,7 @@ export class CampaignReader {
 		this.open.take(found);
 		const known = found.content ?? found.noneInUse;
 		this.campaigns = known?.campaigns ?? [];
-		this.#user = known?.user.id;
+		this.#user = (known?.user ?? found.outsider)?.id;
 		if (found.content) this.#last.opened(found.content.user.id, found.content.campaign.id);
 	}
 }

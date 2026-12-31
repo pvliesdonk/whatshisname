@@ -614,8 +614,8 @@ export function archive(notebook: Notebook, id: string, archived = true): void {
 
 /**
  * Corrects a member's name and whether they are archived, or refuses each that would become
- * different and was corrected after `based_on` (docs/design/api.md, Correcting a member). It still
- * gives the campaign to a user whose own member is archived: a test takes that away itself.
+ * different and was corrected after `based_on` (docs/design/api.md, Correcting a member). A user who
+ * archives their own member is not given the campaign any more.
  */
 async function correctMemberOf(
 	id: string,
@@ -791,7 +791,15 @@ async function correctAt(path: string, request: Request, notebook: Notebook): Pr
 	if (campaign !== undefined) return bringBack(campaign, request, notebook);
 	const [, what, id = ''] = /\/(entities|entries|members)\/([^/]+)$/.exec(path) ?? [];
 	if (what === 'entities') return correctOne(id, request, notebook);
-	if (what === 'members') return correctMemberOf(id, request, notebook);
+	if (what === 'members') {
+		const answer = await correctMemberOf(id, request, notebook);
+		const { members, user } = notebook;
+		if (members.some((each) => each.id === id && each.user_id === user.id && each.archived))
+			notebook.campaigns = notebook.campaigns.filter(
+				(each) => !path.startsWith(`/api/campaigns/${each.id}/`)
+			);
+		return answer;
+	}
 	return what ? correctEntryOf(id, request, notebook) : new Response(null, { status: 404 });
 }
 

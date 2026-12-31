@@ -12,7 +12,8 @@ import {
 	rename,
 	saltRoad,
 	serving,
-	setArchived
+	setArchived,
+	type Notebook
 } from '../../tests/support/campaign.ts';
 import { noSuchMember, notLoggedIn } from '../../tests/support/problems.ts';
 import { rosterPage } from '../../tests/support/roster-sheet.ts';
@@ -22,9 +23,10 @@ import { m } from './paraglide/messages.js';
 /** Answers a request in the server's place, or does something before the server does. */
 type Instead = (request: Request) => Response | Promise<Response | undefined> | undefined;
 
-/** The Salt Road's roster as Zoë read it; from then on `instead` comes before the server. Joost is archived when `isArchived`. */
-async function openRoster(isArchived = false) {
+/** The Salt Road's roster as Zoë read it, with `others` on it; from then on `instead` comes before the server. Joost is archived when `isArchived`. */
+async function openRoster(isArchived = false, others: Notebook['members'] = []) {
 	const notebook = saltRoad();
+	notebook.members.push(...others);
 	if (isArchived) archive(notebook, 'joost');
 	const server = serving(notebook);
 	const net: { instead: Instead } = { instead: () => undefined };
@@ -37,12 +39,16 @@ async function openRoster(isArchived = false) {
 		() => sessionStorage
 	);
 	const follow = vi.fn<(member: string) => void>();
+	const startLeaving = vi.fn<() => void>();
+	const leave = vi.fn(() => Promise.resolve());
 	const archiving = new ArchiveMember(api, lastDone, {
 		get content() {
 			return page.content;
 		},
 		read: readAgain,
-		follow
+		follow,
+		startLeaving,
+		leave
 	});
 	/** Archives Joost, or brings him back, as he shows now. */
 	const send = async (archived: boolean) => {
@@ -57,7 +63,14 @@ async function openRoster(isArchived = false) {
 		says: lastDone.ofMember,
 		followed: follow.mock.calls.flat()
 	});
-	return { archiving, lastDone, net, notebook, now, page, readAgain, send, sent };
+	/** Archives the user's own member, and gives what the page was asked for it: to take note, and to leave. */
+	const archiveOwn = async () => {
+		const zoe = archiving.members.find(({ id }) => id === 'zoe');
+		if (!zoe) throw new Error('Zoë is not on the roster');
+		await archiving.send(zoe, true);
+		return { startLeaving, leave };
+	};
+	return { archiveOwn, archiving, lastDone, net, notebook, now, page, readAgain, send, sent };
 }
 
 const done = (isArchived: boolean, name = 'Joost') => ({
@@ -146,17 +159,16 @@ describe('archiving a member and bringing one back', { tags: ['small'] }, () => 
 	});
 
 	it('goes on showing it once another member is archived too, while no read succeeds', async () => {
-		const { archiving, net, now, page, send, sent } = await openRoster();
+		const mei = { id: 'mei', name: 'Mei', user_id: null, waits_for: null, archived: false };
+		const { archiving, net, now, page, send, sent } = await openRoster(false, [mei]);
 		const { position } = page.content.members;
 		net.instead = ({ method, url }) =>
 			sent.length > 0 && method === 'GET' && url.endsWith('/campaigns') ? down() : undefined;
 		await send(true);
-		const zoe = archiving.members.find(({ id }) => id !== 'joost');
-		if (!zoe) throw new Error('Zoë is not on the roster');
 
-		await archiving.send(zoe, true);
+		await archiving.send(mei, true);
 
-		expect(archiving.members.map(({ archived }) => archived)).toEqual([true, true]);
+		expect(archiving.members.map(({ archived }) => archived)).toEqual([true, false, true]);
 		expect(now().isArchived).toBe(true);
 		expect(sent[1]).toEqual({ based_on: position, archived: true });
 	});
@@ -278,5 +290,36 @@ describe('archiving a member and bringing one back', { tags: ['small'] }, () => 
 
 		expect(now().says).toBeUndefined();
 		expect(archiving.whyNot('zoe')).toBeUndefined();
+	});
+});
+
+describe("archiving the user's own member", { tags: ['small'] }, () => {
+	it('leaves the campaign, and says and reads nothing on the roster', async () => {
+		const { archiveOwn, archiving, now, net, sent } = await openRoster();
+		const reads: string[] = [];
+		net.instead = ({ method, url }) => {
+			if (method === 'GET' && !url.endsWith('/me')) reads.push(url);
+			return undefined;
+		};
+
+		const { startLeaving, leave } = await archiveOwn();
+
+		expect(sent).toEqual([expect.objectContaining({ archived: true })]);
+		expect(startLeaving).toHaveBeenCalledOnce();
+		expect(leave).toHaveBeenCalledOnce();
+		expect(now()).toMatchObject({ says: undefined, followed: [] });
+		expect(archiving.saving).toBeUndefined();
+		expect(reads).toEqual([]);
+	});
+
+	it('has the page take note before the request, and stay when that did not arrive', async () => {
+		const { archiveOwn, archiving, net } = await openRoster();
+		net.instead = onPatch(lost);
+
+		const { startLeaving, leave } = await archiveOwn();
+
+		expect(startLeaving).toHaveBeenCalledOnce();
+		expect(leave).not.toHaveBeenCalled();
+		expect(archiving.whyNot('zoe')).toBe(m.server_unreachable());
 	});
 });

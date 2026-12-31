@@ -238,12 +238,21 @@ async function openMemberSheet(page: Page): Promise<Locator> {
 }
 
 /** Opens the sheet that corrects a member on the roster. */
-async function openEditSheet(page: Page): Promise<Locator> {
+async function openEditSheet(page: Page, name = 'Joost'): Promise<Locator> {
 	await openRoster(page);
-	await page.getByRole('button', { name: m.member_edit({ name: 'Joost' }) }).click();
+	await page.getByRole('button', { name: m.member_edit({ name }) }).click();
 	const sheet = page.getByRole('dialog', { name: m.member_edit_heading() });
 	await expect(sheet).toBeVisible();
 	return sheet;
+}
+
+/** Has the user's own sheet on the roster ask whether to archive them. */
+async function openOwnQuestion(page: Page): Promise<Locator> {
+	const sheet = await openEditSheet(page, 'Anna');
+	await sheet.getByRole('button', { name: m.member_archive() }).click();
+	const question = page.getByRole('dialog', { name: m.member_archive_yourself() });
+	await expect(question).toBeVisible();
+	return question;
 }
 
 /** A campaign's roster, on a phone and on a tablet. */
@@ -281,6 +290,23 @@ const ROSTERS: State[] = [
 		name: "the sheet that corrects a member's name",
 		reach: async (page) => {
 			await openEditSheet(page);
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the question before the user archives themselves',
+		reach: async (page) => {
+			await openOwnQuestion(page);
+			await atRest(page);
+		}
+	},
+	{
+		name: 'that question while the user is being archived',
+		reach: async (page) => {
+			await answerMemberCorrection(page, () => undefined);
+			const question = await openOwnQuestion(page);
+			await question.getByRole('button', { name: m.member_archive() }).click();
+			await expect(question.getByText(m.sheet_saving())).toBeVisible();
 			await atRest(page);
 		}
 	},

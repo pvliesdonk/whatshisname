@@ -19,7 +19,12 @@ SPDX-License-Identifier: MIT
 	 * says why, and the button that saves becomes Retry where trying again is the same request.
 	 * When the browser refuses to keep what is typed, it says so above the field, for as long as it
 	 * does. With archive it has Archive too, at the left of its foot, which leaves what is typed as
-	 * it is.
+	 * it is. Where it comes with a question, that takes the place of all this first, in the same
+	 * sheet, as before an entry is removed (CorrectEntrySheet.svelte): Cancel leads back to the
+	 * name, and so does a try that failed, of which the sheet then says why.
+	 *
+	 * The question's Archive stands at the other end of the foot than the first one, so that a
+	 * double tap archives nobody (#640).
 	 */
 	let {
 		heading,
@@ -51,7 +56,9 @@ SPDX-License-Identifier: MIT
 					readonly waits: boolean;
 					/** Why it was not done, in the user's words, if there is a reason. */
 					readonly whyNot: string | undefined;
-					/** Called when Archive is chosen; without it there is no such button. */
+					/** What is asked once more before it is done, if anything is. */
+					readonly question: { readonly heading: string; readonly about: string } | undefined;
+					/** Called when Archive is chosen, and the question answered; without it there is no such button. */
 					readonly onchoose: (() => void) | undefined;
 			  }
 			| undefined;
@@ -63,6 +70,7 @@ SPDX-License-Identifier: MIT
 		onclose: () => void;
 	} = $props();
 
+	const aboutId = $props.id();
 	let sheet: { close: () => void } | undefined;
 
 	/** Closes the sheet, as once what is typed is saved. */
@@ -70,7 +78,7 @@ SPDX-License-Identifier: MIT
 		sheet?.close();
 	}
 
-	let start: HTMLElement | undefined;
+	let start: HTMLElement | undefined = $state();
 
 	/** Gives the name focus, as when what lay over the sheet went by itself. */
 	export function takeFocus(): void {
@@ -80,8 +88,19 @@ SPDX-License-Identifier: MIT
 	/** Whether anything is under way, so that the sheet stays and nothing in it changes. */
 	const saving = $derived(unsaved.saving || archive?.saving === true);
 
-	// When Archive goes with the focus on it, as once a read finds the member archived.
 	const hasArchive = $derived(archive?.onchoose !== undefined);
+	/** How far the user is with the question. It starts over once Archive is gone, as when a read finds the campaign archived. */
+	let answer = $derived<'none' | 'asked' | 'confirmed' | undefined>(
+		hasArchive ? 'none' : undefined
+	);
+	/** The question while it shows: until it is answered, and then while what was asked is under way. */
+	const question = $derived(
+		answer === 'asked' || (answer === 'confirmed' && archive?.saving)
+			? archive?.question
+			: undefined
+	);
+
+	// When Archive goes with the focus on it, as once a read finds the member archived.
 	$effect(() => {
 		if (!hasArchive) return undefined;
 		return () => {
@@ -92,7 +111,17 @@ SPDX-License-Identifier: MIT
 	});
 
 	function choose(): void {
-		if (!saving && !archive?.waits) archive?.onchoose?.();
+		if (saving || archive?.waits) return;
+		if (archive?.question && answer !== 'asked') {
+			answer = 'asked';
+			return;
+		}
+		answer = 'confirmed';
+		archive?.onchoose?.();
+	}
+
+	function focus(element: HTMLElement): void {
+		element.focus();
 	}
 
 	function scrollIntoSight(element: HTMLElement): void {
@@ -118,36 +147,86 @@ SPDX-License-Identifier: MIT
 	</Button>
 {/snippet}
 
-<Sheet bind:this={sheet} {heading} held={saving} {onclose}>
-	<!-- Kept while it is empty, so that what it says is announced, once and not at each letter. -->
-	<div class="not-kept" aria-live="polite" bind:this={start}>
-		{#if unsaved.kept === false}<p class="type-body-medium">{m.text_not_kept()}</p>{/if}
-	</div>
-	<!-- What is being saved cannot be changed meanwhile: a name that changes before it was sent
-	     has nothing sent, and nothing would say so. -->
-	<TextField label={m.member_name()} bind:value={unsaved.name} readonly={saving} autofocus />
-	{#if archive?.whyNot}
-		<p class="why type-body-medium" role="alert" {@attach scrollIntoSight}>{archive.whyNot}</p>
+<Sheet bind:this={sheet} heading={question?.heading ?? heading} held={saving} {onclose}>
+	{#if question}
+		<p class="about type-body-large" id={aboutId}>{question.about}</p>
+		<div class="actions">
+			<!-- Kept while it is empty, so that what it says is announced. -->
+			<p class="saving type-body-medium" role="status">
+				{#if saving}{m.sheet_saving()}{/if}
+			</p>
+			<!-- Has focus, so that a key held down archives nobody. What is on its way to the server
+			     cannot be called back. -->
+			<Button
+				variant="text"
+				disabled={saving}
+				aria-describedby={aboutId}
+				{@attach focus}
+				onclick={() => {
+					answer = 'none';
+				}}
+			>
+				{m.sheet_cancel()}
+			</Button>
+			<!-- Not disabled while it saves, which would take its focus. -->
+			<Button variant="filled" aria-disabled={saving || archive?.waits} onclick={choose}>
+				{m.member_archive()}
+			</Button>
+		</div>
+	{:else}
+		<!-- Kept while it is empty, so that what it says is announced, once and not at each letter. -->
+		<div class="not-kept" aria-live="polite" bind:this={start}>
+			{#if unsaved.kept === false}<p class="type-body-medium">{m.text_not_kept()}</p>{/if}
+		</div>
+		<!-- What is being saved cannot be changed meanwhile: a name that changes before it was sent
+		     has nothing sent, and nothing would say so. -->
+		<TextField label={m.member_name()} bind:value={unsaved.name} readonly={saving} autofocus />
+		{#if archive?.whyNot}
+			<p class="why type-body-medium" role="alert" {@attach scrollIntoSight}>{archive.whyNot}</p>
+		{/if}
+		<!-- The foot alone: without onanswer it has no field. -->
+		<SheetEntry
+			bind:this={foot}
+			label=""
+			text=""
+			{saving}
+			{notSaved}
+			session={undefined}
+			asks={undefined}
+			onanswer={undefined}
+			action={unsaved.retries ? m.sheet_retry() : action}
+			{ready}
+			oncancel={cancel}
+			start={hasArchive ? archiveButton : undefined}
+			{onsave}
+		/>
 	{/if}
-	<!-- The foot alone: without onanswer it has no field. -->
-	<SheetEntry
-		bind:this={foot}
-		label=""
-		text=""
-		{saving}
-		{notSaved}
-		session={undefined}
-		asks={undefined}
-		onanswer={undefined}
-		action={unsaved.retries ? m.sheet_retry() : action}
-		{ready}
-		oncancel={cancel}
-		start={hasArchive ? archiveButton : undefined}
-		{onsave}
-	/>
 </Sheet>
 
 <style>
+	/* A long name of a campaign breaks. */
+	.about {
+		margin: 0;
+		overflow-wrap: anywhere;
+		color: var(--m3c-on-surface-variant);
+	}
+
+	/* From the trailing side, as drawn: the first Archive stood at the leading one. Where the two do
+	   not fit on one line, Archive is the last, and the first one stood above Save. */
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 0.5rem;
+	}
+
+	.saving {
+		flex: 1;
+		margin: 0;
+		color: var(--m3c-on-surface-variant);
+	}
+
 	/* As in the sheet that adds an entity. */
 	.not-kept p,
 	.why {
