@@ -34,6 +34,7 @@ import {
 	giveSetup,
 	giveUsers,
 	latestSession,
+	leaveCampaignCorrectionUnanswered,
 	longAgo,
 	loseFirstAnswer,
 	refuseAsChanged,
@@ -253,9 +254,8 @@ async function openNameSheet(
 	return sheet;
 }
 
-/** Types another name for the campaign in its sheet, saves it, and has `answer` decide what becomes of that. */
-async function saveName(page: Page, answer: (route: Route) => unknown): Promise<Locator> {
-	await answerCampaignCorrection(page, answer);
+/** Types another name for the campaign in its sheet and saves it. What becomes of that is told to the page before. */
+async function saveName(page: Page): Promise<Locator> {
 	const sheet = await openNameSheet(page);
 	await sheet.getByRole('textbox', { name: m.campaign_name() }).fill('Ember Shore');
 	await sheet.getByRole('button', { name: m.correct_save() }).click();
@@ -267,6 +267,22 @@ async function typeNumber(page: Page, number: string): Promise<Locator> {
 	const sheet = await openNameSheet(page, { sessions: 13 });
 	await sheet.getByRole('textbox', { name: m.campaign_number() }).fill(number);
 	return sheet;
+}
+
+/** Asks on the campaign's setup whether to archive it, and gives the question. */
+async function askToArchive(page: Page): Promise<Locator> {
+	await openSetup(page);
+	await page.getByRole('button', { name: m.campaign_archive() }).click();
+	const question = page.getByRole('dialog');
+	await expect(question).toContainText(m.campaign_archive_about());
+	return question;
+}
+
+/** Archives the campaign on its setup. What becomes of that is told to the page before. */
+async function tryToArchive(page: Page): Promise<Locator> {
+	const question = await askToArchive(page);
+	await question.getByRole('button', { name: m.campaign_archive_confirm() }).click();
+	return question;
 }
 
 /** A campaign's setup, on a phone and on a tablet. */
@@ -287,6 +303,31 @@ const SETUPS: State[] = [
 		}
 	},
 	{
+		name: 'the question whether to archive the campaign',
+		reach: async (page) => {
+			await askToArchive(page);
+			await atRest(page);
+		}
+	},
+	{
+		name: 'that question while the campaign is being archived',
+		reach: async (page) => {
+			await leaveCampaignCorrectionUnanswered(page);
+			const question = await tryToArchive(page);
+			await expect(question.getByText(m.sheet_saving())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'that question once the campaign could not be archived',
+		reach: async (page) => {
+			await answerCampaignCorrection(page, (route) => route.abort('connectionrefused'));
+			const question = await tryToArchive(page);
+			await expect(question.getByRole('alert')).toHaveText(m.server_unreachable());
+			await atRest(page);
+		}
+	},
+	{
 		name: "the sheet that corrects the campaign's name and the number of its first session",
 		reach: async (page) => {
 			await openNameSheet(page);
@@ -296,8 +337,8 @@ const SETUPS: State[] = [
 	{
 		name: "the sheet with a campaign's name that is being saved",
 		reach: async (page) => {
-			// Never answered.
-			const sheet = await saveName(page, () => undefined);
+			await leaveCampaignCorrectionUnanswered(page);
+			const sheet = await saveName(page);
 			await expect(sheet.getByText(m.sheet_saving())).toBeVisible();
 			await atRest(page);
 		}
@@ -306,7 +347,8 @@ const SETUPS: State[] = [
 		name: "the sheet with a campaign's name that was not saved and that the browser does not keep",
 		reach: async (page) => {
 			await refuseToKeep(page);
-			const sheet = await saveName(page, (route) => route.abort('connectionrefused'));
+			await answerCampaignCorrection(page, (route) => route.abort('connectionrefused'));
+			const sheet = await saveName(page);
 			await expect(sheet.getByRole('button', { name: m.sheet_retry() })).toBeVisible();
 			await expect(sheet.getByText(m.text_not_kept())).toBeVisible();
 			await atRest(page);
@@ -315,7 +357,10 @@ const SETUPS: State[] = [
 	{
 		name: "both versions of a campaign's name to choose from, once someone else changed it meanwhile",
 		reach: async (page) => {
-			await saveName(page, (route) => refuseAsChanged(route, { name: 'Ember Isles' }));
+			await answerCampaignCorrection(page, (route) =>
+				refuseAsChanged(route, { name: 'Ember Isles' })
+			);
+			await saveName(page);
 			await expect(page.getByRole('dialog', { name: m.versions_name_heading() })).toBeVisible();
 			await atRest(page);
 		}

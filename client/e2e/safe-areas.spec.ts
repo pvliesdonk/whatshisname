@@ -6,7 +6,7 @@
 // (docs/design/reference/web-app-install.md, Safe areas).
 
 import { m } from '#lib/paraglide/messages.js';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
 	addressOf,
 	giveArchived,
@@ -17,6 +17,7 @@ import {
 	latestSession,
 	servedCampaign
 } from './campaign.ts';
+import { settled } from './floor.ts';
 
 // Why a test runs in Chromium only: it sets the safe areas through Chromium's
 // DevTools protocol, which WebKit has not got in Playwright.
@@ -301,21 +302,45 @@ test(
 );
 
 test(
-	"the sheet that corrects a campaign's name and first session keeps clear of the home indicator",
+	"the end of a campaign's setup, its sheet and the question to archive it keep clear of the home indicator",
 	{ tag: '@large' },
 	async ({ page, browserName }) => {
 		// Skipped in WebKit, which has no DevTools protocol in Playwright: see CHROMIUM_ONLY.
 		test.skip(browserName !== 'chromium', CHROMIUM_ONLY);
+		// So low that the setup scrolls.
+		await page.setViewportSize({ width: 412, height: 300 });
 		await page.goto(`/${await addressOf(page, 'setup')}`);
+		const archive = page.getByRole('button', { name: m.campaign_archive(), exact: true });
+		await expect(archive).toBeVisible();
 		await withSafeAreas(page, PORTRAIT);
-		await page.getByRole('button', { name: m.campaign_edit() }).click();
 		const height = page.viewportSize()?.height ?? 0;
-		await expect
-			.poll(async () => {
-				const box = await page.getByRole('button', { name: m.sheet_cancel() }).boundingBox();
-				return (box?.y ?? height) + (box?.height ?? 0);
-			})
-			.toBeLessThanOrEqual(height - PORTRAIT.bottom);
+		/** Waits until the end of this button is clear of the home indicator. */
+		const isClear = (button: Locator) =>
+			expect
+				.poll(async () => {
+					const box = await button.boundingBox();
+					return (box?.y ?? height) + (box?.height ?? 0);
+				})
+				.toBeLessThanOrEqual(height - PORTRAIT.bottom);
+		/** Scrolls this to its end, which it has to have out of sight. */
+		const scrollDown = async (scroller: Locator) => {
+			await settled(page);
+			const top = await scroller.evaluate((element) => {
+				element.scrollTop = element.scrollHeight;
+				return element.scrollTop;
+			});
+			expect(top).toBeGreaterThan(0);
+		};
+		await scrollDown(page.getByRole('main', { name: m.campaign_setup() }));
+		await isClear(archive);
+
+		await archive.click();
+		await scrollDown(page.getByRole('dialog'));
+		await isClear(page.getByRole('button', { name: m.campaign_archive_confirm(), exact: true }));
+		await page.getByRole('button', { name: m.sheet_cancel() }).click();
+
+		await page.getByRole('button', { name: m.campaign_edit() }).click();
+		await isClear(page.getByRole('button', { name: m.sheet_cancel() }));
 	}
 );
 

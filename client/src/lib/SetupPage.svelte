@@ -7,6 +7,7 @@ SPDX-License-Identifier: MIT
 	import { Button, Icon } from 'm3-svelte';
 	import { onDestroy, tick, untrack } from 'svelte';
 	import CampaignScreen from '#lib/CampaignScreen.svelte';
+	import ArchiveCampaignSheet from '#lib/view/ArchiveCampaignSheet.svelte';
 	import BothTexts from '#lib/view/BothTexts.svelte';
 	import CampaignSheet from '#lib/view/CampaignSheet.svelte';
 	import { firstSessionOf, lineUnderNumber } from '#lib/campaign-numbers.ts';
@@ -18,8 +19,9 @@ SPDX-License-Identifier: MIT
 
 	/**
 	 * A campaign's setup: its name and the number of its first session, as last read, with a pencil
-	 * for the sheet that corrects both (docs/design/look.md, Campaign setup). An archived campaign's has
-	 * the line that says so, and no pencil.
+	 * for the sheet that corrects both, and a button that archives the campaign once the user was asked
+	 * once more (docs/design/look.md, Campaign setup). An archived campaign's has the line that says so,
+	 * and neither pencil nor button.
 	 */
 	let { reader, campaign: given, content, kept, onback }: ScreenProps = $props();
 
@@ -30,6 +32,7 @@ SPDX-License-Identifier: MIT
 		reads.end();
 	});
 	const { api, read, seeThrough } = reads;
+	const aboutId = $props.id();
 	/** Says that the campaign is in use again. */
 	const lastDone = new LastDone(() => content);
 	/** The sheet that corrects the campaign's name and the number of its first session. */
@@ -46,16 +49,53 @@ SPDX-License-Identifier: MIT
 		}
 	);
 	let sheet: { close: () => void; takeFocus: () => void } | undefined = $state();
+	/** Archives the campaign and brings it back. */
+	const archiving = reads.archiving(lastDone);
+	/** The id of the user whom the open question whether to archive the campaign was put to. Another tab can log in as someone else. */
+	let asked: string | undefined = $state();
+	const isAsking = $derived(asked === content.user.id && !content.campaign.archived);
+	/** Whether the campaign is being archived, or its name or number saved, each of which waits for the other. */
+	const saving = $derived(archiving.saving || correcting.saving);
 
 	/** What the screen has in common with the campaign's other screens, which can take the focus. */
 	let frame: { takeFocus: () => void } | undefined = $state();
 	const takeFocus = () => frame?.takeFocus();
 	/** The row with the pencil, while that is there. */
 	let row: HTMLElement | undefined = $state();
+	/** What the button that archives the campaign stands in, while it is there. */
+	let archive: HTMLElement | undefined = $state();
 
-	/** After each read: a sheet with nothing corrected in it goes once the campaign is archived. */
+	/** After each read: a sheet with nothing corrected in it goes once the campaign is archived, and so does the question. */
 	function lookAgain(): void {
-		if (correcting.look()) void tick().then(takeFocus);
+		const correctingWent = correcting.look();
+		const questionWent = asked !== undefined && !isAsking;
+		// It does not come back by itself once the campaign is in use again.
+		if (questionWent) asked = undefined;
+		if (correctingWent || questionWent) void tick().then(takeFocus);
+	}
+
+	/** Opens the sheet that corrects the name and the number, unless the campaign is being archived. */
+	function correct(): void {
+		if (archiving.saving) return;
+		archiving.forget();
+		correcting.open();
+	}
+
+	/** Asks whether to archive the campaign, unless something of it is being saved. */
+	function ask(): void {
+		if (saving) return;
+		archiving.forget();
+		lastDone.forget();
+		asked = content.user.id;
+	}
+
+	/** Gives focus to the button once the question has closed, also where a tap on it gave it none, or else to the screen. A try that is under way goes on. */
+	async function leaveQuestion(): Promise<void> {
+		asked = undefined;
+		archiving.forget();
+		await tick();
+		archive?.querySelector('button')?.focus();
+		takeFocus();
 	}
 
 	/** Gives focus to the pencil once the sheet has closed, also where a tap on it gave it none, or else to the screen. */
@@ -85,13 +125,13 @@ SPDX-License-Identifier: MIT
 	title={m.campaign_setup()}
 	isNamedInBar={false}
 	{reader}
-	campaign={own}
 	{content}
 	{kept}
 	{onback}
 	{reads}
 	{lastDone}
-	isCovered={correcting.inSheet !== undefined}
+	{archiving}
+	isCovered={isAsking || correcting.inSheet !== undefined}
 	onread={lookAgain}
 >
 	<div class="row" bind:this={row}>
@@ -105,14 +145,38 @@ SPDX-License-Identifier: MIT
 				iconType="full"
 				aria-label={m.campaign_edit()}
 				aria-haspopup="dialog"
-				onclick={() => {
-					correcting.open();
-				}}
+				aria-disabled={archiving.saving}
+				onclick={correct}
 			>
 				<Icon icon={iconEdit} />
 			</Button>
 		{/if}
 	</div>
+	{#if !content.campaign.archived}
+		<div class="archive" bind:this={archive}>
+			<p class="type-body-medium" id={aboutId}>{m.campaign_archive_line()}</p>
+			<Button
+				variant="outlined"
+				aria-haspopup="dialog"
+				aria-describedby={aboutId}
+				aria-disabled={saving}
+				onclick={ask}
+			>
+				{m.campaign_archive()}
+			</Button>
+			<!-- What a sheet says while it is open: a phone's Back can close one during a save. Kept while
+			     it is empty, so that what it says is announced. -->
+			<div class="said type-body-medium" aria-live="polite">
+				{#if !isAsking && !correcting.inSheet}
+					{#if saving}
+						<p>{m.sheet_saving()}</p>
+					{:else if archiving.whyNotArchived}
+						<p>{archiving.whyNotArchived}</p>
+					{/if}
+				{/if}
+			</div>
+		</div>
+	{/if}
 </CampaignScreen>
 
 {#if correcting.inSheet}
@@ -126,6 +190,16 @@ SPDX-License-Identifier: MIT
 			correcting.discard();
 		}}
 		onclose={() => void leaveSheet()}
+	/>
+{/if}
+
+{#if isAsking}
+	<ArchiveCampaignSheet
+		name={content.campaign.name}
+		saving={archiving.saving}
+		whyNot={archiving.whyNotArchived}
+		onarchive={() => void seeThrough(archiving.archive())}
+		onclose={() => void leaveQuestion()}
 	/>
 {/if}
 
@@ -165,6 +239,22 @@ SPDX-License-Identifier: MIT
 
 	p {
 		margin: 0;
+	}
+
+	/* A line across, and under it what belongs to the button. */
+	.archive {
+		margin: 1rem 1rem 0;
+		padding-block-start: 1rem;
+		border-block-start: 1px solid var(--m3c-outline-variant);
+		color: var(--m3c-on-surface-variant);
+	}
+
+	.archive > p {
+		margin-block-end: 0.75rem;
+	}
+
+	.said > p {
+		margin-block-start: 0.5rem;
 	}
 
 	.number {

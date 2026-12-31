@@ -2,11 +2,14 @@
 // SPDX-License-Identifier: MIT
 
 // What a campaign's screen beside its page, such as the roster, asks of the server: reading the
-// campaign again, and seeing a change through that outlasts the screen.
+// campaign again, seeing a change through that outlasts the screen, and archiving the campaign and
+// bringing it back.
 
 import { createApi, type Api } from '#lib/api/client.ts';
+import { ArchiveCampaign } from '#lib/archive-campaign.svelte.ts';
 import type { CampaignReader, OpenCampaign } from '#lib/campaign.svelte.ts';
 import { apiBaseUrl } from '#lib/config.ts';
+import type { LastDone } from '#lib/last-done.svelte.ts';
 import { endLogin, login } from '#lib/login.svelte.ts';
 
 /** Reads the campaign for one screen, for as long as that is there. */
@@ -52,6 +55,25 @@ export class ScreenReads {
 	readonly read = (): void => {
 		void this.readAgain();
 	};
+
+	/**
+	 * Make what archives the screen's campaign and brings it back. For one screen all of it goes
+	 * through the same one, so that each try waits for the other.
+	 *
+	 * @param lastDone - Says that the campaign is in use again.
+	 */
+	archiving(lastDone: Pick<LastDone, 'sayBroughtBack'>): ArchiveCampaign {
+		const campaign = this.#campaign;
+		return new ArchiveCampaign(this.api, lastDone, {
+			get content() {
+				return campaign.content;
+			},
+			show: (id, said) => {
+				this.#reader.showArchived(id, said);
+			},
+			read: this.readAgain
+		});
+	}
 
 	/**
 	 * Wait for a change that the user asked for. When the screen went meanwhile, the one that is

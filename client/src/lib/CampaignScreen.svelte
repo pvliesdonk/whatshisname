@@ -7,7 +7,7 @@ SPDX-License-Identifier: MIT
 	import ArchivedLine from '#lib/view/ArchivedLine.svelte';
 	import BehindLine from '#lib/view/BehindLine.svelte';
 	import ScreenBar from '#lib/view/ScreenBar.svelte';
-	import { ArchiveCampaign } from '#lib/archive-campaign.svelte.ts';
+	import type { ArchiveCampaign } from '#lib/archive-campaign.svelte.ts';
 	import type { ScreenProps } from '#lib/campaign-screens.ts';
 	import type { LastDone } from '#lib/last-done.svelte.ts';
 	import { login, onShownAgain } from '#lib/login.svelte.ts';
@@ -26,16 +26,16 @@ SPDX-License-Identifier: MIT
 		title,
 		isNamedInBar = true,
 		reader,
-		campaign: given,
 		content,
 		kept,
 		onback,
 		reads,
 		lastDone,
+		archiving: givenArchiving,
 		isCovered,
 		onread,
 		children
-	}: ScreenProps & {
+	}: Omit<ScreenProps, 'campaign'> & {
 		/** The screen's heading, which the document's title has too. */
 		title: string;
 		/** Whether the bar has the campaign's name under that. Not on a screen whose first row says it. */
@@ -44,6 +44,11 @@ SPDX-License-Identifier: MIT
 		reads: ScreenReads;
 		/** What was done last. The same one for as long as the screen is there. */
 		lastDone: LastDone;
+		/**
+		 * Brings the campaign back, for a screen that archives it with the same one. The same one for as
+		 * long as the screen is there; without it this makes its own.
+		 */
+		archiving?: ArchiveCampaign;
 		/** Whether a sheet lies over the screen, which then takes no focus. */
 		isCovered: boolean;
 		/** Called as the screen opens and after each read of the campaign. */
@@ -52,8 +57,6 @@ SPDX-License-Identifier: MIT
 		children: Snippet;
 	} = $props();
 
-	// Always the same one. The prop gives what is open by then once the screen has gone.
-	const own = untrack(() => given);
 	const titleId = $props.id();
 
 	onMount(() =>
@@ -64,18 +67,7 @@ SPDX-License-Identifier: MIT
 	);
 
 	const done = $derived(lastDone.ofMember ?? lastDone.broughtBack);
-	const archiving = untrack(
-		() =>
-			new ArchiveCampaign(reads.api, lastDone, {
-				get content() {
-					return own.content;
-				},
-				show: (id, said) => {
-					reader.showArchived(id, said);
-				},
-				read: reads.readAgain
-			})
-	);
+	const archiving = untrack(() => givenArchiving ?? reads.archiving(lastDone));
 
 	// After each read: what was said of the campaign goes once it is no longer true.
 	$effect(() => {

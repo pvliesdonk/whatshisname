@@ -2,12 +2,13 @@
 // SPDX-License-Identifier: MIT
 
 // A campaign's setup in a browser: the way there and back with the focus, its addresses, where all
-// of it stands, and correcting the name and the number of the first session, with the focus, a reload
-// and what may not move meanwhile. What it says: src/routes/[[campaign]]/setup/setup.svelte.test.ts,
-// correcting-campaign.svelte.test.ts and correcting-first-session.svelte.test.ts. What becomes of a typed text and of a save on such a way, and the focus after Bring back: roster.spec.ts.
+// of it stands, correcting the name and the number of the first session, with the focus, a reload
+// and what may not move meanwhile, and archiving the campaign, with the focus and a double tap.
+// What it says: src/routes/[[campaign]]/setup/setup.svelte.test.ts, correcting-campaign.svelte.test.ts,
+// correcting-first-session.svelte.test.ts and archiving-campaign.svelte.test.ts there. What becomes of a typed text and of a save on such a way, and the focus after Bring back: roster.spec.ts.
 
 import { m } from '#lib/paraglide/messages.js';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 import {
 	addressOf,
 	answerCampaignCorrection,
@@ -18,8 +19,10 @@ import {
 	refuseAsChanged,
 	returnToPage
 } from './campaign.ts';
+import { doubleTap } from './double-tap.ts';
 import { settled } from './floor.ts';
 
+const EMBER_COAST = { name: 'Ember Coast' };
 const setupScreen = (page: Page) => page.getByRole('main', { name: m.campaign_setup() });
 const pencil = (page: Page) => page.getByRole('button', { name: m.campaign_edit(), exact: true });
 const nameSheet = (page: Page) =>
@@ -33,12 +36,33 @@ const lineUnder = (page: Page, line: string) =>
 	nameSheet(page).locator('[aria-hidden="true"]').getByText(line, { exact: true });
 const inNameSheet = (page: Page, name: string) =>
 	nameSheet(page).getByRole('button', { name, exact: true });
+const archiveButton = (page: Page) =>
+	setupScreen(page).getByRole('button', { name: m.campaign_archive(), exact: true });
+const question = (page: Page, name = 'Ember Coast') =>
+	page.getByRole('dialog', { name: m.campaign_archive_question({ name }), exact: true });
+const inQuestion = (page: Page, name: string) =>
+	question(page).getByRole('button', { name, exact: true });
 /** Opens Ember Coast's setup, and in its sheet types this name. */
 async function typeName(page: Page, name: string): Promise<void> {
 	await giveSetup(page, { name: 'Ember Coast' });
 	await page.goto(`/${await addressOf(page, 'setup')}`);
 	await pencil(page).tap();
 	await editedName(page).fill(name);
+}
+/** Has the page send its corrections of Ember Coast to `answer`, and opens its setup. Gives what was sent. */
+async function openToArchive(
+	page: Page,
+	answer: (route: Route) => unknown = (route) => correctCampaign(page, route, EMBER_COAST)
+): Promise<unknown[]> {
+	const sent: unknown[] = [];
+	await answerCampaignCorrection(page, (route) => {
+		sent.push(route.request().postDataJSON());
+		return answer(route);
+	});
+	await giveSetup(page, EMBER_COAST);
+	await page.goto(`/${await addressOf(page, 'setup')}`);
+	await expect(archiveButton(page)).toBeVisible();
+	return sent;
 }
 const goBack = (page: Page) =>
 	page.getByRole('button', { name: m.screen_back(), exact: true }).click();
@@ -138,6 +162,15 @@ for (const { where, size, column } of [
 			expect([bar.width, bar.height]).toEqual([size.width, 64]);
 			const end = column.x + column.width - 4;
 			expect(edit).toEqual({ x: end - 44, y: row.y + 8, width: 44, height: 44 });
+
+			const about = await setupScreen(page).getByText(m.campaign_archive_line()).boundingBox();
+			const archive = await archiveButton(page).boundingBox();
+			if (!about || !archive) throw new Error('the line or the button to archive has no box');
+			expect([about.x, about.width]).toEqual([column.x + 16, column.width - 32]);
+			expect(about.y).toBeGreaterThan(row.y + row.height);
+			expect(archive.x).toBe(about.x);
+			expect(archive.y).toBeGreaterThan(about.y + about.height);
+			expect(archive.height).toBe(44);
 		}
 	);
 
@@ -380,8 +413,111 @@ for (const archived of [false, true])
 			if (!archived) {
 				await pencil(page).scrollIntoViewIfNeeded();
 				await expect(pencil(page)).toBeInViewport({ ratio: 1 });
+				await archiveButton(page).scrollIntoViewIfNeeded();
+				await expect(archiveButton(page)).toBeInViewport({ ratio: 1 });
+				const words = await archiveButton(page).evaluate((button) => {
+					const range = document.createRange();
+					range.selectNodeContents(button);
+					const [text, box] = [range.getBoundingClientRect(), button.getBoundingClientRect()];
+					return [text.top - box.top, box.bottom - text.bottom, text.left - box.left];
+				});
+				expect(Math.min(...words), 'its words stay inside it').toBeGreaterThanOrEqual(0);
 			}
+			await expect(archiveButton(page)).toHaveCount(archived ? 0 : 1);
 			const wider = await setupScreen(page).evaluate((main) => main.scrollWidth - main.clientWidth);
 			expect(wider).toBe(0);
 		}
 	);
+
+test(
+	'the campaign is archived and brought back on its setup, with the focus on what is there after each',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const sent = await openToArchive(page);
+		// By taps, which give a button no focus in every browser.
+		await archiveButton(page).tap();
+		await expect(inQuestion(page, m.sheet_cancel())).toBeFocused();
+		await inQuestion(page, m.sheet_cancel()).tap();
+		await expect(question(page)).toHaveCount(0);
+		await expect(archiveButton(page)).toBeFocused();
+		expect(sent).toEqual([]);
+
+		await archiveButton(page).tap();
+		await inQuestion(page, m.campaign_archive_confirm()).tap();
+
+		await expect(question(page)).toHaveCount(0);
+		await expect(setupScreen(page).getByText(m.campaign_archived())).toBeVisible();
+		await expect(setupScreen(page)).toBeFocused();
+		await expect(archiveButton(page)).toHaveCount(0);
+		await expect(pencil(page)).toHaveCount(0);
+		await setupScreen(page).getByRole('button', { name: m.campaign_bring_back() }).tap();
+		await expect(archiveButton(page)).toBeVisible();
+		await expect(setupScreen(page)).toBeFocused();
+		expect(sent).toMatchObject([{ archived: true }, { archived: false }]);
+	}
+);
+
+for (const { where, size, fontSize } of [
+	{ where: 'on a phone', size: { width: 412, height: 915 }, fontSize: '100%' },
+	{ where: 'on a narrow phone with large text', size: NARROW, fontSize: '200%' },
+	{ where: 'on a tablet', size: { width: 1280, height: 800 }, fontSize: '100%' }
+])
+	test(
+		`a double tap ${where} on the button to archive only asks, and one on Archive archives once`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.setViewportSize(size);
+			await page.clock.install();
+			const held = Promise.withResolvers<undefined>();
+			const sent = await openToArchive(page, async (route) => {
+				await held.promise;
+				await correctCampaign(page, route, EMBER_COAST);
+			});
+			await page.addStyleTag({ content: `:root { font-size: ${fontSize}; }` });
+
+			await doubleTap(page, archiveButton(page), new RegExp(`^(?!${m.campaign_archive()}$)`));
+			await expect(question(page)).toBeVisible();
+			await settled(page);
+			await expect(question(page)).toBeVisible();
+			expect(sent).toEqual([]);
+
+			const archive = inQuestion(page, m.campaign_archive_confirm());
+			await doubleTap(page, archive, new RegExp(`^${m.campaign_archive_confirm()}$`));
+			await expect(question(page).getByText(m.sheet_saving())).toBeVisible();
+			held.resolve(undefined);
+			await expect(question(page)).toHaveCount(0);
+			await expect(setupScreen(page).getByText(m.campaign_archived())).toBeVisible();
+			expect(sent).toHaveLength(1);
+		}
+	);
+
+test(
+	'on a narrow phone with large text the question shows whatever has the focus, and why it failed',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.setViewportSize(NARROW);
+		await openToArchive(page, (route) => route.abort('connectionreset'));
+		await page.addStyleTag({ content: ':root { font-size: 200%; }' });
+		await archiveButton(page).tap();
+		const cancel = inQuestion(page, m.sheet_cancel());
+		const archive = inQuestion(page, m.campaign_archive_confirm());
+		await settled(page);
+		await expect(cancel).toBeFocused();
+		await expect(cancel).toBeInViewport({ ratio: 1 });
+
+		await page.keyboard.press('Tab');
+		await expect(archive).toBeFocused();
+		await expect(archive).toBeInViewport({ ratio: 1 });
+		const wider = await question(page).evaluate((sheet) => sheet.scrollWidth - sheet.clientWidth);
+		expect(wider).toBe(0);
+
+		await page.keyboard.press('Enter');
+		const why = question(page).getByRole('alert');
+		await expect(why).toHaveText(m.server_unreachable());
+		await expect(why).toBeInViewport({ ratio: 1 });
+		await expect(archive).toBeFocused();
+		await archive.press('Shift+Tab');
+		await expect(cancel).toBeFocused();
+		await expect(cancel).toBeInViewport({ ratio: 1 });
+	}
+);

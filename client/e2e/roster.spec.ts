@@ -37,6 +37,7 @@ import {
 	returnToPage,
 	servedCampaign
 } from './campaign.ts';
+import { doubleTap } from './double-tap.ts';
 
 const roster = (page: Page) => page.getByRole('main', { name: m.roster() });
 const mill = (page: Page) => page.getByRole('article', { name: 'The Old Mill' });
@@ -551,30 +552,6 @@ test(
 		expect(passed[2]).toBe(m.sheet_cancel());
 	}
 );
-
-/** What lies at a place on the screen: the words of a button, or else the kind of element, which is a dialog for its scrim. */
-const at = (page: Page, x: number, y: number) =>
-	page.evaluate(
-		([across, down]) => {
-			const element = document.elementFromPoint(across, down);
-			return (element?.closest('button')?.textContent ?? element?.tagName ?? '').trim();
-		},
-		[x, y] as const
-	);
-
-/** Taps this twice, in a page whose clock is installed, the second time once `under` lies there instead. */
-async function doubleTap(page: Page, target: Locator, under: RegExp): Promise<void> {
-	await target.tap({ trial: true });
-	const box = await target.boundingBox();
-	if (!box) throw new Error('there is nothing to tap');
-	const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-	// However slow the machine is, no time passes for the page between the two.
-	await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
-	await page.touchscreen.tap(x, y);
-	await expect.poll(() => at(page, x, y)).toMatch(under);
-	await page.touchscreen.tap(x, y);
-	await page.clock.resume();
-}
 
 for (const { where, size } of [
 	{ where: 'on a phone', size: { width: 412, height: 915 } },
