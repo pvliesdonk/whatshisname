@@ -753,6 +753,8 @@ Archive in the sheet of anyone but yourself, and Bring back at each archived mem
 
 Branch `feat/733-archive-yourself`. Refs #733.
 
+Done: [#831](https://github.com/pvliesdonk/whatshisname/pull/831).
+
 Archive in your own sheet, the question before it, and the way out of the campaign. Section 30c has the button, the call and what a failed try says.
 
 - **The drawing** is `RosterYourself` with its dark one: a sheet with the heading "Archive yourself?", "You then no longer see Ember Coast. Another member or an admin can bring you back." with the campaign's name, Cancel, and a filled Archive in the place of Save.
