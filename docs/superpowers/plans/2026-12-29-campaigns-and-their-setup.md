@@ -1410,6 +1410,8 @@ What later sections need to know of it:
 
 Branch `feat/734-keep-list-correction`, on section 36's. Refs #734.
 
+Done: [#868](https://github.com/pvliesdonk/whatshisname/pull/868).
+
 What 36d stands on, without a screen: `correctList` in `api/client.ts` for the name and the checkbox, and what is typed to correct a list, kept in the browser until the server has it, as `UnsavedMemberCorrection` is. When it turns out no larger than `member-correction.svelte.ts` with its call, build it with 36d as one pull request, and correct the count on this page.
 
 - **`UnsavedFields`** has every field as text, so the checkbox is a word there, "true" or "false", as the number of the first session is one for the campaign. One key for each list, and a kind of its own in `KINDS`: `list` is taken.
