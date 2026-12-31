@@ -241,9 +241,12 @@ async function openSetup(page: Page, setup: Parameters<typeof giveSetup>[1] = {}
 	await atRest(page);
 }
 
-/** Opens the sheet that corrects the campaign's name on its setup. */
-async function openNameSheet(page: Page): Promise<Locator> {
-	await openSetup(page);
+/** Opens the sheet that corrects the campaign's name and the number of its first session on its setup. */
+async function openNameSheet(
+	page: Page,
+	setup?: Parameters<typeof giveSetup>[1]
+): Promise<Locator> {
+	await openSetup(page, setup);
 	await page.getByRole('button', { name: m.campaign_edit() }).click();
 	const sheet = page.getByRole('dialog', { name: m.campaign_edit_heading(), exact: true });
 	await expect(sheet).toBeVisible();
@@ -259,13 +262,20 @@ async function saveName(page: Page, answer: (route: Route) => unknown): Promise<
 	return sheet;
 }
 
+/** Types another number for the first of 13 sessions in that sheet, and gives it. */
+async function typeNumber(page: Page, number: string): Promise<Locator> {
+	const sheet = await openNameSheet(page, { sessions: 13 });
+	await sheet.getByRole('textbox', { name: m.campaign_number() }).fill(number);
+	return sheet;
+}
+
 /** A campaign's setup, on a phone and on a tablet. */
 const SETUPS: State[] = [
 	{ name: "the campaign's setup", reach: (page) => openSetup(page) },
 	{
 		name: 'the setup of a campaign without a session',
 		reach: async (page) => {
-			await openSetup(page, { hasSession: false });
+			await openSetup(page, { sessions: 0 });
 			await expect(page.getByText(m.campaign_first_session_to_come({ number: 1 }))).toBeVisible();
 		}
 	},
@@ -277,7 +287,7 @@ const SETUPS: State[] = [
 		}
 	},
 	{
-		name: "the sheet that corrects the campaign's name",
+		name: "the sheet that corrects the campaign's name and the number of its first session",
 		reach: async (page) => {
 			await openNameSheet(page);
 			await atRest(page);
@@ -307,6 +317,37 @@ const SETUPS: State[] = [
 		reach: async (page) => {
 			await saveName(page, (route) => refuseAsChanged(route, { name: 'Ember Isles' }));
 			await expect(page.getByRole('dialog', { name: m.versions_name_heading() })).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'that sheet with another number, and what becomes of 13 sessions',
+		reach: async (page) => {
+			const sheet = await typeNumber(page, '0');
+			const moves = m.campaign_number_moves({ before: 1, beforeLast: 13, first: 0, last: 12 });
+			await expect(sheet.locator('p[aria-hidden]').getByText(moves)).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'that sheet without a number, which cannot be saved',
+		reach: async (page) => {
+			const sheet = await typeNumber(page, '');
+			await expect(sheet.getByRole('button', { name: m.correct_save() })).toBeDisabled();
+			await atRest(page);
+		}
+	},
+	{
+		name: "both versions of a campaign's name and number, once someone else changed both meanwhile",
+		reach: async (page) => {
+			await answerCampaignCorrection(page, (route) =>
+				refuseAsChanged(route, { name: 'Ember Isles', first_session_number: 4 })
+			);
+			const sheet = await typeNumber(page, '0');
+			await sheet.getByRole('textbox', { name: m.campaign_name() }).fill('Ember Shore');
+			await sheet.getByRole('button', { name: m.correct_save() }).click();
+			const both = page.getByRole('dialog', { name: m.versions_name_number_heading() });
+			await expect(both.getByText(m.campaign_first_number({ number: '4' }))).toBeVisible();
 			await atRest(page);
 		}
 	}

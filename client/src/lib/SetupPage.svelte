@@ -9,6 +9,7 @@ SPDX-License-Identifier: MIT
 	import CampaignScreen from '#lib/CampaignScreen.svelte';
 	import BothTexts from '#lib/view/BothTexts.svelte';
 	import CampaignSheet from '#lib/view/CampaignSheet.svelte';
+	import { firstSessionOf, lineUnderNumber } from '#lib/campaign-numbers.ts';
 	import type { ScreenProps } from '#lib/campaign-screens.ts';
 	import { CorrectCampaignState } from '#lib/correct-campaign.svelte.ts';
 	import { LastDone } from '#lib/last-done.svelte.ts';
@@ -16,9 +17,9 @@ SPDX-License-Identifier: MIT
 	import { ScreenReads } from '#lib/screen-reads.ts';
 
 	/**
-	 * A campaign's setup: its name, with a pencil for the sheet that corrects it, and the number of
-	 * its first session, which it does not change yet, as last read (docs/design/look.md, Campaign
-	 * setup). An archived campaign's has the line that says so, and no pencil.
+	 * A campaign's setup: its name and the number of its first session, as last read, with a pencil
+	 * for the sheet that corrects both (docs/design/look.md, Campaign setup). An archived campaign's has
+	 * the line that says so, and no pencil.
 	 */
 	let { reader, campaign: given, content, kept, onback }: ScreenProps = $props();
 
@@ -31,7 +32,7 @@ SPDX-License-Identifier: MIT
 	const { api, read, seeThrough } = reads;
 	/** Says that the campaign is in use again. */
 	const lastDone = new LastDone(() => content);
-	/** The sheet that corrects the campaign's name. */
+	/** The sheet that corrects the campaign's name and the number of its first session. */
 	const correcting = new CorrectCampaignState(
 		api,
 		untrack(() => kept),
@@ -77,14 +78,6 @@ SPDX-License-Identifier: MIT
 			});
 		};
 	});
-
-	/** What to say of the first session: which number it has, or will have while there is none. */
-	const firstSession = $derived.by(() => {
-		const number = content.campaign.first_session_number;
-		return content.latestSession
-			? m.campaign_first_session({ number })
-			: m.campaign_first_session_to_come({ number });
-	});
 </script>
 
 <CampaignScreen
@@ -104,7 +97,7 @@ SPDX-License-Identifier: MIT
 	<div class="row" bind:this={row}>
 		<div class="words">
 			<p class="type-body-large">{content.campaign.name}</p>
-			<p class="type-body-medium number">{firstSession}</p>
+			<p class="type-body-medium number">{firstSessionOf(content.campaign)}</p>
 		</div>
 		{#if !content.campaign.archived}
 			<Button
@@ -126,6 +119,7 @@ SPDX-License-Identifier: MIT
 	<CampaignSheet
 		bind:this={sheet}
 		unsaved={correcting.inSheet.typed}
+		numbers={lineUnderNumber(content.campaign, correcting.inSheet.typed)}
 		notSaved={correcting.whyNot}
 		onsave={() => void seeThrough(correcting.save())}
 		oncancel={() => {

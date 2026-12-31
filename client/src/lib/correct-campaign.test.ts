@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// The sheet that corrects a campaign's name, without the screen: what it opens on, what it sends,
-// and what it says of what a campaign's correction can be refused for, also one of the number of
-// the first session, for which the sheet has no field yet. The words for what someone else changed
-// are in campaign-versions.test.ts. What holds for every such sheet is in correct-member.test.ts,
-// what is sent and kept in kept-campaign-corrections.test.ts, and the sheet on the screen in src/routes/[[campaign]]/setup/correcting-campaign.svelte.test.ts.
+// The sheet that corrects a campaign's name and the number of its first session, without the screen:
+// what it opens on, what it sends, and what it says of what a campaign's correction can be refused
+// for. The words for what someone else changed are in campaign-versions.test.ts. What holds for every
+// such sheet is in correct-member.test.ts, what is sent and kept in kept-campaign-corrections.test.ts,
+// and the sheet on the screen in src/routes/[[campaign]]/setup/, in correcting-campaign.svelte.test.ts
+// and correcting-first-session.svelte.test.ts.
 
 import { afterEach, describe, expect, it } from 'vitest';
 import {

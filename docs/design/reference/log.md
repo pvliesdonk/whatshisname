@@ -2,6 +2,7 @@
 
 ## 2026-12-31
 
+- For #734: added [which keyboard a phone shows for a field that takes a whole number](numeric-keyboard.md), from the HTML standard, MDN's compatibility data, the source of WebKit, Chromium and Firefox, and Apple's and Android's documentation. No phone was looked at.
 - For #733: [who may do what in comparable applications](membership-in-comparable-apps.md) says that a member of the campaign links a user in the app, also as they add a member. No claim about the subject was read again, so its `verified` date stays.
 
 ## 2026-12-30

@@ -4,7 +4,8 @@
 // @vitest-environment jsdom
 
 // A campaign's setup at its address: what it says, that it follows a read, where it is not, when it
-// has a pencil, and Bring back. Correcting the name: correcting-campaign.svelte.test.ts. What its
+// has a pencil, and Bring back. Correcting the name: correcting-campaign.svelte.test.ts, and the
+// number of the first session: correcting-first-session.svelte.test.ts. What its
 // route and frame share with the roster's, as when it goes, a Bring back that fails and what becomes
 // of what was typed, ../roster/roster.svelte.test.ts checks there; moving between the screens in a
 // browser: client/e2e/setup.spec.ts.

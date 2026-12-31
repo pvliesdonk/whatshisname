@@ -263,6 +263,10 @@ frontmatter of every page and of this bundle.
   Android reports above the keyboard, and its autofill strip. Read it before
   building or changing the sheet ＋ opens, or the viewport meta in
   `client/src/app.html`.
+- [Which keyboard a phone shows for a field that takes a whole number](numeric-keyboard.md):
+  what `inputmode="numeric"` has iOS Safari, Chrome for Android and Firefox for
+  Android ask the phone for, against `type="number"`, and why that one loses
+  what is typed. Read it before adding a field for a number.
 - [Moving between a screen and an entity's panel in SvelteKit's hash
   router](sveltekit-hash-navigation.md): one page at several addresses through
   one or two optional parameters, what an address that no route has shows,

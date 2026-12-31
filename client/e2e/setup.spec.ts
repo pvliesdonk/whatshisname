@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: MIT
 
 // A campaign's setup in a browser: the way there and back with the focus, its addresses, where all
-// of it stands, and correcting the name with the focus and a reload. What it says:
-// src/routes/[[campaign]]/setup/setup.svelte.test.ts and correcting-campaign.svelte.test.ts. What
-// becomes of a typed text and of a save on such a way, and the focus after Bring back: roster.spec.ts.
+// of it stands, and correcting the name and the number of the first session, with the focus, a reload
+// and what may not move meanwhile. What it says: src/routes/[[campaign]]/setup/setup.svelte.test.ts,
+// correcting-campaign.svelte.test.ts and correcting-first-session.svelte.test.ts. What becomes of a typed text and of a save on such a way, and the focus after Bring back: roster.spec.ts.
 
 import { m } from '#lib/paraglide/messages.js';
 import { expect, test, type Page } from '@playwright/test';
@@ -18,6 +18,7 @@ import {
 	refuseAsChanged,
 	returnToPage
 } from './campaign.ts';
+import { settled } from './floor.ts';
 
 const setupScreen = (page: Page) => page.getByRole('main', { name: m.campaign_setup() });
 const pencil = (page: Page) => page.getByRole('button', { name: m.campaign_edit(), exact: true });
@@ -25,6 +26,11 @@ const nameSheet = (page: Page) =>
 	page.getByRole('dialog', { name: m.campaign_edit_heading(), exact: true });
 const editedName = (page: Page) =>
 	nameSheet(page).getByRole('textbox', { name: m.campaign_name() });
+const editedNumber = (page: Page) =>
+	nameSheet(page).getByRole('textbox', { name: m.campaign_number() });
+/** The line under the number, as it shows. */
+const lineUnder = (page: Page, line: string) =>
+	nameSheet(page).locator('[aria-hidden="true"]').getByText(line, { exact: true });
 const inNameSheet = (page: Page, name: string) =>
 	nameSheet(page).getByRole('button', { name, exact: true });
 /** Opens Ember Coast's setup, and in its sheet types this name. */
@@ -154,6 +160,138 @@ test(
 		await expect(pencil(page)).toBeFocused();
 		await goBack(page);
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ember Shore');
+	}
+);
+
+test(
+	'the number of the first session is corrected in the same sheet, and the top bar follows',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const setup = { name: 'Ember Coast', sessions: 13 };
+		await answerCampaignCorrection(page, (route) => correctCampaign(page, route, setup));
+		await giveSetup(page, setup);
+		await page.goto(`/${await addressOf(page, 'setup')}`);
+		await pencil(page).tap();
+		await expect(editedNumber(page)).toHaveValue('1');
+		await editedNumber(page).fill('0');
+		const moves = m.campaign_number_moves({ before: 1, beforeLast: 13, first: 0, last: 12 });
+		await expect(lineUnder(page, moves)).toBeVisible();
+		await expect(editedNumber(page)).toHaveAccessibleDescription(moves);
+
+		await inNameSheet(page, m.correct_save()).tap();
+
+		await expect(nameSheet(page)).toHaveCount(0);
+		await expect(
+			setupScreen(page).getByText(m.campaign_first_session({ number: 0 }))
+		).toBeVisible();
+		await expect(pencil(page)).toBeFocused();
+		await goBack(page);
+		await expect(page.getByRole('button', { name: m.session_name({ number: 12 }) })).toBeVisible();
+	}
+);
+
+const NARROW = { width: 320, height: 640 };
+for (const { how, size, fontSize, sessions } of [
+	{ how: 'on a phone', size: { width: 412, height: 915 }, fontSize: '100%', sessions: 13 },
+	...[0, 1, 13].map((each) => ({
+		how: 'on a narrow phone with large text',
+		size: NARROW,
+		fontSize: '200%',
+		sessions: each
+	}))
+])
+	test(
+		`nothing moves while a number is typed ${how}, with ${String(sessions)} sessions so far, nor once someone else changed it`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.setViewportSize(size);
+			await giveSetup(page, { sessions });
+			await page.goto(`/${await addressOf(page, 'setup')}`);
+			await page.addStyleTag({ content: `:root { font-size: ${fontSize}; }` });
+			await pencil(page).tap();
+			await editedNumber(page).fill('0');
+			const parts = [
+				editedName(page),
+				editedNumber(page),
+				inNameSheet(page, m.sheet_cancel()),
+				inNameSheet(page, m.correct_save())
+			];
+			const boxes = async () => {
+				await settled(page);
+				return Promise.all(parts.map((each) => each.boundingBox()));
+			};
+			const before = await boxes();
+			const [name, number] = before;
+			expect([number?.x, number?.width]).toEqual([name?.x, name?.width]);
+
+			for (const typed of ['1', '', '05', '444444', '1000000', '1000001', '0']) {
+				await editedNumber(page).fill(typed);
+				expect(await boxes(), `with “${typed}” typed`).toEqual(before);
+			}
+			await editedNumber(page).fill('1');
+			await giveSetup(page, { sessions, first_session_number: 4 });
+			await returnToPage(page);
+			await expect(
+				nameSheet(page).locator('p[aria-hidden]').getByText(m.campaign_number_meanwhile())
+			).toBeVisible();
+			expect(await boxes()).toEqual(before);
+			const wider = await nameSheet(page).evaluate(
+				(sheet) => sheet.scrollWidth - sheet.clientWidth
+			);
+			expect(wider).toBe(0);
+		}
+	);
+
+for (const { how, size, fontSize } of [
+	{ how: 'above a phone’s keyboard', size: { width: 411, height: 334 }, fontSize: '100%' },
+	{ how: 'on a narrow phone with large text', size: NARROW, fontSize: '200%' }
+])
+	test(
+		`the number that is typed in stands clear of its label and of the buttons ${how}`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.setViewportSize(size);
+			await giveSetup(page, { sessions: 13 });
+			await page.goto(`/${await addressOf(page, 'setup')}`);
+			await page.addStyleTag({ content: `:root { font-size: ${fontSize}; }` });
+			await pencil(page).tap();
+
+			// Focus is what a tap gives a field, and what scrolls it into sight.
+			await editedNumber(page).focus();
+			await settled(page);
+
+			const field = await editedNumber(page).boundingBox();
+			const label = await nameSheet(page).getByText(m.campaign_number()).boundingBox();
+			const cancel = await inNameSheet(page, m.sheet_cancel()).boundingBox();
+			if (!field || !label || !cancel) throw new Error('the field, its label or Cancel has no box');
+			const { above, below } = await editedNumber(page).evaluate((input) => {
+				const { paddingTop, paddingBottom } = getComputedStyle(input);
+				return { above: parseFloat(paddingTop), below: parseFloat(paddingBottom) };
+			});
+			expect(label.y + label.height).toBeLessThanOrEqual(field.y + above + 1);
+			expect(field.height - above - below).toBeGreaterThan(20);
+			expect(field.y).toBeGreaterThanOrEqual(0);
+			expect(field.y + field.height).toBeLessThanOrEqual(cancel.y);
+		}
+	);
+
+test(
+	'above a phone’s keyboard the line under the number is in sight as it is typed',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.setViewportSize({ width: 411, height: 334 });
+		await giveSetup(page, { sessions: 13 });
+		await page.goto(`/${await addressOf(page, 'setup')}`);
+		await pencil(page).tap();
+		await editedNumber(page).tap();
+
+		await editedNumber(page).fill('0');
+
+		const moves = m.campaign_number_moves({ before: 1, beforeLast: 13, first: 0, last: 12 });
+		const line = await lineUnder(page, moves).boundingBox();
+		const save = await inNameSheet(page, m.correct_save()).boundingBox();
+		if (!line || !save) throw new Error('the line or Save has no box');
+		expect(line.y + line.height).toBeLessThanOrEqual(save.y);
 	}
 );
 
