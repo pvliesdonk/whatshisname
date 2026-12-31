@@ -6,8 +6,15 @@
 // the end of a page, and beside another tab.
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { askingToAdd, namesIn } from '../../tests/support/adding-members.ts';
 import {
+	askingToAdd,
+	linksIn,
+	MEILIN,
+	namesIn,
+	SANNE
+} from '../../tests/support/adding-members.ts';
+import {
+	link,
 	logInAsJoost,
 	losingFirstAnswer,
 	saltRoad,
@@ -16,6 +23,7 @@ import {
 import { FakeWindow, full, refused } from '../../tests/support/storage.ts';
 import { KeptMembers } from './kept-texts.svelte.ts';
 import { KeptTyped } from './kept-typed.ts';
+import type { ChosenUser } from './new-member.svelte.ts';
 
 const KEY = 'whatshisname.salt-road.member.user-zoe.new';
 const REQUEST = '3f0c9a52-6a0e-4f0f-9d0e-2f1f6f0c5f3e';
@@ -24,10 +32,11 @@ const REQUEST = '3f0c9a52-6a0e-4f0f-9d0e-2f1f6f0c5f3e';
 const loaded = (from: () => Storage = () => sessionStorage) => new KeptMembers(from, 'salt-road');
 /** The member that Zoë types in a page. */
 const memberOf = (page: KeptMembers) => page.ofUser('user-zoe');
-/** Types a name in a page, and gives the member. */
-function typeIn(page: KeptMembers, name: string) {
+/** Types a name in a page, chooses a user if there is one, and gives the member. */
+function typeIn(page: KeptMembers, name: string, user?: ChosenUser) {
 	const member = memberOf(page);
 	member.name = name;
+	if (user) member.user = user;
 	return member;
 }
 const kept = () => JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as unknown;
@@ -146,7 +155,162 @@ describe('KeptMembers', { tags: ['small'] }, () => {
 		expect(namesIn(notebook)).toEqual(['Joost', 'Zoë', 'Noor']);
 	});
 
+	describe('with a user', () => {
+		it('sends the very same request from a page loaded after a lost answer', async () => {
+			const notebook = saltRoad();
+			const { api, sent } = askingToAdd(losingFirstAnswer(notebook));
+			await typeIn(loaded(), 'Sanne', SANNE).save(api, 'salt-road');
+
+			const member = memberOf(loaded());
+			member.recognise([MEILIN, SANNE]);
+			expect(member.retries).toBe(true);
+			await member.save(api, 'salt-road');
+
+			expect(sent[1]).toEqual(sent[0]);
+			expect(linksIn(notebook).slice(2)).toEqual([['Sanne', 'user-sanne']]);
+			expect(sessionStorage).toHaveLength(0);
+		});
+
+		it('keeps the names they were chosen by and nothing else of them, also without a name typed', () => {
+			memberOf(loaded()).user = SANNE;
+
+			const later = memberOf(loaded());
+
+			const { id, name, preferred_username } = SANNE;
+			expect(kept()).toMatchObject({ name: '' });
+			expect((kept() as { user: unknown }).user).toEqual({ id, name, preferred_username });
+			expect([later.name, later.user]).toEqual(['', { id, name, preferred_username }]);
+			later.user = undefined;
+			expect(sessionStorage).toHaveLength(0);
+		});
+
+		it('sends nobody whose names are only what the browser kept, and shows those that the server gives', async () => {
+			const notebook = saltRoad();
+			const { api, sent } = askingToAdd(serving(notebook));
+			const user = { id: 'user-meilin', name: 'Sanne Vos', preferred_username: 'sanne' };
+			sessionStorage.setItem(
+				KEY,
+				JSON.stringify({ title: '', name: 'Sanne', user, requestId: REQUEST })
+			);
+			const member = memberOf(loaded());
+
+			member.recognise([SANNE]);
+			expect([member.isUserKnown, member.isReady]).toEqual([false, false]);
+			expect(await member.save(api, 'salt-road')).toBeUndefined();
+			expect(sent).toEqual([]);
+			member.recognise([SANNE, MEILIN]);
+
+			expect([member.user?.name, member.isUserKnown, member.isReady]).toEqual([
+				'Mei-Lin',
+				true,
+				true
+			]);
+		});
+
+		it('leaves a later page the name alone once the user was refused, as something never tried', async () => {
+			const notebook = saltRoad();
+			link(notebook, 'joost', 'user-sanne');
+			await typeIn(loaded(), 'Sanne', SANNE).save(askingToAdd(serving(notebook)).api, 'salt-road');
+
+			const later = memberOf(loaded());
+
+			expect([later.name, later.user, later.retries]).toEqual(['Sanne', undefined, false]);
+		});
+	});
+
 	describe('with another tab', () => {
+		it('sends nothing when someone else was chosen there, and shows them', async () => {
+			const { api, sent } = askingToAdd(serving(saltRoad()));
+			const member = typeIn(loaded(), 'Sanne', SANNE);
+			memberOf(loaded()).user = MEILIN;
+
+			expect(await member.save(api, 'salt-road')).toBeUndefined();
+
+			expect(sent).toEqual([]);
+			expect([member.user?.id, member.isUserKnown]).toEqual(['user-meilin', false]);
+		});
+
+		it('still knows the user when only the name was changed there', () => {
+			const page = loaded();
+			const member = typeIn(page, 'Sanne', SANNE);
+			typeIn(loaded(), 'Sanne V.');
+
+			page.showAgain('user-zoe');
+
+			expect([member.name, member.isReady]).toEqual(['Sanne V.', true]);
+		});
+
+		it('leaves someone who was chosen there while the one before was refused', async () => {
+			const notebook = saltRoad();
+			link(notebook, 'joost', 'user-sanne');
+			const member = typeIn(loaded(), 'Sanne', SANNE);
+			const server = serving(notebook);
+			const { api } = askingToAdd((request) => {
+				if (request.method === 'POST') memberOf(loaded()).user = MEILIN;
+				return server(request);
+			});
+
+			await member.save(api, 'salt-road');
+
+			expect(member.problem).toMatchObject({ user: { id: 'user-sanne' } });
+			expect(member.user?.id).toBe('user-meilin');
+		});
+
+		it('has a later page know of a try after a refusal that got no answer, also when a tab that knew only of the refusal wrote meanwhile', async () => {
+			const notebook = saltRoad();
+			link(notebook, 'joost', 'user-sanne');
+			const member = typeIn(loaded(), 'Sanne', SANNE);
+			await member.save(askingToAdd(serving(notebook)).api, 'salt-road');
+			const there = memberOf(loaded());
+			const server = losingFirstAnswer(notebook);
+			const { api } = askingToAdd((request) => {
+				if (request.method === 'POST') there.name = 'Sanne V.';
+				return server(request);
+			});
+
+			await member.save(api, 'salt-road');
+
+			const later = memberOf(loaded());
+			expect([later.name, later.tried]).toEqual(['Sanne V.', true]);
+		});
+
+		it('says no more why a user was refused once someone else is chosen there', async () => {
+			const notebook = saltRoad();
+			link(notebook, 'joost', 'user-sanne');
+			const page = loaded();
+			const member = typeIn(page, 'Sanne', SANNE);
+			await member.save(askingToAdd(serving(notebook)).api, 'salt-road');
+			memberOf(loaded()).user = MEILIN;
+
+			page.showAgain('user-zoe');
+
+			expect([member.user?.id, member.problem]).toEqual(['user-meilin', undefined]);
+		});
+
+		it('hears there that the user was refused, and not that a try was not confirmed', async () => {
+			const notebook = saltRoad();
+			let isDown = true;
+			const server = serving(notebook);
+			const { api } = askingToAdd((request) =>
+				isDown && request.method === 'POST' ? Promise.reject(new TypeError()) : server(request)
+			);
+			const member = typeIn(loaded(), 'Sanne', SANNE);
+			await member.save(api, 'salt-road');
+			const page = loaded();
+			const there = memberOf(page);
+			there.recognise([SANNE]);
+			await there.save(api, 'salt-road');
+			expect([there.problem?.reason, there.tried]).toEqual(['unreachable', true]);
+			isDown = false;
+			link(notebook, 'joost', 'user-sanne');
+
+			await member.save(api, 'salt-road');
+			page.showAgain('user-zoe');
+
+			expect([there.name, there.user]).toEqual(['Sanne', undefined]);
+			expect([there.problem, there.retries]).toEqual([undefined, false]);
+		});
+
 		it('sends nothing when the name was changed there, and shows that', async () => {
 			const { api, sent } = askingToAdd(serving(saltRoad()));
 			const member = typeIn(loaded(), 'Noor');
@@ -172,6 +336,24 @@ describe('KeptMembers', { tags: ['small'] }, () => {
 
 			expect(sent).toEqual([]);
 			expect([member.name, member.tried, member.retries]).toEqual(['Nour', false, false]);
+		});
+
+		it('counts what is typed there as never tried when this one could not send what it had', async () => {
+			const notebook = saltRoad();
+			logInAsJoost(notebook);
+			const member = typeIn(loaded(), 'Noor');
+			const { requestId } = kept() as { requestId: string };
+			const server = serving(notebook);
+			const { api, sent } = askingToAdd((request) => {
+				sessionStorage.setItem(KEY, JSON.stringify({ title: '', name: 'Nour', requestId }));
+				return server(request);
+			});
+
+			await member.save(api, 'salt-road');
+
+			expect([sent, member.problem?.reason]).toEqual([[], 'another-user']);
+			const later = memberOf(loaded());
+			expect([later.name, later.tried]).toEqual(['Nour', false]);
 		});
 
 		it('has a later page know of a try that got no answer, also when a tab that had not heard of it wrote meanwhile', async () => {
@@ -243,6 +425,16 @@ describe('KeptMembers', { tags: ['small'] }, () => {
 	it.each([
 		['one of its own shape', {}, 'Noor'],
 		['one that was tried', { tried: true, sent: true, arrived: 'Nour' }, 'Noor'],
+		['one with a user', { user: SANNE }, 'Noor'],
+		['a user without a name', { user: { ...SANNE, name: null } }, 'Noor'],
+		[
+			'a user without anything to show them by',
+			{ user: { ...SANNE, name: null, preferred_username: ' ' } },
+			''
+		],
+		['a user with a name that is no text', { user: { ...SANNE, name: 7 } }, ''],
+		['a user without an id', { user: { ...SANNE, id: undefined } }, ''],
+		['a user that is none', { user: null }, ''],
 		['a blank name', { name: ' ' }, ''],
 		['a name that is no text', { name: 7 }, ''],
 		['a request_id that the server refuses for good', { requestId: 'mine' }, ''],

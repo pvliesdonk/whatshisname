@@ -9,10 +9,12 @@ import type { Api } from '#lib/api/client.ts';
 import type { CampaignContent } from '#lib/campaign.svelte.ts';
 import type { KeptCampaigns } from '#lib/kept-campaigns.svelte.ts';
 import type { LastDone } from '#lib/last-done.svelte.ts';
+import { wordsForTaken } from '#lib/link-member.svelte.ts';
 import type { MemberProblem, UnsavedMember } from '#lib/new-member.svelte.ts';
 import { whyRefused } from '#lib/not-saved.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { whyInArchived } from '#lib/stays-open.svelte.ts';
+import { shownNameOf } from '#lib/users-to-link.svelte.ts';
 
 /** What the roster's screen knows and does for the sheet. */
 export interface AddMemberPage {
@@ -25,7 +27,8 @@ export interface AddMemberPage {
 }
 
 /** Why a member is not added, if a try failed, also in an earlier page, or an earlier try arrived. */
-function whyNotAdded({ problem, arrived, tried }: UnsavedMember): string | undefined {
+function whyNotAdded({ hasName, problem, arrived, tried }: UnsavedMember): string | undefined {
+	if (!hasName) return undefined;
 	if (problem) return whyRefusedToAdd(problem);
 	// Why it failed is not said: that may be over. Before what arrived, since that was an earlier
 	// try still: this one is sent again as it was.
@@ -39,6 +42,10 @@ function whyRefusedToAdd(problem: MemberProblem): string | undefined {
 			return m.not_saved_member_before({ name: problem.saved.name });
 		case 'saved-elsewhere':
 			return m.not_saved_elsewhere();
+		case 'no-such-user':
+			return problem.user && m.not_saved_no_user_to_add({ user: shownNameOf(problem.user) });
+		case 'user-has-a-member':
+			return problem.user && wordsForTaken(problem.user, problem.member);
 		default:
 			return whyRefused(problem);
 	}
@@ -129,7 +136,7 @@ export class AddMemberState {
 	 */
 	async save(): Promise<void> {
 		const typed = this.#open;
-		if (!typed || typed.saving) return;
+		if (!typed || typed.saving || !typed.isReady) return;
 		const { campaign } = this.#page.content;
 		const saved = await typed.save(this.#api, campaign.id);
 		if (saved) {

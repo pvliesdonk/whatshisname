@@ -6,6 +6,20 @@
 import { createApi, type MemberToAdd } from '#lib/api/client.ts';
 import type { Notebook } from './campaign.ts';
 
+/** Two users who have no member in the Salt Road, as the server gives them. */
+export const SANNE = {
+	id: 'user-sanne',
+	name: 'Sanne Vos',
+	preferred_username: 'sanne',
+	member: null
+};
+export const MEILIN = {
+	id: 'user-meilin',
+	name: 'Mei-Lin',
+	preferred_username: 'meilin',
+	member: null
+};
+
 /** An API client of a server, and each member that the server was asked to add. */
 export function askingToAdd(server: (request: Request) => Promise<Response>) {
 	const sent: MemberToAdd[] = [];
@@ -18,6 +32,10 @@ export function askingToAdd(server: (request: Request) => Promise<Response>) {
 	});
 	return { api, sent };
 }
+
+/** The names of a campaign's members with the user whom each is linked to, in the order in which they were added. */
+export const linksIn = ({ members }: Notebook) =>
+	members.map(({ name, user_id }) => [name, user_id]);
 
 /** The names of a campaign's members, in the order in which they were added. */
 export const namesIn = ({ members }: Notebook) => members.map(({ name }) => name);
