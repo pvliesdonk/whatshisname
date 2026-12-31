@@ -57,6 +57,11 @@ export type CampaignFields = Readonly<
 export type CampaignToCorrect = Readonly<
 	Pick<components['schemas']['CampaignToCorrect'], 'based_on' | 'name' | 'first_session_number'>
 >;
+/** Whether a campaign is to be archived or in use, and the position of the read in which the user saw that it was not. */
+export interface CampaignToArchive {
+	readonly based_on: string;
+	readonly archived: boolean;
+}
 /** What can be corrected of a member: their name, and whether they are archived. */
 export type MemberFields = Readonly<
 	Pick<components['schemas']['RefusedMemberFields'], 'name' | 'archived'>
@@ -203,12 +208,6 @@ export type CorrectEntryFailure =
  */
 export type CorrectCampaignFailure =
 	Failure | { reason: 'changed-since'; position: string; now: CampaignFields };
-
-/**
- * Why a campaign was not brought back: a failure any call can have, or it was brought back
- * and archived again after `based_on` (docs/design/errors.md, changed-since).
- */
-export type BringBackFailure = Failure | { reason: 'changed-since' };
 
 /**
  * Why a user cannot be linked to any member of the campaign: the notebook does not have them, or
@@ -947,28 +946,19 @@ export function correctCampaign(
 	return answerOf(patchCampaign(api, campaign, correction), refusalToCorrectCampaign);
 }
 
-/** The refusal that bringing a campaign back has beside those of any call. */
-function refusalToBringBack(error: unknown): Exclude<BringBackFailure, Failure> | undefined {
-	return isProblem(error, CHANGED_SINCE) ? { reason: 'changed-since' } : undefined;
-}
-
 /**
- * Ask the server to bring an archived campaign back (docs/design/api.md, Correcting a
- * campaign). It can be asked again after any failure: a campaign that is in use already, also
- * since someone else brought it back, stays as it is. The answer's campaign is not the page's: its
- * numbers are null for an admin who is not part of it any more.
- *
- * @param basedOn - The position of the read in which the user saw that it is archived.
+ * Ask the server to archive a campaign or to bring it back (docs/design/api.md, Correcting a
+ * campaign). It can be asked again after any failure. One to bring back that is in use already,
+ * also since someone else brought it back, stays as it is; one to archive that is archived already
+ * is refused as any correction of it is, with `campaign-archived`. The answer's campaign is not
+ * the page's: its numbers are null for an admin who is not part of it any more.
  */
-export function bringCampaignBack(
+export function archiveOrBringBack(
 	api: Api,
 	campaign: string,
-	basedOn: string
-): Promise<Answer<Read<CorrectedCampaign>, BringBackFailure>> {
-	return answerOf(
-		patchCampaign(api, campaign, { based_on: basedOn, archived: false }),
-		refusalToBringBack
-	);
+	correction: CampaignToArchive
+): Promise<Answer<Read<CorrectedCampaign>, CorrectCampaignFailure>> {
+	return answerOf(patchCampaign(api, campaign, correction), refusalToCorrectCampaign);
 }
 
 /** The `detail` of the 404 for such an entry (docs/design/errors.md, Errors without a type of their own). */

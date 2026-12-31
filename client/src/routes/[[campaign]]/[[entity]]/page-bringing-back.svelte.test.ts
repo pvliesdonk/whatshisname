@@ -5,7 +5,7 @@
 
 // Bring back, on the page of an archived campaign: where it stands, what the page offers after it,
 // what becomes of what was typed, and what it says of a try that failed. Why one can fail is in
-// src/lib/bring-back.test.ts; where focus and the caret are in a browser, client/e2e/page.spec.ts.
+// src/lib/archive-campaign.test.ts; where focus and the caret are in a browser, client/e2e/page.spec.ts.
 
 import { fireEvent, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

@@ -33,7 +33,7 @@ SPDX-License-Identifier: MIT
 	import { versionsOfCorrection, versionsOfEntity, versionsOfText } from '#lib/both-versions.ts';
 	import type { CampaignContent, CampaignReader, OpenCampaign } from '#lib/campaign.svelte.ts';
 	import { CampaignSessions } from '#lib/campaign-sessions.svelte.ts';
-	import { BringBack } from '#lib/bring-back.svelte.ts';
+	import { ArchiveCampaign } from '#lib/archive-campaign.svelte.ts';
 	import { ChoiceState } from '#lib/choice.svelte.ts';
 	import { apiBaseUrl } from '#lib/config.ts';
 	import { CorrectSheetState } from '#lib/correct-sheet.svelte.ts';
@@ -259,13 +259,13 @@ SPDX-License-Identifier: MIT
 	/** What the page says was done last, until the user goes on. */
 	const lastDone = new LastDone(() => content);
 
-	/** Brings the campaign back from being archived, from any of the lines that say that it is. */
-	const bringBack = new BringBack(api, lastDone, {
+	/** Brings the campaign back from being archived, from any of the lines that say that it is. Nothing here archives it. */
+	const archiving = new ArchiveCampaign(api, lastDone, {
 		get content() {
 			return own.content;
 		},
-		showInUse: (campaign) => {
-			reader.broughtBack(campaign);
+		show: (campaign, said) => {
+			reader.showArchived(campaign, said);
 		},
 		read: async () => {
 			sessions.lookAtClock();
@@ -435,7 +435,8 @@ SPDX-License-Identifier: MIT
 			if (archives) {
 				closeUntyped();
 				lastDone.forgetBroughtBack();
-			} else bringBack.forget();
+			}
+			archiving.look();
 		});
 	});
 
@@ -627,7 +628,7 @@ SPDX-License-Identifier: MIT
 		leaveCampaigns();
 		lastDone.forgetMove();
 		lastDone.forgetBroughtBack();
-		bringBack.forget();
+		archiving.forget();
 		if (toLists && isBehind) read();
 	}
 
@@ -757,7 +758,7 @@ SPDX-License-Identifier: MIT
 			? undefined
 			: () => {
 					lastDone.forget();
-					bringBack.forget();
+					archiving.forget();
 				}
 	);
 
@@ -856,9 +857,9 @@ SPDX-License-Identifier: MIT
 
 {#snippet archivedLine()}
 	<ArchivedLine
-		saving={bringBack.saving}
-		whyNot={bringBack.whyNot}
-		onbringback={() => void seeThrough(bringBack.send())}
+		saving={archiving.saving}
+		whyNot={archiving.whyNotBroughtBack}
+		onbringback={() => void seeThrough(archiving.bringBack())}
 	/>
 {/snippet}
 

@@ -42,6 +42,18 @@ export interface CampaignContent {
 	readonly campaigns: readonly Campaign[];
 	/** Up to which change what is said of those campaigns is true: what a correction of one starts from. */
 	readonly campaignsPosition: string;
+	/**
+	 * Up to which change it is true whether this campaign is archived, once the server said so after
+	 * that read: what archiving it or bringing it back starts from then. No other correction does,
+	 * since the name and the number are still those of the read.
+	 */
+	readonly archivedPosition?: string | undefined;
+}
+
+/** What the server said of a campaign after it was read: whether it is archived, and up to which change that is true, if it said that. */
+export interface SaidOfArchived {
+	readonly archived: boolean;
+	readonly position?: string;
 }
 
 /**
@@ -90,7 +102,7 @@ interface LastSeen {
 export class OpenCampaign {
 	/** Whether the page opened with it, and no other campaign was open before. */
 	readonly isFirst: boolean;
-	/** What was last read, in use since if it was brought back after that; a read that fails leaves it, and one that finds the user in no campaign takes it away. */
+	/** What was last read, archived or in use as the server said after that; a read that fails leaves it, and one that finds the user in no campaign takes it away. */
 	content: CampaignContent | undefined = $state.raw();
 	/** The user, when the last read that did not fail found them part of no campaign. */
 	outsider: User | undefined = $state.raw();
@@ -146,28 +158,29 @@ export class OpenCampaign {
 		this.id ??= content?.campaign.id;
 	}
 
-	/** Take note that a campaign, which may be another than this one, is in use again. */
-	broughtBack(id: string): void {
+	/** Take note of what the server said of a campaign, which may be another than this one. */
+	showArchived(id: string, said: SaidOfArchived): void {
 		if (!this.content) return;
-		const { campaign, campaigns } = this.content;
+		const { campaign, campaigns, archivedPosition } = this.content;
 		this.content = {
 			...this.content,
-			campaign: inUse(campaign, id),
-			campaigns: campaigns.map((each) => inUse(each, id))
+			campaign: withArchived(campaign, id, said),
+			campaigns: campaigns.map((each) => withArchived(each, id, said)),
+			archivedPosition: campaign.id === id ? said.position : archivedPosition
 		};
 	}
 }
 
-/** A campaign, in use if it is the one with this id. */
-function inUse(campaign: Campaign, id: string): Campaign {
-	return campaign.id === id ? { ...campaign, archived: false } : campaign;
+/** A campaign, archived or in use as the server said if it is the one with this id. */
+function withArchived(campaign: Campaign, id: string, { archived }: SaidOfArchived): Campaign {
+	return campaign.id === id ? { ...campaign, archived } : campaign;
 }
 
 /** Reads the campaign that the address leads the user to. */
 export class CampaignReader {
 	/** What the reads gave of it. Another object only once another campaign was read, or none is to be open any more, or the address leads elsewhere. */
 	open: OpenCampaign = $state.raw(new OpenCampaign(true));
-	/** Every campaign of the user's, as the last read that did not fail found them, but for one brought back or left since. */
+	/** Every campaign of the user's, as the last read that did not fail found them, but for one archived, brought back or left since. */
 	campaigns: readonly Campaign[] = $state.raw([]);
 	/** Why the last read failed; none while one is under way or after one that did not. */
 	failure: Failure | undefined = $state.raw();
@@ -297,10 +310,10 @@ export class CampaignReader {
 		await this.read();
 	}
 
-	/** Take note that a campaign was brought back, so that it shows also while no read succeeds after that. */
-	broughtBack(id: string): void {
-		this.campaigns = this.campaigns.map((each) => inUse(each, id));
-		this.open.broughtBack(id);
+	/** Take note that a campaign was archived or brought back, so that it shows also while no read succeeds after that. */
+	showArchived(id: string, said: SaidOfArchived): void {
+		this.campaigns = this.campaigns.map((each) => withArchived(each, id, said));
+		this.open.showArchived(id, said);
 	}
 
 	#take(found: Found): void {

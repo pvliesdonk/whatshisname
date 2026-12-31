@@ -7,7 +7,7 @@ SPDX-License-Identifier: MIT
 	import ArchivedLine from '#lib/view/ArchivedLine.svelte';
 	import BehindLine from '#lib/view/BehindLine.svelte';
 	import ScreenBar from '#lib/view/ScreenBar.svelte';
-	import { BringBack } from '#lib/bring-back.svelte.ts';
+	import { ArchiveCampaign } from '#lib/archive-campaign.svelte.ts';
 	import type { ScreenProps } from '#lib/campaign-screens.ts';
 	import type { LastDone } from '#lib/last-done.svelte.ts';
 	import { login, onShownAgain } from '#lib/login.svelte.ts';
@@ -64,14 +64,14 @@ SPDX-License-Identifier: MIT
 	);
 
 	const done = $derived(lastDone.ofMember ?? lastDone.broughtBack);
-	const bringBack = untrack(
+	const archiving = untrack(
 		() =>
-			new BringBack(reads.api, lastDone, {
+			new ArchiveCampaign(reads.api, lastDone, {
 				get content() {
 					return own.content;
 				},
-				showInUse: (id) => {
-					reader.broughtBack(id);
+				show: (id, said) => {
+					reader.showArchived(id, said);
 				},
 				read: reads.readAgain
 			})
@@ -82,7 +82,7 @@ SPDX-License-Identifier: MIT
 		const { archived } = content.campaign;
 		untrack(() => {
 			if (archived) lastDone.forgetBroughtBack();
-			else bringBack.forget();
+			archiving.look();
 			onread();
 		});
 	});
@@ -136,9 +136,9 @@ SPDX-License-Identifier: MIT
 	<div aria-live="polite">
 		{#if content.campaign.archived}
 			<ArchivedLine
-				saving={bringBack.saving}
-				whyNot={bringBack.whyNot}
-				onbringback={() => void reads.seeThrough(bringBack.send())}
+				saving={archiving.saving}
+				whyNot={archiving.whyNotBroughtBack}
+				onbringback={() => void reads.seeThrough(archiving.bringBack())}
 			/>
 		{/if}
 	</div>

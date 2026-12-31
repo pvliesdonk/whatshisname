@@ -7,7 +7,7 @@
 // member with a user or without one, corrects an entity, an entry or a member's name, archives a
 // member and brings one back, links a user to a member and unlinks one, has a member wait for a
 // username or stop that, corrects a campaign's name and the number of its first session, and
-// brings a campaign back, or refuses to, as the server does. It makes the entities that any of these texts mentions as new ones. Of the requests that arrive again it knows
+// archives a campaign or brings it back, or refuses to, as the server does. It makes the entities that any of these texts mentions as new ones. Of the requests that arrive again it knows
 // only a member and a correction with those; `losingFirstAnswer` knows the first one that adds something,
 // and `losingFirstCorrection` loses the answer to the first correction.
 // It refuses every change in an archived campaign but the one that brings it back.
@@ -970,19 +970,18 @@ async function write(
 /** What a request corrects of a campaign, unless this server does not take or know that. */
 async function correctionOfCampaign(request: Request): Promise<Schemas['CampaignToCorrect']> {
 	const correction = (await request.json()) as Schemas['CampaignToCorrect'];
-	const { name, first_session_number: first, archived } = correction;
+	const { name, first_session_number: first } = correction;
 	if (Object.keys(correction).length < 2 || name?.trim() === '')
 		throw new Error('the server takes no correction of nothing, and no blank name');
 	if ('first_session_number' in correction && !(Number.isInteger(first) && isFirstNumber(first)))
 		throw new Error('the server takes no such number for a first session');
-	if (archived === true) throw new Error('this server does not know how to archive a campaign');
 	return correction;
 }
 
 const isFirstNumber = (number = -1) => number >= 0 && number <= 1_000_000;
 
 /**
- * Corrects a campaign's name and the number of its first session, or brings the campaigns back,
+ * Corrects a campaign's name and the number of its first session, archives it or brings it back,
  * or refuses each that would become different and was corrected after `based_on`. An archived one
  * takes nothing but being brought back alone (docs/design/api.md, Correcting a campaign).
  */
@@ -1024,7 +1023,7 @@ function changeCampaign(id: string, fields: CampaignFields, notebook: Notebook):
 	const { name, first_session_number: first, archived } = fields;
 	if (first !== undefined && notebook.campaigns[0]?.id !== id)
 		throw new Error('this server only knows the sessions of the first campaign');
-	if (archived !== undefined) setArchived(notebook, archived);
+	if (archived !== undefined) correctFieldsOfCampaign(notebook, id, { archived });
 	if (name !== undefined) correctFieldsOfCampaign(notebook, id, { name });
 	if (first !== undefined) renumber(notebook, first);
 }
