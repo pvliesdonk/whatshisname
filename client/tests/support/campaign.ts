@@ -4,7 +4,7 @@
 // A server that has a campaign, for tests that read one: a stand-in for the
 // routes under /api/campaigns and for /api/me (docs/design/api.md). It adds every
 // entity, with its first entry, and every text it is asked to; it starts a session, adds a
-// member, corrects an entity, an entry or a member's name, archives a member and brings one back, links a user to a member, and brings a campaign back, or refuses to, as the server does. It makes the
+// member, corrects an entity, an entry or a member's name, archives a member and brings one back, links a user to a member and unlinks one, and brings a campaign back, or refuses to, as the server does. It makes the
 // entities that any of these texts mentions as new ones. Of the requests that arrive again it knows
 // only a member and a correction with those; `losingFirstAnswer` knows the first one that adds something,
 // and `losingFirstCorrection` loses the answer to the first correction.
@@ -659,8 +659,8 @@ function refusalToLink(
 /**
  * Corrects a member's name, whether they are archived and which user they are linked to, or refuses
  * each that would become different and was corrected after `based_on` (docs/design/api.md, Correcting a
- * member). A link takes away the name that they wait for. A user who archives their own member is not
- * given the campaign any more.
+ * member). A link takes away the name that they wait for; unlinking leaves that alone. A user who
+ * archives their own member or unlinks themselves is not given the campaign any more.
  */
 async function correctMemberOf(
 	id: string,
@@ -670,16 +670,16 @@ async function correctMemberOf(
 	const { based_on, name, archived, user_id, ...others } =
 		(await request.json()) as Schemas['MemberToCorrect'];
 	const isEmpty = [name, archived, user_id].every((each) => each === undefined);
-	if (isEmpty || user_id === null || Object.keys(others).length > 0)
+	if (isEmpty || Object.keys(others).length > 0)
 		throw new Error(
-			'of a member this server only knows how to correct the name, archive them and link a user'
+			'of a member this server only knows how to correct the name, archive them, and link or unlink a user'
 		);
 	const member = notebook.members.find((each) => each.id === id);
 	if (!member) return noSuchMember();
 	const since = notebook.corrections
 		.slice(correctionsBefore(based_on))
 		.flatMap((each) => ('member' in each && each.member === id ? [each.of] : []));
-	const waits_for = user_id === undefined ? undefined : null;
+	const waits_for = user_id ? null : undefined;
 	const sent = Object.entries({ name, archived, user_id, waits_for }).filter(
 		([, value]) => value !== undefined
 	);
@@ -871,9 +871,11 @@ async function correctAt(path: string, request: Request, notebook: Notebook): Pr
 	const [, what, id = ''] = /\/(entities|entries|members)\/([^/]+)$/.exec(path) ?? [];
 	if (what === 'entities') return correctOne(id, request, notebook);
 	if (what === 'members') {
+		const isPartOf = () =>
+			notebook.members.some((each) => each.user_id === notebook.user.id && !each.archived);
+		const wasPartOf = isPartOf();
 		const answer = await correctMemberOf(id, request, notebook);
-		const { members, user } = notebook;
-		if (members.some((each) => each.id === id && each.user_id === user.id && each.archived))
+		if (wasPartOf && !isPartOf())
 			notebook.campaigns = notebook.campaigns.filter(
 				(each) => !path.startsWith(`/api/campaigns/${each.id}/`)
 			);

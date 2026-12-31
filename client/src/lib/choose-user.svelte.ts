@@ -1,12 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// The user's line in the sheet that corrects a member on the roster, and the picker behind its
-// Choose: what the line says, whether the picker is open, and what becomes of a choice. How they
-// look is view/MemberSheet.svelte's and view/UserPicker.svelte's, whom to choose from is
-// users-to-link.svelte.ts's, and the link itself link-member.svelte.ts's.
+// The user's line in the sheet that corrects a member on the roster, the picker behind its Choose
+// and the question behind its Unlink: what the line and the question say, which of the two is open,
+// and what becomes of a choice and of an answer. How they look is view/MemberSheet.svelte's and
+// view/UserPicker.svelte's, whom to choose from is users-to-link.svelte.ts's, and linking and
+// unlinking are link-member.svelte.ts's.
 
 import type { Api, Member, UserToLink } from '#lib/api/client.ts';
+import type { CampaignContent } from '#lib/campaign.svelte.ts';
 import { canBeLinked, LinkMember, type LinkMemberPage } from '#lib/link-member.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { shownNameOf, UsersToLink } from '#lib/users-to-link.svelte.ts';
@@ -23,16 +25,26 @@ export interface UserLine {
 	readonly heading: string;
 	/** What more there is to say of that. */
 	readonly about: string | undefined;
-	/** Whether a user is being linked to this member. */
+	/** Whether a user is being linked to this member, or theirs unlinked. */
 	readonly saving: boolean;
-	/** Whether nobody can be chosen now, since a try is under way, for this member or another. */
+	/** Whether nobody can be chosen or unlinked now, since a try is under way, for this member or another. */
 	readonly waits: boolean;
-	/** That a user was linked, if that was done last. */
+	/** That a user was linked or unlinked, if that was done last. */
 	readonly said: string | undefined;
 	/** Why the last try failed, if it did; while the picker is open that says it. */
 	readonly whyNot: string | undefined;
 	/** Whether a user can be chosen at all. */
 	readonly canChoose: boolean;
+	/** Whether the user they have can be unlinked. */
+	readonly canUnlink: boolean;
+	/** What is asked before that user is unlinked, while it is asked and while what was asked is under way. */
+	readonly question: Question | undefined;
+}
+
+/** A question to answer before something is done. */
+export interface Question {
+	readonly heading: string;
+	readonly about: string;
 }
 
 /** What the picker is of, while it is open. */
@@ -45,13 +57,57 @@ export interface Picking {
 	readonly whyNot: string | undefined;
 }
 
+/** The question whether to unlink a user. */
+interface Asked {
+	/** The id of the user whom it names: about anyone else it is another question. */
+	readonly user: string;
+	/** Whether it was answered with Unlink. */
+	readonly isAnswered: boolean;
+}
+
 /** What the open sheet is of. */
 interface OpenSheet {
 	readonly member: string;
 	readonly users: UsersToLink;
 }
 
-/** Holds the user of the member whose sheet is open, and has one chosen and linked. */
+/**
+ * What is asked before a user is unlinked from a member (docs/design/look.md, Unlinking a user). That
+ * they can be linked again is said only where their username is known, by which anyone can find them.
+ *
+ * @param member - The member, linked to the user.
+ * @param content - Their campaign, and who asks.
+ * @param user - The user, when their names are known here.
+ */
+function questionOf(
+	{ name, user_id }: Member,
+	{ campaign: { name: campaign }, user: asker }: CampaignContent,
+	user: UserToLink | undefined
+): Question {
+	if (user_id === asker.id) {
+		const again =
+			asker.preferred_username === null
+				? m.member_link_you_again_maybe()
+				: m.member_link_you_again();
+		return {
+			heading: m.member_unlink_yourself(),
+			about: `${m.member_unlink_yourself_about({ campaign, name })} ${again}`
+		};
+	}
+	const again = user?.preferred_username ? m.member_link_again() : m.member_link_again_maybe();
+	if (!user)
+		return {
+			heading: m.member_unlink_unknown(),
+			about: `${m.member_unlink_unknown_about({ campaign, name })} ${again}`
+		};
+	const called = shownNameOf(user);
+	return {
+		heading: m.member_unlink_question({ user: called }),
+		about: `${m.member_unlink_about({ user: called, campaign, name })} ${again}`
+	};
+}
+
+/** Holds the user of the member whose sheet is open, and has one chosen and linked, or unlinked. */
 export class ChooseUserState {
 	readonly #api: Api;
 	readonly #page: ChooseUserPage;
@@ -60,9 +116,11 @@ export class ChooseUserState {
 	#open: OpenSheet | undefined = $state.raw();
 	/** Whether the user asked for the picker and has not left it. */
 	#isAsked = $state(false);
+	/** The question about unlinking that was asked last, until the user leaves it. */
+	#asked: Asked | undefined = $state.raw();
 
 	/**
-	 * @param api - The server that has the users, and is asked to link one.
+	 * @param api - The server that has the users, and is asked to link and unlink one.
 	 * @param page - What the screen knows and does for it.
 	 */
 	constructor(api: Api, page: ChooseUserPage) {
@@ -75,7 +133,11 @@ export class ChooseUserState {
 			get members() {
 				return page.members;
 			},
-			read: () => this.#readAgain()
+			read: () => this.#readAgain(),
+			startLeaving: () => {
+				page.startLeaving();
+			},
+			leave: () => page.leave()
 		});
 	}
 
@@ -84,7 +146,7 @@ export class ChooseUserState {
 		return this.#linking.members;
 	}
 
-	/** The id of the member to whom a user is being linked, if one is. */
+	/** The id of the member to whom a user is being linked, or whose user is being unlinked, if one is. */
 	get saving(): string | undefined {
 		return this.#linking.saving;
 	}
@@ -100,7 +162,9 @@ export class ChooseUserState {
 			waits: this.saving !== undefined,
 			said: this.#linking.said(member.id),
 			whyNot: this.picking ? undefined : this.whyNot(member.id),
-			canChoose
+			canChoose,
+			canUnlink: this.#canUnlink,
+			question: this.#question
 		};
 	}
 
@@ -112,7 +176,7 @@ export class ChooseUserState {
 		return { member, users: open.users, saving, whyNot };
 	}
 
-	/** Why the last try to link a user to this member failed, if it did. */
+	/** Why the last try to link a user to this member, or to unlink theirs, failed, if it did. */
 	whyNot(member: string): string | undefined {
 		return this.#linking.whyNot(member);
 	}
@@ -129,6 +193,7 @@ export class ChooseUserState {
 	/** Take note that the user left the sheet, and the picker with it. */
 	leave(): void {
 		this.close();
+		this.keep();
 		this.forget();
 		this.#open?.users.stop();
 		this.#open = undefined;
@@ -154,6 +219,27 @@ export class ChooseUserState {
 		if (this.#open) await this.#linking.send(this.#open.member, user);
 	}
 
+	/** Ask whether to unlink the user whom the member has. */
+	askToUnlink(): void {
+		const user = this.#member?.user_id;
+		if (typeof user !== 'string' || !this.#canUnlink || this.saving !== undefined) return;
+		this.forget();
+		this.#asked = { user, isAnswered: false };
+	}
+
+	/** Take note that the question was answered with Cancel. */
+	keep(): void {
+		this.#asked = undefined;
+	}
+
+	/** Unlink the user whom the question names, once it was asked. */
+	async unlink(): Promise<void> {
+		const [open, asked] = [this.#open, this.#asked];
+		if (!open || !asked || !this.#question || this.saving !== undefined) return;
+		this.#asked = { ...asked, isAnswered: true };
+		await this.#linking.unlink(open.member, asked.user);
+	}
+
 	/** Stop saying what became of the last try, as the user goes on. */
 	forget(): void {
 		this.#linking.forget();
@@ -171,11 +257,29 @@ export class ChooseUserState {
 		return this.members.find(({ id }) => id === this.#open?.member);
 	}
 
+	/** Whether that member and the campaign are in use, so that their link can change. */
+	get #isInUse(): boolean {
+		return this.#member?.archived === false && !this.#page.content?.campaign.archived;
+	}
+
 	/** Whether that member can be linked to a user. */
 	get #canChoose(): boolean {
 		const member = this.#member;
-		const isInUse = member?.archived === false && !this.#page.content?.campaign.archived;
-		return isInUse && canBeLinked(member);
+		return this.#isInUse && member !== undefined && canBeLinked(member);
+	}
+
+	/** Whether that member has a user who can be unlinked. */
+	get #canUnlink(): boolean {
+		return this.#isInUse && typeof this.#member?.user_id === 'string';
+	}
+
+	/** The question about unlinking, for as long as the member has the user whom it is about and it is not over. */
+	get #question(): Question | undefined {
+		const [member, asked, { content }] = [this.#member, this.#asked, this.#page];
+		if (!member || !asked || !content || !this.#canUnlink) return undefined;
+		if (member.user_id !== asked.user) return undefined;
+		if (asked.isAnswered && this.saving !== member.id) return undefined;
+		return questionOf(member, content, this.#listed(asked.user));
 	}
 
 	/** Who this member is linked to, by the names in the list: the user's identifier is on no screen. */
@@ -205,8 +309,12 @@ export class ChooseUserState {
 		if (typeof user === 'string' && !this.#listed(user)) void this.#open?.users.read();
 	}
 
-	/** Closes the picker for good once the member cannot be linked any more, so that it does not come back by itself. */
+	/**
+	 * Closes the picker for good once the member cannot be linked any more, and the question once it
+	 * is not about who they have, so that neither comes back by itself.
+	 */
 	#settle(): void {
+		if (!this.#question) this.keep();
 		if (this.#isAsked && !this.#canChoose) this.#stopPicking();
 	}
 

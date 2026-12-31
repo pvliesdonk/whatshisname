@@ -12,8 +12,8 @@ SPDX-License-Identifier: MIT
 	 * Members of a campaign, one in each row: their name, and beside it what is not as with most of
 	 * them (docs/design/look.md, The roster). At its end is a pencil when it is given onedit, or Bring
 	 * back when it is given onbringback, and under the name why a member was not archived, brought
-	 * back or linked to a user. It gets no more than these, since an admin can see them who cannot
-	 * read the campaign.
+	 * back, linked to a user or unlinked from theirs. It gets no more than these, since an admin can
+	 * see them who cannot read the campaign.
 	 * The username that a member waits for is not shown.
 	 */
 	let {
@@ -32,9 +32,15 @@ SPDX-License-Identifier: MIT
 		onedit?: ((member: Member) => void) | undefined;
 		/** Called with a member whose Bring back is chosen, also while a try is under way; without it there is none. */
 		onbringback?: ((member: Member) => void) | undefined;
-		/** The id of the member who is being archived, brought back or linked to a user, if one is: until then no other is. */
+		/**
+		 * The id of the member who is being archived, brought back, linked to a user or unlinked from
+		 * theirs, if one is: until then no other is.
+		 */
 		saving?: string | undefined;
-		/** Gives why the last try to archive a member, to bring them back or to link a user to them failed, by their id, if it did. */
+		/**
+		 * Gives why the last try to archive a member, to bring them back, or to link a user to them or
+		 * unlink theirs failed, by their id, if it did.
+		 */
 		whyNot?: ((member: string) => string | undefined) | undefined;
 	} = $props();
 

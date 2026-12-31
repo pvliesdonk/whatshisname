@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: MIT
 
 // A campaign's roster in a browser: the way there and back, with the focus and what is typed,
-// adding a member, correcting one's name, linking a user, archiving one and archiving yourself, and
-// where all of it stands. When it shows, and what it says:
+// adding a member, correcting one's name, linking a user and unlinking one, archiving one and
+// archiving yourself, and where all of it stands. When it shows, and what it says:
 // src/routes/[[campaign]]/roster/roster.svelte.test.ts, and adding-member.svelte.test.ts,
-// correcting-member.svelte.test.ts, linking-user.svelte.test.ts, archiving-member.svelte.test.ts and
-// archiving-yourself.svelte.test.ts there.
+// correcting-member.svelte.test.ts, linking-user.svelte.test.ts, unlinking-user.svelte.test.ts,
+// archiving-member.svelte.test.ts and archiving-yourself.svelte.test.ts there.
 
 import { m } from '#lib/paraglide/messages.js';
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
@@ -18,7 +18,6 @@ import {
 	answerMember,
 	answerMemberCorrection,
 	answerText,
-	archiveYourself,
 	bringBack,
 	correctMember,
 	giveArchived,
@@ -30,6 +29,7 @@ import {
 	giveUsers,
 	latestSession,
 	putOut,
+	putYourselfOut,
 	refuseAsChanged,
 	refuseToKeep,
 	returnToPage,
@@ -745,7 +745,7 @@ test(
 		const { name } = await servedCampaign(page.request);
 		const read = Promise.withResolvers<undefined>();
 		await answerMemberCorrection(page, async (route) => {
-			await archiveYourself(page, route);
+			await putYourselfOut(page, route);
 			await page.route('**/api/campaigns', async (list) => {
 				await read.promise;
 				await list.fallback();
@@ -784,7 +784,7 @@ test(
 		await giveMembers(page);
 		const { campaign } = await giveLowTide(page);
 		const { name } = await servedCampaign(page.request);
-		await answerMemberCorrection(page, (route) => archiveYourself(page, route, [campaign]));
+		await answerMemberCorrection(page, (route) => putYourselfOut(page, route, [campaign]));
 		await askToArchiveYourself(page);
 		await watchPage(page);
 
@@ -811,7 +811,7 @@ test(
 		await giveMembers(page);
 		const { name } = await servedCampaign(page.request);
 		await answerMemberCorrection(page, async (route) => {
-			await archiveYourself(page, route);
+			await putYourselfOut(page, route);
 			await page.route('**/api/campaigns', (list) => list.abort('connectionreset'));
 		});
 		await askToArchiveYourself(page);
@@ -914,6 +914,128 @@ test(
 
 		await expect(question(page).getByText(name)).toBeVisible();
 		expect(await question(page).evaluate((each) => each.scrollWidth - each.clientWidth)).toBe(0);
+	}
+);
+
+const unlinkButton = (page: Page) => inEditSheet(page, m.member_unlink_name());
+const unlinkQuestion = (page: Page, heading: string) => {
+	const sheet = page.getByRole('dialog', { name: heading });
+	return {
+		sheet,
+		cancel: sheet.getByRole('button', { name: m.sheet_cancel() }),
+		unlink: sheet.getByRole('button', { name: m.member_unlink(), exact: true })
+	};
+};
+/** The question about Joost's user, as `giveUsers` names him. */
+const ofJoost = (page: Page) =>
+	unlinkQuestion(page, m.member_unlink_question({ user: 'Joost Hartman' }));
+
+/** Has the roster of `giveMembers` on the screen, with the users to link, and Joost's sheet open with his user. */
+async function openSheetOfJoost(page: Page): Promise<void> {
+	await giveMembers(page);
+	await giveUsers(page);
+	await page.goto(`/${await addressOf(page, 'roster')}`);
+	await pencil(page, 'Joost').tap();
+	await expect(editedName(page)).toBeFocused();
+	await expect(editSheet(page).getByText('Joost Hartman')).toBeVisible();
+}
+
+for (const { where, size } of [
+	{ where: 'on a phone', size: { width: 412, height: 915 } },
+	{ where: 'on a tablet', size: { width: 1280, height: 800 } }
+])
+	test(
+		`Unlink ${where} is asked once more, clear of where it stood, and then has Choose in its place`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.setViewportSize(size);
+			await answerMemberCorrection(page, (route) => correctMember(page, route));
+			await openSheetOfJoost(page);
+			await unlinkButton(page).tap({ trial: true });
+			const first = await unlinkButton(page).boundingBox();
+			const line = editSheet(page).getByRole('region', { name: m.member_user() });
+			const within = await line.boundingBox();
+			if (!first || !within) throw new Error('Unlink or its line has no box');
+			expect(first.height).toBeCloseTo(44, 0);
+			expect(first.x + first.width).toBeCloseTo(within.x + within.width, 0);
+
+			// By taps, which give a button no focus in every browser.
+			await unlinkButton(page).tap();
+
+			const { sheet, cancel, unlink } = ofJoost(page);
+			await expect(cancel).toBeFocused();
+			const second = await unlink.boundingBox();
+			if (!second) throw new Error('the Unlink of the question has no box');
+			expect(second.y).toBeGreaterThanOrEqual(first.y + first.height);
+			await unlink.tap();
+
+			await expect(sheet).toHaveCount(0);
+			await expect(editedName(page)).toBeFocused();
+			await expect(editedName(page)).toHaveAccessibleDescription(
+				m.member_unlinked({ name: 'Joost' })
+			);
+			await expect(chooseButton(page)).toBeVisible();
+			await page.keyboard.press('Escape');
+			await expect(pencil(page, 'Joost')).toBeFocused();
+			await expect(page.getByRole('listitem').filter({ hasText: 'Joost' })).toContainText(
+				m.member_no_user()
+			);
+		}
+	);
+
+for (const { where, size, text } of [
+	{ where: 'on a phone', size: { width: 412, height: 915 }, text: '100%' },
+	{ where: 'on a narrow phone with large text', size: { width: 320, height: 640 }, text: '200%' },
+	{ where: 'on a tablet', size: { width: 1280, height: 800 }, text: '100%' }
+])
+	test(
+		`a double tap on Unlink ${where} unlinks nobody, and leaves the question to be read`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.setViewportSize(size);
+			let tries = 0;
+			await answerMemberCorrection(page, () => {
+				tries += 1;
+			});
+			await openSheetOfJoost(page);
+			await page.addStyleTag({ content: `:root { font-size: ${text}; }` });
+			await unlinkButton(page).click({ trial: true });
+			const box = await unlinkButton(page).boundingBox();
+			if (!box) throw new Error('Unlink has no box');
+
+			await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { clickCount: 2 });
+
+			await expect(ofJoost(page).unlink).toBeEnabled();
+			await expect(ofJoost(page).sheet).toBeVisible();
+			expect(tries).toBe(0);
+		}
+	);
+
+test(
+	'unlinking yourself leads to the page of a user who is part of none, and Back shows nothing of the campaign',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await giveMembers(page);
+		await giveUsers(page);
+		const { name } = await servedCampaign(page.request);
+		await answerMemberCorrection(page, (route) => putYourselfOut(page, route));
+		await page.goto(`/${await addressOf(page)}`);
+		await chooseRoster(page);
+		await pencil(page, 'Anna').click();
+		await unlinkButton(page).click();
+		await watchPage(page);
+
+		await unlinkQuestion(page, m.member_unlink_yourself()).unlink.click();
+
+		const inNone = page.getByRole('region', { name: m.in_no_campaign() });
+		await expect(inNone).toBeVisible();
+		await expect(page.getByRole('main')).toBeFocused();
+		await expect.poll(() => hashOf(page)).toBe('#/');
+		await page.goBack();
+		await expect.poll(() => hashOf(page)).toBe('#/');
+		await expect(inNone).toBeVisible();
+		await expect(page.getByText(name)).toHaveCount(0);
+		expect(await hasShown(page, m.address_not_there())).toBe(false);
 	}
 );
 

@@ -251,7 +251,11 @@ export async function answerMemberCorrection(
 	await page.route('**/api/campaigns/*/members/*', answer);
 }
 
-/** Answers a correction of a member, their name, their user or whether they are archived, and this page's reads of the members, and after a link of the users to link, from then on, as when it changed one of `giveMembers`. */
+/**
+ * Answers a correction of a member, their name, their user or whether they are archived, and from then
+ * on this page's reads of the members, and after a link or an unlinking of the users to link, as when
+ * it changed one of `giveMembers`.
+ */
 export async function correctMember(page: Page, route: Route): Promise<void> {
 	const { name, archived, user_id } = route.request().postDataJSON() as Partial<Schemas['Member']>;
 	const id = new URL(route.request().url()).pathname.split('/').at(-1);
@@ -269,8 +273,8 @@ export async function correctMember(page: Page, route: Route): Promise<void> {
 	await route.fulfill({ json });
 }
 
-/** Answers a try to archive the page's own user, the first of `giveMembers`, and from then on this page's reads as when that put them out. */
-export async function archiveYourself(
+/** Answers a try to archive the member of the page's own user, the first of `giveMembers`, or to unlink them, and from then on this page's reads as when that put them out. */
+export async function putYourselfOut(
 	page: Page,
 	route: Route,
 	others: readonly Schemas['Campaign'][] = []
@@ -278,9 +282,12 @@ export async function archiveYourself(
 	await putOut(page, others);
 	const [member] = await membersWith(page, []);
 	if (!member) throw new Error('the user has no member');
+	const { archived = false, user_id = member.user_id } = route.request().postDataJSON() as Partial<
+		Schemas['Member']
+	>;
 	const json: Schemas['Answer_Member_'] = {
 		position: 'a-position',
-		data: { ...member, archived: true }
+		data: { ...member, archived, user_id }
 	};
 	await route.fulfill({ json });
 }

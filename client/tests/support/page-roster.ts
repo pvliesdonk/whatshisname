@@ -7,8 +7,8 @@
 import { cleanup, render, screen, within } from '@testing-library/svelte';
 import { expect, vi } from 'vitest';
 import { m } from '#lib/paraglide/messages.js';
-import { serving, type Notebook } from './campaign.ts';
-import { inSaltRoad, state } from './navigation.ts';
+import { leaveForLowTide, saltRoad, serving, type Notebook } from './campaign.ts';
+import { inSaltRoad, leaveForAddress, navigation, state, type Place } from './navigation.ts';
 import Page from './PageInLayout.svelte';
 import { answered, zoe } from './page.ts';
 
@@ -23,6 +23,40 @@ export function openRoster(notebook: Notebook, server = serving(notebook)) {
 	state.page = { route: { id: '/[[campaign]]/roster' }, params: inSaltRoad() };
 	const props = { data: { version: answered, me: zoe }, params: inSaltRoad(), isOnRoster: true };
 	return { ...render(Page, { props }), wait };
+}
+
+/** Low Tide, which has the user as a member too. */
+export function lowTide(): Notebook {
+	const notebook = saltRoad();
+	leaveForLowTide(notebook);
+	return notebook;
+}
+
+/** Everything that the page says from now on, each time that anything on it changes. */
+export function hearing(): () => string {
+	const heard = [document.body.textContent];
+	new MutationObserver(() => heard.push(document.body.textContent)).observe(document.body, {
+		childList: true,
+		characterData: true,
+		subtree: true
+	});
+	return () => heard.join('\n');
+}
+
+/** The roster on this server, whose navigations go where they lead, for a user who leaves the campaign. */
+export function openToLeave(notebook: Notebook, server = serving(notebook)) {
+	const page = openRoster(notebook, server);
+	const goTo = async (params: Place['params'], isOnRoster = false, type = 'popstate') => {
+		leaveForAddress(params, type);
+		await page.rerender({ params, isOnRoster });
+	};
+	navigation.goto.mockImplementation(async (...[to]: unknown[]) => {
+		// SvelteKit's too changes the page only later.
+		await Promise.resolve();
+		const [, campaign] = String(to).split('/');
+		await goTo(campaign ? { campaign } : {}, false, 'goto');
+	});
+	return { ...page, goTo };
 }
 
 export const noSheet = () => {

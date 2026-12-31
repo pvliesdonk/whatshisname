@@ -15,7 +15,7 @@ SPDX-License-Identifier: MIT
 	// A campaign's roster at #/<its id>/roster. It shows only what was read of the campaign that the
 	// address names. In every other case, as while that is read, or when the user is not part of it,
 	// the campaign's page has the place, as at the address of an entity that is not there, or, once
-	// the user archived themselves in it, as at the front page's address.
+	// the user archived or unlinked themselves in it, as at the front page's address.
 	let { data, params }: PageProps = $props();
 
 	const { reader, kept } = campaignScreens();

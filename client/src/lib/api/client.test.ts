@@ -41,6 +41,7 @@ import {
 	correctMember,
 	createApi,
 	linkMember,
+	unlinkMember,
 	logOut,
 	readCampaigns,
 	readCurrentUser,
@@ -719,6 +720,37 @@ describe('linkMember', { tags: ['small'] }, () => {
 		['the user was put out', noSuchCampaign, { reason: 'status', status: 404 }]
 	])('says when %s', async (_, response, failure) => {
 		expect(await linkSanne(answering(response).fetch)).toEqual({ ok: false, ...failure });
+	});
+});
+
+describe('unlinkMember', { tags: ['small'] }, () => {
+	const unlinkSanne = (fetch: (request: Request) => Promise<Response>) =>
+		unlinkMember(createApi({ baseUrl: BASE, fetch }), 'salt-road', 'sanne', 'p');
+
+	it('patches the user alone, with null, and gives the member as they are then', async () => {
+		const data = { id: 'sanne', name: 'Sanne', user_id: null, waits_for: 'noor', archived: false };
+		const body = { position: 'q', data };
+		const server = answering(() => Response.json(body));
+
+		expect(await unlinkSanne(server.fetch)).toEqual({ ok: true, value: body });
+
+		const [request] = server.requests;
+		expect([request?.method, request?.url]).toEqual([
+			'PATCH',
+			'http://api.test/api/campaigns/salt-road/members/sanne'
+		]);
+		expect(await request?.json()).toEqual({ based_on: 'p', user_id: null });
+	});
+
+	it('says whom the member is linked to when that changed meanwhile', async () => {
+		const server = answering(() => changedSince('q', { user_id: 'user-b' }));
+
+		expect(await unlinkSanne(server.fetch)).toEqual({
+			ok: false,
+			reason: 'changed-since',
+			position: 'q',
+			now: { user_id: 'user-b', waits_for: null }
+		});
 	});
 });
 

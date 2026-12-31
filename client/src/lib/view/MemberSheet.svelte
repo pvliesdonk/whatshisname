@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 <script lang="ts">
 	import { Button, TextField } from 'm3-svelte';
 	import { tick } from 'svelte';
-	import type { UserLine } from '#lib/choose-user.svelte.ts';
+	import type { Question, UserLine } from '#lib/choose-user.svelte.ts';
 	import type { UnsavedMemberCorrection } from '#lib/member-correction.svelte.ts';
 	import type { UnsavedMember } from '#lib/new-member.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
@@ -25,10 +25,11 @@ SPDX-License-Identifier: MIT
 	 * sheet, as before an entry is removed (CorrectEntrySheet.svelte): Cancel leads back to the
 	 * name, and so does a try that failed, of which the sheet then says why. With user it has who
 	 * the member is linked to, and Choose where someone can be, which opens another sheet over this
-	 * one (UserPicker.svelte).
+	 * one (UserPicker.svelte), or Unlink, which has the caller give a question that takes the same
+	 * place. There is one question at a time, since it hides what asks the other.
 	 *
-	 * The question's Archive stands at the other end of the foot than the first one, so that a
-	 * double tap archives nobody (#640).
+	 * The button that does it stands at the trailing end of the question's foot, where neither the first
+	 * Archive nor the first Unlink stood, so that a double tap archives and unlinks nobody (#640).
 	 */
 	let {
 		heading,
@@ -39,6 +40,9 @@ SPDX-License-Identifier: MIT
 		archive,
 		user,
 		onpick,
+		onasktounlink,
+		onunlink,
+		onkeep,
 		onsave,
 		oncancel,
 		onclose
@@ -63,7 +67,7 @@ SPDX-License-Identifier: MIT
 					/** Why it was not done, in the user's words, if there is a reason. */
 					readonly whyNot: string | undefined;
 					/** What is asked once more before it is done, if anything is. */
-					readonly question: { readonly heading: string; readonly about: string } | undefined;
+					readonly question: Question | undefined;
 					/** Called when Archive is chosen, and the question answered; without it there is no such button. */
 					readonly onchoose: (() => void) | undefined;
 			  }
@@ -72,6 +76,12 @@ SPDX-License-Identifier: MIT
 		user?: UserLine | undefined;
 		/** Called when Choose is chosen. */
 		onpick?: () => void;
+		/** Called when Unlink is chosen, for the caller to give the question. */
+		onasktounlink?: () => void;
+		/** Called when that question is answered with Unlink. */
+		onunlink?: () => void;
+		/** Called when that question is answered with Cancel. */
+		onkeep?: () => void;
 		/** Called to save what is typed, after which the caller closes the sheet. */
 		onsave: () => void;
 		/** Called when Cancel is chosen, before the sheet closes: what is typed is to be thrown away. */
@@ -107,20 +117,34 @@ SPDX-License-Identifier: MIT
 
 	/** Whether anything is under way, so that the sheet stays and nothing in it changes. */
 	const saving = $derived(unsaved.saving || archive?.saving === true || user?.saving === true);
+	/** Whether nothing can be archived, linked or unlinked now, since something is under way, for this member or another. */
+	const waits = $derived(saving || archive?.waits === true || user?.waits === true);
 
 	const hasArchive = $derived(archive?.onchoose !== undefined);
 	/** How far the user is with the question. It starts over once Archive is gone, as when a read finds the campaign archived. */
 	let answer = $derived<'none' | 'asked' | 'confirmed' | undefined>(
 		hasArchive ? 'none' : undefined
 	);
-	/** The question while it shows: until it is answered, and then while what was asked is under way. */
-	const question = $derived(
+	/** The question about archiving while it shows: until it is answered, and then while what was asked is under way. */
+	const archiveQuestion = $derived(
 		answer === 'asked' || (answer === 'confirmed' && archive?.saving)
 			? archive?.question
 			: undefined
 	);
+	/** The question that shows, with the words of the button that does it, what that calls, and what Cancel does. */
+	const question = $derived.by(() => {
+		if (user?.question)
+			return { ...user.question, action: m.member_unlink(), ondo: unlink, onleave: onkeep };
+		const onleave = () => {
+			answer = 'none';
+		};
+		return (
+			archiveQuestion && { ...archiveQuestion, action: m.member_archive(), ondo: choose, onleave }
+		);
+	});
 
 	const canPick = $derived(user?.canChoose === true);
+	const canUnlink = $derived(user?.canUnlink === true);
 
 	/** Gives the name focus when a button went with it. */
 	function saveFocus(): void {
@@ -128,12 +152,13 @@ SPDX-License-Identifier: MIT
 			if (document.activeElement === document.body) takeFocus();
 		});
 	}
-	// When Archive or Choose goes with the focus on it, as once a read finds the member archived.
+	// When Archive, Choose or Unlink goes with the focus on it, as once a read finds the member archived.
 	$effect(() => (hasArchive ? saveFocus : undefined));
 	$effect(() => (canPick ? saveFocus : undefined));
+	$effect(() => (canUnlink ? saveFocus : undefined));
 
 	function choose(): void {
-		if (saving || archive?.waits) return;
+		if (waits) return;
 		if (archive?.question && answer !== 'asked') {
 			answer = 'asked';
 			return;
@@ -143,7 +168,15 @@ SPDX-License-Identifier: MIT
 	}
 
 	function pick(): void {
-		if (!saving && !user?.waits) onpick?.();
+		if (!waits) onpick?.();
+	}
+
+	function askToUnlink(): void {
+		if (!waits) onasktounlink?.();
+	}
+
+	function unlink(): void {
+		if (!waits) onunlink?.();
 	}
 
 	function focus(element: HTMLElement): void {
@@ -168,7 +201,7 @@ SPDX-License-Identifier: MIT
 
 {#snippet archiveButton()}
 	<!-- Not disabled while it saves, which would take its focus. -->
-	<Button variant="text" aria-disabled={saving || archive?.waits} onclick={choose}>
+	<Button variant="text" aria-disabled={waits} onclick={choose}>
 		{m.member_archive()}
 	</Button>
 {/snippet}
@@ -181,22 +214,20 @@ SPDX-License-Identifier: MIT
 			<p class="saving type-body-medium" role="status">
 				{#if saving}{m.sheet_saving()}{/if}
 			</p>
-			<!-- Has focus, so that a key held down archives nobody. What is on its way to the server
+			<!-- Has focus, so that a key held down does nothing to anyone. What is on its way to the server
 			     cannot be called back. -->
 			<Button
 				variant="text"
 				disabled={saving}
 				aria-describedby={aboutId}
 				{@attach focus}
-				onclick={() => {
-					answer = 'none';
-				}}
+				onclick={question.onleave}
 			>
 				{m.sheet_cancel()}
 			</Button>
 			<!-- Not disabled while it saves, which would take its focus. -->
-			<Button variant="filled" aria-disabled={saving || archive?.waits} onclick={choose}>
-				{m.member_archive()}
+			<Button variant="filled" aria-disabled={waits} onclick={question.ondo}>
+				{question.action}
 			</Button>
 		</div>
 	{:else}
@@ -228,17 +259,27 @@ SPDX-License-Identifier: MIT
 								variant="text"
 								aria-label={m.member_choose_user_name()}
 								aria-haspopup="dialog"
-								aria-disabled={saving || user.waits}
+								aria-disabled={waits}
 								onclick={pick}
 							>
 								{m.member_choose_user()}
 							</Button>
 						</div>
+					{:else if user.canUnlink}
+						<Button
+							variant="text"
+							aria-label={m.member_unlink_name()}
+							aria-disabled={waits}
+							onclick={askToUnlink}
+						>
+							{m.member_unlink()}
+						</Button>
 					{/if}
 				</div>
 			</section>
 			<!-- Kept while it is empty, so that what it says is announced. It describes the name too, which
-			     has the focus by then: the sheet for choosing lay over this one as it was said. -->
+			     has the focus by then: the sheet for choosing lay over this one as it was said, or the question
+			     stood in its place. -->
 			<div class="said" id={saidId} aria-live="polite">
 				{#if user.said}<p class="type-body-medium">{user.said}</p>{/if}
 				{#if user.whyNot}
@@ -316,8 +357,9 @@ SPDX-License-Identifier: MIT
 		color: var(--m3c-on-surface-variant);
 	}
 
-	/* From the trailing side, as drawn: the first Archive stood at the leading one. Where the two do
-	   not fit on one line, Archive is the last, and the first one stood above Save. */
+	/* From the trailing side, as drawn: the first Archive stood at the leading one, and the first
+	   Unlink higher up. Where the two do not fit on one line, the button that does it is the last,
+	   and the first Archive stood above Save. */
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
