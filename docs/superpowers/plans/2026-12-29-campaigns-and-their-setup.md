@@ -950,6 +950,8 @@ As built, it differs from the above in this:
 
 Branch `feat/733-keep-wait`. Refs #733.
 
+Done: [#841](https://github.com/pvliesdonk/whatshisname/pull/841).
+
 What the sheet of section 32 stands on, without a screen, as section 31c did for a user.
 
 - **`UnsavedMember` has the username to wait for**, never beside a user: in what is kept and its check in `kept-texts.svelte.ts`, in the request, in the comparison that tells a repeat, in `isBlank`, and in what stays after an earlier try arrived. `MemberToAdd` in `api/client.ts` picks no `waits_for` yet, and `AddMemberFailure` has no `username-waited-for`; its words are in `link-member.svelte.ts`.
