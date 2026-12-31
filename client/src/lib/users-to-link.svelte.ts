@@ -37,6 +37,11 @@ function matches({ name, preferred_username }: UserToLink, folded: string): bool
 	return [name, preferred_username].some((each) => each !== null && fold(each).includes(folded));
 }
 
+/** What to call a user: their name, or their username when the login service gives none. The server lists nobody without either. */
+export function shownNameOf({ name, preferred_username }: UserToLink): string {
+	return name ?? preferred_username ?? '';
+}
+
 /** Holds the users to choose from in one campaign, and finds the one whom the user types. */
 export class UsersToLink {
 	readonly #api: Api;

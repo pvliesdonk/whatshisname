@@ -8,7 +8,10 @@ import {
 	noSuchCampaign,
 	noSuchEntity,
 	noSuchEntry,
+	memberIsLinked,
 	noSuchMember,
+	noSuchUser,
+	userHasAMember,
 	noSuchList,
 	noSuchMention,
 	noSuchSession,
@@ -37,6 +40,7 @@ import {
 	correctEntry,
 	correctMember,
 	createApi,
+	linkMember,
 	logOut,
 	readCampaigns,
 	readCurrentUser,
@@ -659,6 +663,62 @@ describe('correctMember', { tags: ['small'] }, () => {
 
 		expect(timeout).toHaveBeenCalledExactlyOnceWith(SAVE_TIMEOUT);
 		timeout.mockRestore();
+	});
+});
+
+describe('linkMember', { tags: ['small'] }, () => {
+	const sanne = { id: 'sanne', name: 'Sanne', user_id: 'user-s', waits_for: null, archived: false };
+	const toLink = { based_on: 'p', user_id: 'user-s' };
+	const linkSanne = (fetch: (request: Request) => Promise<Response>) =>
+		linkMember(createApi({ baseUrl: BASE, fetch }), 'salt-road', 'sanne', toLink);
+
+	it('patches the user alone, and gives the member as they are then', async () => {
+		const body = { position: 'q', data: sanne };
+		const server = answering(() => Response.json(body));
+
+		expect(await linkSanne(server.fetch)).toEqual({ ok: true, value: body });
+
+		const [request] = server.requests;
+		expect([request?.method, request?.url]).toEqual([
+			'PATCH',
+			'http://api.test/api/campaigns/salt-road/members/sanne'
+		]);
+		expect(await request?.json()).toEqual(toLink);
+	});
+
+	const now = (user_id: string | null, waits_for: string | null) => ({
+		reason: 'changed-since',
+		position: 'q',
+		now: { user_id, waits_for }
+	});
+	it.each([
+		['the campaign has no such member', noSuchMember, { reason: 'no-such-member' }],
+		['the notebook has no such user', noSuchUser, { reason: 'no-such-user' }],
+		[
+			'the user has a member there',
+			() => userHasAMember(sanne),
+			{ reason: 'user-has-a-member', member: sanne }
+		],
+		['the member is linked', memberIsLinked, { reason: 'member-is-linked' }],
+		[
+			'someone else was linked meanwhile',
+			() => changedSince('q', { user_id: 'user-b' }),
+			now('user-b', null)
+		],
+		[
+			'someone was linked and unlinked meanwhile',
+			() => changedSince('q', { user_id: null }),
+			now(null, null)
+		],
+		[
+			'someone had them wait meanwhile',
+			() => changedSince('q', { waits_for: 'noor' }),
+			now(null, 'noor')
+		],
+		['the campaign is archived', campaignArchived, { reason: 'campaign-archived' }],
+		['the user was put out', noSuchCampaign, { reason: 'status', status: 404 }]
+	])('says when %s', async (_, response, failure) => {
+		expect(await linkSanne(answering(response).fetch)).toEqual({ ok: false, ...failure });
 	});
 });
 

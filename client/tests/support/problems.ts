@@ -84,6 +84,41 @@ export function changedSince(
 	return Response.json(problem, { status: problem.status });
 }
 
+/** What the server answers to a link of a member to a user that the notebook does not have. */
+export function noSuchUser(): Response {
+	const problem: components['schemas']['NoSuchUser'] = {
+		type: 'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#no-such-user',
+		title: 'There is no such user',
+		status: 404
+	};
+	return Response.json(problem, { status: problem.status });
+}
+
+/** What the server answers to a link to a user who has a member in the campaign already, with that member. */
+export function userHasAMember(
+	member: components['schemas']['Member'],
+	position = 'a-position'
+): Response {
+	const problem: components['schemas']['UserHasAMember'] = {
+		type: 'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#user-has-a-member',
+		title: 'The user has a member in this campaign',
+		status: 409,
+		position,
+		data: member
+	};
+	return Response.json(problem, { status: problem.status });
+}
+
+/** What the server answers to a link of a member who is linked to another user. */
+export function memberIsLinked(): Response {
+	const problem: components['schemas']['MemberIsLinked'] = {
+		type: 'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#member-is-linked',
+		title: 'The member is linked to another user',
+		status: 409
+	};
+	return Response.json(problem, { status: problem.status });
+}
+
 /** What the server answers to any change in an archived campaign but bringing it back. */
 export function campaignArchived(): Response {
 	const problem: components['schemas']['CampaignArchived'] = {

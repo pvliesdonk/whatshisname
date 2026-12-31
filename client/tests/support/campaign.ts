@@ -4,7 +4,7 @@
 // A server that has a campaign, for tests that read one: a stand-in for the
 // routes under /api/campaigns and for /api/me (docs/design/api.md). It adds every
 // entity, with its first entry, and every text it is asked to; it starts a session, adds a
-// member, corrects an entity, an entry or a member's name, archives a member and brings one back, and brings a campaign back, or refuses to, as the server does. It makes the
+// member, corrects an entity, an entry or a member's name, archives a member and brings one back, links a user to a member, and brings a campaign back, or refuses to, as the server does. It makes the
 // entities that any of these texts mentions as new ones. Of the requests that arrive again it knows
 // only a member and a correction with those; `losingFirstAnswer` knows the first one that adds something,
 // and `losingFirstCorrection` loses the answer to the first correction.
@@ -16,15 +16,18 @@ import type { components } from '#lib/api/generated/schema.ts';
 import {
 	campaignArchived,
 	changedSince,
+	memberIsLinked,
 	noSuchCampaign,
 	noSuchEntity,
 	noSuchEntry,
 	noSuchList,
 	noSuchMember,
 	noSuchSession,
+	noSuchUser,
 	savedAndRemoved,
 	savedBefore,
-	sessionMovedOn
+	sessionMovedOn,
+	userHasAMember
 } from './problems.ts';
 
 type Schemas = components['schemas'];
@@ -32,8 +35,8 @@ type Schemas = components['schemas'];
 /** The title, the summary or the list of an entity, or several of these. */
 type Fields = Schemas['RefusedEntityFields'];
 
-/** The name of a member, whether they are archived, or both. */
-type MemberFields = Pick<Schemas['RefusedMemberFields'], 'name' | 'archived'>;
+/** The name of a member, whether they are archived, whom they are linked to or wait for, or several of these. */
+type MemberFields = Schemas['RefusedMemberFields'];
 
 /** A user as others see them. */
 type UserNames = Schemas['UserWithName'];
@@ -626,27 +629,60 @@ export function archive(notebook: Notebook, id: string, archived = true): void {
 	correctFieldsOf(notebook, id, { archived });
 }
 
+/** Links a member to a user, or to none, or has them wait for a username, as any user of the campaign can. */
+export function link(
+	notebook: Notebook,
+	id: string,
+	user_id: string | null,
+	waits_for: string | null = null
+): void {
+	const before = notebook.members.find((each) => each.id === id);
+	const fields = { user_id, waits_for };
+	const isChange = ([field, value]: [string, unknown]) =>
+		value !== before?.[field as keyof typeof fields];
+	correctFieldsOf(notebook, id, Object.fromEntries(Object.entries(fields).filter(isChange)));
+}
+
+/** The refusal of a link that would make this member different, if there is one (docs/design/api.md, Linking a user). */
+function refusalToLink(
+	user: string,
+	member: Schemas['Member'],
+	notebook: Notebook
+): Response | undefined {
+	const { members, usersToLink, otherUsers } = notebook;
+	if (![...usersToLink, ...otherUsers].some(({ id }) => id === user)) return noSuchUser();
+	const has = members.find(({ user_id }) => user_id === user);
+	if (has) return userHasAMember(has, afterCorrections('position-12', notebook));
+	return member.user_id === null ? undefined : memberIsLinked();
+}
+
 /**
- * Corrects a member's name and whether they are archived, or refuses each that would become
- * different and was corrected after `based_on` (docs/design/api.md, Correcting a member). A user who
- * archives their own member is not given the campaign any more.
+ * Corrects a member's name, whether they are archived and which user they are linked to, or refuses
+ * each that would become different and was corrected after `based_on` (docs/design/api.md, Correcting a
+ * member). A link takes away the name that they wait for. A user who archives their own member is not
+ * given the campaign any more.
  */
 async function correctMemberOf(
 	id: string,
 	request: Request,
 	notebook: Notebook
 ): Promise<Response> {
-	const { based_on, name, archived, ...others } =
+	const { based_on, name, archived, user_id, ...others } =
 		(await request.json()) as Schemas['MemberToCorrect'];
-	const isEmpty = name === undefined && archived === undefined;
-	if (isEmpty || Object.keys(others).length > 0)
-		throw new Error('of a member this server only knows how to correct the name, and archive them');
+	const isEmpty = [name, archived, user_id].every((each) => each === undefined);
+	if (isEmpty || user_id === null || Object.keys(others).length > 0)
+		throw new Error(
+			'of a member this server only knows how to correct the name, archive them and link a user'
+		);
 	const member = notebook.members.find((each) => each.id === id);
 	if (!member) return noSuchMember();
 	const since = notebook.corrections
 		.slice(correctionsBefore(based_on))
 		.flatMap((each) => ('member' in each && each.member === id ? [each.of] : []));
-	const sent = Object.entries({ name, archived }).filter(([, value]) => value !== undefined);
+	const waits_for = user_id === undefined ? undefined : null;
+	const sent = Object.entries({ name, archived, user_id, waits_for }).filter(
+		([, value]) => value !== undefined
+	);
 	const isChange = ([field, value]: [string, unknown]) =>
 		value !== member[field as keyof MemberFields];
 	const fields: MemberFields = Object.fromEntries(sent.filter(isChange));
@@ -658,6 +694,8 @@ async function correctMemberOf(
 			Object.fromEntries(now) as MemberFields
 		);
 	}
+	const refusal = fields.user_id ? refusalToLink(fields.user_id, member, notebook) : undefined;
+	if (refusal) return refusal;
 	if (Object.keys(fields).length > 0) correctFieldsOf(notebook, id, fields);
 	const body: Schemas['Answer_Member_'] = {
 		position: afterCorrections('position-16', notebook),
