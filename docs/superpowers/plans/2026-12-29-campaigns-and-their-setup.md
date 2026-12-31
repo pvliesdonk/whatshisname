@@ -1503,6 +1503,8 @@ What sections 37 to 39 need to know of these parts:
 
 Branch `refactor/734-setup-lists`, on section 36d's. Refs #734.
 
+Done: [#871](https://github.com/pvliesdonk/whatshisname/pull/871).
+
 The campaign's lists and their sheets leave `SetupPage.svelte`, before sections 37 and 38 add to them, and nothing changes for a user. The tests of the setup that were there stay as they are, which is what shows that. Split off from section 37, since a refactoring is a pull request of its own.
 
 - **The files:**
