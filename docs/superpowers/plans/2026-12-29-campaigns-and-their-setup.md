@@ -727,6 +727,8 @@ The pencil in each row, and the sheet behind it with the name. Section 30a has t
 
 Branch `feat/733-archive-member`. Refs #733.
 
+Done: [#830](https://github.com/pvliesdonk/whatshisname/pull/830).
+
 Archive in the sheet of anyone but yourself, and Bring back at each archived member. Archiving yourself leaves the campaign, which is most of the work and touches other files: section 30 has it.
 
 - **The drawings** are `RosterMember` for Archive, a text button at the left of the sheet's foot, and `Roster` for Bring back, a text button 44 px high at the end of an archived member's row.
@@ -745,7 +747,7 @@ Archive in the sheet of anyone but yourself, and Bring back at each archived mem
 - **For section 31:** `MemberSheet.svelte` takes `archive`, and has room above it for the user's line. While `archive.saving` or `unsaved.saving` holds, the sheet is held and its field read-only: a link under way has to do the same, and `saveCorrection` in `RosterPage.svelte` has to wait for it.
 - **For sections 31 and 32:** `ArchiveMember.members` is what the roster shows, and a link has to go through it, or read again, before its row is right.
 - **For section 41:** `Roster.svelte` takes `onbringback`, `saving` and `whyNot` as props. `ArchiveMember` takes the campaign's content, with `campaign`, `user` and `members`, which an admin's screen has to give in that shape.
-- **For the browser tests:** `correctMember` in `client/e2e/campaign.ts` answers a PATCH with a name or `archived`. `giveMembers` takes members with their fields. The name "Back" of the bar's button needs `exact: true` beside "Bring back".
+- **For the browser tests:** `correctMember` in `client/e2e/campaign.ts` answers a PATCH with a name or `archived`. It starts from the members of `giveMembers` without the extra ones at each PATCH, so a second change in one test loses the first, and the extra members with it. `giveMembers` takes members with their fields. The name "Back" of the bar's button needs `exact: true` beside "Bring back".
 
 ### 30. feat(client): archive yourself
 
@@ -756,18 +758,19 @@ Archive in your own sheet, the question before it, and the way out of the campai
 - **The drawing** is `RosterYourself` with its dark one: a sheet with the heading "Archive yourself?", "You then no longer see Ember Coast. Another member or an admin can bring you back." with the campaign's name, Cancel, and a filled Archive in the place of Save.
 - **Only your own member is asked about,** the one whose `user_id` is the user's. The question is in the same sheet, as that before an entry is removed (`CorrectEntrySheet.svelte`), with focus on Cancel, which leads back to the name with what is typed. Its Archive is clear of where the first Archive stood, so that a double tap archives nobody (#640). The question goes when a read finds the campaign archived.
 - **The last member with a user** can archive themselves too ([API](../../design/api.md), Correcting a member). The question says who can bring them back, as drawn, and no more.
-- **After archiving yourself** (Proposal) the page goes to `#/` in the roster's place in the history and reads there: the campaign that was open last or the newest in use opens (section 24a), the list of the archived ones when only those are left (section 26), or section 27's page. Without that step the address would go on naming the campaign, and the page would say that there is nothing to show at it. Nothing is said of it: another page has taken the roster's place.
-- **The order of the way out:**
-  1. `CampaignReader` lets go of the campaign at once, with a method of its own: it opens an empty `OpenCampaign` and takes the campaign out of `campaigns`, or `placeAt` opens it again as the last one.
-  2. The page goes to `#/`, and waits for that. Were it to read first, `m.address_not_there()` could show, and be said, while the address still names the campaign.
-  3. `reader.read()` runs. A step to `#/` reads nothing by itself (section 24a). When it fails the page says so, without the campaign's content behind it.
-- **It cannot live in `RosterPage.svelte`:** letting go takes that screen away, after which its `read` does nothing and `readUnseen` finds another campaign open. The steps belong in `roster/+page.svelte` or in the reader, with a test that the read is sent.
-- **When the answer to that try is lost,** the read that follows tells: a campaign that is not the user's any more was left, and the page goes the same way. That read comes before the page knows, so the roster's route must not show the page of an address that is not there for a campaign that its user tried to leave.
+- **After archiving yourself** (Proposal) the page shows what `#/` leads to, with that address in the roster's place in the history: the campaign that was open last or the newest in use opens (section 24a), the list of the archived ones when only those are left (section 26), or section 27's page. Nothing is said of it: another page has taken the roster's place.
+- **The way out, as built.** The plan first had the page let go, go to `#/`, wait for that and only then read. That left Back open, which leads to an address of the campaign again and would say that there is nothing at it. Instead the address of a campaign that the user left leads where `#/` does:
+  1. `archive-member.svelte.ts` calls `reader.startLeaving(id)` before the request. The reader keeps that in memory and never clears it, since a request can still arrive after its answer was lost.
+  2. `reader.hasLeft(id)` holds once the user asked to leave and the campaign is not in `campaigns`. `CampaignRoute.svelte` then takes the address for `#/`, and an effect in `[[campaign]]/+layout.svelte` puts `#/` in its place without a step in the history. That covers the way out, a lost answer and Back.
+  3. After the answer `leaveCampaign` in `RosterPage.svelte` calls `reader.leave(id)`, which drops reads under way, takes the campaign out of `campaigns` and opens an `OpenCampaign` for what `#/` leads to, and then `reader.read()`, which is the reader's own and outlasts the screen.
+- **When the answer is lost,** the read that follows a failed try finds the campaign gone, and `hasLeft` does the rest.
+- **A failed try** leads back to the name with why, and the next Archive asks again.
 - **The refusal of any request after it** is no surprise then: `onCampaignGone` reads again, which finds the same.
-- **What was typed in the campaign** stays in the browser, as for anyone who is put out ([look](../../design/look.md), Part of no campaign). Letting go also drops the titles for the mentions in it (`lostEntities`), which that page shows to someone put out: keep them for a user who is left in no campaign, or say in the look why not.
-- **For the tests:** `serving` in `client/tests/support/campaign.ts` and `giveMembers` in `client/e2e/campaign.ts` go on giving the campaign to a user whose own member is archived. Both have to stop, as `putOut` does. A double tap is two clicks of the mouse at the place of the first Archive, so that the second lands on whatever is there by then.
+- **What was typed in the campaign** stays in the browser, as for anyone who is put out ([look](../../design/look.md), Part of no campaign). The new `OpenCampaign` gets the one that was left, so that the titles for the mentions in it (`lostEntities`) are there still for a user who is left in no campaign.
+- **For the tests:** `serving` in `client/tests/support/campaign.ts` and `giveMembers` in `client/e2e/campaign.ts` went on giving the campaign to a user whose own member is archived. `serving` stops now, and in the browser tests `archiveYourself` answers the request and stops giving it, as `putOut` does. A double tap is two clicks of the mouse at the place of the first Archive, so that the second lands on whatever is there by then.
 - **The documents:** `look.md`, Archiving a member and Part of no campaign; the ontology, Member; `api.md`; `architecture.md`; the README, twice, each where they say that archiving yourself is through the API; and the threat model, where it says what stays in the browser of someone who is put out.
 - **Browser tests:** archiving yourself with another campaign and without one, with the address, Back, and nothing of the campaign on the page while the read is held up and when it fails; a lost answer; a double tap on Archive in your own sheet; the safe areas; and the quality floor for the question.
+- **For section 31:** unlinking yourself is the same way out: `reader.startLeaving` before the request and `leaveCampaign` in `RosterPage.svelte` after it. `RosterUnlink` has the shape of `RosterYourself`; the question's markup is in `MemberSheet.svelte`, by `archive.question`, and `archiveYourself` in `client/e2e/campaign.ts` shows how a browser test answers it.
 
 ### 31. feat(client): link a user to a member
 

@@ -10,7 +10,8 @@ import {
 	type Api,
 	type CorrectMemberFailure,
 	type Member,
-	type Read
+	type Read,
+	type User
 } from '#lib/api/client.ts';
 import type { CampaignContent } from '#lib/campaign.svelte.ts';
 import { notTheirs } from '#lib/journal.svelte.ts';
@@ -26,6 +27,10 @@ export interface ArchiveMemberPage {
 	readonly read: () => Promise<void>;
 	/** Follows a member, by their id, to the other list: their row is there, and their sheet is done with. */
 	readonly follow: (member: string) => void;
+	/** Takes note, before the server is asked, that the user asks to leave the campaign by archiving their own member. */
+	readonly startLeaving: () => void;
+	/** Has the page let go of the campaign, once the user is no part of it any more, and go on elsewhere. */
+	readonly leave: () => Promise<void>;
 }
 
 /** What a try is to make of a member. */
@@ -33,6 +38,9 @@ interface Wish {
 	readonly member: Member;
 	readonly archived: boolean;
 }
+
+/** Whether it takes the user out of the campaign: it archives their own member. */
+const isLeaving = ({ member, archived }: Wish, { id }: User) => archived && member.user_id === id;
 
 /** Why a try did not do it, as far as is known. */
 type Problem = CorrectMemberFailure | { readonly reason: 'another-user' };
@@ -121,7 +129,8 @@ export class ArchiveMember {
 
 	/**
 	 * Archive a member, or bring one back, as the user saw them. While one try is under way, another
-	 * does nothing. The server is asked first who is logged in, as for a move.
+	 * does nothing. The server is asked first who is logged in, as for a move. A user who archives
+	 * their own member leaves the campaign, and nothing is said of it here.
 	 */
 	async send(member: Member, archived: boolean): Promise<void> {
 		const { content } = this.#page;
@@ -129,6 +138,8 @@ export class ArchiveMember {
 		const wish = { member, archived };
 		const { campaign, user, members } = content;
 		const based_on = this.#knownOf(member.id)?.position ?? members.position;
+		const leaves = isLeaving(wish, user);
+		if (leaves) this.#page.startLeaving();
 		this.#underWay = wish;
 		this.#failed = undefined;
 		this.#lastDone.forget();
@@ -136,11 +147,16 @@ export class ArchiveMember {
 			(await notTheirs(this.#api, user.id)) ??
 			(await correctMember(this.#api, campaign.id, member.id, { based_on, archived }));
 		this.#underWay = undefined;
-		if (answer.ok) {
-			this.#learn(wish, answer.value.position);
-			this.#end(answer.value.data, archived);
-			await this.#page.read();
-		} else await this.#learnFrom(wish, answer);
+		if (!answer.ok) await this.#learnFrom(wish, answer);
+		else if (leaves) await this.#page.leave();
+		else await this.#succeed(wish, answer.value);
+	}
+
+	/** Shows and says what the server did, and has the campaign read again. */
+	async #succeed(wish: Wish, { position, data }: Read<Member>): Promise<void> {
+		this.#learn(wish, position);
+		this.#end(data, wish.archived);
+		await this.#page.read();
 	}
 
 	/**

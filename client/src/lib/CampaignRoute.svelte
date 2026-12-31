@@ -36,6 +36,9 @@ SPDX-License-Identifier: MIT
 
 	const { api, reader, kept } = campaignScreens();
 
+	/** The address of a campaign that the user left leads where the front page's does, which the layout puts in its place. */
+	const address = $derived<Address>(reader.hasLeft(params.campaign) ? {} : params);
+
 	/** What was read already, for another screen, as this one took its place; none when the notebook opens here. */
 	const cameBackTo = untrack(() => (reader.open.wasRead ? reader.open : undefined));
 	/** The campaign whose content shows, for the links to its other screens. */
@@ -48,7 +51,7 @@ SPDX-License-Identifier: MIT
 <!-- A page of its own for each campaign, and for the list of archived ones, so that no sheet, text or line of one is there over another. -->
 {#key reader.open}
 	<CampaignPage
-		{params}
+		params={address}
 		{reader}
 		campaign={reader.open}
 		comesBack={reader.open === cameBackTo}

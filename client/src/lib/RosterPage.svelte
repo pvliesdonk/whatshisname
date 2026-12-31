@@ -73,6 +73,15 @@ SPDX-License-Identifier: MIT
 		void readAgain();
 	}
 
+	/**
+	 * Lets go of the campaign, of which the user is no part any more, and reads what is there for them
+	 * instead. This screen goes with the campaign, so it does not wait for that as `readAgain` does.
+	 */
+	async function leaveCampaign(): Promise<void> {
+		if (own.id !== undefined) reader.leave(own.id);
+		if (!login.ended) await reader.read();
+	}
+
 	onMount(() =>
 		onShownAgain(document, () => {
 			kept.showAgain(content.user.id);
@@ -98,7 +107,11 @@ SPDX-License-Identifier: MIT
 			return isGone ? undefined : content;
 		},
 		read: readAgain,
-		follow: (member) => void follow(member)
+		follow: (member) => void follow(member),
+		startLeaving: () => {
+			reader.startLeaving(content.campaign.id);
+		},
+		leave: leaveCampaign
 	});
 	const inUse = $derived(archiving.members.filter(({ archived }) => !archived));
 	const archivedMembers = $derived(archiving.members.filter(({ archived }) => archived));
@@ -130,15 +143,23 @@ SPDX-License-Identifier: MIT
 		}
 	);
 	let correctSheet: { close: () => void; takeFocus: () => void } | undefined = $state();
-	/** Archiving the member that this sheet is of: not the user's own, nor one who is archived. */
+	/** Archiving the member that this sheet is of, unless they are archived. The user is asked once more about their own, since they then leave the campaign. */
 	const archive = $derived.by(() => {
 		const id = correcting.inSheet?.member;
 		if (id === undefined) return undefined;
-		const member = inUse.find((each) => each.id === id && each.user_id !== content.user.id);
+		const member = inUse.find((each) => each.id === id);
+		const campaign = content.campaign.name;
 		return {
 			saving: archiving.saving === id,
 			waits: archiving.saving !== undefined,
 			whyNot: archiving.whyNot(id),
+			question:
+				member?.user_id === content.user.id
+					? {
+							heading: m.member_archive_yourself(),
+							about: m.member_archive_yourself_about({ campaign })
+						}
+					: undefined,
 			onchoose:
 				member && !content.campaign.archived
 					? () => void seeThrough(archiving.send(member, true))

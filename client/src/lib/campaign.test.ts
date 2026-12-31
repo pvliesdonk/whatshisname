@@ -719,6 +719,124 @@ describe('the campaign that a CampaignReader has open', { tags: ['small'] }, () 
 		expect(reader.endedUnseen).toBe(1);
 	});
 
+	it('is let go of as the user leaves it, for what the front page leads to, still to be read', async () => {
+		const reader = readerOf(serving(withLowTide()), { campaign: 'salt-road' });
+		await reader.read();
+		reader.startLeaving('salt-road');
+		expect(reader.hasLeft('salt-road')).toBe(false);
+
+		reader.leave('salt-road');
+
+		expect(reader.open).toMatchObject({ id: 'low-tide', isFirst: false, content: undefined });
+		expect(reader.campaigns.map(({ id }) => id)).toEqual(['low-tide']);
+		expect(reader.hasLeft('salt-road')).toBe(true);
+		expect([reader.hasLeft('low-tide'), reader.hasLeft(undefined)]).toEqual([false, false]);
+		for (const address of [{}, { campaign: 'salt-road' }])
+			expect(reader.leadsElsewhere(address)).toBe(false);
+	});
+
+	it.each([
+		['the user has no other', saltRoad()],
+		['the others are archived', withLowTide({ archived: true })]
+	])('gives way to none as the user leaves it while %s', async (_, notebook) => {
+		const reader = readerOf(serving(notebook), { campaign: 'salt-road' });
+		await reader.read();
+
+		reader.leave('salt-road');
+
+		expect(reader.open).toMatchObject({ id: undefined, content: undefined });
+		expect(reader.leadsElsewhere({ campaign: 'salt-road' })).toBe(false);
+	});
+
+	it('does not come back by a read that began before the user left it', async () => {
+		const notebook = saltRoad();
+		const held = Promise.withResolvers<undefined>();
+		let isHeld = false;
+		const reader = readerOf(async (request) => {
+			const answer = await serving(notebook)(request);
+			if (isHeld) await held.promise;
+			return answer;
+		});
+		await reader.read();
+		isHeld = true;
+		const before = reader.read();
+
+		reader.leave('salt-road');
+		held.resolve(undefined);
+		await before;
+
+		expect(reader.open.content).toBeUndefined();
+		expect(reader.campaigns).toEqual([]);
+		expect(reader.reading).toBe(false);
+	});
+
+	it('stays when it is another one that the user leaves', async () => {
+		const reader = readerOf(serving(withLowTide()), { campaign: 'low-tide' });
+		await reader.read();
+		const { open } = reader;
+
+		reader.leave('salt-road');
+
+		expect(reader.open).toBe(open);
+		expect(reader.hasLeft('salt-road')).toBe(true);
+	});
+
+	it('leaves the titles of its entities to a user who is part of none after it, also once a read failed, and to no other', async () => {
+		const notebook = saltRoad();
+		let isDown = false;
+		const reader = readerOf(
+			serving(notebook, () => (isDown ? new Response(null, { status: 503 }) : undefined))
+		);
+		await reader.read();
+		notebook.campaigns = [];
+		reader.leave('salt-road');
+		isDown = true;
+		await reader.read();
+		isDown = false;
+
+		await reader.read();
+
+		expect(reader.open.outsider?.id).toBe('user-zoe');
+		expect(reader.open.lostEntities).toEqual(notebook.entities);
+		notebook.user = { ...notebook.user, id: 'user-mei' };
+		await reader.read();
+		expect(reader.open.lostEntities).toEqual([]);
+	});
+
+	it('was left once a read finds so after a try whose answer was lost, until the user is back in it', async () => {
+		const notebook = saltRoad();
+		const { campaigns } = notebook;
+		const reader = readerOf(serving(notebook), { campaign: 'salt-road' });
+		await reader.read();
+		reader.startLeaving('salt-road');
+
+		await reader.read();
+		expect(reader.hasLeft('salt-road')).toBe(false);
+		notebook.campaigns = [];
+		await reader.read();
+		expect(reader.hasLeft('salt-road')).toBe(true);
+		notebook.campaigns = campaigns;
+		await reader.read();
+
+		expect(reader.hasLeft('salt-road')).toBe(false);
+		expect(reader.open.content?.campaign.id).toBe('salt-road');
+	});
+
+	it('was not left by another user who logs in after that', async () => {
+		const notebook = saltRoad();
+		const reader = readerOf(serving(notebook));
+		await reader.read();
+		notebook.campaigns = [];
+		reader.leave('salt-road');
+		await reader.read();
+		expect(reader.hasLeft('salt-road')).toBe(true);
+		notebook.user = { ...notebook.user, id: 'user-mei' };
+
+		await reader.read();
+
+		expect(reader.hasLeft('salt-road')).toBe(false);
+	});
+
 	it('is the same one, whatever the address names, as long as no campaign of the user is known', () => {
 		const reader = readerOf(serving(saltRoad()));
 

@@ -34,6 +34,8 @@
 	"member_edit_heading": "Edit member",
 	"member_name_changed": "The name was changed while you were correcting it. “{name}” is the name now.",
 	"member_archive": "Archive",
+	"member_archive_yourself": "Archive yourself?",
+	"member_archive_yourself_about": "You then no longer see {campaign}. Another member or an admin can bring you back.",
 	"member_archived": "Archived “{name}”.",
 	"member_archived_meanwhile": "“{name}” was brought back meanwhile, and then archived again.",
 	"member_bring_back": "Bring back",

@@ -264,6 +264,17 @@ test(
 				.toBeLessThanOrEqual(height - PORTRAIT.bottom);
 			await cancel.click();
 		}
+
+		await page.getByRole('button', { name: m.member_edit({ name: 'Anna' }) }).click();
+		await page.getByRole('button', { name: m.member_archive() }).click();
+		const question = page.getByRole('dialog', { name: m.member_archive_yourself() });
+		const archive = question.getByRole('button', { name: m.member_archive() });
+		await expect
+			.poll(async () => {
+				const box = await archive.boundingBox();
+				return (box?.y ?? height) + (box?.height ?? 0);
+			})
+			.toBeLessThanOrEqual(height - PORTRAIT.bottom);
 	}
 );
 

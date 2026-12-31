@@ -67,9 +67,11 @@ export async function giveCampaigns(
  * and has one list, one entity and no session. As the newest it opens where an address names no
  * campaign, unless the server's was open last. To be called after what gives the parts of a campaign.
  *
- * @returns The entity's address, as `addressOf` gives one, and its title.
+ * @returns The entity's address, as `addressOf` gives one, its title, and the campaign.
  */
-export async function giveLowTide(page: Page): Promise<{ address: string; title: string }> {
+export async function giveLowTide(
+	page: Page
+): Promise<{ address: string; title: string; campaign: Schemas['Campaign'] }> {
 	const lowTide = saltRoad();
 	leaveForLowTide(lowTide);
 	const [entity] = lowTide.entities;
@@ -89,7 +91,7 @@ export async function giveLowTide(page: Page): Promise<{ address: string; title:
 		await page.route(`**/api/campaigns/${campaign.id}/${part}`, (route) =>
 			route.fulfill({ json: { position: 'a-position', data: json } })
 		);
-	return { address: `#/${campaign.id}/${entity.id}`, title: entity.title };
+	return { address: `#/${campaign.id}/${entity.id}`, title: entity.title, campaign };
 }
 
 /**
@@ -218,21 +220,47 @@ export async function correctMember(page: Page, route: Route): Promise<void> {
 	await route.fulfill({ json });
 }
 
-/** Answers this page's read of the campaigns as it does a user who is part of none. */
-export async function giveNoCampaign(page: Page): Promise<void> {
-	const json: Schemas['Answer_list_Campaign__'] = { position: 'a-position', data: [] };
+/** Answers a try to archive the page's own user, the first of `giveMembers`, and from then on this page's reads as when that put them out. */
+export async function archiveYourself(
+	page: Page,
+	route: Route,
+	others: readonly Schemas['Campaign'][] = []
+): Promise<void> {
+	await putOut(page, others);
+	const [member] = await membersWith(page, []);
+	if (!member) throw new Error('the user has no member');
+	const json: Schemas['Answer_Member_'] = {
+		position: 'a-position',
+		data: { ...member, archived: true }
+	};
+	await route.fulfill({ json });
+}
+
+/** Answers this page's read of the campaigns as it does a user who is part of these alone, or of none. */
+export async function giveNoCampaign(
+	page: Page,
+	others: readonly Schemas['Campaign'][] = []
+): Promise<void> {
+	const json: Schemas['Answer_list_Campaign__'] = { position: 'a-position', data: [...others] };
 	await page.route('**/api/campaigns', (route) => route.fulfill({ json }));
 }
 
-/** Has the server answer this page as it does a user who was put out of the campaign since it was read. */
-export async function putOut(page: Page): Promise<void> {
+/**
+ * Has the server answer this page as it does a user who was put out of its campaign since it was
+ * read, and is part of `others` still.
+ */
+export async function putOut(
+	page: Page,
+	others: readonly Schemas['Campaign'][] = []
+): Promise<void> {
+	const { id } = await servedCampaign(page.request);
 	const refusal = noSuchCampaign();
 	const { status } = refusal;
 	const body = await refusal.text();
-	await page.route('**/api/campaigns/*/**', (route) =>
+	await page.route(`**/api/campaigns/${id}/**`, (route) =>
 		route.fulfill({ status, contentType: 'application/problem+json', body })
 	);
-	await giveNoCampaign(page);
+	await giveNoCampaign(page, others);
 }
 
 /**
