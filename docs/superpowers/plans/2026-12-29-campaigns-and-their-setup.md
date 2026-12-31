@@ -1,11 +1,11 @@
 # Campaigns and their setup: plan
 
-Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues in 58 pull requests, one of them the fix of #763 that section 33 begins with. Sections 1 to 22b were one stack, merged into the integration branch on 30 December 2026; from section 23 on each issue has a stack of its own (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
+Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues in 62 pull requests, one of them the fix of #763 that section 33 begins with. Sections 1 to 22b were one stack, merged into the integration branch on 30 December 2026; from section 23 on each issue has a stack of its own (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
 
 - **The integration branch** is `integration/campaigns-and-their-setup` ([how](../../contribute/integration-branches.md)). It is the base of section 1 and of the first section of each later stack; every other section's base is the branch of the section above it on this page.
-- **The stacks from section 23 on:** 23 to 26 ([#732](https://github.com/pvliesdonk/whatshisname/issues/732), with 24a, 25a and 25b, and with 23b for [#635](https://github.com/pvliesdonk/whatshisname/issues/635)), 27 to 32 ([#733](https://github.com/pvliesdonk/whatshisname/issues/733), with 28a, 28b, 29a, 30a, 30b and 30c), the fix of [#763](https://github.com/pvliesdonk/whatshisname/issues/763), 33 to 39 ([#734](https://github.com/pvliesdonk/whatshisname/issues/734)), 40 to 42 ([#735](https://github.com/pvliesdonk/whatshisname/issues/735)), and 43 and 44 ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)). The agent merges each into the integration branch once every pull request in it is settled, and the next starts from there.
+- **The stacks from section 23 on:** 23 to 26 ([#732](https://github.com/pvliesdonk/whatshisname/issues/732), with 24a, 25a and 25b, and with 23b for [#635](https://github.com/pvliesdonk/whatshisname/issues/635)), 27 to 32 ([#733](https://github.com/pvliesdonk/whatshisname/issues/733), with 28a, 28b, 29a, 30a, 30b, 30c, 31a, 31b, 31c and 31d), the fix of [#763](https://github.com/pvliesdonk/whatshisname/issues/763), 33 to 39 ([#734](https://github.com/pvliesdonk/whatshisname/issues/734)), 40 to 42 ([#735](https://github.com/pvliesdonk/whatshisname/issues/735)), and 43 and 44 ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)). The agent merges each into the integration branch once every pull request in it is settled, and the next starts from there.
 - **The order** follows GitHub's issue dependencies, with one more that they do not have: the choice of a campaign (#732) stands on archiving one (#728), whose Bring back it shows.
-- **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it: section 16 became 16a and 16b, section 23 became 21b, 23 and 23b, the first of them before section 22, which needs to know the open campaign, section 22 became 22 and 22b, section 24 became 24a and 24, section 25 became 25a, 25 and 25b, section 28 became 28a, 28b and 28, section 29 became 29a and 29, and section 30 became 30a, 30b, 30c and 30. The numbers after them stayed.
+- **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it: section 16 became 16a and 16b, section 23 became 21b, 23 and 23b, the first of them before section 22, which needs to know the open campaign, section 22 became 22 and 22b, section 24 became 24a and 24, section 25 became 25a, 25 and 25b, section 28 became 28a, 28b and 28, section 29 became 29a and 29, section 30 became 30a, 30b, 30c and 30, and section 31 became 31a, 31, 31b, 31c and 31d. The numbers after them stayed.
 - **One subagent builds each pull request** and answers its hosted review. The next one starts once the one below is self-reviewed and pushed, and is pushed once that one is settled.
 - **A section is marked done in the pull request above it,** the last of a stack in the first of the next stack. The builder adds "For later sections" where it settled something a later one needs.
 - **Every section ends with the same task**: run the gates and the `self-reviewing` skill, against the pull request's base, as `AGENTS.md`, "Hard PR Acceptance Gates", says (gate 7 for the browser tests), fix or justify every finding, wait until the pull request below is settled, push, open the pull request as a draft on its base, add it to its stack from the second one on (`gh stack link --base integration/campaigns-and-their-setup`), and take it through the `shipping-prs` skill, steps 5 and 6, until it is settled.
@@ -651,9 +651,9 @@ Branch `feat/733-add-member`. Refs #733.
 
 Done: [#827](https://github.com/pvliesdonk/whatshisname/pull/827).
 
-The sheet with a name. Its line for the user comes with section 31. A failed save keeps what was typed and sends the same `request_id`. Section 29a has the call and what is typed; this one is the screen.
+The sheet with a name. Its line for the user comes with section 31d. A failed save keeps what was typed and sends the same `request_id`. Section 29a has the call and what is typed; this one is the screen.
 
-- **The drawings** are `RosterAdd` and `RosterAddDark` for the sheet, `Roster`, `TabletRoster` and their dark ones for the button, and `SheetNotSaved` for a save that failed. The button "Add a member" is tonal, 44 px high, at the left, with 12 px above it and 16 px beside it, below the rows of the members in use and above "Archived". The sheet has the heading "Add a member", one filled field "Name" with the focus, and Cancel and Add at the right of its foot. Its lines "User" and "Characters" are section 31's and another milestone's: leave them out.
+- **The drawings** are `RosterAdd` and `RosterAddDark` for the sheet, `Roster`, `TabletRoster` and their dark ones for the button, and `SheetNotSaved` for a save that failed. The button "Add a member" is tonal, 44 px high, at the left, with 12 px above it and 16 px beside it, below the rows of the members in use and above "Archived". The sheet has the heading "Add a member", one filled field "Name" with the focus, and Cancel and Add at the right of its foot. Its lines "User" and "Characters" are section 31d's and another milestone's: leave them out.
 - **The files:**
 
 | File | What it does |
@@ -678,7 +678,7 @@ The sheet with a name. Its line for the user comes with section 31. A failed sav
 - **Component tests:** `serving` in `client/tests/support/campaign.ts` adds a member, knows a repeat and refuses another name with the same `request_id`, and `losingFirstAnswer` loses the first answer.
 - **For section 30b:** `MemberSheet`'s `unsaved` prop has the type `UnsavedMember`, to be widened for a correction; its heading and "Add" are fixed in the component.
 - **For the browser tests of sections 30b, 30c and 31:** `giveMembers` in `client/e2e/campaign.ts` answers GET only, and `answerMember` and `addMember` answer the POST; another method needs a helper of its own.
-- **For section 31:** the README, the look (Adding a member) and the ontology say that a member added in the app is linked to nobody.
+- **For section 31d:** the README, the look (Adding a member) and the ontology say that a member added in the app is linked to nobody.
 - **For all that follow:** `RosterPage.seeThrough(change)` wraps a save that may outlast the screen, and `LastDone.sayMemberAdded` is the pattern for what the roster says.
 
 ### 30a. feat(client): keep a member's correction until the server has it
@@ -753,6 +753,8 @@ Archive in the sheet of anyone but yourself, and Bring back at each archived mem
 
 Branch `feat/733-archive-yourself`. Refs #733.
 
+Done: [#831](https://github.com/pvliesdonk/whatshisname/pull/831).
+
 Archive in your own sheet, the question before it, and the way out of the campaign. Section 30c has the button, the call and what a failed try says.
 
 - **The drawing** is `RosterYourself` with its dark one: a sheet with the heading "Archive yourself?", "You then no longer see Ember Coast. Another member or an admin can bring you back." with the campaign's name, Cancel, and a filled Archive in the place of Save.
@@ -770,15 +772,74 @@ Archive in your own sheet, the question before it, and the way out of the campai
 - **For the tests:** `serving` in `client/tests/support/campaign.ts` and `giveMembers` in `client/e2e/campaign.ts` went on giving the campaign to a user whose own member is archived. `serving` stops now, and in the browser tests `archiveYourself` answers the request and stops giving it, as `putOut` does. A double tap is two clicks of the mouse at the place of the first Archive, so that the second lands on whatever is there by then.
 - **The documents:** `look.md`, Archiving a member and Part of no campaign; the ontology, Member; `api.md`; `architecture.md`; the README, twice, each where they say that archiving yourself is through the API; and the threat model, where it says what stays in the browser of someone who is put out.
 - **Browser tests:** archiving yourself with another campaign and without one, with the address, Back, and nothing of the campaign on the page while the read is held up and when it fails; a lost answer; a double tap on Archive in your own sheet; the safe areas; and the quality floor for the question.
-- **For section 31:** unlinking yourself is the same way out: `reader.startLeaving` before the request and `leaveCampaign` in `RosterPage.svelte` after it. `RosterUnlink` has the shape of `RosterYourself`; the question's markup is in `MemberSheet.svelte`, by `archive.question`, and `archiveYourself` in `client/e2e/campaign.ts` shows how a browser test answers it.
+- **For section 31b:** unlinking yourself is the same way out: `reader.startLeaving` before the request and `leaveCampaign` in `RosterPage.svelte` after it. `RosterUnlink` has the shape of `RosterYourself`; the question's markup is in `MemberSheet.svelte`, by `archive.question`, and `archiveYourself` in `client/e2e/campaign.ts` shows how a browser test answers it.
+
+### 31a. feat(client): find a user to link
+
+Branch `feat/733-find-user`. Refs #733.
+
+What the picker of section 31 stands on, without a screen: the two reads of the users to link, and `UsersToLink` (`src/lib/users-to-link.svelte.ts`), which holds the list, finds what is typed in it, and asks who has it as their exact username.
+
+- **The list is read each time it is asked for** (`read()`), and never by its `position`, of which the names are no part ([API](../../design/api.md), Users to link). With a username typed `read()` asks for that again too, so one call is enough after a refusal. What was read before stays until the answer.
+- **The search in the list** (Proposal) finds a part of a name or of a username, without regard to capitals and accents.
+- **The exact username is always asked for** (Proposal), 250 ms after the last letter, also when the text matches someone in the list: of several users with one username the server means the last who logged in, who need not be the one listed. Who is found so comes after those in the list, so that nothing shifts under a finger.
+- **`unknown`** is the username of which the server said that nobody has it, and only for the text that is typed now. A request that failed is `failure`, and says nothing of the username.
+- **For section 31:** make one `UsersToLink` for each open sheet, call `read()` as it opens and after a refusal, and `stop()` as the picker closes. A username can be unknown and also a part of a listed one ("ann" in "sanne").
+- **For the component tests:** `serving` gives the users to link, from `usersToLink` and `otherUsers` in the notebook; Sanne has no member there, and `meilin` is found by her username alone. It still refuses a `user_id`.
 
 ### 31. feat(client): link a user to a member
 
 Branch `feat/733-link-user`. Refs #733.
 
-The picker "Which user is Sanne?", in both sheets: the list, the search by name or username in it, and an exact username that is not in it. A user in the campaign already is shown with their member and cannot be chosen. Unlink is asked once more, with the drawing's words.
+The user's line in the sheet of a member, and the picker "Which user is Sanne?" behind Choose. Only the sheet that corrects a member: section 31d has the one that adds one.
 
-- **`user-has-a-member` and `no-such-user`**, when someone else was first, say so in the sheet and read the list again.
+- **The drawings** are `RosterMember` for the line, `RosterAdd` for a member without a user ("No user linked", "A name in the roster, until you link one.", Choose), and `RosterUser` and `RosterRefusedTaken` for the picker, each with its dark one. Leave out "Characters", and Unlink until section 31b.
+- **Choosing links at once** (Proposal), as Archive does: the picker has Cancel and no Save. It sends `based_on` and `user_id` alone, nothing of a name that is typed, after asking who is logged in (`notTheirs`). While it is under way the sheet is held as with `archive.saving`, and saving a name and archiving wait for it, as it does for them. After it the campaign is read again.
+- **Its call has failures of its own** beside `correctMember`: `no-such-user`, `user-has-a-member`, `member-is-linked`, and a `changed-since` that can name `user_id` and `waits_for`. A rename and archiving never get these, and `ArchiveMember` takes any `changed-since` for one about `archived`.
+- **A user who has a member** in the campaign is shown with that member and cannot be chosen: "Already in this campaign as Bram", or "In this campaign as Ruben, archived". Tell it by the word `archived` of the member.
+- **`user-has-a-member` and `no-such-user`**, when someone else was first, say so in the picker and read the list again. **`member-is-linked` and `changed-since`** say that the member has another user by now and read the campaign again. Nothing is sent again by itself: nobody is replaced or unlinked unseen.
+- **What the server said counts until the next read**, as `ArchiveMember.members` does: a next change of that member starts from the `position` of the answer, or it is refused as if someone else had made it.
+- **The line for a linked user** has their name and username from the list. A user without names is not in it, and a read can fail: the line then says only that a user is linked. It never shows the identifier.
+- **A member who waits for a username** gets no Choose until section 32, since a link takes that name away without a word. The line says "Not logged in yet", as their row does.
+- **When nobody is found** it says so, by the username once that is `unknown`, and nothing of waiting: "also when they have not logged in yet" and "The first who does is linked" are section 32's.
+- **In an archived campaign** Choose goes from a sheet that stays open for what is typed, as Archive does, and the picker with it.
+- **The documents:** the README ("Temporary: the campaign's members"), `look.md`, the ontology, `api.md` and `errors.md` where they say what the client does, `login.md` ("no screen shows others' yet"), `architecture.md`, and the threat model: T21 for what is not sent as someone else, T25 for what is typed, and among what users cannot expect the line about a proxy's log, which names only titles and what follows an `@`.
+
+### 31b. feat(client): unlink a user from a member
+
+Branch `feat/733-unlink-user`. Refs #733.
+
+Unlink at the user's line, asked once more, and the way out when it is yourself.
+
+- **The drawing** is `RosterUnlink`: "Unlink Joost?", "Joost no longer sees Ember Coast. What Joost wrote keeps that name, and anyone in the campaign can link them again.", Cancel with the focus, and a filled Unlink. Clear of where the first Unlink stood, for a double tap (#640).
+- **It comes after section 31**, since the question promises that they can be linked again.
+- **An archived member** has no sheet, so the question is only of members in use.
+- **Unlinking yourself leaves the campaign**, and the question says so in words of its own (Proposal), as `RosterYourself` does: you no longer see it, and another member or an admin can link you again. `reader.startLeaving(id)` before the request and `leaveCampaign()` in `RosterPage.svelte` after it, as in section 30; `reader.hasLeft` and `CampaignReader.leave` do the rest. It holds for whoever is linked by the time of the request.
+- **The question's markup** is in `MemberSheet.svelte`, by `archive.question`: make it serve both, and keep it one question at a time.
+- **It goes with `based_on`**, so a user whom someone else linked meanwhile is not unlinked unseen: a `changed-since` reads again, and the user chooses again.
+- **For the tests:** `serving` stops giving the campaign once the user's own member is unlinked, as once it is archived; `archiveYourself` in `client/e2e/campaign.ts` is the example for the browser tests.
+
+### 31c. feat(client): keep the user of a member to add
+
+Branch `feat/733-keep-chosen-user`. Refs #733.
+
+What the sheet of section 31d stands on, without a screen: `UnsavedMember` has the user who was chosen, keeps them with the name, and sends `user_id` with it.
+
+- **The user is part of the request.** The server tells a repeat by all that was sent, `user_id` too (`SentRequest`), so `UnsavedMember` compares the user where it compares the name, and the browser keeps the user with the `request_id`. Otherwise Retry after a reload would be another request.
+- **Kept in the browser** (Proposal): the user's `id` with the name and username they were chosen by, so that the sheet can show them before the list is read. The threat model gets it in the row of the name and at T26.
+- **Its refusals** are `no-such-user` and `user-has-a-member`; the `request_id` is still free after either. Take the user away then and keep the name.
+- **With a user chosen and no name typed** it is not blank for keeping, and still cannot be sent.
+
+### 31d. feat(client): add a member with their user
+
+Branch `feat/733-add-with-user`. Refs #733.
+
+The user's line and the picker in the sheet that adds a member, as `RosterAdd` draws it.
+
+- **Nothing is linked until Add**, so the line of a chosen user does not say that they are, and offers to choose another or nobody (Proposal), and no Unlink.
+- **The picker's heading** has the name that is typed; without one it needs words of its own.
+- **After a refusal** the name stays, the sheet says why, and the list is read again.
+- **The documents** that say that a member who is added in the app is linked to nobody: the README, `look.md` (Adding a member) and the ontology.
 
 ### 32. feat(client): let a member wait for a username
 

@@ -26,6 +26,7 @@ import {
 } from '../../../tests/support/campaign.ts';
 import {
 	SAVE_TIMEOUT,
+	type Api,
 	type EntityToAdd,
 	type User,
 	addEntity,
@@ -45,6 +46,8 @@ import {
 	readMembers,
 	readSessions,
 	readTitleMatches,
+	readUserByUsername,
+	readUsersToLink,
 	readVersion,
 	startSession,
 	type EntryToCorrect,
@@ -218,6 +221,39 @@ describe('readTitleMatches', { tags: ['small'] }, () => {
 
 		expect(server.requests[0]?.signal.aborted).toBe(true);
 	});
+});
+
+describe('the reads of the users to link', { tags: ['small'] }, () => {
+	const body = {
+		position: 'p',
+		data: [{ id: 'user-sanne', name: 'Sanne Vos', preferred_username: 'sanne', member: null }]
+	};
+
+	it.each([
+		['readUsersToLink', readUsersToLink, []],
+		[
+			'readUserByUsername',
+			(api: Api, campaign: string, signal: AbortSignal) =>
+				readUserByUsername(api, campaign, ' Sanne&co', signal),
+			[['preferred_username', ' Sanne&co']]
+		]
+	] as const)(
+		'%s asks in the campaign, gives the users, and gives the request up when told to',
+		async (_, readUsers, query) => {
+			const server = answering(() => Response.json(body));
+			const wanted = new AbortController();
+			const api = createApi({ baseUrl: BASE, fetch: server.fetch });
+
+			const answer = await readUsers(api, 'salt-road', wanted.signal);
+
+			const { pathname, searchParams } = new URL(server.requests[0]?.url ?? '');
+			expect(pathname).toBe('/api/campaigns/salt-road/users');
+			expect([...searchParams]).toEqual(query);
+			expect(answer).toEqual({ ok: true, value: body });
+			wanted.abort();
+			expect(server.requests[0]?.signal.aborted).toBe(true);
+		}
+	);
 });
 
 describe('createApi with onLoginEnded', { tags: ['small'] }, () => {

@@ -35,6 +35,9 @@ type Fields = Schemas['RefusedEntityFields'];
 /** The name of a member, whether they are archived, or both. */
 type MemberFields = Pick<Schemas['RefusedMemberFields'], 'name' | 'archived'>;
 
+/** A user as others see them. */
+type UserNames = Schemas['UserWithName'];
+
 /** What the server holds: the campaigns, what it gives of any of them, and who it takes everyone for. */
 export interface Notebook {
 	campaigns: Schemas['Campaign'][];
@@ -44,6 +47,10 @@ export interface Notebook {
 	journals: Record<string, Schemas['Entry'][]>;
 	sessions: Schemas['Session'][];
 	members: Schemas['Member'][];
+	/** The users to choose from when a member is linked, in their order: who of them has a member here follows from `members`. */
+	usersToLink: UserNames[];
+	/** Users whom only their exact `preferred_username` finds. */
+	otherUsers: UserNames[];
 	user: Schemas['User'];
 	/** How many times all campaigns were archived or brought back, which the position of the list of campaigns says too. */
 	archivings: number;
@@ -65,6 +72,7 @@ export const POSITIONS = {
 	lists: 'position-2',
 	entities: 'position-3',
 	members: 'position-4',
+	users: 'position-17',
 	matches: 'position-6',
 	sessions: 'position-7',
 	entity: 'position-9'
@@ -73,7 +81,8 @@ export const POSITIONS = {
 /**
  * A campaign with two lists in use, an archived one between them, and an entity
  * in each. It has no session yet. The user, Zoë, is one of its two members; the
- * other never logs in.
+ * other never logs in. Of the users to link Sanne has no member, and Mei-Lin is found by her
+ * exact username alone.
  */
 export function saltRoad(): Notebook {
 	return {
@@ -120,6 +129,11 @@ export function saltRoad(): Notebook {
 			{ id: 'joost', name: 'Joost', user_id: null, waits_for: null, archived: false },
 			{ id: 'zoe', name: 'Zoë', user_id: 'user-zoe', waits_for: null, archived: false }
 		],
+		usersToLink: [
+			{ id: 'user-sanne', name: 'Sanne Vos', preferred_username: 'sanne' },
+			{ id: 'user-zoe', name: 'Zoë', preferred_username: 'zoe' }
+		],
+		otherUsers: [{ id: 'user-meilin', name: 'Mei-Lin', preferred_username: 'meilin' }],
 		user: {
 			id: 'user-zoe',
 			name: 'Zoë',
@@ -652,6 +666,26 @@ async function correctMemberOf(
 	return Response.json(body);
 }
 
+/**
+ * The users to choose from when a member is linked, or the one who has a `preferred_username`
+ * (docs/design/api.md, Users to link). Of several with one name it gives the first,
+ * and for a blank one nobody, which the server refuses.
+ */
+function usersFor(username: string | null, notebook: Notebook): Schemas['UserToLink'][] {
+	const { members, usersToLink, otherUsers } = notebook;
+	const comparable = (name: string | null) => name?.trim().toLowerCase();
+	const found =
+		username === null
+			? usersToLink
+			: [...usersToLink, ...otherUsers]
+					.filter((each) => comparable(each.preferred_username) === comparable(username))
+					.slice(0, 1);
+	return found.map((each) => ({
+		...each,
+		member: members.find(({ user_id }) => user_id === each.id) ?? null
+	}));
+}
+
 /** The answer to a read of one of a campaign's parts, or `undefined` for one it does not have. */
 function partOf(part: string, query: URLSearchParams, notebook: Notebook): Response | undefined {
 	switch (part) {
@@ -680,6 +714,13 @@ function partOf(part: string, query: URLSearchParams, notebook: Notebook): Respo
 			const body: Schemas['Answer_list_Member__'] = {
 				position: afterCorrections(POSITIONS.members, notebook),
 				data: notebook.members
+			};
+			return Response.json(body);
+		}
+		case 'users': {
+			const body: Schemas['Answer_list_UserToLink__'] = {
+				position: afterCorrections(POSITIONS.users, notebook),
+				data: usersFor(query.get('preferred_username'), notebook)
 			};
 			return Response.json(body);
 		}

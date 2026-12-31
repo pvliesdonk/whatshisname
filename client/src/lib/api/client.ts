@@ -20,6 +20,8 @@ export type Entity = components['schemas']['Entity'];
 export type EntityWithJournal = components['schemas']['EntityWithJournal'];
 export type Entry = components['schemas']['Entry'];
 export type Member = components['schemas']['Member'];
+/** A user whom a member can be linked to, with the member they are in the campaign already, if any. */
+export type UserToLink = components['schemas']['UserToLink'];
 export type Session = components['schemas']['Session'];
 export type SessionToStart = components['schemas']['SessionToStart'];
 /** What a write of text answers: the entity with its journal, and which session the text went into. */
@@ -347,6 +349,48 @@ export function readMembers(api: Api, campaign: string): Promise<Answer<Read<Mem
 	return answerOf(
 		api.GET('/api/campaigns/{campaign_id}/members', {
 			params: { path: { campaign_id: campaign } }
+		})
+	);
+}
+
+/**
+ * Ask the server for the users to choose from when a member is linked, by name (docs/design/api.md,
+ * Users to link). Their names have no part in the `position`, so ask again rather than keep them by it.
+ *
+ * @param signal - Aborted when the answer is no longer wanted.
+ */
+export function readUsersToLink(
+	api: Api,
+	campaign: string,
+	signal: AbortSignal
+): Promise<Answer<Read<UserToLink[]>>> {
+	return answerOf(
+		api.GET('/api/campaigns/{campaign_id}/users', {
+			params: { path: { campaign_id: campaign } },
+			signal
+		})
+	);
+}
+
+/**
+ * Ask the server for the one user who has exactly this `preferred_username`, whoever they are, also
+ * one who is not among the users to choose from (docs/design/api.md, Users to link).
+ *
+ * @param username - Something besides blanks, as it was typed: capitals and the spaces around it
+ *     make no difference.
+ * @param signal - Aborted when the answer is no longer wanted.
+ * @returns A list with that user, or an empty one when nobody has the name.
+ */
+export function readUserByUsername(
+	api: Api,
+	campaign: string,
+	username: string,
+	signal: AbortSignal
+): Promise<Answer<Read<UserToLink[]>>> {
+	return answerOf(
+		api.GET('/api/campaigns/{campaign_id}/users', {
+			params: { path: { campaign_id: campaign }, query: { preferred_username: username } },
+			signal
 		})
 	);
 }
