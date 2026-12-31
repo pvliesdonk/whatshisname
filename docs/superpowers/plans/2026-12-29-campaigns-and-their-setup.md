@@ -987,6 +987,8 @@ What the sheet of section 32 has of `UnsavedMember` (`adding.inSheet`), beside w
 
 Branch `feat/733-wait`. Closes #733.
 
+Done: [#842](https://github.com/pvliesdonk/whatshisname/pull/842).
+
 The button to wait and the username in the sheet that adds a member. Nothing waits until Add.
 
 - **The callback of `UserPicker.svelte`** (section 32b), `onwait`, is given for this sheet too, by `picking` in `RosterPage.svelte`, where it is `undefined` in the branch of `adding.user.picking`. It keeps the username through `UserToAdd`, as `choose` keeps a user. The picker then has the button, its words, their place and their focus without a change of its own but one: `users_nobody_waits` names the member, so it needs a form for a blank name, as the picker's heading has. `users_nobody`, which only a picker without `onwait` says, goes then.
