@@ -1,5 +1,9 @@
 # Reference research log
 
+## 2026-12-31
+
+- For #733: [who may do what in comparable applications](membership-in-comparable-apps.md) says that a member of the campaign links a user in the app, also as they add a member. No claim about the subject was read again, so its `verified` date stays.
+
 ## 2026-12-30
 
 - For #733: added to [moving between a screen and an entity's panel](sveltekit-hash-navigation.md) what stays and what goes between two routes under one layout, and which address leads to which, observed with SvelteKit 3.7.0 in Chromium 161. WebKit was not tried by itself. Its other claims were not read again, so its `verified` date stays. [Testing a static single-page app](sveltekit-static-testing.md), [client component tests](client-component-tests.md) and [the generated API client](openapi-typescript-client.md) name the layout that has the front page's `load` function now, and its test; no claim of theirs about the subject was read again, so their `verified` dates stay.

@@ -2,18 +2,19 @@
 // SPDX-License-Identifier: MIT
 
 // The sheet on the roster in which a member is added: whether it is open, what it says of a save
-// that failed, and what becomes of saving. How it looks is view/MemberSheet.svelte's, and what is
-// typed in it new-member.svelte.ts's.
+// that failed, and what becomes of saving. How it looks is view/MemberSheet.svelte's, what is
+// typed in it new-member.svelte.ts's, and choosing the member's user user-to-add.svelte.ts's.
 
 import type { Api } from '#lib/api/client.ts';
 import type { CampaignContent } from '#lib/campaign.svelte.ts';
 import type { KeptCampaigns } from '#lib/kept-campaigns.svelte.ts';
 import type { LastDone } from '#lib/last-done.svelte.ts';
 import { wordsForTaken } from '#lib/link-member.svelte.ts';
-import type { MemberProblem, UnsavedMember } from '#lib/new-member.svelte.ts';
+import { isOfUser, type MemberProblem, type UnsavedMember } from '#lib/new-member.svelte.ts';
 import { whyRefused } from '#lib/not-saved.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { whyInArchived } from '#lib/stays-open.svelte.ts';
+import { UserToAdd } from '#lib/user-to-add.svelte.ts';
 import { shownNameOf } from '#lib/users-to-link.svelte.ts';
 
 /** What the roster's screen knows and does for the sheet. */
@@ -27,19 +28,39 @@ export interface AddMemberPage {
 }
 
 /** Why a member is not added, if a try failed, also in an earlier page, or an earlier try arrived. */
-function whyNotAdded({ hasName, problem, arrived, tried }: UnsavedMember): string | undefined {
+function whyNotAdded(typed: UnsavedMember): string | undefined {
+	const { hasName, problem, arrived, tried, user, isUserKnown } = typed;
 	if (!hasName) return undefined;
-	if (problem) return whyRefusedToAdd(problem);
+	if (problem) return whyRefusedToAdd(problem, typed);
 	// Why it failed is not said: that may be over. Before what arrived, since that was an earlier
 	// try still: this one is sent again as it was.
-	if (tried) return m.not_saved_unconfirmed();
-	return arrived === undefined ? undefined : m.not_saved_member_before({ name: arrived });
+	if (tried) {
+		// It cannot be tried again before it is known who is chosen.
+		return user && !isUserKnown ? m.not_saved_unconfirmed_yet() : m.not_saved_unconfirmed();
+	}
+	return arrived === undefined ? undefined : wordsForArrived(arrived, false, typed);
 }
 
-function whyRefusedToAdd(problem: MemberProblem): string | undefined {
+/**
+ * The words for an earlier try that did add a member, while the sheet has something else by now.
+ * With the same name it is only the user who differs: then the one who is there is meant, and no
+ * second one.
+ *
+ * @param name - The name of the member who is there.
+ * @param isLinked - Whether that member is known to have a user.
+ * @param typed - What the sheet has now.
+ */
+function wordsForArrived(name: string, isLinked: boolean, typed: UnsavedMember): string {
+	if (typed.name.trim() === name.trim()) return m.not_saved_member_same({ name });
+	// The sheet had that user too, and has nobody now.
+	if (isLinked && !typed.user) return m.not_saved_member_linked({ name });
+	return m.not_saved_member_before({ name });
+}
+
+function whyRefusedToAdd(problem: MemberProblem, typed: UnsavedMember): string | undefined {
 	switch (problem.reason) {
 		case 'saved-before':
-			return m.not_saved_member_before({ name: problem.saved.name });
+			return wordsForArrived(problem.saved.name, problem.saved.user_id !== null, typed);
 		case 'saved-elsewhere':
 			return m.not_saved_elsewhere();
 		case 'no-such-user':
@@ -57,6 +78,8 @@ export class AddMemberState {
 	readonly #kept: Pick<KeptCampaigns, 'in'>;
 	readonly #lastDone: Pick<LastDone, 'forget' | 'sayMemberAdded'>;
 	readonly #page: AddMemberPage;
+	/** The user to link the member to, and the picker in which one is chosen. */
+	readonly user: UserToAdd;
 
 	/** What the open sheet holds; it stays until the sheet has closed. */
 	#open: UnsavedMember | undefined = $state.raw();
@@ -77,11 +100,25 @@ export class AddMemberState {
 		this.#kept = kept;
 		this.#lastDone = lastDone;
 		this.#page = page;
+		const typed = () => this.#open;
+		this.user = new UserToAdd(api, {
+			get content() {
+				return page.content;
+			},
+			get typed() {
+				return typed();
+			}
+		});
 	}
 
 	/** What the sheet holds, while it is open. */
 	get inSheet(): UnsavedMember | undefined {
 		return this.#open;
+	}
+
+	/** Whether the member can be added: with a name, and with no user whom the user cannot have seen. */
+	get isReady(): boolean {
+		return this.#open?.isReady === true && this.user.isReady;
 	}
 
 	/** Why what the open sheet holds is not saved, and that the browser keeps it, for as long as it does. */
@@ -100,10 +137,12 @@ export class AddMemberState {
 		const { campaign, user } = this.#page.content;
 		// Taken once: while nothing is typed there is another one each time.
 		this.#open = this.#kept.in(campaign.id).members.ofUser(user.id);
+		this.user.enter();
 	}
 
 	/** Take note that the sheet is off the page. What is typed in it stays, for the next time it opens. */
 	closed(): void {
+		this.user.leave();
 		this.#open = undefined;
 	}
 
@@ -116,6 +155,7 @@ export class AddMemberState {
 	look(): boolean {
 		const { campaign, user } = this.#page.content;
 		this.#kept.in(campaign.id).members.refresh(user.id);
+		this.user.look();
 		if (!campaign.archived || !this.#open?.isBlank) return false;
 		this.closed();
 		return true;
@@ -132,17 +172,19 @@ export class AddMemberState {
 
 	/**
 	 * Add the member, close the sheet and say so once the server has them. The campaign is read
-	 * again then, and when an earlier try or another tab turns out to have added someone.
+	 * again then, when an earlier try or another tab turns out to have added someone, and when the
+	 * server refused the user, with the users then.
 	 */
 	async save(): Promise<void> {
 		const typed = this.#open;
-		if (!typed || typed.saving || !typed.isReady) return;
+		if (!typed || typed.saving || !this.isReady) return;
 		const { campaign } = this.#page.content;
 		const saved = await typed.save(this.#api, campaign.id);
 		if (saved) {
 			this.#lastDone.sayMemberAdded(saved.data.name);
 			this.#page.close();
-		} else if (typed.problem && typed.problem.reason !== 'saved-before') return;
+		} else if (typed.problem && isOfUser(typed.problem)) void this.user.readAgain();
+		else if (typed.problem && typed.problem.reason !== 'saved-before') return;
 		this.#page.read();
 	}
 }

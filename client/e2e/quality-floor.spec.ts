@@ -276,6 +276,19 @@ async function openPicker(page: Page): Promise<Locator> {
 	return picker;
 }
 
+/** Opens the sheet that adds a member, with a name typed and a user with a long name chosen. */
+async function openSheetWithLongUser(page: Page): Promise<void> {
+	const sheet = await openMemberSheet(page);
+	const long = 'Wolfeschlegelsteinhausenbergerdorff'.repeat(3);
+	await giveUsers(page, [{ id: 'user-long', name: long, preferred_username: long }]);
+	await sheet.getByRole('textbox', { name: m.member_name() }).fill('Noor');
+	await sheet.getByRole('button', { name: m.member_choose_user_name() }).click();
+	const picker = page.getByRole('dialog', { name: m.users_heading({ name: 'Noor' }) });
+	await picker.getByRole('button', { name: long }).click();
+	await expect(picker).toHaveCount(0);
+	await expect(sheet.getByText(m.member_user_on_add({ user: long }))).toBeVisible();
+}
+
 /** A campaign's roster, on a phone and on a tablet. */
 const ROSTERS: State[] = [
 	{ name: "the campaign's roster", reach: openRoster },
@@ -304,6 +317,34 @@ const ROSTERS: State[] = [
 			await sheet.getByRole('button', { name: m.sheet_add(), exact: true }).click();
 			await expect(sheet.getByRole('button', { name: m.sheet_retry() })).toBeVisible();
 			await expect(sheet.getByText(m.text_not_kept())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet with a member to add and a user of a long name chosen for them',
+		reach: async (page) => {
+			await openSheetWithLongUser(page);
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet with a member to add whose user the server has not named',
+		reach: async (page) => {
+			await openSheetWithLongUser(page);
+			await page.route('**/api/campaigns/*/users*', (route) => route.abort('connectionreset'));
+			await page.reload();
+			await page.getByRole('button', { name: m.member_add() }).click();
+			await expect(page.getByRole('button', { name: m.campaign_try_again() })).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the picker for a member who has no name yet',
+		reach: async (page) => {
+			const sheet = await openMemberSheet(page);
+			await sheet.getByRole('button', { name: m.member_choose_user_name() }).click();
+			const picker = page.getByRole('dialog', { name: m.users_heading_unnamed() });
+			await expect(picker.getByText('Sanne Vos')).toBeVisible();
 			await atRest(page);
 		}
 	},
@@ -1428,6 +1469,14 @@ const MENTIONS: State[] = [
 ];
 
 const STATES: State[] = [
+	{
+		name: 'the sheet with a member to add and a user of a long name chosen for them, above an on-screen keyboard',
+		reach: async (page) => {
+			await page.setViewportSize({ width: 411, height: 334 });
+			await openSheetWithLongUser(page);
+			await atRest(page);
+		}
+	},
 	...MENTIONS,
 	...MENTIONS.map(({ name, reach }) => ({
 		name: `${name}, above an on-screen keyboard`,

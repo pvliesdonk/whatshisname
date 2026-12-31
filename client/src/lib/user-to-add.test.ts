@@ -1,0 +1,313 @@
+// SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+// SPDX-License-Identifier: MIT
+
+// Who is chosen for a member to add, without a screen: what the line says of them, when the picker
+// is open, and how one whom the browser kept is known again. What is sent is in new-member.test.ts,
+// and the sheet on the roster in
+// src/routes/[[campaign]]/roster/adding-member-with-user.svelte.test.ts.
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MEILIN, SANNE } from '../../tests/support/adding-members.ts';
+import { link, saltRoad, serving, type Notebook } from '../../tests/support/campaign.ts';
+import { createApi } from './api/client.ts';
+import { UnsavedMember, type ChosenUser } from './new-member.svelte.ts';
+import { m } from './paraglide/messages.js';
+import { UserToAdd } from './user-to-add.svelte.ts';
+
+/** Someone else's names for Sanne's id, as whoever can write in the browser's storage could have it. */
+const FORGED = { id: SANNE.id, name: 'Joost Hartman', preferred_username: 'joost.hartman' };
+
+/** The open sheet on the Salt Road's roster, with `Noor` typed and this user kept by the browser, and what it asked of the server. */
+function sheetWith(user?: ChosenUser, notebook: Notebook = saltRoad(), server = serving(notebook)) {
+	const asked: string[] = [];
+	const api = createApi({
+		baseUrl: 'http://api.test',
+		fetch: (request) => {
+			const { pathname, search } = new URL(request.url);
+			asked.push(`${pathname.split('/').at(-1) ?? ''}${search}`);
+			return server(request);
+		}
+	});
+	const typed = new UnsavedMember(undefined, { name: 'Noor', user, requestId: 'a-request' });
+	const sheet = {
+		content: { campaign: { id: 'salt-road', name: 'The Salt Road', archived: false } },
+		typed
+	};
+	const adding = new UserToAdd(api, sheet);
+	adding.enter();
+	const setArchived = (archived: boolean) => {
+		sheet.content = { campaign: { ...sheet.content.campaign, archived } };
+		adding.look();
+	};
+	return { adding, api, asked, setArchived, typed };
+}
+
+/** A server that loses the answer to what matches for as long as `failing` holds. */
+function failingFor(matches: (url: string) => boolean) {
+	const net = { failing: true };
+	const server = (request: Request) =>
+		net.failing && matches(request.url)
+			? Promise.reject(new TypeError('connection lost'))
+			: serving(saltRoad())(request);
+	return { net, server };
+}
+
+describe('the user of a member to add', { tags: ['small'] }, () => {
+	beforeEach(() => {
+		vi.useFakeTimers();
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it('is nobody at first, for which nothing is asked and nothing waits', () => {
+		const { adding, asked } = sheetWith();
+
+		expect(adding.line).toMatchObject({
+			heading: m.member_no_user(),
+			about: m.member_no_user_about(),
+			said: undefined,
+			whyNot: undefined,
+			canChoose: true,
+			canChooseNobody: false,
+			canUnlink: false
+		});
+		expect(adding.isReady).toBe(true);
+		expect(asked).toEqual([]);
+	});
+
+	it('is who is chosen in the picker, which then closes, and is not linked yet', () => {
+		const { adding, typed } = sheetWith();
+		adding.ask();
+		expect(adding.picking?.name).toBe('Noor');
+
+		adding.choose(SANNE);
+
+		expect(adding.picking).toBeUndefined();
+		expect(typed.user?.id).toBe(SANNE.id);
+		expect(adding.line).toMatchObject({
+			heading: 'Sanne Vos',
+			about: 'sanne',
+			said: m.member_user_on_add({ user: 'Sanne Vos' }),
+			canChoose: true,
+			canChooseNobody: true,
+			canUnlink: false
+		});
+		expect(adding.isReady).toBe(true);
+	});
+
+	it('is nobody again once that is chosen', () => {
+		const { adding, typed } = sheetWith();
+		adding.choose(SANNE);
+
+		adding.chooseNobody();
+
+		expect(typed.user).toBeUndefined();
+		expect(adding.line?.heading).toBe(m.member_no_user());
+	});
+
+	it('is never one who has a member in the campaign', () => {
+		const { adding, typed } = sheetWith();
+		const [joost] = saltRoad().members;
+
+		adding.choose({ ...SANNE, member: joost ?? null });
+
+		expect(typed.user).toBeUndefined();
+	});
+
+	it('cannot change while the member is being saved', async () => {
+		const { adding, api, typed } = sheetWith();
+		adding.choose(SANNE);
+		adding.ask();
+		const saved = typed.save(api, 'salt-road');
+
+		expect(adding.picking).toBeUndefined();
+		expect(adding.line?.waits).toBe(true);
+		adding.chooseNobody();
+		adding.choose(MEILIN);
+
+		expect(typed.user?.id).toBe(SANNE.id);
+		expect((await saved)?.data.user_id).toBe(SANNE.id);
+	});
+
+	it('goes by the names of the server alone, which can be seen a while before the member can be added', async () => {
+		const { adding, typed } = sheetWith(FORGED);
+		expect(adding.unknown).toBe(SANNE.id);
+		expect(adding.isReady).toBe(false);
+		expect(adding.line).toMatchObject({
+			heading: m.member_user_unknown(),
+			about: m.users_reading(),
+			said: m.member_user_unknown_about(),
+			canChoose: true,
+			canChooseNobody: true
+		});
+
+		await adding.recognise();
+
+		expect(adding.line).toMatchObject({ heading: 'Sanne Vos', about: 'sanne' });
+		expect(adding.unknown).toBeUndefined();
+		expect(typed.isReady).toBe(true);
+		expect(adding.isReady).toBe(false);
+		vi.advanceTimersByTime(499);
+		expect(adding.isReady).toBe(false);
+		vi.advanceTimersByTime(1);
+		expect(adding.isReady).toBe(true);
+	});
+
+	it('is asked for by the username that was kept when the list does not have them', async () => {
+		const { adding, asked } = sheetWith(MEILIN);
+
+		await adding.recognise();
+
+		expect(asked).toEqual(['users', 'users?preferred_username=meilin']);
+		expect(adding.line?.heading).toBe('Mei-Lin');
+	});
+
+	it.each<[string, ChosenUser, number]>([
+		['has nobody of that username', { ...SANNE, id: 'user-gone', preferred_username: 'gone' }, 2],
+		['has someone else of that username', { ...MEILIN, id: 'user-gone' }, 2],
+		['cannot be asked for a username', { ...SANNE, id: 'user-gone', preferred_username: null }, 1]
+	])('is nobody any more, and says so, when the server %s', async (_, user, times) => {
+		const { adding, asked, typed } = sheetWith(user);
+
+		await adding.recognise();
+
+		expect(asked).toHaveLength(times);
+		expect(typed.user).toBeUndefined();
+		expect(adding.line).toMatchObject({
+			heading: m.member_no_user(),
+			whyNot: m.member_user_lost({ user: user.name ?? '' }),
+			canTryAgain: false
+		});
+		expect(adding.isReady).toBe(true);
+		adding.ask();
+		expect(adding.line?.whyNot).toBeUndefined();
+	});
+
+	it.each([
+		['the list', (url: string) => url.endsWith('/users')],
+		['who has the username', (url: string) => url.includes('?preferred_username=')]
+	])(
+		'stays chosen while %s cannot be read, says why, and is known by a next try',
+		async (_, of) => {
+			const { net, server } = failingFor(of);
+			const { adding, typed } = sheetWith(MEILIN, saltRoad(), server);
+
+			await adding.recognise();
+
+			expect(typed.user?.id).toBe(MEILIN.id);
+			expect(adding.isReady).toBe(false);
+			expect(adding.line).toMatchObject({
+				heading: m.member_user_unknown(),
+				about: undefined,
+				said: m.member_user_unknown_about(),
+				whyNot: m.server_unreachable(),
+				canTryAgain: true
+			});
+			net.failing = false;
+			await adding.recognise();
+			expect(adding.line).toMatchObject({
+				heading: 'Mei-Lin',
+				whyNot: undefined,
+				canTryAgain: false
+			});
+		}
+	);
+
+	it('is known too by the list that the picker read', async () => {
+		const { net, server } = failingFor((url) => url.endsWith('/users'));
+		const { adding } = sheetWith(FORGED, saltRoad(), server);
+		await adding.recognise();
+		net.failing = false;
+
+		adding.ask();
+		await vi.waitFor(() => {
+			expect(adding.unknown).toBeUndefined();
+		});
+		adding.close();
+
+		expect(adding.line).toMatchObject({ heading: 'Sanne Vos', whyNot: undefined });
+		expect(adding.isReady).toBe(false);
+	});
+
+	it('leaves a choice that was made before the server answered', async () => {
+		const { adding, typed } = sheetWith({ ...SANNE, id: 'user-gone' });
+		const known = adding.recognise();
+
+		adding.choose(MEILIN);
+		await known;
+
+		expect(typed.user?.id).toBe(MEILIN.id);
+		expect(adding.line?.whyNot).toBeUndefined();
+	});
+
+	it('leaves whom another tab chose before the server answered, and asks for that one', async () => {
+		const { adding, typed } = sheetWith({ ...SANNE, id: 'user-gone' });
+		const known = adding.recognise();
+
+		typed.take({ name: 'Noor', user: MEILIN, requestId: 'a-request' });
+		await known;
+
+		expect(adding.unknown).toBe(MEILIN.id);
+		await adding.recognise();
+		expect(adding.line?.heading).toBe('Mei-Lin');
+	});
+
+	it('is no longer the one who was not found once another tab chose someone', async () => {
+		const { adding, typed } = sheetWith({ ...SANNE, id: 'user-gone' });
+		await adding.recognise();
+		expect(adding.line?.whyNot).toBe(m.member_user_lost({ user: 'Sanne Vos' }));
+
+		typed.take({ name: 'Noor', user: MEILIN, requestId: 'a-request' });
+		await adding.recognise();
+		typed.user = undefined;
+
+		expect(adding.line?.whyNot).toBeUndefined();
+	});
+
+	it('leaves what is kept alone once the sheet has closed', async () => {
+		const { adding, typed } = sheetWith({ ...SANNE, id: 'user-gone' });
+		const known = adding.recognise();
+
+		adding.leave();
+		await known;
+
+		expect(typed.user?.id).toBe('user-gone');
+	});
+
+	it('cannot be chosen or looked for in an archived campaign, and can once it is back', async () => {
+		const { adding, asked, setArchived, typed } = sheetWith(SANNE);
+		adding.ask();
+		setArchived(true);
+		asked.length = 0;
+
+		expect(adding.picking).toBeUndefined();
+		expect(adding.line).toMatchObject({
+			heading: m.member_user_unknown(),
+			about: undefined,
+			said: undefined,
+			canChoose: false,
+			canChooseNobody: false
+		});
+		adding.ask();
+		adding.chooseNobody();
+		adding.choose(MEILIN);
+		await adding.recognise();
+		expect(asked).toEqual([]);
+		expect(typed.user?.id).toBe(SANNE.id);
+
+		setArchived(false);
+		expect(adding.picking).toBeUndefined();
+		expect(adding.unknown).toBe(SANNE.id);
+	});
+
+	it('is known by name also when an earlier try added a member with them', async () => {
+		const notebook = saltRoad();
+		link(notebook, 'joost', SANNE.id);
+		const { adding } = sheetWith(FORGED, notebook);
+
+		await adding.recognise();
+
+		expect(adding.line?.heading).toBe('Sanne Vos');
+	});
+});

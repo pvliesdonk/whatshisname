@@ -234,11 +234,12 @@ export async function answerMember(page: Page, answer: (route: Route) => unknown
 	);
 }
 
-/** Answers a try to add a member, and this page's reads of the members from then on, as when it added them after those of `giveMembers`. */
+/** Answers a try to add a member, with a user or without, and this page's reads of the members from then on, as when it added them after those of `giveMembers`. */
 export async function addMember(page: Page, route: Route): Promise<void> {
-	const { name } = route.request().postDataJSON() as Schemas['MemberToAdd'];
-	await giveMembers(page, [{ name }]);
-	const data = { id: 'member-added', name, user_id: null, waits_for: null, archived: false };
+	const { name, user_id = null } = route.request().postDataJSON() as Schemas['MemberToAdd'];
+	const added = { name, user_id };
+	await giveMembers(page, [added]);
+	const data = { id: 'member-added', ...added, waits_for: null, archived: false };
 	const json: Schemas['Answer_Member_'] = { position: 'a-position', data };
 	await route.fulfill({ status: 201, json });
 }

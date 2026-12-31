@@ -361,13 +361,4 @@ describe('linking a user to a member on the roster', { tags: ['medium'] }, () =>
 
 		noChooseButton();
 	});
-
-	it('is not there in the sheet of a new member', async () => {
-		openRoster(saltRoad());
-
-		await fireEvent.click(await screen.findByRole('button', { name: m.member_add() }));
-
-		const adding = within(screen.getByRole('dialog', { name: m.member_add() }));
-		expect(adding.queryByRole('region', { name: m.member_user() })).toBeNull();
-	});
 });

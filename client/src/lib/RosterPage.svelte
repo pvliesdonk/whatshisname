@@ -29,7 +29,7 @@ SPDX-License-Identifier: MIT
 	/**
 	 * A campaign's roster: its members, the archived ones apart, a pencil at each of the others for
 	 * the sheet that corrects their name, links a user to them or unlinks theirs, and archives them,
-	 * Bring back at each archived one, and a button to add one (docs/design/look.md, The roster). An
+	 * Bring back at each archived one, and a button to add one, with a user or without (docs/design/look.md, The roster). An
 	 * archived campaign's has the line that says so, and none of these. All of it scrolls as one.
 	 */
 	let {
@@ -133,6 +133,7 @@ SPDX-License-Identifier: MIT
 	});
 	onDestroy(() => {
 		choosing.leave();
+		adding.user.leave();
 	});
 	const inUse = $derived(choosing.members.filter(({ archived }) => !archived));
 	const archivedMembers = $derived(choosing.members.filter(({ archived }) => archived));
@@ -149,7 +150,12 @@ SPDX-License-Identifier: MIT
 			close: () => sheet?.close()
 		}
 	);
-	let sheet: { close: () => void } | undefined = $state();
+	let sheet: { close: () => void; takeFocusBack: () => void } | undefined = $state();
+	// Whom the browser kept with the member to add, or another tab chose, the server has to name first.
+	const unknownUser = $derived(adding.user.unknown);
+	$effect(() => {
+		if (unknownUser !== undefined) untrack(() => void adding.user.recognise());
+	});
 	/** The sheet that corrects a member's name. */
 	const correcting = new CorrectMemberState(
 		api,
@@ -307,12 +313,26 @@ SPDX-License-Identifier: MIT
 		choosing.askToUnlink();
 	}
 
-	// However the sheet to choose a user goes, the focus is back in the one under it. That one can go with it.
-	const isPicking = $derived(choosing.picking !== undefined);
+	/** The sheet in which a user is chosen, for the member to add or the one whose sheet is open, and what a choice does there. */
+	const picking = $derived.by(() => {
+		if (adding.user.picking) {
+			const onchoose = (user: UserToLink) => {
+				adding.user.choose(user);
+			};
+			return { ...adding.user.picking, saving: false, whyNot: undefined, onchoose };
+		}
+		if (!choosing.picking) return undefined;
+		const { member, ...rest } = choosing.picking;
+		const onchoose = (user: UserToLink) => void seeThrough(choosing.choose(user));
+		return { ...rest, name: member.name, onchoose };
+	});
+
+	// However that sheet goes, the focus is back in the one under it. That one can go with it.
+	const isPicking = $derived(picking !== undefined);
 	$effect(() => {
 		if (!isPicking) return undefined;
 		return () => {
-			void tick().then(() => correctSheet?.takeFocusBack());
+			void tick().then(() => (sheet ?? correctSheet)?.takeFocusBack());
 		};
 	});
 
@@ -409,9 +429,17 @@ SPDX-License-Identifier: MIT
 		bind:this={sheet}
 		heading={m.member_add()}
 		action={m.sheet_add()}
-		ready={adding.inSheet.isReady}
+		ready={adding.isReady}
 		unsaved={adding.inSheet}
 		notSaved={adding.whyNot}
+		user={adding.user.line}
+		onpick={() => {
+			adding.user.ask();
+		}}
+		onpicknobody={() => {
+			adding.user.chooseNobody();
+		}}
+		onagain={() => void adding.user.recognise()}
 		onsave={() => void seeThrough(adding.save())}
 		oncancel={() => {
 			adding.discard();
@@ -445,15 +473,11 @@ SPDX-License-Identifier: MIT
 	/>
 {/if}
 
-{#if choosing.picking}
-	{const { member, users, saving, whyNot: why } = $derived(choosing.picking)}
+{#if picking}
 	<UserPicker
-		name={member.name}
-		{users}
-		{saving}
-		whyNot={why}
-		onchoose={(user: UserToLink) => void seeThrough(choosing.choose(user))}
+		{...picking}
 		onclose={() => {
+			adding.user.close();
 			choosing.close();
 		}}
 	/>

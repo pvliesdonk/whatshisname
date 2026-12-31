@@ -6,7 +6,7 @@
 // the roster in src/routes/[[campaign]]/roster/adding-member.svelte.test.ts.
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { SANNE } from '../../tests/support/adding-members.ts';
+import { MEILIN, SANNE } from '../../tests/support/adding-members.ts';
 import {
 	link,
 	logInAsJoost,
@@ -171,6 +171,81 @@ describe('the sheet that adds a member', { tags: ['small'] }, () => {
 
 		expect(sheet.whyNot).toBe(keptToo(why));
 		expect(sheet.inSheet?.name).toBe('Noor');
+	});
+
+	it('has the campaign and the users read again once the server refused the user', async () => {
+		const notebook = saltRoad();
+		link(notebook, 'joost', 'user-sanne');
+		let reads = 0;
+		const { page, sheet, type } = await sheetOver(notebook, (request) => {
+			if (request.url.endsWith('/users')) reads += 1;
+			return serving(notebook)(request);
+		});
+		type('Noor').user = SANNE;
+
+		await sheet.save();
+
+		expect(page.read).toHaveBeenCalledOnce();
+		expect(reads).toBe(1);
+		expect(sheet.user.line?.heading).toBe(m.member_no_user());
+	});
+
+	it.each([
+		['chosen', undefined, SANNE],
+		['changed', MEILIN, SANNE],
+		['taken away', SANNE, undefined]
+	])(
+		'says that the member is there already when only their user was %s since, also in a later page',
+		async (_, before, since) => {
+			const notebook = saltRoad();
+			const { reload, sheet, type } = await sheetOver(notebook, losingFirstAnswer(notebook));
+			const typed = type('Noor');
+			typed.user = before;
+			await sheet.save();
+			typed.user = since;
+
+			await sheet.save();
+
+			const why = keptToo(m.not_saved_member_same({ name: 'Noor' }));
+			expect(sheet.whyNot).toBe(why);
+			expect(sheet.inSheet?.user?.id).toBe(since?.id);
+			expect(names(notebook)).toEqual(['Joost', 'Zoë', 'Noor']);
+			const later = await reload();
+			later.sheet.open();
+			expect(later.sheet.whyNot).toBe(why);
+		}
+	);
+
+	it('says that the user went with the member whom an earlier try added by another name', async () => {
+		const notebook = saltRoad();
+		const { sheet, type } = await sheetOver(notebook, losingFirstAnswer(notebook));
+		const typed = type('Noor');
+		typed.user = SANNE;
+		await sheet.save();
+		typed.name = 'Nour';
+
+		await sheet.save();
+
+		expect(sheet.whyNot).toBe(keptToo(m.not_saved_member_linked({ name: 'Noor' })));
+		expect(sheet.user.line?.heading).toBe(m.member_no_user());
+		typed.name = 'Noor';
+		expect(sheet.whyNot).toBe(keptToo(m.not_saved_member_same({ name: 'Noor' })));
+	});
+
+	it('adds nobody with a user whom only the browser kept, and does not say to try again until that is known', async () => {
+		const notebook = saltRoad();
+		const { reload, sheet, type } = await sheetOver(notebook, losingFirstAnswer(notebook));
+		type('Noor').user = SANNE;
+		await sheet.save();
+		const later = await reload();
+		later.sheet.open();
+		expect(later.sheet.isReady).toBe(false);
+		expect(later.sheet.whyNot).toBe(keptToo(m.not_saved_unconfirmed_yet()));
+
+		later.sheet.inSheet?.recognise([SANNE]);
+
+		expect(later.sheet.isReady).toBe(true);
+		expect(later.sheet.whyNot).toBe(keptToo(m.not_saved_unconfirmed()));
 	});
 
 	it('says nothing of a failed try while there is a user and no name', async () => {

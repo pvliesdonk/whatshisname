@@ -35,6 +35,10 @@ export interface UserLine {
 	readonly whyNot: string | undefined;
 	/** Whether a user can be chosen at all. */
 	readonly canChoose: boolean;
+	/** Whether nobody can be chosen in place of who is, who is not linked yet. */
+	readonly canChooseNobody?: boolean;
+	/** Whether what `whyNot` says can be tried again from there. */
+	readonly canTryAgain?: boolean;
 	/** Whether the user they have can be unlinked. */
 	readonly canUnlink: boolean;
 	/** What is asked before that user is unlinked, while it is asked and while what was asked is under way. */
@@ -55,6 +59,17 @@ export interface Picking {
 	readonly saving: boolean;
 	/** Why the last try failed, if it did. */
 	readonly whyNot: string | undefined;
+}
+
+/** A user, by what tells people who that is: their name, with their username under it when they have both. */
+export function wordsForUser(
+	user: Pick<UserToLink, 'name' | 'preferred_username'>
+): Pick<UserLine, 'heading' | 'about'> {
+	const { name, preferred_username } = user;
+	return {
+		heading: shownNameOf(user),
+		about: name === null ? undefined : (preferred_username ?? undefined)
+	};
 }
 
 /** The question whether to unlink a user. */
@@ -291,12 +306,7 @@ export class ChooseUserState {
 				about: canChoose ? m.member_no_user_about() : undefined
 			};
 		const user = this.#listed(member.user_id);
-		if (!user) return { heading: m.member_has_user(), about: undefined };
-		const { name, preferred_username } = user;
-		return {
-			heading: shownNameOf(user),
-			about: name === null ? undefined : (preferred_username ?? undefined)
-		};
+		return user ? wordsForUser(user) : { heading: m.member_has_user(), about: undefined };
 	}
 
 	#listed(user: string): UserToLink | undefined {

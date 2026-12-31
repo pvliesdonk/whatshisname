@@ -861,6 +861,8 @@ Unlink at the user's line, asked once more, and the way out when it is yourself.
 
 Branch `feat/733-keep-chosen-user`. Refs #733.
 
+Done: [#836](https://github.com/pvliesdonk/whatshisname/pull/836).
+
 What the sheet of section 31d stands on, without a screen: `UnsavedMember` has the user who was chosen, keeps them with the name, and sends `user_id` with it.
 
 - **The user is part of the request.** The server tells a repeat by all that was sent, `user_id` too (`SentRequest`), so `UnsavedMember` compares the user where it compares the name, and the browser keeps the user with the `request_id`. Otherwise Retry after a reload would be another request.
@@ -877,7 +879,7 @@ Branch `feat/733-add-with-user`. Refs #733.
 
 The user's line and the picker in the sheet that adds a member, as `RosterAdd` draws it.
 
-- **Nothing is linked until Add**, so the line of a chosen user does not say that they are, and offers to choose another or nobody (Proposal), and no Unlink.
+- **Nothing is linked until Add**, so the line of a chosen user does not say that they are, and offers to choose another or nobody (Proposal), and no Unlink. Nobody is a button before Choose, so that Choose does not move.
 - **The picker's heading** has the name that is typed; without one it needs words of its own.
 - **After a refusal** the name stays, the sheet says why, and the list is read again.
 - **What the sheet has** of `UnsavedMember` (`adding.inSheet`):
@@ -893,6 +895,9 @@ The user's line and the picker in the sheet that adds a member, as `RosterAdd` d
 - **A user whom the browser kept has to be recognised before Add:** as the sheet opens, and when `isUserKnown` becomes false while it is open, read the list and call `recognise(users.listed)`. Who is not in it can be one who was found by their exact username: ask `readUserByUsername` for the kept `preferred_username` and call `recognise` with what it gives. When neither has that `id`, choose nobody and say so. Until it is known, show no kept name as who will be let in, and say why Add waits; when the list cannot be read, say that. The words "You can try again" (`not_saved_unconfirmed`) stand there too then.
 - **The words for a refusal** are in `AddMemberState.whyNot` already, by the user's name; reading the campaign and the list after it is this section's, since `save` returns before the read then.
 - **The words for an earlier try that arrived** speak of the name alone: "“Sanne” is on the roster already. Add puts what you typed there as one more." With only the user changed since, or chosen since, that would add a second Sanne, where linking the first one is what is meant: this section's words say so.
+- **Add works half a second after the names came in** (Proposal) of a user whom the browser kept: a tap that was on its way to Add would otherwise let in someone whom nobody saw.
+- **Who cannot be found any more** is named by the kept name (Proposal), since nobody is let in by it then.
+- **The user after an earlier try that arrived** is not named: after a reload nothing but that member's name is kept. The words send the user to that member's pencil.
 - **The documents** that say that a member who is added in the app is linked to nobody: the README, `look.md` (Adding a member) and the ontology; and those that say that no screen lets a user choose one yet: `threat-model.md` (Today, the row under Assets, T26: "so far no screen shows that user, and none is sent"), `login.md` and `architecture.md` (`UnsavedMember`).
 - **For the tests:** `serving` adds a member with a `user_id`, in the server's order of refusals, and still refuses a `waits_for`. `SANNE`, `MEILIN` and `linksIn` are in `client/tests/support/adding-members.ts`.
 
@@ -901,6 +906,13 @@ The user's line and the picker in the sheet that adds a member, as `RosterAdd` d
 Branch `feat/733-wait`. Closes #733.
 
 "Nobody with this username has logged in yet." with the button to wait for it, and the waiting member's sheet with the username and Remove. When the user logged in meanwhile, the answer is a linked member and the screen shows that.
+
+What section 31d left for it:
+
+- **The button to wait** goes in `UserPicker.svelte`, which both sheets share, under "Nobody with this username has logged in yet." (`users.unknown`), with a callback that `RosterPage.svelte` answers per sheet, as it does `onchoose` in `picking`. In the sheet that corrects a member it goes to the server at once, through `ChooseUserState` and `LinkMember`; in the one that adds a member it is kept until Add, through `UserToAdd`.
+- **In the sheet that adds a member** the line of a username to wait for comes from `UserToAdd.#wordsOf`, and Nobody takes it away. There is nobody to recognise then, so `unknown` is `undefined` and Add does not wait.
+- **`UnsavedMember` has no `waits_for`.** It needs one, never beside a user, wherever the user is now: in what is kept and its check in `kept-texts.svelte.ts`, in the request and in the comparison that tells a repeat, in `isBlank`, and in what stays after an earlier try arrived. `MemberToAdd` in `api/client.ts` picks no `waits_for`, and `AddMemberFailure` has no `username-waited-for`.
+- **For the tests:** `serving` refuses a `waits_for`, and `addMember` of `client/e2e/campaign.ts` answers with `waits_for: null` always.
 
 ## The campaign's setup (#734)
 
