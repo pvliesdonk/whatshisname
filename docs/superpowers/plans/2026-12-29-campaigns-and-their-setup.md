@@ -907,6 +907,8 @@ The user's line and the picker in the sheet that adds a member, as `RosterAdd` d
 
 Branch `feat/733-send-wait`. Refs #733.
 
+Done: [#838](https://github.com/pvliesdonk/whatshisname/pull/838).
+
 What the screens of sections 32b and 32 do once someone is to be waited for, without a screen: the calls, and `LinkMember` (`src/lib/link-member.svelte.ts`), which has a member wait and takes the username away as it links and unlinks.
 
 - **`wait(id, username)`** sends `waits_for` alone, without the spaces around it, for a member who is known to have no user and to wait for nobody. **`stopWaiting(id, username)`** sends null, for one who waits for the username that the user who asks saw.
