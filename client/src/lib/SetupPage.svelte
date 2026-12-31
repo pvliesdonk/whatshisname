@@ -7,9 +7,11 @@ SPDX-License-Identifier: MIT
 	import { Button, Icon } from 'm3-svelte';
 	import { onDestroy, tick, untrack } from 'svelte';
 	import CampaignScreen from '#lib/CampaignScreen.svelte';
+	import { AddListState } from '#lib/add-list.svelte.ts';
 	import ArchiveCampaignSheet from '#lib/view/ArchiveCampaignSheet.svelte';
 	import BothTexts from '#lib/view/BothTexts.svelte';
 	import CampaignSheet from '#lib/view/CampaignSheet.svelte';
+	import ListSheet from '#lib/view/ListSheet.svelte';
 	import Lists from '#lib/view/Lists.svelte';
 	import { firstSessionOf, lineUnderNumber } from '#lib/campaign-numbers.ts';
 	import type { ScreenProps } from '#lib/campaign-screens.ts';
@@ -20,9 +22,9 @@ SPDX-License-Identifier: MIT
 
 	/**
 	 * A campaign's setup: its name and the number of its first session, as last read, with a pencil
-	 * for the sheet that corrects these two, its lists in use, and a button that archives the campaign once
-	 * the user was asked once more (docs/design/look.md, Campaign setup). An archived campaign's has the
-	 * line that says so, and neither pencil nor button.
+	 * for the sheet that corrects these two, its lists in use, a button for the sheet that adds one, and
+	 * a button that archives the campaign once the user was asked once more (docs/design/look.md,
+	 * Campaign setup). An archived campaign's has the line that says so, and neither pencil nor buttons.
 	 */
 	let { reader, campaign: given, content, kept, onback }: ScreenProps = $props();
 
@@ -35,7 +37,7 @@ SPDX-License-Identifier: MIT
 	const { api, read, seeThrough } = reads;
 	const aboutId = $props.id();
 	const listsId = `${aboutId}-lists`;
-	/** Says that the campaign is in use again. */
+	/** Says that a list was added, or that the campaign is in use again. */
 	const lastDone = new LastDone(() => content);
 	/** The sheet that corrects the campaign's name and the number of its first session. */
 	const correcting = new CorrectCampaignState(
@@ -51,29 +53,45 @@ SPDX-License-Identifier: MIT
 		}
 	);
 	let sheet: { close: () => void; takeFocus: () => void } | undefined = $state();
+	/** The sheet that adds a list. */
+	const adding = new AddListState(
+		api,
+		untrack(() => kept),
+		lastDone,
+		{
+			get content() {
+				return content;
+			},
+			read,
+			close: () => addSheet?.close()
+		}
+	);
+	let addSheet: { close: () => void } | undefined = $state();
 	/** Archives the campaign and brings it back. */
 	const archiving = reads.archiving(lastDone);
 	/** Whether the question whether to archive the campaign was put, and not left yet. */
 	let asked = $state(false);
 	const isAsking = $derived(asked && !content.campaign.archived);
-	/** Whether the campaign is being archived, or its name or number saved, each of which waits for the other. */
-	const saving = $derived(archiving.saving || correcting.saving);
+	/** Whether the campaign is being archived, which waits for the others, or its name, its number or a list saved, which wait for that. */
+	const saving = $derived(archiving.saving || correcting.saving || adding.saving);
 
 	/** What the screen has in common with the campaign's other screens, which can take the focus. */
 	let frame: { takeFocus: () => void } | undefined = $state();
 	const takeFocus = () => frame?.takeFocus();
 	/** The row with the pencil, while that is there. */
 	let row: HTMLElement | undefined = $state();
+	/** What the button that adds a list stands in, while it is there. */
+	let add: HTMLElement | undefined = $state();
 	/** What the button that archives the campaign stands in, while it is there. */
 	let archive: HTMLElement | undefined = $state();
 
-	/** After each read: a sheet with nothing corrected in it goes once the campaign is archived, and so does the question. */
+	/** After each read: a sheet with nothing corrected or typed in it goes once the campaign is archived, and so does the question. */
 	function lookAgain(): void {
-		const correctingWent = correcting.look();
+		const [correctingWent, addingWent] = [correcting.look(), adding.look()];
 		const questionWent = asked && !isAsking;
 		// It does not come back by itself once the campaign is in use again.
 		if (questionWent) asked = false;
-		if (correctingWent || questionWent) void tick().then(takeFocus);
+		if (correctingWent || addingWent || questionWent) void tick().then(takeFocus);
 	}
 
 	/** Opens the sheet that corrects the name and the number, unless the campaign is being archived. */
@@ -81,6 +99,13 @@ SPDX-License-Identifier: MIT
 		if (archiving.saving) return;
 		archiving.forget();
 		correcting.open();
+	}
+
+	/** Opens the sheet that adds a list, unless the campaign is being archived. */
+	function addList(): void {
+		if (archiving.saving) return;
+		archiving.forget();
+		adding.open();
 	}
 
 	/** Asks whether to archive the campaign, unless something of it is being saved. */
@@ -105,6 +130,14 @@ SPDX-License-Identifier: MIT
 		correcting.leave();
 		await tick();
 		row?.querySelector('button')?.focus();
+		takeFocus();
+	}
+
+	/** Gives focus to the button once the sheet has closed, also where a tap on it gave it none, or else to the screen. */
+	async function leaveAdding(): Promise<void> {
+		adding.closed();
+		await tick();
+		add?.querySelector('button')?.focus();
 		takeFocus();
 	}
 
@@ -133,7 +166,7 @@ SPDX-License-Identifier: MIT
 	{reads}
 	{lastDone}
 	{archiving}
-	isCovered={isAsking || correcting.inSheet !== undefined}
+	isCovered={isAsking || (correcting.inSheet ?? adding.inSheet) !== undefined}
 	onread={lookAgain}
 >
 	<div class="row" bind:this={row}>
@@ -157,6 +190,16 @@ SPDX-License-Identifier: MIT
 	<h2 id={listsId} class="type-title-small">{m.campaign_lists()}</h2>
 	<Lists lists={content.lists.data} labelledby={listsId} />
 	{#if !content.campaign.archived}
+		<div class="add" bind:this={add}>
+			<Button
+				variant="tonal"
+				aria-haspopup="dialog"
+				aria-disabled={archiving.saving}
+				onclick={addList}
+			>
+				{m.list_add()}
+			</Button>
+		</div>
 		<div class="archive" bind:this={archive}>
 			<p class="type-body-medium" id={aboutId}>{m.campaign_archive_line()}</p>
 			<Button
@@ -171,7 +214,7 @@ SPDX-License-Identifier: MIT
 			<!-- What a sheet says while it is open: a phone's Back can close one during a save. Kept while
 			     it is empty, so that what it says is announced. -->
 			<div class="said type-body-medium" aria-live="polite">
-				{#if !isAsking && !correcting.inSheet}
+				{#if !isAsking && !correcting.inSheet && !adding.inSheet}
 					{#if saving}
 						<p>{m.sheet_saving()}</p>
 					{:else if archiving.whyNotArchived}
@@ -194,6 +237,23 @@ SPDX-License-Identifier: MIT
 			correcting.discard();
 		}}
 		onclose={() => void leaveSheet()}
+	/>
+{/if}
+
+{#if adding.inSheet}
+	<ListSheet
+		bind:this={addSheet}
+		heading={m.list_add()}
+		action={m.sheet_add()}
+		ready={!adding.inSheet.isBlank}
+		unsaved={adding.inSheet}
+		nameTaken={adding.nameTaken}
+		notSaved={adding.whyNot}
+		onsave={() => void seeThrough(adding.save())}
+		oncancel={() => {
+			adding.discard();
+		}}
+		onclose={() => void leaveAdding()}
 	/>
 {/if}
 
@@ -249,6 +309,10 @@ SPDX-License-Identifier: MIT
 	h2 {
 		padding: 1.25rem 1rem 0.25rem;
 		color: var(--m3c-on-surface-variant);
+	}
+
+	.add {
+		padding: 0.75rem 1rem 0;
 	}
 
 	/* A line across, and under it what belongs to the button. */

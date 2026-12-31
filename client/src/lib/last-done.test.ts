@@ -82,6 +82,17 @@ describe('what was done last', { tags: ['small'] }, () => {
 		expect(done.ofMember).toBeUndefined();
 	});
 
+	it('says which list was added last, until the campaign is brought back or the user goes on', () => {
+		const { done } = doneIn();
+
+		for (const goOn of ['forget', 'sayBroughtBack'] as const) {
+			done.sayListAdded('Ships');
+			expect(done.ofList).toBe(m.list_added({ name: 'Ships' }));
+			done[goOn]();
+			expect(done.ofList).toBeUndefined();
+		}
+	});
+
 	it('says of a move the list in the panel of the entity, and its title as well elsewhere', () => {
 		const { done, page } = doneIn();
 

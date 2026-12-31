@@ -60,9 +60,13 @@ const ANOTHER_REQUEST: ReadonlySet<ListProblem['reason']> = new Set<ListProblem[
  * A name in the form in which the server tells it from others, for which capitals and the spaces
  * around it make no difference. In capitals, small letters first, for ß. That makes ı and i one too,
  * which they are not to the server. It has the last word: this only says when its refusal of a name
- * is over, and keeps nobody from saving.
+ * is over, and which words go with an earlier try, and keeps nobody from saving.
  */
 const comparable = (name: string) => name.trim().toLowerCase().toUpperCase();
+
+/** Whether two names are one to the server, as far as can be told here. */
+export const isSameName = (one: string, other: string): boolean =>
+	comparable(one) === comparable(other);
 
 /** What is typed of a list to add, and what became of saving it. */
 export class UnsavedList {
@@ -289,7 +293,7 @@ export class UnsavedList {
 	#endRefusalOfName(): void {
 		const { problem } = this;
 		if (problem?.reason !== 'list-name-taken') return;
-		if (comparable(problem.list.name) !== comparable(this.#name)) this.problem = undefined;
+		if (!isSameName(problem.list.name, this.#name)) this.problem = undefined;
 	}
 
 	/** Has what is typed be another list than the one that the last request added, whose name this is. */

@@ -12,12 +12,14 @@ import { expect, test, type Locator, type Page, type Route } from '@playwright/t
 import { entry } from '../tests/support/campaign.ts';
 import { NOT_LOGGED_IN, sessionMovedOn } from '../tests/support/problems.ts';
 import {
+	addList,
 	addMember,
 	addressOf,
 	answerAsRemoved,
 	answerCampaignCorrection,
 	answerCorrection,
 	answerEntryCorrection,
+	answerList,
 	answerMember,
 	answerMemberCorrection,
 	answerStart,
@@ -36,9 +38,12 @@ import {
 	giveUsers,
 	latestSession,
 	leaveCampaignCorrectionUnanswered,
+	leaveListUnanswered,
+	listNamed,
 	longAgo,
 	loseFirstAnswer,
 	refuseAsChanged,
+	refuseNameOf,
 	refuseToKeep,
 	returnToPage,
 	servedCampaign
@@ -270,6 +275,23 @@ async function typeNumber(page: Page, number: string): Promise<Locator> {
 	return sheet;
 }
 
+/** Opens the sheet that adds a list on the campaign's setup, with this name typed and its checkbox on. */
+async function typeList(page: Page, name = 'Ships'): Promise<Locator> {
+	await openSetup(page);
+	await page.getByRole('button', { name: m.list_add() }).click();
+	const sheet = page.getByRole('dialog', { name: m.list_add() });
+	await sheet.getByRole('textbox', { name: m.list_name() }).fill(name);
+	await sheet.getByRole('switch', { name: m.list_checkbox() }).click();
+	return sheet;
+}
+
+/** Adds a list in that sheet. What becomes of that is told to the page before. */
+async function saveList(page: Page, name?: string): Promise<Locator> {
+	const sheet = await typeList(page, name);
+	await sheet.getByRole('button', { name: m.sheet_add() }).click();
+	return sheet;
+}
+
 /** Asks on the campaign's setup whether to archive it, and gives the question. */
 async function askToArchive(page: Page): Promise<Locator> {
 	await openSetup(page);
@@ -342,6 +364,62 @@ const SETUPS: State[] = [
 			await answerCampaignCorrection(page, (route) => route.abort('connectionrefused'));
 			const question = await tryToArchive(page);
 			await expect(question.getByRole('alert')).toHaveText(m.server_unreachable());
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet that adds a list, with nothing in it',
+		reach: async (page) => {
+			await openSetup(page);
+			await page.getByRole('button', { name: m.list_add() }).click();
+			await expect(page.getByRole('switch', { name: m.list_checkbox() })).not.toBeChecked();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet with a list to add that has a checkbox',
+		reach: async (page) => {
+			const sheet = await typeList(page);
+			await expect(sheet.getByRole('switch')).toBeChecked();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet with a list that is being added',
+		reach: async (page) => {
+			await leaveListUnanswered(page);
+			const sheet = await saveList(page);
+			await expect(sheet.getByText(m.sheet_saving())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet with a list that was not added and that the browser does not keep',
+		reach: async (page) => {
+			await refuseToKeep(page);
+			await answerList(page, (route) => route.abort('connectionrefused'));
+			const sheet = await saveList(page);
+			await expect(sheet.getByRole('button', { name: m.sheet_retry() })).toBeVisible();
+			await expect(sheet.getByText(m.text_not_kept())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet with a list whose name another list has, a long one',
+		reach: async (page) => {
+			const name = 'Wolfeschlegelsteinhausenbergerdorff'.repeat(3);
+			await answerList(page, (route) => refuseNameOf(route, listNamed(name)));
+			const sheet = await saveList(page, name);
+			await expect(sheet.getByRole('alert')).toContainText(name);
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the setup with a list just added',
+		reach: async (page) => {
+			await answerList(page, (route) => addList(page, route, []));
+			await saveList(page);
+			await expect(page.getByText(m.list_added({ name: 'Ships' }))).toBeVisible();
 			await atRest(page);
 		}
 	},

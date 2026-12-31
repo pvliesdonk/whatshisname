@@ -4,7 +4,7 @@
 // A campaign's setup in a browser: the way there and back with the focus, its addresses, where all
 // of it stands, its lists too, correcting the name and the number of the first session, with the
 // focus, a reload and what may not move meanwhile, and archiving the campaign, with the focus and a
-// double tap.
+// double tap. Adding a list: setup-adding-list.spec.ts.
 // What it says: src/routes/[[campaign]]/setup/setup.svelte.test.ts, correcting-campaign.svelte.test.ts,
 // correcting-first-session.svelte.test.ts and archiving-campaign.svelte.test.ts there. What becomes of a typed text and of a save on such a way, and the focus after Bring back: roster.spec.ts.
 
@@ -18,6 +18,7 @@ import {
 	giveLists,
 	giveMembers,
 	giveSetup,
+	listNamed,
 	refuseAsChanged,
 	returnToPage
 } from './campaign.ts';
@@ -38,6 +39,7 @@ const lineUnder = (page: Page, line: string) =>
 	nameSheet(page).locator('[aria-hidden="true"]').getByText(line, { exact: true });
 const inNameSheet = (page: Page, name: string) =>
 	nameSheet(page).getByRole('button', { name, exact: true });
+const addButton = (page: Page) => page.getByRole('button', { name: m.list_add(), exact: true });
 const archiveButton = (page: Page) =>
 	setupScreen(page).getByRole('button', { name: m.campaign_archive(), exact: true });
 const question = (page: Page, name = 'Ember Coast') =>
@@ -66,14 +68,6 @@ async function openToArchive(
 	await expect(archiveButton(page)).toBeVisible();
 	return sent;
 }
-/** A list in use of this name. */
-const list = (name: string, has_checkbox = false) => ({
-	id: name,
-	name,
-	place: 1,
-	has_checkbox,
-	archived: false
-});
 const listRows = (page: Page) =>
 	setupScreen(page).getByRole('list', { name: m.campaign_lists() }).getByRole('listitem');
 const goBack = (page: Page) =>
@@ -158,12 +152,12 @@ for (const { where, size, column } of [
 	{ where: 'on a tablet', size: { width: 1280, height: 800 }, column: { x: 320, width: 640 } }
 ])
 	test(
-		`the name with its pencil, the lists and what archives the campaign stand in their column ${where}, one under the other`,
+		`the name with its pencil, the lists with what adds one and what archives the campaign stand in their column ${where}, one under the other`,
 		{ tag: '@large' },
 		async ({ page }) => {
 			await page.setViewportSize(size);
 			await giveSetup(page, { name: 'Ember Coast' });
-			await giveLists(page, [list('Loot', true), list('Places')]);
+			await giveLists(page, [listNamed('Loot', true), listNamed('Places')]);
 			await page.goto(`/${await addressOf(page, 'setup')}`);
 
 			const row = await page.getByText('Ember Coast').locator('../..').boundingBox();
@@ -193,7 +187,10 @@ for (const { where, size, column } of [
 				expect(await part.boundingBox()).toEqual({ ...column, y, height });
 				y += height;
 			}
-			expect(about.y).toBe(y + 33);
+			const add = await addButton(page).boundingBox();
+			if (!add) throw new Error('the button that adds a list has no box');
+			expect([add.x, add.y, add.height]).toEqual([column.x + 16, y + 12, 44]);
+			expect(about.y).toBe(add.y + add.height + 33);
 			expect(archive.x).toBe(about.x);
 			expect(archive.y).toBeGreaterThan(about.y + about.height);
 			expect(archive.height).toBe(44);
@@ -429,8 +426,8 @@ for (const archived of [false, true])
 			const name = 'Wolfeschlegelsteinhausenbergerdorff'.repeat(4);
 			await giveSetup(page, { name, archived });
 			await giveLists(page, [
-				list(name, true),
-				...['Quests', 'Places', 'Loot', 'Ships', 'Songs', 'Debts'].map((each) => list(each))
+				listNamed(name, true),
+				...['Quests', 'Places', 'Loot', 'Ships', 'Songs', 'Debts'].map((each) => listNamed(each))
 			]);
 			await page.goto(`/${await addressOf(page, 'setup')}`);
 			await page.addStyleTag({ content: ':root { font-size: 200%; }' });
@@ -448,6 +445,8 @@ for (const archived of [false, true])
 			if (!archived) {
 				await pencil(page).scrollIntoViewIfNeeded();
 				await expect(pencil(page)).toBeInViewport({ ratio: 1 });
+				await addButton(page).scrollIntoViewIfNeeded();
+				await expect(addButton(page)).toBeInViewport({ ratio: 1 });
 				await archiveButton(page).scrollIntoViewIfNeeded();
 				await expect(archiveButton(page)).toBeInViewport({ ratio: 1 });
 				const words = await archiveButton(page).evaluate((button) => {
@@ -459,6 +458,7 @@ for (const archived of [false, true])
 				expect(Math.min(...words), 'its words stay inside it').toBeGreaterThanOrEqual(0);
 			}
 			await expect(archiveButton(page)).toHaveCount(archived ? 0 : 1);
+			await expect(addButton(page)).toHaveCount(archived ? 0 : 1);
 			const wider = await setupScreen(page).evaluate((main) => main.scrollWidth - main.clientWidth);
 			expect(wider).toBe(0);
 			expect(await smallTargets(page), 'touch targets').toEqual([]);

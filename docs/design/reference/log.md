@@ -2,6 +2,7 @@
 
 ## 2026-12-31
 
+- For #734: added to [looking at home on iPhone, Android and tablets](cross-platform-look.md) what m3-svelte's `Switch` measures and how it turns, from the source of m3-svelte 7.3.0; it was not run. Its other claims were not read again, so its `verified` date stays.
 - For #734: added [when a list without markers is no list to VoiceOver](lists-without-markers.md), from WebKit's source at 02a2c8eb, ARIA in HTML and MDN. No screen reader was tried.
 - For #860: added to [client component tests](client-component-tests.md) that jsdom has no `ResizeObserver` and no `scrollIntoView`, observed with jsdom 31.3.0. Its other claims were not read again, so its `verified` date stays.
 - For #734: added to [looking at home on iPhone, Android and tablets](cross-platform-look.md) where m3-svelte's `VariableTabs` puts a tab after the fifth and its indicator, which had been read and not run, that a tap scrolls the row of tabs back to its start, and what a fixed and a sticky position of its radio buttons do to that, observed with m3-svelte 7.3.0 in Chromium 161 and Playwright's WebKit. Its other claims were not read again, so its `verified` date stays.

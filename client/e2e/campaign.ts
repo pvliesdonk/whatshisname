@@ -11,6 +11,7 @@ import type { components } from '#lib/api/generated/schema.ts';
 import { entry, leaveForLowTide, saltRoad } from '../tests/support/campaign.ts';
 import {
 	changedSince,
+	listNameTaken,
 	noSuchCampaign,
 	savedAndRemoved,
 	savedBefore
@@ -131,10 +132,63 @@ export async function giveMatches(
 	await page.route('**/api/campaigns/*/title_matches?*', (route) => route.fulfill({ json }));
 }
 
-/** Answers this page's read of the campaign's lists with these, in this order. */
+/** Answers this page's read of the campaign's lists with these, in this order. Adding one is not a read: `answerList` says what becomes of that. */
 export async function giveLists(page: Page, lists: readonly Schemas['List'][]): Promise<void> {
 	const json: Schemas['Answer_list_List__'] = { position: 'a-position', data: [...lists] };
-	await page.route('**/api/campaigns/*/lists', (route) => route.fulfill({ json }));
+	await page.route('**/api/campaigns/*/lists', (route) =>
+		route.request().method() === 'GET' ? route.fulfill({ json }) : route.fallback()
+	);
+}
+
+/** A list in use of this name, to give the page. */
+export const listNamed = (name: string, has_checkbox = false): Schemas['List'] => ({
+	id: name,
+	name,
+	place: 1,
+	has_checkbox,
+	archived: false
+});
+
+/** Has `answer` decide what becomes of the lists this page adds, so that none reaches the server. */
+export async function answerList(page: Page, answer: (route: Route) => unknown): Promise<void> {
+	await page.route('**/api/campaigns/*/lists', (route) =>
+		route.request().method() === 'POST' ? answer(route) : route.fallback()
+	);
+}
+
+/** Answers a try to add a list, and this page's reads of the lists from then on, as when it added it after `before`. */
+export async function addList(
+	page: Page,
+	route: Route,
+	before: readonly Schemas['List'][]
+): Promise<void> {
+	const { name, has_checkbox } = route.request().postDataJSON() as Schemas['ListToAdd'];
+	const data = listNamed(name, has_checkbox);
+	await giveLists(page, [...before, data]);
+	const json: Schemas['Answer_List_'] = { position: 'a-position', data };
+	await route.fulfill({ status: 201, json });
+}
+
+/** Refuses a list to add, since this one has its name. */
+export async function refuseNameOf(route: Route, list: Schemas['List']): Promise<void> {
+	const refusal = listNameTaken(list);
+	await route.fulfill({
+		status: refusal.status,
+		contentType: 'application/problem+json',
+		json: (await refusal.json()) as unknown
+	});
+}
+
+/** Leaves the lists that this page adds without an answer, as `leaveCampaignCorrectionUnanswered` does with a correction, and for the same reason. */
+export async function leaveListUnanswered(page: Page): Promise<void> {
+	await page.addInitScript(() => {
+		const send = window.fetch.bind(window);
+		window.fetch = (input, init) => {
+			const { method, url } = input instanceof Request ? input : new Request(input, init);
+			const isAddition = method === 'POST' && /\/api\/campaigns\/[^/]+\/lists$/.test(url);
+			return isAddition ? new Promise<Response>(() => undefined) : send(input, init);
+		};
+	});
 }
 
 /** A member to give the page, with what is not as with someone in use whom no user is linked to. */
