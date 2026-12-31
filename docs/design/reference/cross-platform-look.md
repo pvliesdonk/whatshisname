@@ -414,7 +414,14 @@ npm, unpacked and read without installing or running it.
   inputs all stand at the start of the row, so `focus()` on any of them
   scrolls the row back to its start, which `focus({ preventScroll: true })`
   does not. A tap on a tab that was scrolled to ends with the row at its
-  start. [observed: the same runs]
+  start. [observed: the same runs] With `position: fixed` on the radio inputs,
+  neither a tap nor an arrow key scrolls the row, and focus does not scroll
+  the page to the row either when that is below the window. With
+  `position: sticky` at the start of what shows, focus does scroll the page,
+  but in WebKit a smooth scroll of the row that began with the focus did not
+  arrive. [observed: `client/e2e/tabs.spec.ts`, run with each rule in turn,
+  Chromium 161 and Playwright's WebKit, 2026-12-31] The application uses the first
+  ([The look](../look.md), Main screen).
 - `VariableTabs` moves its indicator with the Web Animations API from
   script, 350 ms; a stylesheet rule that stops transitions under reduced
   motion does not reach it. [observed: package,

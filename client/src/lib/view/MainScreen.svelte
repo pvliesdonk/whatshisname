@@ -22,6 +22,7 @@ SPDX-License-Identifier: MIT
 	import EntityList from './EntityList.svelte';
 	import { stillUnderReducedMotion } from './still.ts';
 	import { PanelScroll, nearestPanel } from './swipe.ts';
+	import { keepTabInSight, showChosenTab } from './tab-in-sight.ts';
 
 	/**
 	 * The main screen: the campaign's lists as tabs, and under them the lists
@@ -95,6 +96,20 @@ SPDX-License-Identifier: MIT
 	const order = $derived(lists.map((list) => list.id).join(' '));
 	$effect(() => {
 		if (order) untrack(settle);
+	});
+
+	let tabs: HTMLElement | undefined = $state();
+
+	// The chosen tab stays in sight. Where the tabs stand can change with the lists: then, and as
+	// the screen opens, at once, since the line under the tab is there at once too. A read that
+	// changes none of them leaves the tabs where the user scrolled them.
+	const placed = $derived(JSON.stringify(lists.map(({ id, name }) => [id, name])));
+	$effect(() => {
+		if (tabs && placed) showChosenTab(tabs, 'instant');
+	});
+	const chosenId = $derived(selected?.id);
+	$effect(() => {
+		if (tabs && chosenId) showChosenTab(tabs);
 	});
 
 	/** The entity last seen in view, and its list then. */
@@ -231,8 +246,15 @@ SPDX-License-Identifier: MIT
 	<div class={{ 'main-screen': true, 'with-add': onadd !== undefined }} {@attach noticeUser}>
 		<!-- VariableTabs moves its indicator by script, which the theme's
 		     reduced-motion rule does not reach. -->
-		<!-- eslint-disable-next-line svelte/no-inline-styles -- a number, no look: the tab the line below goes under -->
-		<div class="tabs" style:--chosen-tab={chosenTab} {@attach stillUnderReducedMotion}>
+		<!-- eslint-disable svelte/no-inline-styles -- a number, no look: the tab the line below goes under -->
+		<div
+			class="tabs"
+			style:--chosen-tab={chosenTab}
+			bind:this={tabs}
+			{@attach stillUnderReducedMotion}
+			{@attach keepTabInSight}
+		>
+			<!-- eslint-enable svelte/no-inline-styles -->
 			<VariableTabs
 				bind:tab={() => selected.id, chooseTab}
 				items={lists.map((list) => ({ name: list.name, value: list.id }))}
@@ -294,6 +316,21 @@ SPDX-License-Identifier: MIT
 	.tabs :global(.m3-container > .bar) {
 		grid-area: 2 / var(--chosen-tab);
 		margin-block-start: -0.1875rem;
+	}
+
+	/* The tabs glide to the one that is brought into sight (tab-in-sight.ts), except under
+	   reduced motion, when the theme makes scrolling jump. */
+	.tabs :global(.m3-container) {
+		scroll-behavior: smooth;
+	}
+
+	/* A tab's radio button, which is transparent, stands at the start of the tabs for every list,
+	   and focus, which a tap gives it too, would scroll the tabs back to there. A fixed one is no
+	   part of what scrolls, so focus moves nothing: tab-in-sight.ts brings the tab into sight. A
+	   sticky one did not do: WebKit then ended the tabs' own glide. This reaches into m3-svelte's
+	   markup too; e2e/tabs.spec.ts fails when the library changes it. */
+	.tabs :global(.m3-container > input) {
+		position: fixed;
 	}
 
 	/* The lists side by side, one in view; a swipe snaps to the next. */

@@ -116,6 +116,7 @@ I/O.
   | `document.execCommand('insertText')`, which jsdom lacks | `standInForInsertText()` from `client/tests/support/insert-text.ts`; only a browser test shows what it leaves to undo |
   | `window.visualViewport`, which jsdom lacks | `FakeVisualViewport` from `client/tests/support/viewport.ts` |
   | `window.matchMedia`, which jsdom lacks | `mediaQueries()` from `client/tests/support/media.ts`, a phone's window without reduced motion unless told otherwise |
+  | `window.ResizeObserver`, which jsdom lacks | `FakeResizeObserver` from `client/tests/support/resize.ts` |
   | what the main page needs of a browser, which jsdom lacks | `setUp()` and `tearDown()` from `client/tests/support/page.ts`; put a test of the page in the file beside it that is named after what it checks, as `page-moving.svelte.test.ts`, or in a new one |
   | the browser's storage | Node's own `sessionStorage` in a small test, jsdom's `localStorage` in a component's; one that refuses or has no room, and what another tab writes, are `refused()`, `full()` and `FakeWindow` from `client/tests/support/storage.ts`; in a browser test, `refuseToKeep()` from `client/e2e/campaign.ts` |
   | `$app/navigation` and `$app/state`, outside a started app | `navigation` and `state` from `client/tests/support/navigation.ts`, which says how a test file puts them in place with `vi.mock`; or a component that reads `page` takes the address or the parameters as props (`sveltekit-static-testing.md`, Routes, layouts and load functions outside the router) |

@@ -1305,6 +1305,14 @@ When the tabs do not fit the window, the tab of the chosen list can be out of si
 - **Under reduced motion** the tabs jump there at once. The theme's rule makes smooth scrolling jump, but not one that a script asks for with `behavior: 'smooth'`.
 - **What to test where:** that each of these leaves the tab in sight, that a tab in sight does not move, that the page's own scroll stays and that focus stays, in the browser and in both engines (`tabs.spec.ts`), since jsdom neither lays out nor scrolls. With a phone 360 px wide and five lists, with twelve lists, and at 320 px with text at 200%. In Vitest only what is decided without layout, such as when the screen asks for it.
 - **The documents:** `look.md`, whose words on the line under the chosen tab name #860.
+- **Built as** a script, `view/tab-in-sight.ts`, that scrolls the tabs' own element, and a rule that takes the radio buttons out of what scrolls. A read that adds, renames, moves or takes away a list has the chosen tab in sight at once, without a glide, also when a hand had scrolled the tabs (Proposal).
+
+What later sections need to know of it:
+
+| Section | What it finds |
+|---|---|
+| 36 to 38 | Nothing to do for the tabs: `MainScreen.svelte` goes by the ids, the names and the order of the lists it is given. A component test that shows the main screen without `setUp()` puts `FakeResizeObserver` (`client/tests/support/resize.ts`) in place, and one that gives a tab focus needs `scrollIntoView()`, as `standInForDialogs()` has it |
+| 39 | Nothing |
 
 ### 36. feat(client): add a list
 
