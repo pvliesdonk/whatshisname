@@ -1295,6 +1295,8 @@ What later sections need to know of it:
 
 Branch `fix/734-tab-in-sight`, on section 35's. Closes #860. Refs #734.
 
+Done: [#862](https://github.com/pvliesdonk/whatshisname/pull/862).
+
 When the tabs do not fit the window, the tab of the chosen list can be out of sight, with the line under it, and a tap on a tab that was scrolled to throws the tabs back to their start. Five lists on a window 360 px wide are enough. What was measured stands on the issue, and what m3-svelte does in [the reference](../../design/reference/cross-platform-look.md).
 
 - **A tap does not throw the tabs back.** The library's radio buttons all stand at the start of the tabs, and the focus that a tap gives one scrolls there.
