@@ -41,5 +41,15 @@ export interface ScreenProps {
 	readonly onback: () => void;
 }
 
+/** What such a screen knows and does for a sheet on it. */
+export interface ScreenSheetPage {
+	/** The campaign as it was last read: always the same one, for the same user. */
+	readonly content: CampaignContent;
+	/** Reads the campaign again. */
+	readonly read: () => void;
+	/** Closes the sheet on the screen, if it is there. */
+	readonly close: () => void;
+}
+
 /** The layout sets it, and the route of each screen takes it. */
 export const [campaignScreens, setCampaignScreens] = createContext<CampaignScreens>();

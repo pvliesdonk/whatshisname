@@ -5,7 +5,7 @@
 // sheet with both versions may open, also as a save ends, and when it may not any more. Whether
 // it shows depends on where the user is, which the page knows. How it looks is
 // view/BothTexts.svelte's, and what it says both-versions.ts's, entry-versions.ts's and
-// correct-member.svelte.ts's.
+// screen-correction.svelte.ts's.
 
 import type { UnsavedText } from '#lib/journal.svelte.ts';
 import type { UnsavedMemberCorrection } from '#lib/member-correction.svelte.ts';

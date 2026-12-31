@@ -1,11 +1,11 @@
 # Campaigns and their setup: plan
 
-Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues in 70 pull requests, one of them the fix of #763 (#845) that section 33 begins with. Sections 1 to 22b were one stack, merged into the integration branch on 30 December 2026; from section 23 on each issue has a stack of its own (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
+Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues in 71 pull requests, one of them the fix of #763 (#845) that section 33 begins with. Sections 1 to 22b were one stack, merged into the integration branch on 30 December 2026; from section 23 on each issue has a stack of its own (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
 
 - **The integration branch** is `integration/campaigns-and-their-setup` ([how](../../contribute/integration-branches.md)). It is the base of section 1 and of the first section of each later stack; every other section's base is the branch of the section above it on this page.
-- **The stacks from section 23 on:** 23 to 26 ([#732](https://github.com/pvliesdonk/whatshisname/issues/732), with 24a, 25a and 25b, and with 23b for [#635](https://github.com/pvliesdonk/whatshisname/issues/635)), 27 to 32 ([#733](https://github.com/pvliesdonk/whatshisname/issues/733), with 28a, 28b, 29a, 30a, 30b, 30c, 31a, 31e, 31b, 31c, 31d, 32a, 32b and 32c), the fix of [#763](https://github.com/pvliesdonk/whatshisname/issues/763), a pull request by itself, 33 to 39 ([#734](https://github.com/pvliesdonk/whatshisname/issues/734), with 33a, 33b and 33c before 33 and 33d after it), 40 to 42 ([#735](https://github.com/pvliesdonk/whatshisname/issues/735)), and 43 and 44 ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)). The agent merges each into the integration branch once every pull request in it is settled, and the next starts from there.
+- **The stacks from section 23 on:** 23 to 26 ([#732](https://github.com/pvliesdonk/whatshisname/issues/732), with 24a, 25a and 25b, and with 23b for [#635](https://github.com/pvliesdonk/whatshisname/issues/635)), 27 to 32 ([#733](https://github.com/pvliesdonk/whatshisname/issues/733), with 28a, 28b, 29a, 30a, 30b, 30c, 31a, 31e, 31b, 31c, 31d, 32a, 32b and 32c), the fix of [#763](https://github.com/pvliesdonk/whatshisname/issues/763), a pull request by itself, 33 to 39 ([#734](https://github.com/pvliesdonk/whatshisname/issues/734), with 33a, 33b, 33c and 33e before 33 and 33d after it), 40 to 42 ([#735](https://github.com/pvliesdonk/whatshisname/issues/735)), and 43 and 44 ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)). The agent merges each into the integration branch once every pull request in it is settled, and the next starts from there.
 - **The order** follows GitHub's issue dependencies, with one more that they do not have: the choice of a campaign (#732) stands on archiving one (#728), whose Bring back it shows.
-- **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it: section 16 became 16a and 16b, section 23 became 21b, 23 and 23b, the first of them before section 22, which needs to know the open campaign, section 22 became 22 and 22b, section 24 became 24a and 24, section 25 became 25a, 25 and 25b, section 28 became 28a, 28b and 28, section 29 became 29a and 29, section 30 became 30a, 30b, 30c and 30, section 31 became 31a, 31e, 31, 31b, 31c and 31d, of which 31e, split off last, comes before 31, section 32 became 32a, 32b, 32c and 32, and section 33 became 33a, 33b, 33c, 33 and 33d. The numbers after them stayed.
+- **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it: section 16 became 16a and 16b, section 23 became 21b, 23 and 23b, the first of them before section 22, which needs to know the open campaign, section 22 became 22 and 22b, section 24 became 24a and 24, section 25 became 25a, 25 and 25b, section 28 became 28a, 28b and 28, section 29 became 29a and 29, section 30 became 30a, 30b, 30c and 30, section 31 became 31a, 31e, 31, 31b, 31c and 31d, of which 31e, split off last, comes before 31, section 32 became 32a, 32b, 32c and 32, and section 33 became 33a, 33b, 33c, 33e, 33 and 33d, of which 33e, split off last, comes before 33. The numbers after them stayed.
 - **One subagent builds each pull request** and answers its hosted review. The next one starts once the one below is self-reviewed and pushed, and is pushed once that one is settled.
 - **A section is marked done in the pull request above it,** the last of a stack in the first of the next stack. The builder adds "For later sections" where it settled something a later one needs.
 - **Every section ends with the same task**: run the gates and the `self-reviewing` skill, against the pull request's base, as `AGENTS.md`, "Hard PR Acceptance Gates", says (gate 7 for the browser tests), fix or justify every finding, wait until the pull request below is settled, push, open the pull request as a draft on its base, add it to its stack from the second one on (`gh stack link --base integration/campaigns-and-their-setup`), and take it through the `shipping-prs` skill, steps 5 and 6, until it is settled.
@@ -1113,15 +1113,48 @@ What the sections after this one need to know of it:
 | 34 | Archiving from here leaves the user on this screen, which then has the archived line with Bring back |
 | Tests | `PageInLayout.svelte` shows the screen with `isOnSetup`. `giveSetup` in `client/e2e/campaign.ts` gives a browser test the name, the first number, a session or none, and whether the campaign is archived. It and `giveSessions`, `giveArchived` and `giveCampaigns` each answer the read of the campaigns whole, so the last one called counts. `SETUPS` in `quality-floor.spec.ts` has the screen's states |
 
+### 33e. refactor(client): share what a sheet that corrects a name does
+
+Branch `refactor/734-screen-correction`. Refs #734.
+
+What `CorrectMemberState` had to itself and the campaign's name needs too stands apart, and nothing changes for a user. The tests of the roster stay as they are, which is what shows that. Split off from section 33, since with it that has seven source files, and a refactoring is a pull request of its own.
+
+- **The files:**
+
+| File | What it does |
+|---|---|
+| `src/lib/screen-correction.svelte.ts`, new | `ScreenCorrection`: what is open, why it is not saved, both versions, leaving, throwing away, saving, and what a read changes |
+| `src/lib/correct-member.svelte.ts` | Has only what is a member's: where the name is kept, how it is sent, and the words for a member who is not there |
+| `src/lib/campaign-screens.ts` | `ScreenSheetPage`, what a screen knows and does for a sheet on it, which was `AddMemberPage` in `add-member.svelte.ts` |
+
+- **For section 33:** a subclass gives `send`, `whyRefused` and `refresh`, and an `open` of its own that ends in `show`. The words for a changed name are the same for a member and a campaign, so they are here.
+- **Not shared:** the sheet's view and the screen's effect that ends the choice when it goes by itself. `MemberSheet.svelte` has a member's user and archiving in it, which a campaign's name has nothing of.
+
 ### 33. feat(client): change a campaign's name
 
-Branch `feat/734-name`. Refs #734.
+Branch `feat/734-name`, on section 33e's. Refs #734.
 
 The pencil, "Edit name and first session", and the sheet behind it, with the name alone so far. The top bar, the sheet with the campaigns and this screen have the new name without a reload. No document's title has a campaign's name in it.
 
-- **The drawings** are `SetupCampaign` and its dark one. The heading is "Name and first session" once section 33d adds the number; until then the pencil and the sheet say "Name" (Proposal).
-- **It follows section 30b:** a state of its own beside `CorrectMemberState`, the choice between both versions in `BothTexts.svelte`, focus back on the pencil, a sheet that stays open in an archived campaign only while something is typed, and nothing said after a save.
+- **The drawings** are `SetupCampaign` and its dark one. The heading is "Name and first session" once section 33d adds the number; until then the pencil and the sheet say "Name" (Proposal). The field "Name" has the focus, and Cancel and Save stand at the right of the foot.
+- **The files:**
+
+| File | What it does |
+|---|---|
+| `src/lib/correct-campaign.svelte.ts`, new | `CorrectCampaignState` on `ScreenCorrection`, about 40 lines: `open` begins `setup.of(…)` with `startOfCampaign`, `send` is its `save`, whose answer is only asked whether it is there |
+| `src/lib/view/CampaignSheet.svelte`, new | The heading, the line for a browser that keeps nothing, the name, and the foot of `SheetEntry.svelte`, as `MemberSheet.svelte` has them |
+| `src/lib/SetupPage.svelte` | The pencil, the sheet, `BothTexts`, and the focus, as in `RosterPage.svelte`: `isCovered`, `onread` with `look`, `takeFocus`, `seeThrough` around each save, and the effect that ends the choice |
+| `src/lib/campaign-correction.svelte.ts` | `correctsNumber`, below |
+| `src/lib/choice.svelte.ts` | `Typed` gets `UnsavedCampaignCorrection`; `ScreenCorrection` takes it as it is then |
+
+- **It follows section 30b:** the choice between both versions in `BothTexts.svelte`, focus back on the pencil, a sheet that stays open in an archived campaign only while something is typed, and nothing said after a save. A blank name makes Save wait without words, as in the sheet for a member.
 - **In an archived campaign** there is no pencil. Archived meanwhile, the refusal is said in the sheet by `whyInArchived`.
+- **A number in what the browser kept** (Proposal) cannot be typed here yet, but a page of a later version can have kept one, also in another tab while this sheet is open. `UnsavedFields` would send a changed number with the name, or let one that cannot be sent hold up the name without a word. So while the correction has a changed number (`correctsNumber`, since `corrects` is protected) the sheet says that a number was typed too, that this page cannot save it, and that Cancel throws both away. Save is not offered, and the state itself sends nothing and shows no choice then, since another tab can bring the number in while both versions show. The tests write such a value in the storage, with a number that can be sent and with one that cannot.
+- **No longer part of the campaign:** the 404 has the campaign read again, and the screen goes with it. The name stays in the storage for its user, and `look.md`, Part of no campaign, says that it is not shown there.
+- **The name's length:** the server sets no limit of its own, so the field has none.
+- **The documents** beside those of the tables above: `api.md` (what the client uses), the ontology under Member ("Not built there"), `README.md` (what the app does, and twice under The first campaign), `kept-text.md`, and in `look.md` the states of the quality floor.
+- **For section 41:** `CorrectCampaignState` goes by a `CampaignContent`, for the campaign, the user and `campaignsPosition`. An admin who is not part of the campaign has none.
+- **For section 34:** once Archive stands on this screen, saving the name and archiving have to wait for each other, as `RosterPage.svelte` does for a member.
 
 ### 33d. feat(client): change the number of a campaign's first session
 
@@ -1129,6 +1162,8 @@ Branch `feat/734-first-session`. Refs #734.
 
 The second field of that sheet, "Number of the first session", with a line under it that says what the numbers become.
 
+- **What section 33 does about a kept number goes:** the words, `correctsNumber` in the state, and Save that is not offered. This sheet shows the number and saves it.
+- **`ScreenCorrection` knows a name alone:** `versions` and the words for what someone else changed read `name`. With the number they have to say either or both, so a subclass has to be able to give them.
 - **The line** follows what is typed, "Every session’s number moves with it: Sessions 1 to 13 become Sessions 0 to 12.", and needs no list of the sessions: they are numbered from `first_session_number` to one below `next_session_number` without a gap. With one session it speaks of one, with none it says what number the first one gets, with the number unchanged it says what they are, and with something that is no such number it says what is needed instead (each a Proposal).
 - **A number that cannot be sent** is refused in the sheet, in words, and Save sends nothing.
 - **After a save** a read of the campaign is enough for the sessions, the rows and the bar. A journal that is open is read by itself: check that a panel reached by Back shows the new numbers. Whoever had answered which session is told by `SessionChoice`, so this screen does not say it.
