@@ -861,6 +861,8 @@ Unlink at the user's line, asked once more, and the way out when it is yourself.
 
 Branch `feat/733-keep-chosen-user`. Refs #733.
 
+Done: [#836](https://github.com/pvliesdonk/whatshisname/pull/836).
+
 What the sheet of section 31d stands on, without a screen: `UnsavedMember` has the user who was chosen, keeps them with the name, and sends `user_id` with it.
 
 - **The user is part of the request.** The server tells a repeat by all that was sent, `user_id` too (`SentRequest`), so `UnsavedMember` compares the user where it compares the name, and the browser keeps the user with the `request_id`. Otherwise Retry after a reload would be another request.
