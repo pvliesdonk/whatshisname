@@ -41,8 +41,10 @@ export class LastDone {
 	#moved: { readonly move: EndedMove; readonly whyNot: () => string | undefined } | undefined =
 		$state.raw();
 	#removed: RemovedEntry | undefined = $state.raw();
-	/** What was done to a member, in words with their name. */
-	#member: string | undefined = $state();
+	/** What was done to a member, in words with their name, and what gives the words of whom they wait for. */
+	#member:
+		{ readonly done: string; readonly link?: (() => string | undefined) | undefined } | undefined =
+		$state.raw();
 	#isBroughtBack = $state(false);
 
 	/** @param campaign - Gives the campaign as the page shows it; none while it shows none. */
@@ -91,14 +93,20 @@ export class LastDone {
 		this.#removed = entry;
 	}
 
-	/** Say that a member was added, by the name that the server has. */
-	sayMemberAdded(name: string): void {
-		this.#member = m.member_added({ name });
+	/**
+	 * Say that a member was added.
+	 *
+	 * @param name - The name that the server has.
+	 * @param link - Gives what became of the username that they were to wait for, in words, for as
+	 *   long as that is so, if there was one.
+	 */
+	sayMemberAdded(name: string, link?: () => string | undefined): void {
+		this.#member = { done: m.member_added({ name }), link };
 	}
 
 	/** Say that a member was archived, or is in use again, by the name that the server has. */
 	sayMemberArchived(name: string, archived: boolean): void {
-		this.#member = archived ? m.member_archived({ name }) : m.member_in_use({ name });
+		this.#member = { done: archived ? m.member_archived({ name }) : m.member_in_use({ name }) };
 	}
 
 	/** Stop saying what became of a move. */
@@ -134,7 +142,10 @@ export class LastDone {
 
 	/** What to say above the members once one was added, archived or brought back. */
 	get ofMember(): string | undefined {
-		return this.#member;
+		if (!this.#member) return undefined;
+		const { done, link } = this.#member;
+		const words = link?.();
+		return words === undefined ? done : `${done} ${words}`;
 	}
 
 	/** What to say, above the lists or in a panel over them, once the user brought the campaign back. */

@@ -3,9 +3,9 @@
 
 // The user's line in the sheet that adds a member to the roster, and the picker behind its Choose:
 // whom the member is to be linked to once they are added, and who that is by the names that the
-// server gives. Nothing is linked here: who is chosen is kept with the name that is typed
-// (new-member.svelte.ts), and goes with it. The line of a member who is there already is
-// choose-user.svelte.ts's.
+// server gives, or which username they are to wait for. Nothing is linked and nobody waits here:
+// what is chosen is kept with the name that is typed (new-member.svelte.ts), and goes with it. The
+// line of a member who is there already is choose-user.svelte.ts's.
 
 import {
 	readUserByUsername,
@@ -22,8 +22,9 @@ import { m } from '#lib/paraglide/messages.js';
 import { shownNameOf, UsersToLink } from '#lib/users-to-link.svelte.ts';
 
 /**
- * How long the names of a user whom the browser kept stand in the sheet before the member can be
- * added, in milliseconds: a tap that was on its way to Add when they came in lets nobody in unseen.
+ * How long the names of a user whom the browser kept, or a username that it kept, stand in the sheet
+ * before the member can be added, in milliseconds: a tap that was on its way to Add when they came in
+ * lets nobody in unseen.
  */
 const TIME_TO_SEE = 500;
 
@@ -44,6 +45,9 @@ export interface PickingToAdd {
 	readonly users: UsersToLink;
 }
 
+/** Whether a user is chosen for a member, or a username to wait for. */
+const hasLink = ({ user, waitsFor }: UnsavedMember) => (user ?? waitsFor) !== undefined;
+
 /**
  * Asks the server for a user by their id: in the list of users to link, or else by their username,
  * by which one is found who is not in it. The value is `undefined` when neither has them.
@@ -63,7 +67,7 @@ async function findUser(
 	return exact.ok ? { ok: true, value: exact.value.data.find(isThem) } : exact;
 }
 
-/** Holds who is chosen for the member whom the open sheet adds. */
+/** Holds who is chosen for the member whom the open sheet adds, or the username that they are to wait for. */
 export class UserToAdd {
 	readonly #api: Api;
 	readonly #sheet: UserToAddSheet;
@@ -100,12 +104,39 @@ export class UserToAdd {
 		return this.#isInUse && typed?.isUserKnown === false ? typed.user?.id : undefined;
 	}
 
+	/**
+	 * The username to wait for that the sheet shows and that its user has not had the time to see, as
+	 * one that the browser kept or another tab chose; none while the picker lies over it. Whoever
+	 * shows the sheet calls `show` each time that this is another, and stops that once it is.
+	 */
+	get unseen(): string | undefined {
+		const { typed } = this.#sheet;
+		if (!typed || typed.isUsernameSeen || !this.#isInUse || this.picking) return undefined;
+		return typed.waitsFor;
+	}
+
+	/**
+	 * Take note that the page shows the username that is `unseen`. Once it has stood there for long
+	 * enough the member can be added with it (`UnsavedMember.isReady`).
+	 *
+	 * @returns What to call when the page stops showing it.
+	 */
+	show(): () => void {
+		const [{ typed }, username] = [this.#sheet, this.unseen];
+		const seeing = setTimeout(() => {
+			if (username !== undefined) typed?.see(username);
+		}, TIME_TO_SEE);
+		return () => {
+			clearTimeout(seeing);
+		};
+	}
+
 	/** Whether the member can be added as far as their user goes: not before the user can have seen who that is. */
 	get isReady(): boolean {
 		return this.unknown === undefined && !this.#isJustSeen;
 	}
 
-	/** What the sheet has of the user. */
+	/** What the sheet has of the user or the username. */
 	get line(): UserLine | undefined {
 		const { typed } = this.#sheet;
 		if (!typed) return undefined;
@@ -116,7 +147,7 @@ export class UserToAdd {
 			waits: typed.saving,
 			whyNot: this.#whyNot,
 			canChoose: isInUse,
-			canChooseNobody: isInUse && typed.user !== undefined,
+			canChooseNobody: isInUse && hasLink(typed),
 			canTryAgain: this.#failed !== undefined,
 			canUnlink: false,
 			question: undefined
@@ -162,9 +193,16 @@ export class UserToAdd {
 		if (!user.member) this.#set(user);
 	}
 
-	/** Have the member linked to nobody. */
+	/** Have the member linked to nobody, and wait for nobody. */
 	chooseNobody(): void {
 		this.#set(undefined);
+	}
+
+	/** Have the member wait for a username that no user has, as it stood where the user chose to, once they are added. */
+	wait(username: string): void {
+		this.#change((typed) => {
+			typed.waitFor(username);
+		});
 	}
 
 	/**
@@ -224,14 +262,25 @@ export class UserToAdd {
 	/** Why the user who was chosen earlier cannot be linked. */
 	get #whyNot(): string | undefined {
 		if (this.#failed) return this.#failed.why;
-		const isOver = !this.#isInUse || this.#sheet.typed?.user !== undefined;
-		if (isOver || !this.#lost) return undefined;
+		const { typed } = this.#sheet;
+		if (!this.#isInUse || !typed || hasLink(typed) || !this.#lost) return undefined;
 		return m.member_user_lost({ user: shownNameOf(this.#lost) });
 	}
 
-	/** Who the member is to be linked to. Names that only the browser kept are not shown as theirs. */
-	#wordsOf({ user, isUserKnown }: UnsavedMember): Pick<UserLine, 'heading' | 'about' | 'said'> {
+	/**
+	 * Who the member is to be linked to. Names that only the browser kept are not shown as theirs. Or
+	 * the username they are to wait for, exactly as it is sent, of which nobody knows whether someone
+	 * has it by now.
+	 */
+	#wordsOf(typed: UnsavedMember): Pick<UserLine, 'heading' | 'about' | 'said'> {
+		const { user, isUserKnown, waitsFor } = typed;
 		const isInUse = this.#isInUse;
+		if (waitsFor !== undefined)
+			return {
+				heading: waitsFor,
+				about: undefined,
+				said: m.member_waits_on_add({ username: waitsFor })
+			};
 		if (!user)
 			return {
 				heading: m.member_no_user(),
@@ -259,11 +308,18 @@ export class UserToAdd {
 		}, TIME_TO_SEE);
 	}
 
-	/** Chooses this user, or nobody, and is done with the picker and with who was chosen earlier. */
+	/** Chooses this user, or nobody. */
 	#set(user: UserToLink | undefined): void {
+		this.#change((typed) => {
+			typed.user = user;
+		});
+	}
+
+	/** Changes what is chosen, if it can be, and is done with the picker and with who was chosen earlier. */
+	#change(change: (typed: UnsavedMember) => void): void {
 		const { typed } = this.#sheet;
 		if (!typed || !this.#canChange) return;
-		typed.user = user;
+		change(typed);
 		this.#forget();
 		this.close();
 	}

@@ -29,9 +29,9 @@ SPDX-License-Identifier: MIT
 	/**
 	 * A campaign's roster: its members, the archived ones apart, a pencil at each of the others for
 	 * the sheet that corrects their name, links a user to them or unlinks theirs, has them wait for a
-	 * username, and archives them,
-	 * Bring back at each archived one, and a button to add one, with a user or without (docs/design/look.md, The roster). An
-	 * archived campaign's has the line that says so, and none of these. All of it scrolls as one.
+	 * username, and archives them, Bring back at each archived one, and a button to add one, with a
+	 * user, a username to wait for or neither (docs/design/look.md, The roster). An archived
+	 * campaign's has the line that says so, and none of these. All of it scrolls as one.
 	 */
 	let {
 		reader,
@@ -157,6 +157,11 @@ SPDX-License-Identifier: MIT
 	$effect(() => {
 		if (unknownUser !== undefined) untrack(() => void adding.user.recognise());
 	});
+	/** Whether nobody can see this page, as in a tab behind another. */
+	let isHidden = $state(document.visibilityState === 'hidden');
+	// A username to wait for that comes from the browser or another tab has to be seen here first.
+	const unseenUsername = $derived(isHidden ? undefined : adding.user.unseen);
+	$effect(() => (unseenUsername === undefined ? undefined : untrack(() => adding.user.show())));
 	/** The sheet that corrects a member's name. */
 	const correcting = new CorrectMemberState(
 		api,
@@ -320,19 +325,16 @@ SPDX-License-Identifier: MIT
 		void seeThrough(choosing.stopWaiting(username));
 	}
 
-	/** The sheet in which a user is chosen, for the member to add or the one whose sheet is open, and what a choice does there. Only a member who is there already can wait for a username. */
+	/** The sheet in which a user is chosen, for the member to add or the one whose sheet is open, and what a choice does there. */
 	const picking = $derived.by(() => {
 		if (adding.user.picking) {
 			const onchoose = (user: UserToLink) => {
 				adding.user.choose(user);
 			};
-			return {
-				...adding.user.picking,
-				saving: false,
-				whyNot: undefined,
-				onchoose,
-				onwait: undefined
+			const onwait = (username: string) => {
+				adding.user.wait(username);
 			};
+			return { ...adding.user.picking, saving: false, whyNot: undefined, onchoose, onwait };
 		}
 		if (!choosing.picking) return undefined;
 		const { member, ...rest } = choosing.picking;
@@ -376,6 +378,12 @@ SPDX-License-Identifier: MIT
 <svelte:head>
 	<title>{m.screen_page_title({ screen: m.roster(), app: m.app_title() })}</title>
 </svelte:head>
+
+<svelte:document
+	onvisibilitychange={() => {
+		isHidden = document.visibilityState === 'hidden';
+	}}
+/>
 
 <!-- A tap here can bring what archives, links, unlinks, has someone wait or throws away under the finger. -->
 <svelte:window onclickcapture={stopSecondTap} onkeydowncapture={stopSecondTap} />
@@ -538,8 +546,10 @@ SPDX-License-Identifier: MIT
 		margin: 0;
 	}
 
+	/* A username is spelled as it was typed, also with more spaces than one in it. */
 	.done {
 		overflow-wrap: anywhere;
+		white-space: pre-wrap;
 		padding: 1rem;
 	}
 

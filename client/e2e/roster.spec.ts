@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: MIT
 
 // A campaign's roster in a browser: the way there and back, with the focus and what is typed,
-// adding a member, with a user or without, correcting one's name, linking a user and unlinking one,
+// adding a member, with a user, a username to wait for or neither, correcting one's name, linking a user and unlinking one,
 // having one wait for a username, archiving one and archiving yourself, and where all of it stands. When it shows, and what it says:
 // src/routes/[[campaign]]/roster/roster.svelte.test.ts, and adding-member.svelte.test.ts,
-// adding-member-with-user.svelte.test.ts,
+// adding-member-with-user.svelte.test.ts, adding-member-who-waits.svelte.test.ts,
 // correcting-member.svelte.test.ts, linking-user.svelte.test.ts, unlinking-user.svelte.test.ts,
 // waiting-for-username.svelte.test.ts,
 // archiving-member.svelte.test.ts and archiving-yourself.svelte.test.ts there.
@@ -642,8 +642,8 @@ test(
 );
 
 const removeButton = (page: Page) => inEditSheet(page, m.member_remove_username_name());
-const waitButton = (page: Page, username: string) =>
-	picker(page).getByRole('button', { name: m.users_wait({ username }), exact: true });
+const waitButton = (page: Page, username: string, name?: string) =>
+	picker(page, name).getByRole('button', { name: m.users_wait({ username }), exact: true });
 const nobodyYet = (page: Page) =>
 	picker(page).getByText(m.users_nobody_waits({ name: 'Sanne' }), { exact: true });
 
@@ -931,6 +931,98 @@ test(
 		await nobody.tap();
 		await expect(nobody).toHaveCount(0);
 		await expect(memberSheet(page).getByText(m.member_no_user())).toBeVisible();
+	}
+);
+
+for (const { where, size } of [
+	{ where: 'on a phone', size: { width: 412, height: 915 } },
+	{ where: 'on a tablet', size: { width: 1280, height: 800 } }
+])
+	test(
+		`a member who waits for a username is added ${where} by taps, also after a reload, and Choose stays where it was`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.setViewportSize(size);
+			const sent: unknown[] = [];
+			await answerMember(page, (route) => {
+				sent.push(route.request().postDataJSON());
+				return addMember(page, route);
+			});
+			await openAddSheet(page);
+			const right = async () => {
+				const box = await chooseInAdd(page).boundingBox();
+				return (box?.x ?? 0) + (box?.width ?? 0);
+			};
+			const before = await right();
+
+			await chooseInAdd(page).tap();
+			await search(page, 'Noor').fill('Noor.B');
+			await waitButton(page, 'Noor.B', 'Noor').tap();
+			await expect(picker(page, 'Noor')).toHaveCount(0);
+			await expect(chooseInAdd(page)).toBeFocused();
+			await expect(chooseInAdd(page)).toHaveAccessibleDescription(
+				m.member_waits_on_add({ username: 'Noor.B' })
+			);
+			expect(await right()).toBeCloseTo(before, 0);
+			expect(sent).toEqual([]);
+
+			await page.reload();
+			await addButton(page).tap();
+			await expect(memberSheet(page).getByText('Noor.B', { exact: true })).toBeVisible();
+			await choose(page, m.sheet_add());
+
+			await expect(memberSheet(page)).toHaveCount(0);
+			expect(sent).toEqual([expect.objectContaining({ name: 'Noor', waits_for: 'Noor.B' })]);
+			await expect(addButton(page)).toBeFocused();
+			await expect(
+				page.getByText(m.member_waits({ name: 'Noor', username: 'Noor.B' }))
+			).toBeVisible();
+			await expect(page.getByRole('listitem').filter({ hasText: 'Noor' })).toContainText(
+				m.member_not_logged_in()
+			);
+		}
+	);
+
+test(
+	'for a member to add, a double tap on the button to wait does nothing in the sheet under it',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.clock.install();
+		const sent: unknown[] = [];
+		await answerMember(page, (route) => {
+			sent.push(route.request().postDataJSON());
+			return addMember(page, route);
+		});
+		await openAddSheet(page);
+		await chooseInAdd(page).tap();
+		await search(page, 'Noor').fill('Noor.B');
+		await expect(waitButton(page, 'Noor.B', 'Noor')).toBeVisible();
+
+		await doubleTap(page, waitButton(page, 'Noor.B', 'Noor'), /^(?!Wait for)/);
+
+		await expect(picker(page, 'Noor')).toHaveCount(0);
+		await expect(chooseInAdd(page)).toBeVisible();
+		await expect(memberSheet(page).getByText('Noor.B', { exact: true })).toBeVisible();
+		expect(sent).toEqual([]);
+	}
+);
+
+test(
+	'above a keyboard the sheet with a long username to wait for keeps Add in sight and scrolls down alone',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.setViewportSize({ width: 320, height: 334 });
+		await openAddSheet(page);
+		await chooseInAdd(page).tap();
+		await search(page, 'Noor').fill(LONG_USERNAME);
+		await waitButton(page, LONG_USERNAME, 'Noor').tap();
+		await expect(picker(page, 'Noor')).toHaveCount(0);
+
+		await expect(chooseInAdd(page)).toBeFocused();
+		await expect(
+			memberSheet(page).getByRole('button', { name: m.sheet_add(), exact: true })
+		).toBeInViewport({ ratio: 1 });
+		expect(await memberSheet(page).evaluate((each) => each.scrollWidth - each.clientWidth)).toBe(0);
 	}
 );
 

@@ -71,7 +71,7 @@ FIRST_CAMPAIGN_VARIABLE: Final = "WHATSHISNAME_FIRST_CAMPAIGN_NAME"
 """Names the campaign the server makes when there is none; read for nothing else."""
 
 TEMPORARY_ROSTER_VARIABLE: Final = "WHATSHISNAME_TEMPORARY_ROSTER_FILE"
-"""Names the file that fills the roster until it has a screen.
+"""Names the file that lets in the first member of a campaign without any.
 
 Temporary: it goes, with all that reads it
 (https://github.com/pvliesdonk/whatshisname/issues/488).

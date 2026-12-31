@@ -21,7 +21,7 @@ SPDX-License-Identifier: MIT
 	 * member. A tap on a user is the whole choice: its caller links them, or keeps them for a member
 	 * who is still to be added, and takes this sheet away. While a link is under way it says so and is held; when it fails it says why, and a tap tries
 	 * again. A user who has a member in the campaign is there with that member, and is no button.
-	 * With onwait the member can wait for a username that no user has yet: once the server said that
+	 * The member can wait for a username that no user has yet too: once the server said that
 	 * of what is typed, the sheet says who is linked first and has a button for it, after the users
 	 * who are found. A place is kept for both from the first letter on, so that neither the field nor
 	 * a user moves from under a finger as they come; and they are not in the foot, where the canvas draws the button, since
@@ -47,8 +47,8 @@ SPDX-License-Identifier: MIT
 		whyNot: string | undefined;
 		/** Called with the user who is tapped. */
 		onchoose: (user: UserToLink) => void;
-		/** Called with the username to wait for, as it stood on the button; without it there is no such button, and nothing says who is linked first. */
-		onwait?: ((username: string) => void) | undefined;
+		/** Called with the username to wait for, as it stood on the button. */
+		onwait: (username: string) => void;
 		/** Called once the sheet has closed by the user. */
 		onclose: () => void;
 	} = $props();
@@ -60,18 +60,15 @@ SPDX-License-Identifier: MIT
 	/** What the button to wait stands in, while there is a place for it. */
 	let waiting: HTMLElement | undefined = $state();
 
-	const heading = $derived(
-		name.trim() === '' ? m.users_heading_unnamed() : m.users_heading({ name })
-	);
+	const hasName = $derived(name.trim() !== '');
+	const heading = $derived(hasName ? m.users_heading({ name }) : m.users_heading_unnamed());
 	const { found, unknown } = $derived(users);
 	const isBlank = $derived(users.typed.trim() === '');
 	const notRead = $derived(users.failure && whyRefused(users.failure));
 	/** Whether the button to wait has a place, there or not: the sheet grows upwards, so that its coming would put it where the field was. */
-	const hasRoom = $derived(onwait !== undefined && !isBlank);
-	const nobodyWaits = $derived(m.users_nobody_waits({ name }));
-	/** That nobody is found, which everyone sees, where nobody can be waited for. */
-	const nobody = $derived(
-		!onwait && found.length === 0 && unknown !== undefined ? m.users_nobody() : undefined
+	const hasRoom = $derived(!isBlank);
+	const nobodyWaits = $derived(
+		hasName ? m.users_nobody_waits({ name }) : m.users_nobody_waits_unnamed()
 	);
 	/** What a search came to, for a screen reader alone: once the server answered after a pause in typing, not at each letter. */
 	const outcome = $derived.by(() => {
@@ -97,7 +94,7 @@ SPDX-License-Identifier: MIT
 	}
 
 	function wait(): void {
-		if (!saving && unknown !== undefined) onwait?.(unknown);
+		if (!saving && unknown !== undefined) onwait(unknown);
 	}
 
 	function scrollIntoSight(element: HTMLElement): void {
@@ -146,7 +143,6 @@ SPDX-License-Identifier: MIT
 		/>
 		<!-- Kept while it is empty, so that what it says is announced. -->
 		<div class="outcome" aria-live="polite">
-			{#if nobody}<p class="about type-body-medium">{nobody}</p>{/if}
 			{#if outcome}<p class="unseen">{outcome}</p>{/if}
 		</div>
 		{#if whyNot}
@@ -188,32 +184,30 @@ SPDX-License-Identifier: MIT
 		{#if isBlank && users.listed}
 			<p class="missing about type-body-medium">{m.users_missing()}</p>
 		{/if}
-		{#if onwait}
-			<div class={{ wait: true, room: hasRoom }} bind:this={waiting}>
-				<!-- Kept while it is empty, so that what it says is announced. -->
-				<div
-					class="about words type-body-medium"
-					id={waitId}
-					aria-live="polite"
-					data-words={hasRoom ? nobodyWaits : undefined}
-				>
-					{#if unknown !== undefined}<p>{nobodyWaits}</p>{/if}
-				</div>
-				{#if hasRoom}
-					<div class="button" aria-hidden={unknown === undefined}>
-						<!-- Not disabled while it saves, which would take its focus. -->
-						<Button
-							variant="filled"
-							aria-describedby="{aboutId} {waitId}"
-							aria-disabled={saving}
-							onclick={wait}
-						>
-							{m.users_wait({ username: unknown ?? users.typed.trim() })}
-						</Button>
-					</div>
-				{/if}
+		<div class={{ wait: true, room: hasRoom }} bind:this={waiting}>
+			<!-- Kept while it is empty, so that what it says is announced. -->
+			<div
+				class="about words type-body-medium"
+				id={waitId}
+				aria-live="polite"
+				data-words={hasRoom ? nobodyWaits : undefined}
+			>
+				{#if unknown !== undefined}<p>{nobodyWaits}</p>{/if}
 			</div>
-		{/if}
+			{#if hasRoom}
+				<div class="button" aria-hidden={unknown === undefined}>
+					<!-- Not disabled while it saves, which would take its focus. -->
+					<Button
+						variant="filled"
+						aria-describedby="{aboutId} {waitId}"
+						aria-disabled={saving}
+						onclick={wait}
+					>
+						{m.users_wait({ username: unknown ?? users.typed.trim() })}
+					</Button>
+				</div>
+			{/if}
+		</div>
 	</div>
 	<div class="foot">
 		<!-- Kept while it is empty, so that what it says is announced. -->
@@ -249,14 +243,9 @@ SPDX-License-Identifier: MIT
 		color: var(--m3c-on-surface-variant);
 	}
 
-	/* Under the field, as the canvas draws it. */
+	/* Takes no place in the sheet. */
 	.outcome {
-		margin-block-start: calc(-0.625rem + min(0.25rem, var(--sheet-tight)));
-		padding-inline: 1rem;
-	}
-
-	.outcome:not(:has(.about)) {
-		margin-block: 0 calc(-1rem + min(0.5rem, var(--sheet-tight)));
+		margin-block-end: calc(-1rem + min(0.5rem, var(--sheet-tight)));
 	}
 
 	/* On the page for a screen reader, without a place in the sheet. */
@@ -269,8 +258,10 @@ SPDX-License-Identifier: MIT
 		white-space: nowrap;
 	}
 
-	/* As the other sheets say that something was not saved. */
+	/* As the other sheets say that something was not saved. A username in it is spelled as it was
+	   typed, as on the button. */
 	.why {
+		white-space: pre-wrap;
 		padding: 0.75rem 1rem;
 		border-radius: var(--m3-shape-medium);
 		background-color: var(--m3c-surface-container-highest);

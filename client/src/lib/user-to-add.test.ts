@@ -1,10 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// Who is chosen for a member to add, without a screen: what the line says of them, when the picker
-// is open, and how one whom the browser kept is known again. What is sent is in new-member.test.ts,
+// Who is chosen for a member to add, or which username they are to wait for, without a screen: what
+// the line says of it, when the picker is open, and how a user whom the browser kept is known again,
+// and a username seen. What is sent is in new-member.test.ts,
 // and the sheet on the roster in
-// src/routes/[[campaign]]/roster/adding-member-with-user.svelte.test.ts.
+// src/routes/[[campaign]]/roster/adding-member-with-user.svelte.test.ts and
+// adding-member-who-waits.svelte.test.ts there.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MEILIN, SANNE } from '../../tests/support/adding-members.ts';
@@ -309,5 +311,132 @@ describe('the user of a member to add', { tags: ['small'] }, () => {
 		await adding.recognise();
 
 		expect(adding.line?.heading).toBe('Sanne Vos');
+	});
+});
+
+describe('the username that a member to add is to wait for', { tags: ['small'] }, () => {
+	beforeEach(() => {
+		vi.useFakeTimers();
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	/** The sheet with a username that the browser kept. */
+	function keptUsername() {
+		const page = sheetWith();
+		page.typed.take({ name: 'Noor', waitsFor: 'Noor.B', requestId: 'a-request' });
+		return page;
+	}
+
+	it('is what stood on the button, in the place of a user, and closes the picker', () => {
+		const { adding, asked, typed } = sheetWith();
+		adding.choose(SANNE);
+		adding.ask();
+		asked.length = 0;
+
+		adding.wait('Noor.B');
+
+		expect(adding.picking).toBeUndefined();
+		expect([typed.user, typed.waitsFor]).toEqual([undefined, 'Noor.B']);
+		expect(adding.line).toMatchObject({
+			heading: 'Noor.B',
+			about: undefined,
+			said: m.member_waits_on_add({ username: 'Noor.B' }),
+			canChoose: true,
+			canChooseNobody: true,
+			canUnlink: false
+		});
+		expect(adding.line?.removable).toBeUndefined();
+		expect(typed.isReady && adding.isReady).toBe(true);
+		expect(adding.unseen).toBeUndefined();
+		expect(asked).toEqual([]);
+	});
+
+	it.each([
+		['nobody', undefined],
+		['a user', SANNE]
+	])('goes once %s is chosen', (_, user) => {
+		const { adding, typed } = sheetWith();
+		adding.wait('noor');
+
+		if (user) adding.choose(user);
+		else adding.chooseNobody();
+
+		expect([typed.user?.id, typed.waitsFor]).toEqual([user?.id, undefined]);
+	});
+
+	it('cannot be chosen in an archived campaign, where one that was stays without a button', () => {
+		const { adding, setArchived, typed } = sheetWith();
+		adding.wait('noor');
+		setArchived(true);
+
+		adding.wait('nour');
+		adding.chooseNobody();
+
+		expect(typed.waitsFor).toBe('noor');
+		expect(adding.line).toMatchObject({
+			heading: 'noor',
+			canChoose: false,
+			canChooseNobody: false
+		});
+	});
+
+	it('is seen once it has stood in the sheet for half a second, when the browser kept it', () => {
+		const { adding, typed } = keptUsername();
+		expect(adding.line?.heading).toBe('Noor.B');
+		expect(adding.unseen).toBe('Noor.B');
+
+		adding.show();
+
+		vi.advanceTimersByTime(499);
+		expect(typed.isReady).toBe(false);
+		vi.advanceTimersByTime(1);
+		expect(typed.isReady).toBe(true);
+		expect(adding.unseen).toBeUndefined();
+	});
+
+	it('is not seen when the page stops showing it before that', () => {
+		const { adding, typed } = keptUsername();
+		const stop = adding.show();
+		vi.advanceTimersByTime(499);
+
+		stop();
+		vi.advanceTimersByTime(500);
+
+		expect(typed.isReady).toBe(false);
+	});
+
+	it('is not seen in the place of another that stood there', () => {
+		const { adding, typed } = keptUsername();
+		adding.show();
+
+		typed.take({ name: 'Noor', waitsFor: 'n00r.b', requestId: 'a-request' });
+		vi.advanceTimersByTime(500);
+
+		expect(typed.isReady).toBe(false);
+		expect(adding.unseen).toBe('n00r.b');
+	});
+
+	it('is not to be seen under the picker, nor in an archived campaign', () => {
+		const { adding, setArchived } = keptUsername();
+		adding.ask();
+		expect(adding.unseen).toBeUndefined();
+
+		adding.close();
+		expect(adding.unseen).toBe('Noor.B');
+		setArchived(true);
+
+		expect(adding.unseen).toBeUndefined();
+	});
+
+	it('is all that the line speaks of once another tab chose it after a user was not found', async () => {
+		const { adding, typed } = sheetWith({ ...SANNE, id: 'user-gone' });
+		await adding.recognise();
+		expect(adding.line?.whyNot).toBeDefined();
+
+		typed.take({ name: 'Noor', waitsFor: 'noor', requestId: 'a-request' });
+
+		expect(adding.line).toMatchObject({ heading: 'noor', whyNot: undefined });
 	});
 });

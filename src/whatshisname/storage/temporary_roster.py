@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: MIT
 """Temporary: fills the campaign's roster from a file the operator writes.
 
-This is not design. It stands in until the roster has a screen, and then this
-whole module goes: https://github.com/pvliesdonk/whatshisname/issues/488. The
+This is not design. It lets in the first member of a campaign that nobody
+is part of yet; the roster's screen lets in the others. The whole module goes
+with https://github.com/pvliesdonk/whatshisname/issues/488. The
 roster's home is the database, so nothing but what starts the server may use
 this module; whatever else is about members belongs elsewhere.
 
