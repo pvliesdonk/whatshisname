@@ -3,10 +3,10 @@
 
 // A server that has a campaign, for tests that read one: a stand-in for the
 // routes under /api/campaigns and for /api/me (docs/design/api.md). It adds every
-// entity, with its first entry, and every text it is asked to; it starts a session, corrects an
-// entity or an entry, and brings a campaign back, or refuses to, as the server does. It makes the
+// entity, with its first entry, and every text it is asked to; it starts a session, adds a
+// member, corrects an entity or an entry, and brings a campaign back, or refuses to, as the server does. It makes the
 // entities that any of these texts mentions as new ones. Of the requests that arrive again it knows
-// only a correction with those; `losingFirstAnswer` knows the first one that adds something.
+// only a member and a correction with those; `losingFirstAnswer` knows the first one that adds something.
 // It refuses every change in an archived campaign but the one that brings it back.
 // Its answers have the generated types, so one that no longer matches the API's
 // description fails the type check.
@@ -48,6 +48,8 @@ export interface Notebook {
 	removed: Record<string, { entity: string; entry: Schemas['Entry'] }>;
 	/** By its `request_id`, each correction that made entities, as it was sent. */
 	requests: Record<string, string>;
+	/** By its `request_id`, each member that was added: the id, and the name that was sent. */
+	addedMembers: Record<string, { id: string; name: string }>;
 }
 
 /** The positions of the reads: another one each, as when a change came in between. */
@@ -122,7 +124,8 @@ export function saltRoad(): Notebook {
 		archivings: 0,
 		corrections: [],
 		removed: {},
-		requests: {}
+		requests: {},
+		addedMembers: {}
 	};
 }
 
@@ -658,6 +661,32 @@ function answerTo({ pathname: path, searchParams }: URL, notebook: Notebook): Re
 	return entity === undefined ? partOf(part, searchParams, notebook) : entityOf(entity, notebook);
 }
 
+/**
+ * Adds a member with a name alone, answers a repeat with the member as they are now, or refuses
+ * a request that came before with another name (docs/design/api.md, Adding a member).
+ */
+async function addMember(request: Request, notebook: Notebook): Promise<Response> {
+	const { request_id, name, ...others } = (await request.json()) as Schemas['MemberToAdd'];
+	if (Object.keys(others).length > 0)
+		throw new Error('of a member this server only knows how to add the name');
+	const before = notebook.addedMembers[request_id];
+	const known = notebook.members.find(({ id }) => id === before?.id);
+	if (before && before.name !== name) return savedBefore(known ?? null);
+	const member = known ?? {
+		id: `added-member-${String(notebook.members.length)}`,
+		name,
+		user_id: null,
+		waits_for: null,
+		archived: false
+	};
+	if (!known) {
+		notebook.members = [...notebook.members, member];
+		notebook.addedMembers[request_id] = { id: member.id, name };
+	}
+	const body: Schemas['Answer_Member_'] = { position: 'position-15', data: member };
+	return Response.json(body, { status: known ? 200 : 201 });
+}
+
 /** What a write is answered with, or `undefined` for an address that takes none. */
 async function write(
 	path: string,
@@ -667,6 +696,7 @@ async function write(
 	const about = /\/entities\/([^/]+)\/journal\/append$/.exec(path)?.[1];
 	if (about !== undefined) return append(about, request, notebook);
 	if (path.endsWith('/entities')) return add(request, notebook);
+	if (path.endsWith('/members')) return addMember(request, notebook);
 	return path.endsWith('/sessions/start') ? start(request, notebook) : undefined;
 }
 
@@ -730,7 +760,7 @@ export function setArchived(notebook: Notebook, archived: boolean): void {
 
 /**
  * A `fetch` answered by a server that holds `notebook`, read at each request. An
- * entity or a text it is asked to add, a correction, or a session to start, goes into
+ * entity, a text or a member it is asked to add, a correction, or a session to start, goes into
  * `notebook`, for the reads after it.
  *
  * @param notebook - What the server holds; a test may change it between requests.
@@ -774,7 +804,8 @@ export function losingFirstAnswer(notebook: Notebook): (request: Request) => Pro
 		}
 		const refusal = refusalIn(new URL(request.url).pathname, request, notebook);
 		if (refusal) return refusal;
-		if (id !== first.id) return server(request);
+		// The server knows the members it added by itself.
+		if (id !== first.id || request.url.endsWith('/members')) return server(request);
 		if (sent === first.sent) return Response.json(first.answer);
 		const about = first.answer.data.id;
 		const written = notebook.entities.find((each) => each.id === about);

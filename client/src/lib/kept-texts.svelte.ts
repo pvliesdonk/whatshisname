@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: MIT
 
 // What is typed and not saved, kept in the browser until the server has it: the
-// texts for entities' journals, what the sheet holds that adds an entity, and the
-// corrections of entities' titles and summaries and of entries. What a browser keeps,
-// when, and how it refuses: docs/design/reference/kept-text.md. What is kept, for how
-// long, and who can read it: docs/design/threat-model.md, Assets, On the phone.
+// texts for entities' journals, what the sheet holds that adds an entity, the
+// corrections of entities' titles and summaries and of entries, and the member that is
+// being added. What a browser keeps, when, and how it refuses:
+// docs/design/reference/kept-text.md. What is kept, for how long, and who can read it:
+// docs/design/threat-model.md, Assets, On the phone.
 
 import { SvelteMap } from 'svelte/reactivity';
 import type { EntityToAdd, TextToAdd } from '#lib/api/client.ts';
@@ -26,6 +27,7 @@ import {
 	type EntityContent,
 	type EntityKeeper
 } from '#lib/new-entity.svelte.ts';
+import { UnsavedMember, type MemberAsTyped } from '#lib/new-member.svelte.ts';
 import type { FieldsAsTyped } from '#lib/unsaved-fields.svelte.ts';
 
 /** What is kept under one key, so that no crash can part it, by a title to name it by. */
@@ -61,7 +63,7 @@ interface Kind<Typed, Text extends Unsaved<Typed>, Where extends Place> {
 }
 
 /** Each kind, as the keys name it. */
-const KINDS = ['text', 'sheet', 'correction', 'entry'] as const;
+const KINDS = ['text', 'sheet', 'correction', 'entry', 'member'] as const;
 
 /**
  * What the keys of a kind start with, in a campaign. Without one, as they did until 30 December
@@ -430,7 +432,7 @@ export class KeptTexts extends KeptByPlace<TextAsTyped, UnsavedText> {
 	}
 }
 
-/** Where a user types an entity that is not there yet, so without an id: there is one sheet. */
+/** Where a user types what is not there yet, an entity or a member, so without an id: there is one sheet for each. */
 const inSheet = (user: string): Place => ({ user, entity: 'new', title: '' });
 
 /** Keeps what a user types in the sheet that adds an entity, turned into writing on another one or not: one for each user. */
@@ -513,13 +515,38 @@ export class KeptEntryCorrections extends KeptByPlace<
 	}
 }
 
+/** Keeps the member that a user types and has not added: one for each user. */
+export class KeptMembers extends KeptByPlace<MemberAsTyped, UnsavedMember> {
+	/**
+	 * @param storage - Gives the browser's storage, which may refuse.
+	 * @param campaign - The id of the campaign they are added to; none for what names no campaign.
+	 */
+	constructor(storage: () => Storage, campaign?: string) {
+		super(
+			{
+				prefix: prefixOf('member', campaign),
+				...ABOUT_ENTITY,
+				isKept: isKeptMember,
+				open: (keeper, kept) => new UnsavedMember(keeper, kept),
+				toSave: (member) => member
+			},
+			storage
+		);
+	}
+
+	/** The member that a user types; a new one each time while nothing is typed. */
+	ofUser(user: string): UnsavedMember {
+		return this.of(inSheet(user));
+	}
+}
+
 /** Where a user typed something that is not saved: in the panel of an entity, in the sheet that corrects that entity or an entry in its journal, or in the one that adds one. */
 export type TypedIn =
 	| { readonly entity: string; readonly corrects: boolean; readonly entry?: string }
 	| { readonly sheet: UnsavedEntity };
 
 /**
- * Where a user typed last, of all that is not saved, as far as this page knows; `undefined`
+ * Where a user typed last, of all that is not saved but a member, as far as this page knows; `undefined`
  * with nothing to go on with. A sheet turned to an entity without a text for it is nothing.
  */
 export function lastTyped(
@@ -557,7 +584,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null;
 }
 
-/** Whether a value has a request's own value and a moment, as whatever is kept has. */
+/** Whether a value has a request's own value and a moment, as each text and each new entity that is kept has. */
 function isRequested({ requestId, typedAt }: Record<string, unknown>): boolean {
 	return isRequestId(requestId) && Number.isSafeInteger(typedAt);
 }
@@ -597,6 +624,18 @@ function isKeptSheet(value: unknown): value is EntityAsTyped {
 		isArrival(value) &&
 		isAbsentOr(beside, isText) &&
 		isAbsentOr(writingOn, isWritingOn)
+	);
+}
+
+function isKeptMember(value: unknown): value is Kept<MemberAsTyped> {
+	return (
+		isRecord(value) &&
+		isText(value['title']) &&
+		isFilled(value['name']) &&
+		isRequestId(value['requestId']) &&
+		isAbsentOr(value['tried'], isFlag) &&
+		isAbsentOr(value['sent'], isFlag) &&
+		isAbsentOr(value['arrived'], isText)
 	);
 }
 

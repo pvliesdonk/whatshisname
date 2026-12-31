@@ -1,11 +1,11 @@
 # Campaigns and their setup: plan
 
-Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues in 54 pull requests, one of them the fix of #763 that section 33 begins with. Sections 1 to 22b were one stack, merged into the integration branch on 30 December 2026; from section 23 on each issue has a stack of its own (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
+Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues in 55 pull requests, one of them the fix of #763 that section 33 begins with. Sections 1 to 22b were one stack, merged into the integration branch on 30 December 2026; from section 23 on each issue has a stack of its own (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
 
 - **The integration branch** is `integration/campaigns-and-their-setup` ([how](../../contribute/integration-branches.md)). It is the base of section 1 and of the first section of each later stack; every other section's base is the branch of the section above it on this page.
-- **The stacks from section 23 on:** 23 to 26 ([#732](https://github.com/pvliesdonk/whatshisname/issues/732), with 24a, 25a and 25b, and with 23b for [#635](https://github.com/pvliesdonk/whatshisname/issues/635)), 27 to 32 ([#733](https://github.com/pvliesdonk/whatshisname/issues/733), with 28a and 28b), the fix of [#763](https://github.com/pvliesdonk/whatshisname/issues/763), 33 to 39 ([#734](https://github.com/pvliesdonk/whatshisname/issues/734)), 40 to 42 ([#735](https://github.com/pvliesdonk/whatshisname/issues/735)), and 43 and 44 ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)). The agent merges each into the integration branch once every pull request in it is settled, and the next starts from there.
+- **The stacks from section 23 on:** 23 to 26 ([#732](https://github.com/pvliesdonk/whatshisname/issues/732), with 24a, 25a and 25b, and with 23b for [#635](https://github.com/pvliesdonk/whatshisname/issues/635)), 27 to 32 ([#733](https://github.com/pvliesdonk/whatshisname/issues/733), with 28a, 28b and 29a), the fix of [#763](https://github.com/pvliesdonk/whatshisname/issues/763), 33 to 39 ([#734](https://github.com/pvliesdonk/whatshisname/issues/734)), 40 to 42 ([#735](https://github.com/pvliesdonk/whatshisname/issues/735)), and 43 and 44 ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)). The agent merges each into the integration branch once every pull request in it is settled, and the next starts from there.
 - **The order** follows GitHub's issue dependencies, with one more that they do not have: the choice of a campaign (#732) stands on archiving one (#728), whose Bring back it shows.
-- **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it: section 16 became 16a and 16b, section 23 became 21b, 23 and 23b, the first of them before section 22, which needs to know the open campaign, section 22 became 22 and 22b, section 24 became 24a and 24, section 25 became 25a, 25 and 25b, and section 28 became 28a, 28b and 28. The numbers after them stayed.
+- **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it: section 16 became 16a and 16b, section 23 became 21b, 23 and 23b, the first of them before section 22, which needs to know the open campaign, section 22 became 22 and 22b, section 24 became 24a and 24, section 25 became 25a, 25 and 25b, section 28 became 28a, 28b and 28, and section 29 became 29a and 29. The numbers after them stayed.
 - **One subagent builds each pull request** and answers its hosted review. The next one starts once the one below is self-reviewed and pushed, and is pushed once that one is settled.
 - **A section is marked done in the pull request above it,** the last of a stack in the first of the next stack. The builder adds "For later sections" where it settled something a later one needs.
 - **Every section ends with the same task**: run the gates and the `self-reviewing` skill, against the pull request's base, as `AGENTS.md`, "Hard PR Acceptance Gates", says (gate 7 for the browser tests), fix or justify every finding, wait until the pull request below is settled, push, open the pull request as a draft on its base, add it to its stack from the second one on (`gh stack link --base integration/campaigns-and-their-setup`), and take it through the `shipping-prs` skill, steps 5 and 6, until it is settled.
@@ -596,7 +596,7 @@ The page of a campaign is made anew when the user comes back to it, from another
 
 ### 28. feat(client): show a campaign's roster
 
-Branch `feat/733-roster`. Refs #733.
+Branch `feat/733-roster`. Refs #733. Done: [#825](https://github.com/pvliesdonk/whatshisname/pull/825).
 
 Roster in the menu, and its screen: the members, "You", "No user linked", "Not logged in yet", and the archived ones apart. On a tablet as drawn. In an archived campaign it is the same without what changes it.
 
@@ -633,11 +633,44 @@ Eight files and about 500 new lines with styles and comments, beside about 100 t
 - **For the tests of these:** `giveMembers` in `client/e2e/campaign.ts` answers with a member in every state, and `PageInLayout.svelte` shows the roster with `isOnRoster`. A browser test that looks for Back by name needs `exact: true`, or it finds Bring back too.
 - **For section 40:** the link to all campaigns shows also without a campaign, when `CampaignRoute.svelte` leaves `CampaignLinks.svelte` out.
 
+### 29a. feat(client): keep a member's name until the server has it
+
+Branch `feat/733-keep-member-name`. Refs #733.
+
+What the sheet of section 29 stands on, without a screen: the call that adds a member, and the name that is typed, with its `request_id`, until the server has it.
+
+- **The browser keeps the name with its `request_id`** (Proposal), as a fifth kind beside those of `kept-texts.svelte.ts`. [The look](../../design/look.md) promises of what is typed in a sheet that it is there after a reload, a closed tab and logging in again, and logging in loads the page afresh. Without the `request_id`, a save whose answer was lost would then add the member twice.
+- **It is no place where the campaign opens by itself** (Proposal): `lastOf` leaves it out, and only the sheet's own control brings it back. The lists do not name it either, nor does what a user reads who is part of no campaign: it is one name, and it means nothing outside its campaign. It stays in the browser then.
+- **An earlier try that arrived under another name** (Proposal): the refusal `request-id-reused` gives the member which that added, `UnsavedMember.arrived` has that name, also in a page loaded later, and the next save goes with a new `request_id` and adds what is typed as one more. An entity's sheet shows both versions there; with one field there is nothing more to show than the name.
+
 ### 29. feat(client): add a member
 
 Branch `feat/733-add-member`. Refs #733.
 
-The sheet with a name. Its line for the user comes with section 31. A failed save keeps what was typed and sends the same `request_id`.
+The sheet with a name. Its line for the user comes with section 31. A failed save keeps what was typed and sends the same `request_id`. Section 29a has the call and what is typed; this one is the screen.
+
+- **The drawings** are `RosterAdd` and `RosterAddDark` for the sheet, `Roster`, `TabletRoster` and their dark ones for the button, and `SheetNotSaved` for a save that failed. The button "Add a member" is tonal, 44 px high, at the left, with 12 px above it and 16 px beside it, below the rows of the members in use and above "Archived". The sheet has the heading "Add a member", one filled field "Name" with the focus, and Cancel and Add at the right of its foot. Its lines "User" and "Characters" are section 31's and another milestone's: leave them out.
+- **The files:**
+
+| File | What it does |
+|---|---|
+| `src/lib/view/MemberSheet.svelte`, new | The sheet, on `Sheet.svelte`: the field, the line `m.text_not_kept()` while `kept` is false, and the foot. `held` while it saves, and the field `readonly` then: a name that changes while the page asks who is logged in is not sent, and nothing says so. Sections 30 and 31 put more in it |
+| `src/lib/RosterPage.svelte` | The button, what the open sheet holds, saving, and why it is not saved |
+| `src/lib/last-done.svelte.ts` | That a member was added, until the user goes on |
+| `client/messages/en.json` | The new words |
+
+- **The foot is `SheetEntry.svelte` without `onanswer`,** which shows no field then: the alert "Not saved.", "Saving…", Cancel, and Add or Retry (`retries`). Give it an empty `label` and `text`, and no `session`, `asks` or `onanswer`. The existing sheets stay as they are.
+- **What is typed** is `kept.in(<campaign>).members.ofUser(<user>)`. Take it once, as the sheet opens, and hold it until the sheet has closed: while nothing is typed each call makes another. Esc and a tap beside the sheet keep it, and the button brings it back. Cancel is `discard()`. That and a save that succeeds empty it at once, so ask `mayHaveArrived` before `discard()`: a try that may have arrived has the campaign read again, as in `AddSheetState.discard`.
+- **Why it is not saved:** `whyRefused` has the words for most reasons, and `not_saved_elsewhere` for `saved-elsewhere`. Without a `problem`, as in a page loaded since: `arrived` first, then `not_saved_unconfirmed` when `tried`; nothing while the name is blank. `m.text_kept()` follows while `kept` is true. In an archived campaign `whyInArchived` puts its words before it.
+- **For an earlier try that arrived** (`saved-before`, or `arrived`), a line of its own (Proposal): "An earlier try did arrive: “{name}” is on the roster already. Add puts what you typed there as one more." The button is Add then, not Retry. Have the campaign read again, so that the roster shows that member.
+- **After a save** the sheet closes, the campaign is read again, and a polite live region over the members says "Added “{name}”." (Proposal), by the name in the answer. When the screen went meanwhile it calls `reader.readUnseen`, as Bring back does; what was typed is gone from the browser by then. When someone else is logged in by then, it says and closes nothing for them (`AddSheetState`).
+- **Focus** goes back to the button as the dialog closes. Where the button went, since the campaign was archived, it goes to `main` (`takeFocus`).
+- **In an archived campaign** there is no button. A sheet that is open as a read finds it archived stays while something is typed, says why, and goes when nothing is.
+- **When a name can be sent:** once it has something besides blanks (`isBlank`). It goes as it was typed, without a longest length, and two members may have the same one. Nothing in the client says otherwise.
+- **Someone put out** loses the screen and the sheet with it at the next read: the route is keyed on that already.
+- **The documents:** `look.md`, The roster ("changes none of them"), with its paragraph on the tests, and Part of no campaign; `api.md`, what the client uses; under Member and Open in `ontology.md`; `RosterPage.svelte`'s row in `architecture.md` ("It saves nothing else") and `UnsavedMember`'s ("No screen shows it yet"); in `threat-model.md` the row of the name ("No screen types one yet"), what the browser keeps under Today, and what is not sent as someone else (T21); and `README.md`, "Temporary: the campaign's members" and what the app does. The file is still needed: a member added here is linked to nobody until section 31.
+- **Browser tests:** adding a member on a phone and on a tablet, with the focus and the live region; a save that fails, then Retry; a reload with a name typed; the safe areas; and the quality floor for the open sheet and for one that was not saved. `giveMembers` in `client/e2e/campaign.ts` answers every method on `/members` with the list, so an add would get the list back: answer by method, as `answerCorrection` does.
+- **Component tests:** `serving` in `client/tests/support/campaign.ts` adds a member, knows a repeat and refuses another name with the same `request_id`, and `losingFirstAnswer` loses the first answer.
 
 ### 30. feat(client): correct a member
 
