@@ -1183,6 +1183,8 @@ What the sheets say once someone else changed the number of the first session, o
 
 Branch `feat/734-first-session`, on section 33f's. Refs #734.
 
+Done: [#855](https://github.com/pvliesdonk/whatshisname/pull/855).
+
 The second field of that sheet, "Number of the first session", with a line under it that says what the numbers become.
 
 - **The files:**
