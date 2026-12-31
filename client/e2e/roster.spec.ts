@@ -1,16 +1,18 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// A campaign's roster in a browser: the way there and back, with the focus and what is typed, and
-// where all of it stands. When it shows, and what it says:
-// src/routes/[[campaign]]/roster/roster.svelte.test.ts.
+// A campaign's roster in a browser: the way there and back, with the focus and what is typed,
+// adding a member, and where all of it stands. When it shows, and what it says:
+// src/routes/[[campaign]]/roster/roster.svelte.test.ts, and adding-member.svelte.test.ts there.
 
 import { m } from '#lib/paraglide/messages.js';
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { entry } from '../tests/support/campaign.ts';
 import {
+	addMember,
 	addressOf,
 	answerBringBack,
+	answerMember,
 	answerText,
 	bringBack,
 	giveArchived,
@@ -212,6 +214,112 @@ test(
 		await expect(page.getByText('Sanne')).toBeVisible();
 	}
 );
+
+const addButton = (page: Page) => page.getByRole('button', { name: m.member_add() });
+const memberSheet = (page: Page) => page.getByRole('dialog', { name: m.member_add() });
+const nameField = (page: Page) => memberSheet(page).getByRole('textbox', { name: m.member_name() });
+/** Chooses the button with this name in the sheet that adds a member. */
+const choose = (page: Page, name: string) =>
+	memberSheet(page).getByRole('button', { name, exact: true }).click();
+
+/** Where something on the screen starts and ends, from the top. */
+async function edges(shown: Locator): Promise<{ top: number; bottom: number }> {
+	await expect(shown).toBeVisible();
+	const box = await shown.boundingBox();
+	if (!box) throw new Error('it has no box');
+	return { top: box.y, bottom: box.y + box.height };
+}
+
+for (const { where, size } of [
+	{ where: 'on a phone', size: { width: 412, height: 915 } },
+	{ where: 'on a tablet', size: { width: 1280, height: 800 } }
+])
+	test(
+		`a member who is added ${where} is on the roster, which says so politely, with the focus back on the button`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.setViewportSize(size);
+			await giveMembers(page);
+			await answerMember(page, (route) => addMember(page, route));
+			await page.goto(`/${await addressOf(page, 'roster')}`);
+			const [last, button, archived] = [
+				await edges(page.getByText('Sanne')),
+				await edges(addButton(page)),
+				await edges(page.getByText(m.roster_archived()))
+			];
+			expect(button.bottom - button.top).toBeCloseTo(44, 0);
+			expect(button.top).toBeGreaterThan(last.bottom);
+			expect(button.bottom).toBeLessThanOrEqual(archived.top);
+			await addButton(page).focus();
+
+			await page.keyboard.press('Enter');
+			await expect(nameField(page)).toBeFocused();
+			await page.keyboard.type('Noor');
+			await choose(page, m.sheet_add());
+
+			await expect(memberSheet(page)).toHaveCount(0);
+			await expect(page.getByRole('listitem').filter({ hasText: 'Noor' })).toBeVisible();
+			await expect(addButton(page)).toBeFocused();
+			const live = page.locator('[aria-live="polite"]').filter({ hasText: 'Noor' });
+			await expect(live).toHaveText(m.member_added({ name: 'Noor' }));
+		}
+	);
+
+test(
+	'a member whose save failed is typed still after a reload, and Retry sends the same request',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await giveMembers(page);
+		const sent: unknown[] = [];
+		await answerMember(page, (route) => {
+			sent.push(route.request().postDataJSON());
+			return sent.length === 1 ? route.abort('connectionreset') : addMember(page, route);
+		});
+		await page.goto(`/${await addressOf(page, 'roster')}`);
+		await addButton(page).click();
+		await nameField(page).fill('Noor');
+		await choose(page, m.sheet_add());
+		await expect(memberSheet(page).getByRole('alert')).toContainText(m.server_unreachable());
+
+		await page.reload();
+		await expect(roster(page)).toBeVisible();
+		await expect(memberSheet(page)).toHaveCount(0);
+		await addButton(page).click();
+		await expect(nameField(page)).toHaveValue('Noor');
+		await choose(page, m.sheet_retry());
+
+		await expect(page.getByRole('listitem').filter({ hasText: 'Noor' })).toBeVisible();
+		expect(sent).toHaveLength(2);
+		expect(sent[1]).toEqual(sent[0]);
+	}
+);
+
+for (const { what, name } of [
+	{ what: 'takes the sheet with nothing typed', name: '' },
+	{ what: 'leaves a typed name until the sheet closes', name: 'Noor' }
+])
+	test(
+		`a campaign that is archived meanwhile ${what}, and the focus then goes to the roster`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await giveMembers(page);
+			await page.goto(`/${await addressOf(page, 'roster')}`);
+			await addButton(page).click();
+			await nameField(page).fill(name);
+			await giveArchived(page);
+
+			await returnToPage(page);
+
+			if (name) {
+				await expect(memberSheet(page).getByRole('alert')).toContainText(m.not_saved_archived());
+				await expect(nameField(page)).toBeFocused();
+				await page.keyboard.press('Escape');
+			}
+			await expect(memberSheet(page)).toHaveCount(0);
+			await expect(addButton(page)).toHaveCount(0);
+			await expect(roster(page)).toBeFocused();
+		}
+	);
 
 for (const { where, size, column } of [
 	{ where: 'on a phone', size: { width: 412, height: 915 }, column: { x: 0, width: 412 } },

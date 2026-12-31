@@ -1,0 +1,141 @@
+// SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+// SPDX-License-Identifier: MIT
+
+// The sheet on the roster in which a member is added: whether it is open, what it says of a save
+// that failed, and what becomes of saving. How it looks is view/MemberSheet.svelte's, and what is
+// typed in it new-member.svelte.ts's.
+
+import type { Api } from '#lib/api/client.ts';
+import type { CampaignContent } from '#lib/campaign.svelte.ts';
+import type { KeptCampaigns } from '#lib/kept-campaigns.svelte.ts';
+import type { LastDone } from '#lib/last-done.svelte.ts';
+import type { MemberProblem, UnsavedMember } from '#lib/new-member.svelte.ts';
+import { whyRefused } from '#lib/not-saved.ts';
+import { m } from '#lib/paraglide/messages.js';
+import { whyInArchived } from '#lib/stays-open.svelte.ts';
+
+/** What the roster's screen knows and does for the sheet. */
+export interface AddMemberPage {
+	/** The campaign as it was last read: always the same one, for the same user. */
+	readonly content: CampaignContent;
+	/** Reads the campaign again. */
+	readonly read: () => void;
+	/** Closes the sheet on the screen, if it is there. */
+	readonly close: () => void;
+}
+
+/** Why a member is not added, if a try failed, also in an earlier page, or an earlier try arrived. */
+function whyNotAdded({ problem, arrived, tried }: UnsavedMember): string | undefined {
+	if (problem) return whyRefusedToAdd(problem);
+	// Why it failed is not said: that may be over. Before what arrived, since that was an earlier
+	// try still: this one is sent again as it was.
+	if (tried) return m.not_saved_unconfirmed();
+	return arrived === undefined ? undefined : m.not_saved_member_before({ name: arrived });
+}
+
+function whyRefusedToAdd(problem: MemberProblem): string | undefined {
+	switch (problem.reason) {
+		case 'saved-before':
+			return m.not_saved_member_before({ name: problem.saved.name });
+		case 'saved-elsewhere':
+			return m.not_saved_elsewhere();
+		default:
+			return whyRefused(problem);
+	}
+}
+
+/** Holds what the open sheet has, and saves it. */
+export class AddMemberState {
+	readonly #api: Api;
+	readonly #kept: Pick<KeptCampaigns, 'in'>;
+	readonly #lastDone: Pick<LastDone, 'forget' | 'sayMemberAdded'>;
+	readonly #page: AddMemberPage;
+
+	/** What the open sheet holds; it stays until the sheet has closed. */
+	#open: UnsavedMember | undefined = $state.raw();
+
+	/**
+	 * @param api - The server that a member is sent to.
+	 * @param kept - Where what is typed is kept.
+	 * @param lastDone - Says who was added.
+	 * @param page - What the screen knows and does for it.
+	 */
+	constructor(
+		api: Api,
+		kept: Pick<KeptCampaigns, 'in'>,
+		lastDone: Pick<LastDone, 'forget' | 'sayMemberAdded'>,
+		page: AddMemberPage
+	) {
+		this.#api = api;
+		this.#kept = kept;
+		this.#lastDone = lastDone;
+		this.#page = page;
+	}
+
+	/** What the sheet holds, while it is open. */
+	get inSheet(): UnsavedMember | undefined {
+		return this.#open;
+	}
+
+	/** Why what the open sheet holds is not saved, and that the browser keeps it, for as long as it does. */
+	get whyNot(): string | undefined {
+		const typed = this.#open;
+		if (!typed || typed.saving || typed.isBlank) return undefined;
+		const why = whyNotAdded(typed);
+		const said = why && typed.kept ? `${why} ${m.text_kept()}` : why;
+		if (!this.#page.content.campaign.archived) return said;
+		return whyInArchived({ isBlank: false, saving: false, saysKept: typed.kept }, said);
+	}
+
+	/** Open the sheet on what was typed and not saved, or on nothing. */
+	open(): void {
+		this.#lastDone.forget();
+		const { campaign, user } = this.#page.content;
+		// Taken once: while nothing is typed there is another one each time.
+		this.#open = this.#kept.in(campaign.id).members.ofUser(user.id);
+	}
+
+	/** Take note that the sheet is off the page. What is typed in it stays, for the next time it opens. */
+	closed(): void {
+		this.#open = undefined;
+	}
+
+	/**
+	 * Take note that the campaign was read again: a sheet with nothing typed in it goes from an
+	 * archived one, and why something was not saved is no longer said once that is over.
+	 *
+	 * @returns Whether the sheet went.
+	 */
+	look(): boolean {
+		const { campaign, user } = this.#page.content;
+		this.#kept.in(campaign.id).members.refresh(user.id);
+		if (!campaign.archived || !this.#open?.isBlank) return false;
+		this.closed();
+		return true;
+	}
+
+	/** Throw away what is typed. A save that seemed to fail may have arrived: a read shows it. */
+	discard(): void {
+		const typed = this.#open;
+		// Asked first, since nothing of it is left after that.
+		const isBehind = typed?.mayHaveArrived;
+		typed?.discard();
+		if (isBehind) this.#page.read();
+	}
+
+	/**
+	 * Add the member, close the sheet and say so once the server has them. The campaign is read
+	 * again then, and when an earlier try or another tab turns out to have added someone.
+	 */
+	async save(): Promise<void> {
+		const typed = this.#open;
+		if (!typed || typed.saving) return;
+		const { campaign } = this.#page.content;
+		const saved = await typed.save(this.#api, campaign.id);
+		if (saved) {
+			this.#lastDone.sayMemberAdded(saved.data.name);
+			this.#page.close();
+		} else if (typed.problem && typed.problem.reason !== 'saved-before') return;
+		this.#page.read();
+	}
+}

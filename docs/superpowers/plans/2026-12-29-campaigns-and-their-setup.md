@@ -637,6 +637,8 @@ Eight files and about 500 new lines with styles and comments, beside about 100 t
 
 Branch `feat/733-keep-member-name`. Refs #733.
 
+Done: [#826](https://github.com/pvliesdonk/whatshisname/pull/826).
+
 What the sheet of section 29 stands on, without a screen: the call that adds a member, and the name that is typed, with its `request_id`, until the server has it.
 
 - **The browser keeps the name with its `request_id`** (Proposal), as a fifth kind beside those of `kept-texts.svelte.ts`. [The look](../../design/look.md) promises of what is typed in a sheet that it is there after a reload, a closed tab and logging in again, and logging in loads the page afresh. Without the `request_id`, a save whose answer was lost would then add the member twice.
@@ -655,13 +657,14 @@ The sheet with a name. Its line for the user comes with section 31. A failed sav
 | File | What it does |
 |---|---|
 | `src/lib/view/MemberSheet.svelte`, new | The sheet, on `Sheet.svelte`: the field, the line `m.text_not_kept()` while `kept` is false, and the foot. `held` while it saves, and the field `readonly` then: a name that changes while the page asks who is logged in is not sent, and nothing says so. Sections 30 and 31 put more in it |
-| `src/lib/RosterPage.svelte` | The button, what the open sheet holds, saving, and why it is not saved |
+| `src/lib/add-member.svelte.ts`, new | What the open sheet holds, saving, and why it is not saved: `AddMemberState`, apart from the screen as `AddSheetState` and `BringBack` are, so that it is tested without one |
+| `src/lib/RosterPage.svelte` | The button, the sheet, and where focus goes |
 | `src/lib/last-done.svelte.ts` | That a member was added, until the user goes on |
 | `client/messages/en.json` | The new words |
 
 - **The foot is `SheetEntry.svelte` without `onanswer`,** which shows no field then: the alert "Not saved.", "Saving…", Cancel, and Add or Retry (`retries`). Give it an empty `label` and `text`, and no `session`, `asks` or `onanswer`. The existing sheets stay as they are.
 - **What is typed** is `kept.in(<campaign>).members.ofUser(<user>)`. Take it once, as the sheet opens, and hold it until the sheet has closed: while nothing is typed each call makes another. Esc and a tap beside the sheet keep it, and the button brings it back. Cancel is `discard()`. That and a save that succeeds empty it at once, so ask `mayHaveArrived` before `discard()`: a try that may have arrived has the campaign read again, as in `AddSheetState.discard`.
-- **Why it is not saved:** `whyRefused` has the words for most reasons, and `not_saved_elsewhere` for `saved-elsewhere`. Without a `problem`, as in a page loaded since: `arrived` first, then `not_saved_unconfirmed` when `tried`; nothing while the name is blank. `m.text_kept()` follows while `kept` is true. In an archived campaign `whyInArchived` puts its words before it.
+- **Why it is not saved:** `whyRefused` has the words for most reasons, and `not_saved_elsewhere` for `saved-elsewhere`. Without a `problem`, as in a page loaded since: `not_saved_unconfirmed` when `tried`, then `arrived`; nothing while the name is blank. When both are set, `tried` is a try after the one that arrived, and the button is Retry, which the words for `arrived` do not fit. What stands of someone else being logged in goes with the next read (`KeptMembers.refresh`). `m.text_kept()` follows while `kept` is true. In an archived campaign `whyInArchived` puts its words before it.
 - **For an earlier try that arrived** (`saved-before`, or `arrived`), a line of its own (Proposal): "An earlier try did arrive: “{name}” is on the roster already. Add puts what you typed there as one more." The button is Add then, not Retry. Have the campaign read again, so that the roster shows that member.
 - **After a save** the sheet closes, the campaign is read again, and a polite live region over the members says "Added “{name}”." (Proposal), by the name in the answer. When the screen went meanwhile it calls `reader.readUnseen`, as Bring back does; what was typed is gone from the browser by then. When someone else is logged in by then, it says and closes nothing for them (`AddSheetState`).
 - **Focus** goes back to the button as the dialog closes. Where the button went, since the campaign was archived, it goes to `main` (`takeFocus`).

@@ -147,7 +147,8 @@ const MEMBERS: readonly (Partial<Schemas['Member']> & Pick<Schemas['Member'], 'n
 
 /**
  * Answers this page's read of its campaign's members with one in every state, the first of them
- * linked to the page's user, so that they are part of the campaign, and then with these.
+ * linked to the page's user, so that they are part of the campaign, and then with these. Adding
+ * one is not a read: `answerMember` says what becomes of that.
  */
 export async function giveMembers(page: Page, others: readonly string[] = []): Promise<void> {
 	const { id } = await servedUser(page.request);
@@ -159,7 +160,25 @@ export async function giveMembers(page: Page, others: readonly string[] = []): P
 		...each
 	}));
 	const json: Schemas['Answer_list_Member__'] = { position: 'a-position', data };
-	await page.route('**/api/campaigns/*/members', (route) => route.fulfill({ json }));
+	await page.route('**/api/campaigns/*/members', (route) =>
+		route.request().method() === 'GET' ? route.fulfill({ json }) : route.fallback()
+	);
+}
+
+/** Has `answer` decide what becomes of the members this page adds, so that none reaches the server. */
+export async function answerMember(page: Page, answer: (route: Route) => unknown): Promise<void> {
+	await page.route('**/api/campaigns/*/members', (route) =>
+		route.request().method() === 'POST' ? answer(route) : route.fallback()
+	);
+}
+
+/** Answers a try to add a member, and this page's reads of the members from then on, as when it added them after those of `giveMembers`. */
+export async function addMember(page: Page, route: Route): Promise<void> {
+	const { name } = route.request().postDataJSON() as Schemas['MemberToAdd'];
+	await giveMembers(page, [name]);
+	const data = { id: 'member-added', name, user_id: null, waits_for: null, archived: false };
+	const json: Schemas['Answer_Member_'] = { position: 'a-position', data };
+	await route.fulfill({ status: 201, json });
 }
 
 /** Answers this page's read of the campaigns as it does a user who is part of none. */

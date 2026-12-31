@@ -17,6 +17,7 @@ import {
 	answerBringBack,
 	answerCorrection,
 	answerEntryCorrection,
+	answerMember,
 	answerStart,
 	answerText,
 	giveArchived,
@@ -225,6 +226,15 @@ async function openRoster(page: Page): Promise<void> {
 	await atRest(page);
 }
 
+/** Opens the sheet that adds a member on the roster. */
+async function openMemberSheet(page: Page): Promise<Locator> {
+	await openRoster(page);
+	await page.getByRole('button', { name: m.member_add() }).click();
+	const sheet = page.getByRole('dialog', { name: m.member_add() });
+	await expect(sheet).toBeVisible();
+	return sheet;
+}
+
 /** A campaign's roster, on a phone and on a tablet. */
 const ROSTERS: State[] = [
 	{ name: "the campaign's roster", reach: openRoster },
@@ -234,6 +244,26 @@ const ROSTERS: State[] = [
 			await giveArchived(page);
 			await openRoster(page);
 			await expect(page.getByText(m.campaign_archived())).toBeVisible();
+		}
+	},
+	{
+		name: 'the sheet that adds a member',
+		reach: async (page) => {
+			await openMemberSheet(page);
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet with a member who was not saved and whom the browser does not keep',
+		reach: async (page) => {
+			await refuseToKeep(page);
+			await answerMember(page, (route) => route.abort('connectionrefused'));
+			const sheet = await openMemberSheet(page);
+			await sheet.getByRole('textbox', { name: m.member_name() }).fill('Noor');
+			await sheet.getByRole('button', { name: m.sheet_add(), exact: true }).click();
+			await expect(sheet.getByRole('button', { name: m.sheet_retry() })).toBeVisible();
+			await expect(sheet.getByText(m.text_not_kept())).toBeVisible();
+			await atRest(page);
 		}
 	}
 ];
