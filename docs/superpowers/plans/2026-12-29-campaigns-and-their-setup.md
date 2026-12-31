@@ -1348,6 +1348,8 @@ What the sheet of section 36 stands on, without a screen, as section 29a is for 
 
 Branch `feat/734-show-lists`, on section 36a's. Refs #734.
 
+Done: [#864](https://github.com/pvliesdonk/whatshisname/pull/864).
+
 The lists in use on Campaign setup, in their order, without anything that changes them. An archived campaign shows them too.
 
 - **The drawings** are `Setup`, `TabletSetup` and their dark ones. Between the row with the name and `.archive` in `SetupPage.svelte`: the heading "Lists" (500, 14 on 20 px, `on-surface-variant`, 20 px above and 4 px below), and a row of at least 60 px for each list, with its name (16 on 24 px) and below it "With a checkbox" (14 on 20 px, `on-surface-variant`) for a list that has one alone. The buttons that move a list are section 37's, the pencil is 36d's, the tonal "Add a list" is 36's, and "Archived lists" is section 38's: leave them out, and leave no gap in their place.
