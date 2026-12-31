@@ -48,6 +48,18 @@ export interface CampaignContent {
 	 * since the name and the number are still those of the read.
 	 */
 	readonly archivedPosition?: string | undefined;
+	/**
+	 * Up to which change the place of the list last moved is true, once the server said so after the
+	 * read of the lists: what a next move starts from then. No other correction of a list does, since
+	 * their names and checkboxes are still those of the read.
+	 */
+	readonly placesPosition?: string | undefined;
+}
+
+/** What the server said of a list that was moved: its place among the lists in use, counted from 1, and up to which change that is true. */
+export interface SaidOfPlace {
+	readonly place: number;
+	readonly position: string;
 }
 
 /** What the server said of a campaign after it was read: whether it is archived, and up to which change that is true, if it said that. */
@@ -102,7 +114,7 @@ interface LastSeen {
 export class OpenCampaign {
 	/** Whether the page opened with it, and no other campaign was open before. */
 	readonly isFirst: boolean;
-	/** What was last read, archived or in use as the server said after that; a read that fails leaves it, and one that finds the user in no campaign takes it away. */
+	/** What was last read, archived or in use, and with a list moved, as the server said after that; a read that fails leaves it, and one that finds the user in no campaign takes it away. */
 	content: CampaignContent | undefined = $state.raw();
 	/** The user, when the last read that did not fail found them part of no campaign. */
 	outsider: User | undefined = $state.raw();
@@ -167,6 +179,23 @@ export class OpenCampaign {
 			campaign: withArchived(campaign, id, said),
 			campaigns: campaigns.map((each) => withArchived(each, id, said)),
 			archivedPosition: campaign.id === id ? said.position : archivedPosition
+		};
+	}
+
+	/** Put a list where the server said that it stands, with the others in the order they had, if this is its campaign. */
+	showPlace(id: string, list: string, { place, position }: SaidOfPlace): void {
+		if (this.content?.campaign.id !== id) return;
+		const { lists } = this.content;
+		const moved = lists.data.find((each) => each.id === list);
+		if (!moved) return;
+		const others = lists.data.filter((each) => each !== moved);
+		const data = others
+			.toSpliced(place - 1, 0, moved)
+			.map((each, at) => ({ ...each, place: at + 1 }));
+		this.content = {
+			...this.content,
+			lists: { ...lists, data },
+			placesPosition: position
 		};
 	}
 }
@@ -314,6 +343,11 @@ export class CampaignReader {
 	showArchived(id: string, said: SaidOfArchived): void {
 		this.campaigns = this.campaigns.map((each) => withArchived(each, id, said));
 		this.open.showArchived(id, said);
+	}
+
+	/** Take note that a list of a campaign was moved, so that it shows also while no read succeeds after that. */
+	showPlace(id: string, list: string, said: SaidOfPlace): void {
+		this.open.showPlace(id, list, said);
 	}
 
 	#take(found: Found): void {

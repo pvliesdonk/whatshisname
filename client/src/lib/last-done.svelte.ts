@@ -31,6 +31,16 @@ export interface RemovedEntry {
 	readonly session: number;
 }
 
+/** What is said of the move of a list, by the list itself or where it was. */
+export interface SaidOfList {
+	/** The id of the list. */
+	readonly list: string;
+	/** What became of it, in words with its name, or why it was not moved. */
+	readonly words: string;
+	/** Where it stands, in short, when that is all there is to say. */
+	readonly place?: string;
+}
+
 /** Holds what the user did last, and says it until they go on. */
 export class LastDone {
 	readonly #campaign: () => ListsAndEntities | undefined;
@@ -47,6 +57,7 @@ export class LastDone {
 		$state.raw();
 	/** The name of the list that was added. */
 	#list: string | undefined = $state();
+	#ofMovedList: SaidOfList | undefined = $state.raw();
 	#isBroughtBack = $state(false);
 
 	/** @param campaign - Gives the campaign as the page shows it; none while it shows none. */
@@ -116,6 +127,11 @@ export class LastDone {
 		this.#list = name;
 	}
 
+	/** Say what became of the move of a list, or no longer. */
+	sayOfMovedList(said: SaidOfList | undefined): void {
+		this.#ofMovedList = said;
+	}
+
 	/** Stop saying what became of a move. */
 	forgetMove(): void {
 		this.#moved = undefined;
@@ -145,6 +161,7 @@ export class LastDone {
 		this.#wroteOn = undefined;
 		this.#member = undefined;
 		this.#list = undefined;
+		this.#ofMovedList = undefined;
 		this.forgetInPanel();
 	}
 
@@ -159,6 +176,11 @@ export class LastDone {
 	/** What to say on the campaign's setup once a list was added. */
 	get ofList(): string | undefined {
 		return this.#list === undefined ? undefined : m.list_added({ name: this.#list });
+	}
+
+	/** What to say of the list that was moved last, or was to be. */
+	get ofMovedList(): SaidOfList | undefined {
+		return this.#ofMovedList;
 	}
 
 	/** What to say, above the lists or in a panel over them, once the user brought the campaign back. */

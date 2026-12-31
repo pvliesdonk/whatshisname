@@ -184,6 +184,17 @@ export function noSuchList(): Response {
 	return notThere('There is no such list in this campaign');
 }
 
+/** What the server answers to a move of a list to a place that it cannot have. */
+export function noSuchPlace(): Response {
+	const problem: components['schemas']['InvalidRequest'] = {
+		type: 'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#invalid-request',
+		title: "The request does not fit the API's description",
+		status: 422,
+		errors: [{ place: ['body', 'place'], kind: 'value_error' }]
+	};
+	return Response.json(problem, { status: problem.status });
+}
+
 /** What the server answers to a text about an entity the campaign does not have. */
 export function noSuchEntity(): Response {
 	return notThere('There is no such entity in this campaign');
