@@ -1465,6 +1465,8 @@ What later sections need to know of it:
 
 Branch `feat/734-correct-list`, on section 36e's. Refs #734.
 
+Done: [#870](https://github.com/pvliesdonk/whatshisname/pull/870).
+
 The pencil in each row, "Edit Quests", and the sheet of section 36 with the heading "Edit list" and Save.
 
 - **A correction that meets another's** shows both versions, as for a member and for the campaign's name (`ScreenCorrection`, `CorrectMemberState`, `CorrectCampaignState`).
