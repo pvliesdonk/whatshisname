@@ -778,6 +778,8 @@ Archive in your own sheet, the question before it, and the way out of the campai
 
 Branch `feat/733-find-user`. Refs #733.
 
+Done: [#832](https://github.com/pvliesdonk/whatshisname/pull/832).
+
 What the picker of section 31 stands on, without a screen: the two reads of the users to link, and `UsersToLink` (`src/lib/users-to-link.svelte.ts`), which holds the list, finds what is typed in it, and asks who has it as their exact username.
 
 - **The list is read each time it is asked for** (`read()`), and never by its `position`, of which the names are no part ([API](../../design/api.md), Users to link). With a username typed `read()` asks for that again too, so one call is enough after a refusal. What was read before stays until the answer.
