@@ -132,7 +132,7 @@ export async function giveMatches(
 	await page.route('**/api/campaigns/*/title_matches?*', (route) => route.fulfill({ json }));
 }
 
-/** Answers this page's read of the campaign's lists with these, in this order. Adding one is not a read: `answerList` says what becomes of that. */
+/** Answers this page's read of the campaign's lists with these, in this order. Adding or correcting one is not a read: `answerList` and `answerListCorrection` say what becomes of that. */
 export async function giveLists(page: Page, lists: readonly Schemas['List'][]): Promise<void> {
 	const json: Schemas['Answer_list_List__'] = { position: 'a-position', data: [...lists] };
 	await page.route('**/api/campaigns/*/lists', (route) =>
@@ -169,7 +169,7 @@ export async function addList(
 	await route.fulfill({ status: 201, json });
 }
 
-/** Refuses a list to add, since this one has its name. */
+/** Refuses a list to add or a correction of one, since this list has its name. */
 export async function refuseNameOf(route: Route, list: Schemas['List']): Promise<void> {
 	const refusal = listNameTaken(list);
 	await route.fulfill({
@@ -179,16 +179,64 @@ export async function refuseNameOf(route: Route, list: Schemas['List']): Promise
 	});
 }
 
-/** Leaves the lists that this page adds without an answer, as `leaveCampaignCorrectionUnanswered` does with a correction, and for the same reason. */
-export async function leaveListUnanswered(page: Page): Promise<void> {
-	await page.addInitScript(() => {
-		const send = window.fetch.bind(window);
-		window.fetch = (input, init) => {
-			const { method, url } = input instanceof Request ? input : new Request(input, init);
-			const isAddition = method === 'POST' && /\/api\/campaigns\/[^/]+\/lists$/.test(url);
-			return isAddition ? new Promise<Response>(() => undefined) : send(input, init);
-		};
-	});
+/**
+ * Leaves this page's requests of this kind without an answer. To be called before the page is opened.
+ * They never leave the page: WebKit sends what a route still holds as its page closes, and what every
+ * test shares would then be changed.
+ *
+ * @param path - What an address ends with after `/api/campaigns/`, as a regular expression.
+ */
+async function leaveUnanswered(page: Page, method: string, path: string): Promise<void> {
+	await page.addInitScript(
+		([held, end]) => {
+			const send = window.fetch.bind(window);
+			window.fetch = (input, init) => {
+				const sent = input instanceof Request ? input : new Request(input, init);
+				const isHeld = sent.method === held && new RegExp(`/api/campaigns/${end}$`).test(sent.url);
+				return isHeld ? new Promise<Response>(() => undefined) : send(input, init);
+			};
+		},
+		[method, path] as const
+	);
+}
+
+/** Leaves the lists that this page adds without an answer (`leaveUnanswered`). */
+export const leaveListUnanswered = (page: Page): Promise<void> =>
+	leaveUnanswered(page, 'POST', '[^/]+/lists');
+
+/** Leaves this page's corrections of a list without an answer (`leaveUnanswered`). */
+export const leaveListCorrectionUnanswered = (page: Page): Promise<void> =>
+	leaveUnanswered(page, 'PATCH', '[^/]+/lists/[^/]+');
+
+/** Has `answer` decide what becomes of this page's corrections of a list, so that none reaches the server. */
+export async function answerListCorrection(
+	page: Page,
+	answer: (route: Route) => unknown
+): Promise<void> {
+	await page.route('**/api/campaigns/*/lists/*', answer);
+}
+
+/** Answers a correction of one of these lists, and this page's reads of the lists from then on, as when it corrected it. */
+export async function correctList(
+	page: Page,
+	route: Route,
+	before: readonly Schemas['List'][]
+): Promise<void> {
+	const { name, has_checkbox } = route.request().postDataJSON() as Partial<Schemas['List']>;
+	const id = new URL(route.request().url()).pathname.split('/').at(-1);
+	const list = before.find((each) => each.id === id);
+	if (!list) throw new Error('that list was not given');
+	const data = {
+		...list,
+		name: name ?? list.name,
+		has_checkbox: has_checkbox ?? list.has_checkbox
+	};
+	await giveLists(
+		page,
+		before.map((each) => (each === list ? data : each))
+	);
+	const json: Schemas['Answer_List_'] = { position: 'a-position', data };
+	await route.fulfill({ json });
 }
 
 /** A member to give the page, with what is not as with someone in use whom no user is linked to. */
@@ -467,21 +515,9 @@ export async function answerCampaignCorrection(
 	await page.route('**/api/campaigns/*', answer);
 }
 
-/**
- * Leaves this page's corrections of a campaign, archiving one too, without an answer. To be called
- * before the page is opened. They never leave the page: WebKit sends what a route still holds as its
- * page closes, and the campaign that every test shares would then be renamed or archived.
- */
-export async function leaveCampaignCorrectionUnanswered(page: Page): Promise<void> {
-	await page.addInitScript(() => {
-		const send = window.fetch.bind(window);
-		window.fetch = (input, init) => {
-			const { method, url } = input instanceof Request ? input : new Request(input, init);
-			const isCorrection = method === 'PATCH' && /\/api\/campaigns\/[^/]+$/.test(url);
-			return isCorrection ? new Promise<Response>(() => undefined) : send(input, init);
-		};
-	});
-}
+/** Leaves this page's corrections of a campaign, archiving one too, without an answer (`leaveUnanswered`). */
+export const leaveCampaignCorrectionUnanswered = (page: Page): Promise<void> =>
+	leaveUnanswered(page, 'PATCH', '[^/]+');
 
 /** Answers a try to bring the campaign back, and this page's reads from then on, as when it was archived until now. */
 export async function bringBack(page: Page, route: Route): Promise<void> {
@@ -553,13 +589,14 @@ export async function answerEntryCorrection(
 	await page.route('**/api/campaigns/*/entries/*', answer);
 }
 
-/** Refuses a correction, a member's or a campaign's too, or bringing a campaign back, as one of fields that someone else changed meanwhile, each as it is now. */
+/** Refuses a correction, a member's, a list's or a campaign's too, or bringing a campaign back, as one of fields that someone else changed meanwhile, each as it is now. */
 export async function refuseAsChanged(
 	route: Route,
 	now:
 		| Schemas['RefusedCampaignFields']
 		| Schemas['RefusedEntityFields']
 		| Schemas['RefusedEntryFields']
+		| Schemas['RefusedListFields']
 		| Schemas['RefusedMemberFields']
 ): Promise<void> {
 	const refusal = changedSince('another-position', now);

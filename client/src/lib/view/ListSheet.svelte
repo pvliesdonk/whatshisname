@@ -9,13 +9,13 @@ SPDX-License-Identifier: MIT
 	import SheetEntry from './SheetEntry.svelte';
 
 	/**
-	 * The sheet with a list's name and whether it has a checkbox, as the canvas draws "Edit list". It
-	 * opens with the name focused, and calls onclose when it closes: by Cancel, Esc, a tap on the
-	 * scrim, or its caller once what is typed is saved. While that is under way the sheet says so and
-	 * stays open; when it fails it says why, and the button that saves becomes Retry where trying
-	 * again is the same request. That another list has the name is said under the name, which takes the
-	 * focus then. When the browser refuses to keep what is typed, it says so above the name, for as
-	 * long as it does.
+	 * The sheet with a list's name and whether it has a checkbox, for one to add or to correct, as the
+	 * canvas draws "Edit list". It opens with the name focused, and calls onclose when it closes: by
+	 * Cancel, Esc, a tap on the scrim, or its caller once what is typed is saved. While that is under
+	 * way the sheet says so and stays open; when it fails it says why, and the button that saves
+	 * becomes Retry where trying again is the same request. That another list has the name is said
+	 * under the name, which takes the focus then. When the browser refuses to keep what is typed, it
+	 * says so above the name, for as long as it does.
 	 *
 	 * The switch is a button of this project's own, as wide as the sheet, and not m3-svelte's
 	 * (docs/design/reference/cross-platform-look.md, on its switch).
@@ -72,6 +72,12 @@ SPDX-License-Identifier: MIT
 	}
 
 	let start: HTMLElement | undefined;
+
+	/** Gives the name focus, as when what lay over the sheet went by itself. */
+	export function takeFocus(): void {
+		start?.parentElement?.querySelector('input')?.focus();
+	}
+
 	let taken: HTMLElement | undefined = $state();
 	let toggle: HTMLElement | undefined;
 	let foot: { keepFieldInSight: () => void } | undefined = $state();
@@ -94,7 +100,7 @@ SPDX-License-Identifier: MIT
 	$effect(() => {
 		if (!taken) return;
 		taken.scrollIntoView({ block: 'nearest' });
-		start?.parentElement?.querySelector('input')?.focus();
+		takeFocus();
 		keepInSight();
 	});
 

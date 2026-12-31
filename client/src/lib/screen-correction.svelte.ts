@@ -4,8 +4,8 @@
 // What every sheet that corrects a name on a campaign's screen beside its page has in common,
 // whatever has the name: what is open, what it says of a save that failed, the choice once someone
 // else changed meanwhile what the user corrects, and what becomes of saving. What differs is with each:
-// correct-member.svelte.ts for a member, correct-campaign.svelte.ts for the campaign. What is typed
-// in one is in unsaved-fields.svelte.ts.
+// correct-member.svelte.ts for a member, correct-campaign.svelte.ts for the campaign,
+// correct-list.svelte.ts for a list. What is typed in one is in unsaved-fields.svelte.ts.
 
 import type { ScreenSheetPage } from '#lib/campaign-screens.ts';
 import { ChoiceState, type Typed } from '#lib/choice.svelte.ts';
@@ -189,9 +189,9 @@ export abstract class ScreenCorrection<Open extends { readonly typed: NameCorrec
 
 	/** Why the last save saved nothing, if it did not, also in an earlier page. */
 	#whyNotCorrected(typed: Open['typed']): string | undefined {
-		const { choice, problem, tried } = typed;
+		const { problem, tried } = typed;
 		const changed = this.whatChanged(typed);
-		if (changed) return choice ? `${changed} ${m.correct_choose()}` : changed;
+		if (changed) return this.versionsOf(typed) ? `${changed} ${m.correct_choose()}` : changed;
 		if (problem) return this.whyRefused(typed);
 		return tried ? m.correct_unconfirmed() : undefined;
 	}

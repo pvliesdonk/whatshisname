@@ -152,7 +152,7 @@ Two more fields show the list that has the name: `data`, as the campaign's lists
 }
 ```
 
-It is shown because a client may not have it: someone can have added it since the client read the lists, and its name can be written with other capitals than the one sent. A client keeps what its user typed, and can offer that list or ask for another name. A request that adds a list can be sent with that and the same `request_id`. The notebook's own page names that list at the field, keeps what was typed, and takes the words away once another name is typed ([The look](look.md), Adding a list).
+It is shown because a client may not have it: someone can have added it since the client read the lists, and its name can be written with other capitals than the one sent. A client keeps what its user typed, and can offer that list or ask for another name. A request that adds a list can be sent with that and the same `request_id`. The notebook's own page names that list at the field, keeps what was typed, and takes the words away once another name is typed ([The look](look.md), Adding a list, Correcting a list).
 
 ### list-archived
 

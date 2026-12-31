@@ -3,9 +3,9 @@ SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 SPDX-License-Identifier: MIT
 -->
 <script lang="ts" module>
-	/** One of two versions: an entry's text, the name of a member, or of an entity or a campaign what there is to choose. */
+	/** One of two versions: an entry's text, the name of a member or a list, or of an entity or a campaign what there is to choose. */
 	export interface Version {
-		/** The title of an entity, or the name of a member or a campaign. */
+		/** The title of an entity, or the name of a member, a list or a campaign. */
 		readonly title?: string | undefined;
 		/** The number of a campaign's first session, in words that say what it is. */
 		readonly number?: string | undefined;

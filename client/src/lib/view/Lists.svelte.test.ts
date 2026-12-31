@@ -3,8 +3,8 @@
 
 // @vitest-environment jsdom
 
-import { render, screen } from '@testing-library/svelte';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/svelte';
+import { describe, expect, it, vi } from 'vitest';
 import type { List } from '#lib/api/client.ts';
 import { m } from '#lib/paraglide/messages.js';
 import Lists from './Lists.svelte';
@@ -47,5 +47,37 @@ describe('the rows of a campaign’s lists', { tags: ['medium'] }, () => {
 
 		expect(rowOf('Loot')).toBe(before[0]);
 		expect(rowOf('Places')).toBe(before[1]);
+	});
+
+	it('have no button without something to call', () => {
+		show([list('Loot')]);
+
+		expect(screen.queryByRole('button')).toBeNull();
+	});
+
+	it('have a pencil by the name of their list, which gives that list', async () => {
+		const onedit = vi.fn<(list: List) => void>();
+		const lists = [list('Loot', true), list('Places')];
+		render(Lists, { props: { lists, labelledby: 'a-heading', onedit } });
+		const pencil = screen.getByRole('button', { name: 'Edit Places' });
+		expect(pencil.getAttribute('aria-haspopup')).toBe('dialog');
+
+		await fireEvent.click(pencil);
+
+		expect(onedit.mock.calls).toEqual([[lists[1]]]);
+	});
+
+	it('have pencils that do nothing while they wait, and can still have the focus', async () => {
+		const onedit = vi.fn<(list: List) => void>();
+		const props = { lists: [list('Loot')], labelledby: 'a-heading', onedit, waits: true };
+		render(Lists, { props });
+		const pencil = screen.getByRole('button', { name: 'Edit Loot' });
+
+		await fireEvent.click(pencil);
+
+		expect(onedit).not.toHaveBeenCalled();
+		expect(pencil.getAttribute('aria-disabled')).toBe('true');
+		pencil.focus();
+		expect(document.activeElement).toBe(pencil);
 	});
 });
