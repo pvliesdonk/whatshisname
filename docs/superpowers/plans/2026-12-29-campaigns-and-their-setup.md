@@ -1274,6 +1274,8 @@ What later sections need to know of it:
 
 Branch `fix/734-sixth-tab`. Refs #734.
 
+Done: [#861](https://github.com/pvliesdonk/whatshisname/pull/861).
+
 m3-svelte draws the indicator for the first five tabs only. First, since section 36 makes a sixth list possible.
 
 - **What the library does** (7.3.0): a tab after the fifth stands in its place, and the line behind the last tab.
