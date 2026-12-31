@@ -43,9 +43,9 @@ export type TextToAdd = Pick<components['schemas']['TextToAdd'], 'request_id' | 
 export type EntityToAdd = Omit<components['schemas']['EntityToAdd'], 'first_entry'> & {
 	readonly first_entry?: { readonly text: string } & SessionOfText;
 };
-/** A member to add to a campaign, by the name the campaign has for them, with the id of their user or without one. */
+/** A member to add to a campaign, by the name the campaign has for them, with the id of their user, in its place the username that they are to wait for, or neither. */
 export type MemberToAdd = Readonly<
-	Pick<components['schemas']['MemberToAdd'], 'request_id' | 'name' | 'user_id'>
+	Pick<components['schemas']['MemberToAdd'], 'request_id' | 'name' | 'user_id' | 'waits_for'>
 >;
 /** What can be corrected of a member: their name, and whether they are archived. */
 export type MemberFields = Readonly<
@@ -194,21 +194,33 @@ export type BringBackFailure = Failure | { reason: 'changed-since' };
 
 /**
  * Why a user cannot be linked to any member of the campaign: the notebook does not have them, or
- * they have a member there already, who is `member`, archived or not (docs/design/errors.md,
- * no-such-user and user-has-a-member).
+ * they have a member there already, who is `member`, archived or not; or why nobody can wait for
+ * a username there: another member does already, who is `member`, archived or not
+ * (docs/design/errors.md, no-such-user, user-has-a-member and username-waited-for).
  */
 export type UserRefusal =
-	{ reason: 'no-such-user' } | { reason: 'user-has-a-member'; member: Member };
+	| { reason: 'no-such-user' }
+	| { reason: 'user-has-a-member'; member: Member }
+	| { reason: 'username-waited-for'; member: Member };
 
 /**
- * Why a member was not added: a failure any call can have, their user cannot be linked, or an
- * earlier request with this `request_id` and another name or user was saved after all. It added
+ * Why a member was not added: a failure any call can have, their user cannot be linked or their
+ * username not waited for, or an earlier request with this `request_id` and another name, user or
+ * username, to the letter, was saved after all. It added
  * `saved`, as they are now, or something of a campaign that the user is not part of, which is all
- * that is said of it (docs/design/errors.md, request-id-reused). After a refusal of their user
+ * that is said of it (docs/design/errors.md, request-id-reused). After a refusal of their user or username
  * the `request_id` is still free.
  */
 export type AddMemberFailure =
 	Failure | UserRefusal | { reason: 'saved-before'; saved: Member } | { reason: 'saved-elsewhere' };
+
+/**
+ * A member who was added, as they are now, and whether an earlier try had added them already: then
+ * someone can have changed them since.
+ */
+export interface AddedMember extends Read<Member> {
+	readonly wasThere: boolean;
+}
 
 /**
  * Why a member was not corrected: a failure any call can have, the campaign does not have the
@@ -223,8 +235,7 @@ export type CorrectMemberFailure =
 /**
  * Why a user was not linked to a member or not unlinked, or why a member was not made to wait for a
  * username or to stop that: a failure any call can have, the campaign does not have the member, the
- * user cannot be linked, another member there waits for the username, who is `member`, archived or
- * not, or the member is linked to someone else. When whom the member
+ * user cannot be linked or the username not waited for, or the member is linked to someone else. When whom the member
  * is linked to or waits for was changed after `based_on`, `now` is what it was at `position`: both
  * null for a member who was linked and unlinked again, or of whom the server cannot tell what was
  * changed (docs/design/errors.md, changed-since). Unlinking and taking a username away are not
@@ -233,7 +244,6 @@ export type CorrectMemberFailure =
 export type LinkMemberFailure =
 	| Failure
 	| UserRefusal
-	| { reason: 'username-waited-for'; member: Member }
 	| { reason: 'no-such-member' }
 	| { reason: 'member-is-linked' }
 	| { reason: 'changed-since'; position: string; now: LinkedTo };
@@ -595,11 +605,16 @@ const NO_SUCH_USER: components['schemas']['NoSuchUser']['type'] =
 const USER_HAS_A_MEMBER: components['schemas']['UserHasAMember']['type'] =
 	'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#user-has-a-member';
 
-/** The refusals of a user to link, to a new member or to one who is there. */
+const USERNAME_WAITED_FOR: components['schemas']['UsernameWaitedFor']['type'] =
+	'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#username-waited-for';
+
+/** The refusals of a user to link, or of a username to wait for, to a new member or to one who is there. */
 function refusalOfUser(error: unknown): UserRefusal | undefined {
 	if (isProblem(error, NO_SUCH_USER)) return { reason: 'no-such-user' };
 	if (isProblem<components['schemas']['UserHasAMember']>(error, USER_HAS_A_MEMBER))
 		return { reason: 'user-has-a-member', member: error.data };
+	if (isProblem<components['schemas']['UsernameWaitedFor']>(error, USERNAME_WAITED_FOR))
+		return { reason: 'username-waited-for', member: error.data };
 	return undefined;
 }
 
@@ -613,18 +628,26 @@ function refusalToAddMember(error: unknown): Exclude<AddMemberFailure, Failure> 
 /**
  * Ask the server to add a member to a campaign (docs/design/api.md, Adding a member). The same
  * request can be sent again after any failure: it adds the member once, however often it arrives.
+ * When a user has the username to wait for by then, the member is linked to them at once: the answer
+ * has their `user_id`, and a `waits_for` of null.
  */
 export function addMember(
 	api: Api,
 	campaign: string,
 	member: MemberToAdd
-): Promise<Answer<Read<Member>, AddMemberFailure>> {
+): Promise<Answer<AddedMember, AddMemberFailure>> {
+	const call = api.POST('/api/campaigns/{campaign_id}/members', {
+		params: { path: { campaign_id: campaign } },
+		body: member,
+		signal: AbortSignal.timeout(SAVE_TIMEOUT)
+	});
 	return answerOf(
-		api.POST('/api/campaigns/{campaign_id}/members', {
-			params: { path: { campaign_id: campaign } },
-			body: member,
-			signal: AbortSignal.timeout(SAVE_TIMEOUT)
-		}),
+		// Only the status tells a member whom an earlier try added, 200, from a new one, 201.
+		call.then(({ data, error, response }) => ({
+			error,
+			response,
+			...(data && { data: { ...data, wasThere: response.status === 200 } })
+		})),
 		refusalToAddMember
 	);
 }
@@ -792,15 +815,10 @@ export function correctMember(
 const MEMBER_IS_LINKED: components['schemas']['MemberIsLinked']['type'] =
 	'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#member-is-linked';
 
-const USERNAME_WAITED_FOR: components['schemas']['UsernameWaitedFor']['type'] =
-	'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#username-waited-for';
-
 /** The refusals that a change of whom a member is linked to or waits for has beside those of any call. */
 function refusalToLink(error: unknown): Exclude<LinkMemberFailure, Failure> | undefined {
 	if (notThere(error) === NO_SUCH_MEMBER) return { reason: 'no-such-member' };
 	if (isProblem(error, MEMBER_IS_LINKED)) return { reason: 'member-is-linked' };
-	if (isProblem<components['schemas']['UsernameWaitedFor']>(error, USERNAME_WAITED_FOR))
-		return { reason: 'username-waited-for', member: error.data };
 	if (isProblem<components['schemas']['ChangedSince_RefusedMemberFields_']>(error, CHANGED_SINCE)) {
 		// One that is left out is null: a member never has both, and one who had neither has it null still.
 		const { user_id = null, waits_for = null } = error.data;

@@ -5,11 +5,11 @@
 // that failed, and what becomes of saving. How it looks is view/MemberSheet.svelte's, what is
 // typed in it new-member.svelte.ts's, and choosing the member's user user-to-add.svelte.ts's.
 
-import type { Api } from '#lib/api/client.ts';
+import type { Api, Member } from '#lib/api/client.ts';
 import type { CampaignContent } from '#lib/campaign.svelte.ts';
 import type { KeptCampaigns } from '#lib/kept-campaigns.svelte.ts';
 import type { LastDone } from '#lib/last-done.svelte.ts';
-import { wordsForTaken } from '#lib/link-member.svelte.ts';
+import { wordsForTaken, wordsForWaitedFor } from '#lib/link-member.svelte.ts';
 import { isOfUser, type MemberProblem, type UnsavedMember } from '#lib/new-member.svelte.ts';
 import { whyRefused } from '#lib/not-saved.ts';
 import { m } from '#lib/paraglide/messages.js';
@@ -29,44 +29,54 @@ export interface AddMemberPage {
 
 /** Why a member is not added, if a try failed, also in an earlier page, or an earlier try arrived. */
 function whyNotAdded(typed: UnsavedMember): string | undefined {
-	const { hasName, problem, arrived, tried, user, isUserKnown } = typed;
+	const { hasName, isReady, problem, arrived, tried } = typed;
 	if (!hasName) return undefined;
 	if (problem) return whyRefusedToAdd(problem, typed);
 	// Why it failed is not said: that may be over. Before what arrived, since that was an earlier
 	// try still: this one is sent again as it was.
 	if (tried) {
-		// It cannot be tried again before it is known who is chosen.
-		return user && !isUserKnown ? m.not_saved_unconfirmed_yet() : m.not_saved_unconfirmed();
+		// It cannot be tried again before it is known who is chosen, or the username was seen.
+		return isReady ? m.not_saved_unconfirmed() : m.not_saved_unconfirmed_yet();
 	}
-	return arrived === undefined ? undefined : wordsForArrived(arrived, false, typed);
+	return arrived === undefined ? undefined : wordsForArrived({ name: arrived }, typed);
 }
 
 /**
  * The words for an earlier try that did add a member, while the sheet has something else by now.
- * With the same name it is only the user who differs: then the one who is there is meant, and no
- * second one.
+ * With the same name it is only the user or the username that differs: then the one who is there is
+ * meant, and no second one.
  *
- * @param name - The name of the member who is there.
- * @param isLinked - Whether that member is known to have a user.
+ * @param added - The member who is there: the name, and the rest if that is known.
  * @param typed - What the sheet has now.
  */
-function wordsForArrived(name: string, isLinked: boolean, typed: UnsavedMember): string {
+function wordsForArrived(
+	{ name, user_id, waits_for }: Pick<Member, 'name'> & Partial<Member>,
+	typed: UnsavedMember
+): string {
 	if (typed.name.trim() === name.trim()) return m.not_saved_member_same({ name });
-	// The sheet had that user too, and has nobody now.
-	if (isLinked && !typed.user) return m.not_saved_member_linked({ name });
+	// The sheet can have had that user or that username too, and has neither now.
+	if (!typed.user && typed.waitsFor === undefined) {
+		if (user_id) return m.not_saved_member_linked({ name });
+		if (waits_for) return m.not_saved_member_waits({ name, username: waits_for });
+	}
 	return m.not_saved_member_before({ name });
 }
 
 function whyRefusedToAdd(problem: MemberProblem, typed: UnsavedMember): string | undefined {
 	switch (problem.reason) {
 		case 'saved-before':
-			return wordsForArrived(problem.saved.name, problem.saved.user_id !== null, typed);
+			return wordsForArrived(problem.saved, typed);
 		case 'saved-elsewhere':
 			return m.not_saved_elsewhere();
 		case 'no-such-user':
 			return problem.user && m.not_saved_no_user_to_add({ user: shownNameOf(problem.user) });
-		case 'user-has-a-member':
-			return problem.user && wordsForTaken(problem.user, problem.member);
+		case 'user-has-a-member': {
+			// Of who has a username nothing else is known.
+			const whose = problem.user ?? { name: null, preferred_username: problem.waitsFor ?? null };
+			return wordsForTaken(whose, problem.member);
+		}
+		case 'username-waited-for':
+			return wordsForWaitedFor(problem.member);
 		default:
 			return whyRefused(problem);
 	}
@@ -116,7 +126,7 @@ export class AddMemberState {
 		return this.#open;
 	}
 
-	/** Whether the member can be added: with a name, and with no user whom the user cannot have seen. */
+	/** Whether the member can be added: with a name, and with no user and no username that the user cannot have seen. */
 	get isReady(): boolean {
 		return this.#open?.isReady === true && this.user.isReady;
 	}
@@ -173,7 +183,7 @@ export class AddMemberState {
 	/**
 	 * Add the member, close the sheet and say so once the server has them. The campaign is read
 	 * again then, when an earlier try or another tab turns out to have added someone, and when the
-	 * server refused the user, with the users then.
+	 * server refused the user or the username, with the users then.
 	 */
 	async save(): Promise<void> {
 		const typed = this.#open;

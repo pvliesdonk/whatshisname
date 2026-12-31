@@ -675,14 +675,26 @@ function isKeptMember(value: unknown): value is Kept<MemberAsTyped> {
 		isRecord(value) &&
 		isText(value['title']) &&
 		isText(value['name']) &&
-		(isFilled(value['name']) || value['user'] !== undefined) &&
-		isAbsentOr(value['user'], isChosenUser) &&
+		(isFilled(value['name']) || hasLink(value)) &&
+		isLinkOrNone(value) &&
 		isRequestId(value['requestId']) &&
-		isAbsentOr(value['tried'], isFlag) &&
-		isAbsentOr(value['sent'], isFlag) &&
+		[value['tried'], value['sent']].every((flag) => isAbsentOr(flag, isFlag)) &&
 		isAbsentOr(value['arrived'], isText)
 	);
 }
+
+/** Whether what is kept of a member to add has a user, a username or neither: never both, which the server refuses. */
+function isLinkOrNone({ user, waitsFor }: Record<string, unknown>): boolean {
+	if (user !== undefined && waitsFor !== undefined) return false;
+	return isAbsentOr(user, isChosenUser) && isAbsentOr(waitsFor, isUsername);
+}
+
+/** Whether a member to add has a user, or a username to wait for. */
+const hasLink = ({ user, waitsFor }: Record<string, unknown>) =>
+	user !== undefined || waitsFor !== undefined;
+
+/** Whether a value is a username as one is kept to wait for: without spaces around it, which would not show. */
+const isUsername = (value: unknown) => isText(value) && isFilled(value) && value === value.trim();
 
 /** Whether a value is a user, with a name or a username to show them by. */
 function isChosenUser(value: unknown): value is ChosenUser {

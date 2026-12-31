@@ -134,6 +134,7 @@
 	"not_saved_elsewhere": "An earlier try did arrive, in a campaign you are no longer part of. Add puts it in this one.",
 	"not_saved_member_before": "An earlier try did arrive: “{name}” is on the roster already. Add puts what you typed there as one more.",
 	"not_saved_member_linked": "An earlier try did arrive: “{name}” is on the roster already, linked to a user. Add puts what you typed there as one more, without a user.",
+	"not_saved_member_waits": "An earlier try did arrive: “{name}” is on the roster already, and waits for “{username}”. Add puts what you typed there as one more, without a user.",
 	"not_saved_member_same": "An earlier try did arrive: “{name}” is on the roster already. To change who that one is linked to, choose Cancel, and then the pencil at that name. Add puts a second “{name}” there.",
 	"not_saved_entry_moved_on": "The campaign has moved on. Add it again: the first entry then goes into Session {number}.",
 	"not_saved_text_before": "An earlier try did arrive. Send shows both texts, and you choose.",

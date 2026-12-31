@@ -68,8 +68,8 @@ export interface Notebook {
 	removed: Record<string, { entity: string; entry: Schemas['Entry'] }>;
 	/** By its `request_id`, each correction that made entities, as it was sent. */
 	requests: Record<string, string>;
-	/** By its `request_id`, each member that was added: the id, and the name and the user that were sent. */
-	addedMembers: Record<string, { id: string; name: string; user_id: string | undefined }>;
+	/** By its `request_id`, each member that was added: the id, and what was sent of them. */
+	addedMembers: Record<string, { id: string; sent: string }>;
 }
 
 /** The positions of the reads: another one each, as when a change came in between. */
@@ -676,7 +676,7 @@ export function logInAs(notebook: Notebook, user: UserNames): void {
 	if (waits && !isPassedOver) link(notebook, waits.id, user.id);
 }
 
-/** What a correction puts in the place of a member's link, a username that a user has being that user; `undefined` when it puts nothing there. */
+/** What a correction or an addition puts in the place of a member's link, a username that a user has being that user; `undefined` when it puts nothing there. */
 function linkAskedFor(
 	{ user_id, waits_for }: Pick<Schemas['MemberToCorrect'], 'user_id' | 'waits_for'>,
 	notebook: Notebook
@@ -715,7 +715,7 @@ function refusalToLink(
 	return member.user_id === null ? undefined : memberIsLinked();
 }
 
-/** The refusal of what a correction makes of a member's link, if it changes that and there is one. */
+/** The refusal of what a correction or an addition makes of a member's link, if it changes that and there is one. */
 function refusalOfLink(
 	{ user_id, waits_for }: MemberFields,
 	member: Schemas['Member'],
@@ -875,28 +875,41 @@ function answerAdded(member: Schemas['Member'], status: 200 | 201): Response {
 	return Response.json(body, { status });
 }
 
+/** What a request has of a member to add, unless the server does not take that. */
+async function additionOfMember(request: Request): Promise<Schemas['MemberToAdd']> {
+	const addition = (await request.json()) as Schemas['MemberToAdd'];
+	if ('user_id' in addition && 'waits_for' in addition)
+		throw new Error('the server takes no member with both a user and a username');
+	const known = ['request_id', 'name', 'user_id', 'waits_for'];
+	if (Object.keys(addition).some((field) => !known.includes(field)))
+		throw new Error('the server takes nothing else of a member to add');
+	if (Object.values(addition).some((value) => typeof value !== 'string' || !value.trim()))
+		throw new Error('the server takes no null and nothing blank of a member to add');
+	return addition;
+}
+
 /**
- * Adds a member with a name, and with a user or without one, answers a repeat with the member as
- * they are now, or refuses a request that came before with another name or user, and then a user who
- * cannot be linked (docs/design/api.md, Adding a member).
+ * Adds a member with a name, and with a user, a username to wait for or neither, answers a repeat
+ * with the member as they are now, or refuses a request that came before with anything else in it, to
+ * the letter, and then a user who cannot be linked or a username that cannot be waited for
+ * (docs/design/api.md, Adding a member).
  */
 async function addMember(request: Request, notebook: Notebook): Promise<Response> {
-	const { request_id, name, user_id, ...others } = (await request.json()) as Schemas['MemberToAdd'];
-	if (Object.keys(others).length > 0)
-		throw new Error('of a member this server only knows how to add the name and the user');
+	const { request_id, name, ...link } = await additionOfMember(request);
+	const sent = JSON.stringify([name, link.user_id, link.waits_for]);
 	const before = notebook.addedMembers[request_id];
 	if (before) {
 		const known = notebook.members.find(({ id }) => id === before.id);
-		const isRepeat = before.name === name && before.user_id === user_id;
-		return known && isRepeat ? answerAdded(known, 200) : savedBefore(known ?? null);
+		return known && before.sent === sent ? answerAdded(known, 200) : savedBefore(known ?? null);
 	}
 	const id = `added-member-${String(notebook.members.length)}`;
 	const added = { id, name, user_id: null, waits_for: null, archived: false };
-	const refusal = user_id && refusalToLink(user_id, added, notebook);
+	const asked = linkAskedFor(link, notebook);
+	const refusal = asked && refusalOfLink(asked, added, notebook);
 	if (refusal) return refusal;
-	const member = { ...added, user_id: user_id ?? null };
+	const member = { ...added, ...asked };
 	notebook.members = [...notebook.members, member];
-	notebook.addedMembers[request_id] = { id, name, user_id };
+	notebook.addedMembers[request_id] = { id, sent };
 	return answerAdded(member, 201);
 }
 

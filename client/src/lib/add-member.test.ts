@@ -8,7 +8,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { MEILIN, SANNE } from '../../tests/support/adding-members.ts';
 import {
+	archive,
 	link,
+	logInAs,
 	logInAsJoost,
 	losingFirstAnswer,
 	saltRoad,
@@ -171,6 +173,93 @@ describe('the sheet that adds a member', { tags: ['small'] }, () => {
 
 		expect(sheet.whyNot).toBe(keptToo(why));
 		expect(sheet.inSheet?.name).toBe('Noor');
+	});
+
+	it.each([
+		[
+			'another member waits for it',
+			(notebook: Notebook) => {
+				link(notebook, 'joost', null, 'SanneVos');
+			},
+			m.member_username_taken({ name: 'Joost', username: 'SanneVos' })
+		],
+		[
+			'an archived member waits for it',
+			(notebook: Notebook) => {
+				link(notebook, 'joost', null, 'SanneVos');
+				archive(notebook, 'joost');
+			},
+			m.member_username_taken_archived({ name: 'Joost', username: 'SanneVos' })
+		],
+		[
+			'who has it by now has a member',
+			(notebook: Notebook) => {
+				logInAs(notebook, { ...SANNE, preferred_username: 'sannevos' });
+				link(notebook, 'joost', 'user-sanne');
+			},
+			m.member_user_taken({ user: 'sannevos', name: 'Joost' })
+		]
+	])('says why a username was refused when %s, and reads the campaign', async (_, before, why) => {
+		const notebook = saltRoad();
+		before(notebook);
+		const { page, sheet, type } = await sheetOver(notebook);
+		type('Sanne').waitFor('sannevos');
+
+		await sheet.save();
+
+		expect(sheet.whyNot).toBe(keptToo(why));
+		expect([sheet.inSheet?.name, sheet.inSheet?.waitsFor]).toEqual(['Sanne', undefined]);
+		expect(page.read).toHaveBeenCalledOnce();
+		expect(page.close).not.toHaveBeenCalled();
+	});
+
+	it('says that the username went with the member whom an earlier try added by another name', async () => {
+		const notebook = saltRoad();
+		const { sheet, type } = await sheetOver(notebook, losingFirstAnswer(notebook));
+		const typed = type('Noor');
+		typed.waitFor('noor');
+		await sheet.save();
+		typed.name = 'Nour';
+
+		await sheet.save();
+
+		expect(sheet.whyNot).toBe(
+			keptToo(m.not_saved_member_waits({ name: 'Noor', username: 'noor' }))
+		);
+		typed.waitFor('nour');
+		expect(sheet.whyNot).toBe(keptToo(m.not_saved_member_before({ name: 'Noor' })));
+	});
+
+	it('does not say that a member is added without a user while there is a username to wait for', async () => {
+		const notebook = saltRoad();
+		const { sheet, type } = await sheetOver(notebook, losingFirstAnswer(notebook));
+		const typed = type('Noor');
+		typed.user = SANNE;
+		await sheet.save();
+		typed.name = 'Nour';
+		typed.waitFor('nour');
+
+		await sheet.save();
+
+		expect(sheet.whyNot).toBe(keptToo(m.not_saved_member_before({ name: 'Noor' })));
+	});
+
+	it('adds nobody with a username that this page has not shown, and does not say to try again before', async () => {
+		const notebook = saltRoad();
+		const { reload, sheet, type } = await sheetOver(notebook, losingFirstAnswer(notebook));
+		type('Noor').waitFor('noor');
+		await sheet.save();
+		const later = await reload();
+		later.sheet.open();
+
+		await later.sheet.save();
+
+		expect(later.page.close).not.toHaveBeenCalled();
+		expect(later.sheet.isReady).toBe(false);
+		expect(later.sheet.whyNot).toBe(keptToo(m.not_saved_unconfirmed_yet()));
+		later.sheet.inSheet?.see('noor');
+		expect(later.sheet.isReady).toBe(true);
+		expect(later.sheet.whyNot).toBe(keptToo(m.not_saved_unconfirmed()));
 	});
 
 	it('has the campaign and the users read again once the server refused the user', async () => {

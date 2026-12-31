@@ -11,7 +11,8 @@ import {
 	linksIn,
 	MEILIN,
 	namesIn,
-	SANNE
+	SANNE,
+	waitsIn
 } from '../../tests/support/adding-members.ts';
 import {
 	link,
@@ -32,6 +33,12 @@ const REQUEST = '3f0c9a52-6a0e-4f0f-9d0e-2f1f6f0c5f3e';
 const loaded = (from: () => Storage = () => sessionStorage) => new KeptMembers(from, 'salt-road');
 /** The member that Zoë types in a page. */
 const memberOf = (page: KeptMembers) => page.ofUser('user-zoe');
+/** Types a name in a page, with a username to wait for, and gives the member. */
+function waitIn(page: KeptMembers, name: string, username: string) {
+	const member = typeIn(page, name);
+	member.waitFor(username);
+	return member;
+}
 /** Types a name in a page, chooses a user if there is one, and gives the member. */
 function typeIn(page: KeptMembers, name: string, user?: ChosenUser) {
 	const member = memberOf(page);
@@ -218,7 +225,144 @@ describe('KeptMembers', { tags: ['small'] }, () => {
 		});
 	});
 
+	describe('with a username to wait for', () => {
+		it('sends the very same request from a page loaded after a lost answer, once it was seen there', async () => {
+			const notebook = saltRoad();
+			const { api, sent } = askingToAdd(losingFirstAnswer(notebook));
+			await waitIn(loaded(), 'Sanne', 'SanneVos').save(api, 'salt-road');
+
+			const member = memberOf(loaded());
+			expect([member.waitsFor, member.retries, member.isReady]).toEqual(['SanneVos', true, false]);
+			member.see('SanneVos');
+			const saved = await member.save(api, 'salt-road');
+
+			expect(saved).toMatchObject({ waitedFor: 'SanneVos', wasThere: true });
+			expect(sent[1]).toEqual(sent[0]);
+			expect(waitsIn(notebook).slice(2)).toEqual([['Sanne', 'SanneVos']]);
+			expect(sessionStorage).toHaveLength(0);
+		});
+
+		it('keeps it without a name typed, until nobody is waited for', () => {
+			memberOf(loaded()).waitFor('sannevos');
+
+			const later = memberOf(loaded());
+
+			expect(kept()).toMatchObject({ name: '', waitsFor: 'sannevos' });
+			expect([later.name, later.waitsFor, later.isBlank]).toEqual(['', 'sannevos', false]);
+			later.user = undefined;
+			expect(sessionStorage).toHaveLength(0);
+		});
+
+		it('keeps no user beside it, and it beside no user', () => {
+			const member = typeIn(loaded(), 'Sanne', SANNE);
+
+			member.waitFor('sannevos');
+			expect(kept()).not.toHaveProperty('user');
+			member.user = SANNE;
+
+			expect(kept()).not.toHaveProperty('waitsFor');
+		});
+
+		it('sends none that this page did not show, nor when it showed another', async () => {
+			const notebook = saltRoad();
+			const { api, sent } = askingToAdd(serving(notebook));
+			sessionStorage.setItem(
+				KEY,
+				JSON.stringify({ title: '', name: 'Sanne', waitsFor: 'mallory', requestId: REQUEST })
+			);
+			const member = memberOf(loaded());
+
+			member.see('sannevos');
+
+			expect([member.waitsFor, member.isUsernameSeen, member.isReady]).toEqual([
+				'mallory',
+				false,
+				false
+			]);
+			expect(await member.save(api, 'salt-road')).toBeUndefined();
+			expect(sent).toEqual([]);
+		});
+
+		it('leaves a later page the name alone once the username was refused, as something never tried', async () => {
+			const notebook = saltRoad();
+			link(notebook, 'joost', null, 'sannevos');
+			await waitIn(loaded(), 'Sanne', 'sannevos').save(
+				askingToAdd(serving(notebook)).api,
+				'salt-road'
+			);
+
+			const later = memberOf(loaded());
+
+			expect([later.name, later.waitsFor, later.retries]).toEqual(['Sanne', undefined, false]);
+		});
+	});
+
 	describe('with another tab', () => {
+		it.each([
+			['another username', 'mallory'],
+			['the username in other capitals', 'SANNEVOS']
+		])('sends nothing when %s was typed there, and has it to be seen', async (_, there) => {
+			const { api, sent } = askingToAdd(serving(saltRoad()));
+			const member = waitIn(loaded(), 'Sanne', 'sannevos');
+			memberOf(loaded()).waitFor(there);
+
+			expect(await member.save(api, 'salt-road')).toBeUndefined();
+
+			expect(sent).toEqual([]);
+			expect([member.waitsFor, member.isUsernameSeen]).toEqual([there, false]);
+		});
+
+		it('takes a username in the place of a user, and a user in the place of a username', () => {
+			const page = loaded();
+			const member = typeIn(page, 'Sanne', SANNE);
+			memberOf(loaded()).waitFor('sannevos');
+			page.showAgain('user-zoe');
+			expect([member.user, member.waitsFor, member.isReady]).toEqual([
+				undefined,
+				'sannevos',
+				false
+			]);
+
+			memberOf(loaded()).user = MEILIN;
+			page.showAgain('user-zoe');
+
+			expect([member.user?.id, member.waitsFor, member.isReady]).toEqual([
+				'user-meilin',
+				undefined,
+				false
+			]);
+		});
+
+		it('still has seen the username when only the name was changed there', () => {
+			const page = loaded();
+			const member = waitIn(page, 'Sanne', 'sannevos');
+			typeIn(loaded(), 'Sanne V.');
+
+			page.showAgain('user-zoe');
+
+			expect([member.name, member.waitsFor, member.isReady]).toEqual([
+				'Sanne V.',
+				'sannevos',
+				true
+			]);
+		});
+
+		it('leaves a username that was typed there while the one before was refused', async () => {
+			const notebook = saltRoad();
+			link(notebook, 'joost', null, 'sannevos');
+			const member = waitIn(loaded(), 'Sanne', 'sannevos');
+			const server = serving(notebook);
+			const { api } = askingToAdd((request) => {
+				if (request.method === 'POST') memberOf(loaded()).waitFor('noor');
+				return server(request);
+			});
+
+			await member.save(api, 'salt-road');
+
+			expect(member.problem).toMatchObject({ reason: 'username-waited-for', waitsFor: 'sannevos' });
+			expect([member.waitsFor, member.isReady]).toEqual(['noor', false]);
+		});
+
 		it('sends nothing when someone else was chosen there, and shows them', async () => {
 			const { api, sent } = askingToAdd(serving(saltRoad()));
 			const member = typeIn(loaded(), 'Sanne', SANNE);
@@ -435,6 +579,12 @@ describe('KeptMembers', { tags: ['small'] }, () => {
 		['a user with a name that is no text', { user: { ...SANNE, name: 7 } }, ''],
 		['a user without an id', { user: { ...SANNE, id: undefined } }, ''],
 		['a user that is none', { user: null }, ''],
+		['one with a username', { waitsFor: 'SanneVos' }, 'Noor'],
+		['a username with spaces around it', { waitsFor: 'sanne ' }, ''],
+		['a blank username', { waitsFor: '' }, ''],
+		['a username that is no text', { waitsFor: 7 }, ''],
+		['a username that is none', { waitsFor: null }, ''],
+		['a user and a username', { user: SANNE, waitsFor: 'sanne' }, ''],
 		['a blank name', { name: ' ' }, ''],
 		['a name that is no text', { name: 7 }, ''],
 		['a request_id that the server refuses for good', { requestId: 'mine' }, ''],

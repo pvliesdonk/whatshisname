@@ -10,10 +10,13 @@ import {
 	linksIn,
 	MEILIN,
 	namesIn,
-	SANNE
+	SANNE,
+	SANNEVOS,
+	waitsIn
 } from '../../tests/support/adding-members.ts';
 import {
 	link,
+	logInAs,
 	losingFirstAnswer,
 	saltRoad,
 	serving,
@@ -21,6 +24,13 @@ import {
 } from '../../tests/support/campaign.ts';
 import { savedBefore } from '../../tests/support/problems.ts';
 import { UnsavedMember, type ChosenUser } from './new-member.svelte.ts';
+
+/** What someone typed as a name, with a username to wait for. */
+function waiting(name: string, username: string): UnsavedMember {
+	const member = typed(name);
+	member.waitFor(username);
+	return member;
+}
 
 /** What someone typed as a name, and the user they chose, if they did. */
 function typed(name: string, user?: ChosenUser): UnsavedMember {
@@ -314,6 +324,228 @@ describe('UnsavedMember', { tags: ['small'] }, () => {
 			member.user = MEILIN;
 
 			expect(member.problem?.reason).toBe('unreachable');
+		});
+	});
+
+	describe('with a username to wait for', () => {
+		it('adds the member who waits for it, without the spaces around it, and leaves nothing of either', async () => {
+			const notebook = saltRoad();
+			const { api, sent } = askingToAdd(serving(notebook));
+			const member = waiting('Sanne', ' SanneVos ');
+			expect([member.waitsFor, member.isUsernameSeen, member.isReady]).toEqual([
+				'SanneVos',
+				true,
+				true
+			]);
+
+			const saved = await member.save(api, 'salt-road');
+
+			expect(saved).toMatchObject({
+				data: { user_id: null, waits_for: 'SanneVos' },
+				waitedFor: 'SanneVos',
+				wasThere: false
+			});
+			expect(sent).toEqual([
+				{ request_id: expect.any(String) as string, name: 'Sanne', waits_for: 'SanneVos' }
+			]);
+			expect([member.isBlank, member.waitsFor]).toEqual([true, undefined]);
+		});
+
+		it('never has a user and a username', () => {
+			const member = waiting('Sanne', 'sannevos');
+
+			member.user = MEILIN;
+			expect([member.user.id, member.waitsFor]).toEqual(['user-meilin', undefined]);
+			member.waitFor('sannevos');
+			expect([member.user, member.isUserKnown, member.waitsFor]).toEqual([
+				undefined,
+				false,
+				'sannevos'
+			]);
+			member.user = undefined;
+
+			expect([member.user, member.waitsFor]).toEqual([undefined, undefined]);
+		});
+
+		it('takes a blank username for none, and leaves what is there', () => {
+			const member = waiting('Sanne', 'sannevos');
+
+			member.waitFor(' ');
+
+			expect(member.waitsFor).toBe('sannevos');
+		});
+
+		it('is not blank without a name, and is not sent', async () => {
+			const { api, sent } = askingToAdd(serving(saltRoad()));
+			const member = waiting(' ', 'sannevos');
+
+			expect(await member.save(api, 'salt-road')).toBeUndefined();
+
+			expect([member.isBlank, member.isReady, member.tried]).toEqual([false, false, false]);
+			expect(sent).toEqual([]);
+		});
+
+		it('gives a member who is linked, when somebody logged in with the username meanwhile', async () => {
+			const notebook = saltRoad();
+			logInAs(notebook, SANNEVOS);
+
+			const saved = await waiting('Sanne', 'SanneVos').save(
+				askingToAdd(serving(notebook)).api,
+				'salt-road'
+			);
+
+			expect(saved).toMatchObject({
+				data: { user_id: 'user-sannevos', waits_for: null },
+				waitedFor: 'SanneVos',
+				wasThere: false
+			});
+		});
+
+		it('adds them once when it is sent again after a lost answer, and says that they were there', async () => {
+			const notebook = saltRoad();
+			const { api, sent } = askingToAdd(losingFirstAnswer(notebook));
+			const member = waiting('Sanne', 'sannevos');
+			await member.save(api, 'salt-road');
+			expect([member.waitsFor, member.retries]).toEqual(['sannevos', true]);
+			// They log in before the second try, which is still the same request.
+			logInAs(notebook, SANNEVOS);
+
+			const saved = await member.save(api, 'salt-road');
+
+			expect(sent[1]).toEqual(sent[0]);
+			expect(linksIn(notebook).slice(2)).toEqual([['Sanne', 'user-sannevos']]);
+			expect(saved).toMatchObject({ waitedFor: 'sannevos', wasThere: true });
+		});
+
+		it('is another request with other capitals, and lets go of the username that the member of the first has', async () => {
+			const notebook = saltRoad();
+			const { api, sent } = askingToAdd(losingFirstAnswer(notebook));
+			const member = waiting('Sanne', 'sannevos');
+			await member.save(api, 'salt-road');
+			member.waitFor('SanneVos');
+
+			await member.save(api, 'salt-road');
+
+			expect(sent[1]).toEqual({ ...sent[0], waits_for: 'SanneVos' });
+			expect(member.problem?.reason).toBe('saved-before');
+			expect([member.name, member.arrived, member.waitsFor]).toEqual(['Sanne', 'Sanne', undefined]);
+			expect(waitsIn(notebook).slice(2)).toEqual([['Sanne', 'sannevos']]);
+		});
+
+		it('is the same request with other spaces around it', async () => {
+			const notebook = saltRoad();
+			const { api, sent } = askingToAdd(losingFirstAnswer(notebook));
+			const member = waiting('Sanne', 'sannevos');
+			await member.save(api, 'salt-road');
+			member.waitFor(' sannevos ');
+
+			await member.save(api, 'salt-road');
+
+			expect(sent[1]).toEqual(sent[0]);
+			expect(waitsIn(notebook).slice(2)).toEqual([['Sanne', 'sannevos']]);
+		});
+
+		it('is another request with another username, of which an earlier try may have arrived', async () => {
+			const notebook = saltRoad();
+			const { api } = askingToAdd(losingFirstAnswer(notebook));
+			const member = waiting('Sanne', 'sanevos');
+			await member.save(api, 'salt-road');
+			member.waitFor('sannevos');
+
+			await member.save(api, 'salt-road');
+
+			expect([member.problem?.reason, member.arrived, member.waitsFor]).toEqual([
+				'saved-before',
+				'Sanne',
+				'sannevos'
+			]);
+			expect(waitsIn(notebook).slice(2)).toEqual([['Sanne', 'sanevos']]);
+		});
+
+		it.each([
+			['waits for it', false],
+			['is linked to who has it', true]
+		])(
+			'lets go of the username when the name is typed on while a member is added who %s',
+			async (_, hasUser) => {
+				const notebook = saltRoad();
+				if (hasUser) logInAs(notebook, SANNEVOS);
+				const member = waiting('Sanne', 'sannevos');
+
+				const saving = member.save(askingToAdd(serving(notebook)).api, 'salt-road');
+				await Promise.resolve();
+				member.name = 'Sanne V.';
+				await saving;
+
+				expect([member.arrived, member.name, member.waitsFor]).toEqual([
+					'Sanne',
+					'Sanne V.',
+					undefined
+				]);
+			}
+		);
+
+		it('keeps the name when another member waits for the username, and adds that alone only once it is sent again', async () => {
+			const notebook = saltRoad();
+			link(notebook, 'joost', null, 'SANNEVOS');
+			const { api, sent } = askingToAdd(serving(notebook));
+			const member = waiting('Sanne', 'sannevos');
+
+			expect(await member.save(api, 'salt-road')).toBeUndefined();
+
+			expect(member.problem).toMatchObject({
+				reason: 'username-waited-for',
+				member: { name: 'Joost', waits_for: 'SANNEVOS' },
+				waitsFor: 'sannevos'
+			});
+			expect([member.name, member.waitsFor]).toEqual(['Sanne', undefined]);
+			expect([member.tried, member.retries]).toEqual([false, false]);
+			expect(sent).toHaveLength(1);
+			await member.save(api, 'salt-road');
+			expect(sent[1]).toEqual({ request_id: sent[0]?.request_id, name: 'Sanne' });
+		});
+
+		it('keeps the name when whoever has the username by now has a member', async () => {
+			const notebook = saltRoad();
+			logInAs(notebook, SANNEVOS);
+			link(notebook, 'joost', 'user-sannevos');
+			const { api, sent } = askingToAdd(serving(notebook));
+			const member = waiting('Sanne', 'sannevos');
+
+			await member.save(api, 'salt-road');
+
+			expect(member.problem).toMatchObject({
+				reason: 'user-has-a-member',
+				member: { name: 'Joost' },
+				user: undefined,
+				waitsFor: 'sannevos'
+			});
+			expect([member.name, member.waitsFor, member.retries]).toEqual(['Sanne', undefined, false]);
+			expect(sent).toHaveLength(1);
+		});
+
+		it.each([
+			[
+				'someone is chosen',
+				(member: UnsavedMember) => {
+					member.user = MEILIN;
+				}
+			],
+			[
+				'there is another',
+				(member: UnsavedMember) => {
+					member.waitFor('noor');
+				}
+			]
+		])('says no more why a username was refused once %s', async (_, change) => {
+			const notebook = saltRoad();
+			link(notebook, 'joost', null, 'sannevos');
+			const member = waiting('Sanne', 'sannevos');
+			await member.save(askingToAdd(serving(notebook)).api, 'salt-road');
+
+			change(member);
+
+			expect(member.problem).toBeUndefined();
 		});
 	});
 });

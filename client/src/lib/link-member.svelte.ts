@@ -89,7 +89,9 @@ export function canBeLinked({ user_id, waits_for }: LinkedTo): boolean {
 const comparable = (username: string) => username.trim().toLowerCase().toUpperCase();
 
 /** Whether two usernames are one to the server. */
-const isSameUsername = (one: string, other: string) => comparable(one) === comparable(other);
+export function isSameUsername(one: string, other: string): boolean {
+	return comparable(one) === comparable(other);
+}
 
 /** Whether a member's link is what a try was to make of it. */
 function isDone({ change }: Wish, now: LinkedTo): boolean {
@@ -185,7 +187,7 @@ export function wordsForTaken(
 }
 
 /** The words for a username that another member of the campaign waits for. */
-function wordsForWaitedFor({ name, waits_for, archived }: Member): string {
+export function wordsForWaitedFor({ name, waits_for, archived }: Member): string {
 	const named = { name, username: waits_for ?? '' };
 	return archived ? m.member_username_taken_archived(named) : m.member_username_taken(named);
 }
