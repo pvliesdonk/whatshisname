@@ -1163,6 +1163,8 @@ The pencil, "Edit name and first session", and the sheet behind it, with the nam
 
 Branch `feat/734-both-numbers`, on section 33's. Refs #734.
 
+Done: [#853](https://github.com/pvliesdonk/whatshisname/pull/853).
+
 What the sheets say once someone else changed the number of the first session, or the name and the number, while the user corrected them. Split off from section 33d, since with it that has nine source files. Without a field for the number no user sees it yet.
 
 - **The files:**
