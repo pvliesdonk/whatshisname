@@ -1020,6 +1020,8 @@ For the sections after this one:
 
 Branch `refactor/734-shared-screen`. Refs #734.
 
+Done: [#846](https://github.com/pvliesdonk/whatshisname/pull/846).
+
 This was one section, 33, and what the sections above have "For section 33" is for 33a to 33d. It began with a pull request of its own, merged before this stack: `fix(client): keep the choice of a session apart from its number`, branch `fix/763-session-choice`, Closes [#763](https://github.com/pvliesdonk/whatshisname/issues/763). The phone keeps the answer to "which session?" as a number, which means another session once the numbers move. As decided there, the choice ("this" or "next") decides where the text goes, and the user is told the new number.
 
 Done: [#845](https://github.com/pvliesdonk/whatshisname/pull/845).
