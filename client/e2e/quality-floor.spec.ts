@@ -12,6 +12,7 @@ import { expect, test, type Locator, type Page, type Route } from '@playwright/t
 import { entry } from '../tests/support/campaign.ts';
 import { NOT_LOGGED_IN, sessionMovedOn } from '../tests/support/problems.ts';
 import {
+	addMember,
 	addressOf,
 	answerAsRemoved,
 	answerBringBack,
@@ -289,6 +290,22 @@ async function openSheetWithLongUser(page: Page): Promise<void> {
 	await expect(sheet.getByText(m.member_user_on_add({ user: long }))).toBeVisible();
 }
 
+/** Opens the sheet that adds a member, with a name typed and a long username to wait for. */
+async function openSheetWithLongUsername(
+	page: Page
+): Promise<{ sheet: Locator; username: string }> {
+	const sheet = await openMemberSheet(page);
+	const username = `“${'Wolfeschlegelsteinhausenbergerdorff'.repeat(3)}”`;
+	await sheet.getByRole('textbox', { name: m.member_name() }).fill('Noor');
+	await sheet.getByRole('button', { name: m.member_choose_user_name() }).click();
+	const picker = page.getByRole('dialog', { name: m.users_heading({ name: 'Noor' }) });
+	await picker.getByRole('textbox').fill(username);
+	await picker.getByRole('button', { name: m.users_wait({ username }) }).click();
+	await expect(picker).toHaveCount(0);
+	await expect(sheet.getByText(m.member_waits_on_add({ username }))).toBeVisible();
+	return { sheet, username };
+}
+
 /** A campaign's roster, on a phone and on a tablet. */
 const ROSTERS: State[] = [
 	{ name: "the campaign's roster", reach: openRoster },
@@ -345,6 +362,37 @@ const ROSTERS: State[] = [
 			await sheet.getByRole('button', { name: m.member_choose_user_name() }).click();
 			const picker = page.getByRole('dialog', { name: m.users_heading_unnamed() });
 			await expect(picker.getByText('Sanne Vos')).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the picker for a member who has no name yet, with a username that nobody has',
+		reach: async (page) => {
+			const sheet = await openMemberSheet(page);
+			await sheet.getByRole('button', { name: m.member_choose_user_name() }).click();
+			const picker = page.getByRole('dialog', { name: m.users_heading_unnamed() });
+			await picker.getByRole('textbox').fill('nobody.here');
+			await expect(picker.getByText(m.users_nobody_waits_unnamed())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet with a member to add who is to wait for a long username',
+		reach: async (page) => {
+			await openSheetWithLongUsername(page);
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the roster once a member was added who waits for a long username',
+		reach: async (page) => {
+			await answerMember(page, (route) => addMember(page, route));
+			const { sheet, username } = await openSheetWithLongUsername(page);
+			await sheet.getByRole('button', { name: m.sheet_add(), exact: true }).click();
+			await expect(sheet).toHaveCount(0);
+			await expect(page.getByText(m.member_waits({ name: 'Noor', username }))).toBeVisible();
+			// The campaign is read again after it, which changes the rows.
+			await expect(page.getByRole('listitem').filter({ hasText: 'Noor' })).toBeVisible();
 			await atRest(page);
 		}
 	},

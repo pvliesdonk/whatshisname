@@ -222,6 +222,8 @@ SPDX-License-Identifier: MIT
 
 	/* As the canvas draws it: "New entity, not saved". */
 	.not-saved {
+		/* A name or username in it is spelled as it was typed. */
+		white-space: pre-wrap;
 		margin: 0;
 		padding: 0.75rem 1rem;
 		border-radius: var(--m3-shape-medium);

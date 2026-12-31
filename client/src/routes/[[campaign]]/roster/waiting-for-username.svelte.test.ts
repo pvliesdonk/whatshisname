@@ -7,7 +7,8 @@
 // roster in the layout: the button in the picker, Remove in the member's sheet, what is said, where
 // focus goes, and what is left of a typed name. What the line says of each member and when the
 // picker is open: src/lib/choose-user.test.ts; what is said of each way that a try can end:
-// src/lib/link-member.test.ts; what lies where, in a browser: client/e2e/roster.spec.ts.
+// src/lib/link-member.test.ts; a member who is
+// still to be added: adding-member-who-waits.svelte.test.ts; what lies where, in a browser: client/e2e/roster.spec.ts.
 
 import { fireEvent, screen, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -209,24 +210,6 @@ describe('having a member wait for a username on the roster', { tags: ['medium']
 
 		await pickerCloses();
 		expect(notebook.members[0]?.waits_for).toBe('noor');
-	});
-
-	it('is not there for a member who is still to be added, nor are words that promise it', async () => {
-		openRoster(saltRoad());
-		await fireEvent.click(await screen.findByRole('button', { name: m.member_add() }));
-		const adding = sheetNamed(m.member_add());
-		await fireEvent.click(adding.button(m.member_choose_user_name()));
-		const unnamed = within(screen.getByRole('dialog', { name: m.users_heading_unnamed() }));
-		const field = unnamed.getByRole('textbox');
-
-		await fireEvent.input(field, { target: { value: 'noor' } });
-		await unnamed.findByText(m.users_nobody());
-		expect(unnamed.queryByRole('button', { name: /^Wait for/ })).toBeNull();
-		await fireEvent.input(field, { target: { value: 'ann' } });
-		await unnamed.findByText(m.users_found({ count: 1 }));
-
-		expect(unnamed.queryByText(m.users_nobody())).toBeNull();
-		expect(unnamed.queryByRole('button', { name: /^Wait for/ })).toBeNull();
 	});
 });
 

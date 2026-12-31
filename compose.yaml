@@ -44,8 +44,9 @@ services:
       # until there is one, and does nothing after that (README.md, "The first
       # campaign").
       WHATSHISNAME_FIRST_CAMPAIGN_NAME: ${WHATSHISNAME_FIRST_CAMPAIGN_NAME:-}
-      # Temporary, until the campaign's members can be changed in the app: the
-      # file that says who they are, bound below (README.md, "Temporary: the
+      # Temporary, for the first member, whom nobody in the campaign can let in
+      # (issue #488); Roster in the app lets in the others: the file that says
+      # who the members are, bound below (README.md, "Temporary: the
       # campaign's members"). Switch on both or neither, and neither once an
       # admin has made a second campaign: the server would not start.
       # WHATSHISNAME_TEMPORARY_ROSTER_FILE: /roster.toml

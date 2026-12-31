@@ -6,7 +6,8 @@
 // Adding a member with their user on a campaign's roster, in the layout: the user's line in the
 // sheet that adds one, the picker over it, and where focus goes. What the line says of whom, and how
 // a user whom the browser kept is known again: src/lib/user-to-add.test.ts; the words for a try that
-// failed: src/lib/add-member.test.ts; without a user: adding-member.svelte.test.ts; what lies where,
+// failed: src/lib/add-member.test.ts; without a user: adding-member.svelte.test.ts; with a username to wait for:
+// adding-member-who-waits.svelte.test.ts; what lies where,
 // in a browser: client/e2e/roster.spec.ts.
 
 import { fireEvent, screen, within } from '@testing-library/svelte';

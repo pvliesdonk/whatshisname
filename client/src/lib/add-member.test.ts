@@ -6,7 +6,7 @@
 // the roster in src/routes/[[campaign]]/roster/adding-member.svelte.test.ts.
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { MEILIN, SANNE } from '../../tests/support/adding-members.ts';
+import { MEILIN, SANNE, SANNEVOS } from '../../tests/support/adding-members.ts';
 import {
 	archive,
 	link,
@@ -211,6 +211,101 @@ describe('the sheet that adds a member', { tags: ['small'] }, () => {
 		expect([sheet.inSheet?.name, sheet.inSheet?.waitsFor]).toEqual(['Sanne', undefined]);
 		expect(page.read).toHaveBeenCalledOnce();
 		expect(page.close).not.toHaveBeenCalled();
+	});
+
+	it('says that the member waits, once they are added', async () => {
+		const { lastDone, sheet, type } = await sheetOver(saltRoad());
+		type('Sanne').waitFor('sannevos');
+
+		await sheet.save();
+
+		expect(lastDone.ofMember).toBe(
+			`${m.member_added({ name: 'Sanne' })} ${m.member_waits({ name: 'Sanne', username: 'sannevos' })}`
+		);
+	});
+
+	it('no longer says that the member waits once a read finds them linked', async () => {
+		const notebook = saltRoad();
+		const { lastDone, readAgain, sheet, type } = await sheetOver(notebook);
+		type('Sanne').waitFor('sannevos');
+		await sheet.save();
+		const added = m.member_added({ name: 'Sanne' });
+		const waits = `${added} ${m.member_waits({ name: 'Sanne', username: 'sannevos' })}`;
+
+		await readAgain();
+		expect(lastDone.ofMember).toBe(waits);
+
+		logInAs(notebook, SANNEVOS);
+		await readAgain();
+		expect(lastDone.ofMember).toBe(added);
+	});
+
+	it('says who was linked between two tries, also when a read before the second found them waiting', async () => {
+		const notebook = saltRoad();
+		const { lastDone, readAgain, sheet, type } = await sheetOver(
+			notebook,
+			losingFirstAnswer(notebook)
+		);
+		type('Sanne').waitFor('sannevos');
+		await sheet.save();
+		await readAgain();
+		logInAs(notebook, SANNEVOS);
+
+		await sheet.save();
+
+		expect(lastDone.ofMember).toBe(
+			`${m.member_added({ name: 'Sanne' })} ${m.member_linked_by_now({ name: 'Sanne' })}`
+		);
+	});
+
+	it('says that whoever logged in meanwhile is linked at once', async () => {
+		const notebook = saltRoad();
+		const { lastDone, sheet, type } = await sheetOver(notebook);
+		type('Sanne').waitFor('sannevos');
+		logInAs(notebook, SANNEVOS);
+
+		await sheet.save();
+
+		expect(lastDone.ofMember).toBe(
+			`${m.member_added({ name: 'Sanne' })} ${m.member_linked_at_once({ name: 'Sanne', username: 'sannevos' })}`
+		);
+	});
+
+	it.each<[string, (notebook: Notebook, id: string) => void, string | undefined]>([
+		[
+			'wait for another by now',
+			(notebook, id) => {
+				link(notebook, id, null, 'sanne.vos');
+			},
+			m.member_waits({ name: 'Sanne', username: 'sanne.vos' })
+		],
+		[
+			'are linked by now',
+			(notebook, id) => {
+				link(notebook, id, 'user-meilin');
+			},
+			m.member_linked_by_now({ name: 'Sanne' })
+		],
+		[
+			'wait for nobody any more',
+			(notebook, id) => {
+				link(notebook, id, null);
+			},
+			undefined
+		]
+	])('says of a member whom an earlier try added that they %s', async (_, since, said) => {
+		const notebook = saltRoad();
+		const { lastDone, sheet, type } = await sheetOver(notebook, losingFirstAnswer(notebook));
+		type('Sanne').waitFor('sannevos');
+		await sheet.save();
+		since(notebook, notebook.members.at(-1)?.id ?? '');
+
+		await sheet.save();
+
+		expect(names(notebook)).toEqual(['Joost', 'Zoë', 'Sanne']);
+		expect(lastDone.ofMember).toBe(
+			[m.member_added({ name: 'Sanne' }), said].filter(Boolean).join(' ')
+		);
 	});
 
 	it('says that the username went with the member whom an earlier try added by another name', async () => {

@@ -27,8 +27,8 @@ SPDX-License-Identifier: MIT
 	 * the member is linked to, and Choose where someone can be, which opens another sheet over this
 	 * one (UserPicker.svelte), or Unlink, which has the caller give a question that takes the same
 	 * place, or Remove for a username that the member waits for, which asks nothing first. For a
-	 * member who is still to be added that is who they will be linked to, with Choose and, once
-	 * someone is chosen, Nobody beside it, and Try again where the caller cannot tell who that is.
+	 * member who is still to be added that is who they will be linked to or wait for, with Choose and, once
+	 * someone is chosen or a username to wait for, Nobody beside it, and Try again where the caller cannot tell who that is.
 	 * There is one question at a time, since it hides what asks the other.
 	 *
 	 * The button that does it stands at the trailing end of the question's foot, where neither the first
@@ -404,7 +404,8 @@ SPDX-License-Identifier: MIT
 	}
 
 	/* A username is spelled as it was typed, also with more spaces than one in it. */
-	.words p:first-child {
+	.words p:first-child,
+	.said p {
 		white-space: pre-wrap;
 	}
 

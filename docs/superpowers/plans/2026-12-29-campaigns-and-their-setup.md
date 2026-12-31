@@ -998,6 +998,20 @@ The button to wait and the username in the sheet that adds a member. Nothing wai
 - **As it completes #733**, the issue's Desired outcome is read line by line against the app, and the report has each line as held or not.
 - **For the tests:** `addMember` of `client/e2e/campaign.ts` answers with `waits_for: null` always. `waiting-for-username.svelte.test.ts` has a test that this sheet has no button and promises none, which goes.
 
+As built, with the proposals open to the owner:
+
+- **The line of a username** (Proposal) has it as its heading, and under it "Once the member is added, whoever has the username “sannevos” is linked, or else the first who logs in with it." The canvas does not draw it. It does not say "Not logged in yet", as the sheet of a member who waits does: a username that the browser kept can have been used to log in since, and nothing asks the server.
+- **The button in this sheet's picker** (Proposal) has the words of section 32b with the name that is typed, and "… is linked to the new member." while none is.
+- **After Add** (Proposal) the roster says "Added “Sanne”." and then what became of the username, by the member in the answer. `waitedFor`, what this page sent, is in the words only when `wasThere` is false: an earlier try can have had another username or a user.
+- **The half second** (Proposal) counts only while the page is visible and the picker is not over the sheet. `UserToAdd` has the username that still has to be seen as `unseen`, and `show()` starts the time and gives what stops it; the effect in `RosterPage.svelte` calls them.
+- **`no-such-user`** is no answer to a `waits_for`: the server links whoever has the username, or has the member wait.
+
+For the sections after this one:
+
+- **`UserPicker.svelte`** always has `onwait` now, and `users_nobody` is gone. `UserToAdd` finds the users of one campaign (`UsersToLink`); section 42, which has none yet, needs another source for it.
+- **`LastDone.sayMemberAdded(name, link?)`** takes what gives a second sentence, which goes once it is no longer so.
+- **The roster file** goes in section 43, and what the README says of it with it.
+
 ## The campaign's setup (#734)
 
 ### 33. feat(client): change a campaign's name

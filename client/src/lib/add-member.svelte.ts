@@ -10,7 +10,12 @@ import type { CampaignContent } from '#lib/campaign.svelte.ts';
 import type { KeptCampaigns } from '#lib/kept-campaigns.svelte.ts';
 import type { LastDone } from '#lib/last-done.svelte.ts';
 import { wordsForTaken, wordsForWaitedFor } from '#lib/link-member.svelte.ts';
-import { isOfUser, type MemberProblem, type UnsavedMember } from '#lib/new-member.svelte.ts';
+import {
+	isOfUser,
+	type MemberProblem,
+	type SavedMember,
+	type UnsavedMember
+} from '#lib/new-member.svelte.ts';
 import { whyRefused } from '#lib/not-saved.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { whyInArchived } from '#lib/stays-open.svelte.ts';
@@ -82,13 +87,27 @@ function whyRefusedToAdd(problem: MemberProblem, typed: UnsavedMember): string |
 	}
 }
 
+/**
+ * What became of the username that a member was added with, by the member as they are now: someone
+ * can have logged in with it meanwhile. After an earlier try anyone can have changed it since.
+ */
+function wordsForWait({ data, waitedFor, wasThere }: SavedMember): string | undefined {
+	const { name, user_id, waits_for } = data;
+	if (waitedFor === undefined) return undefined;
+	if (waits_for !== null) return m.member_waits({ name, username: waits_for });
+	if (user_id === null) return undefined;
+	return wasThere
+		? m.member_linked_by_now({ name })
+		: m.member_linked_at_once({ name, username: waitedFor });
+}
+
 /** Holds what the open sheet has, and saves it. */
 export class AddMemberState {
 	readonly #api: Api;
 	readonly #kept: Pick<KeptCampaigns, 'in'>;
 	readonly #lastDone: Pick<LastDone, 'forget' | 'sayMemberAdded'>;
 	readonly #page: AddMemberPage;
-	/** The user to link the member to, and the picker in which one is chosen. */
+	/** The user to link the member to or the username they are to wait for, and the picker in which one is chosen. */
 	readonly user: UserToAdd;
 
 	/** What the open sheet holds; it stays until the sheet has closed. */
@@ -181,20 +200,37 @@ export class AddMemberState {
 	}
 
 	/**
-	 * Add the member, close the sheet and say so once the server has them. The campaign is read
-	 * again then, when an earlier try or another tab turns out to have added someone, and when the
-	 * server refused the user or the username, with the users then.
+	 * Add the member, close the sheet and say so once the server has them, and what became of a
+	 * username that they were to wait for. The campaign is read again then, when an earlier try or
+	 * another tab turns out to have added someone, and when the server refused the user or the
+	 * username, with the users then.
 	 */
 	async save(): Promise<void> {
 		const typed = this.#open;
 		if (!typed || typed.saving || !this.isReady) return;
-		const { campaign } = this.#page.content;
+		// Before the wait: the screen can be gone after it.
+		const { campaign, members } = this.#page.content;
 		const saved = await typed.save(this.#api, campaign.id);
 		if (saved) {
-			this.#lastDone.sayMemberAdded(saved.data.name);
+			this.#lastDone.sayMemberAdded(saved.data.name, () =>
+				this.#isStill(saved.data, members) ? wordsForWait(saved) : undefined
+			);
 			this.#page.close();
 		} else if (typed.problem && isOfUser(typed.problem)) void this.user.readAgain();
 		else if (typed.problem && typed.problem.reason !== 'saved-before') return;
 		this.#page.read();
+	}
+
+	/**
+	 * Whether a member who was added is linked, or waits, as they were then, as far as was read since.
+	 *
+	 * @param member - The member as the server gave them then.
+	 * @param before - The members as they were read before they were sent, which say nothing of that.
+	 */
+	#isStill({ id, user_id, waits_for }: Member, before: CampaignContent['members']): boolean {
+		const { members } = this.#page.content;
+		if (members === before) return true;
+		const now = members.data.find((each) => each.id === id);
+		return !now || (now.user_id === user_id && now.waits_for === waits_for);
 	}
 }
