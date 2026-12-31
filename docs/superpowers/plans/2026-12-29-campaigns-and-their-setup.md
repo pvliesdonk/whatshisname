@@ -793,6 +793,8 @@ What the picker of section 31 stands on, without a screen: the two reads of the 
 
 Branch `feat/733-send-link`. Refs #733.
 
+Done: [#833](https://github.com/pvliesdonk/whatshisname/pull/833).
+
 What the picker of section 31 does once a user is chosen, without a screen: the call, and `LinkMember` (`src/lib/link-member.svelte.ts`), which sends a link and holds what became of it, as `ArchiveMember` does for archiving.
 
 - **Its call is its own** beside `correctMember`: `linkMember` sends `based_on` and `user_id` alone, never null, and has the failures `no-such-user`, `user-has-a-member`, `member-is-linked` and a `changed-since` that says whom the member is linked to or waits for. A rename and archiving never get these.
