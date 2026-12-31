@@ -3,8 +3,8 @@
 
 // @vitest-environment jsdom
 
-// A campaign's setup at its address: what it says, that it follows a read, where it is not, when it
-// has a pencil and the button that archives the campaign, and Bring back. Correcting the name:
+// A campaign's setup at its address: what it says, its lists too, that it follows a read, where it is
+// not, when it has a pencil and the button that archives the campaign, and Bring back. Correcting the name:
 // correcting-campaign.svelte.test.ts, the number of the first session:
 // correcting-first-session.svelte.test.ts, and archiving: archiving-campaign.svelte.test.ts. What its
 // route and frame share with the roster's, as when it goes, a Bring back that fails and what becomes
@@ -66,12 +66,17 @@ function openAt(params = inSaltRoad(), route = SETUP, notebook = saltRoad()) {
 }
 
 const setupScreen = () => screen.findByRole('main', { name: m.campaign_setup() });
+/** The names of the lists under their heading, in their order. */
+const listNames = () =>
+	within(screen.getByRole('list', { name: m.campaign_lists() }))
+		.getAllByRole('listitem')
+		.map((row) => row.querySelector('p')?.textContent);
 
 describe("a campaign's setup", { tags: ['medium'] }, () => {
 	beforeEach(setUp);
 	afterEach(tearDown);
 
-	it('has the name, with a pencil, the number of the first session, and what archives the campaign', async () => {
+	it('has the name, with a pencil, the number of the first session, the lists under a heading, and what archives the campaign', async () => {
 		openAt(inSaltRoad(), SETUP, afterTwoSessions());
 
 		const shown = within(await setupScreen());
@@ -79,7 +84,11 @@ describe("a campaign's setup", { tags: ['medium'] }, () => {
 		// Once: the bar does not have it too.
 		expect(shown.getAllByText('The Salt Road')).toHaveLength(1);
 		expect(shown.getByText(m.campaign_first_session({ number: 1 }))).toBeTruthy();
-		expect(shown.getAllByRole('heading')).toHaveLength(1);
+		const headings = shown.getAllByRole('heading').map((each) => [each.tagName, each.textContent]);
+		expect(headings).toEqual([
+			['H1', m.campaign_setup()],
+			['H2', m.campaign_lists()]
+		]);
 		const buttons = [m.screen_back(), m.campaign_edit(), m.campaign_archive()];
 		expect(shown.getAllByRole('button')).toEqual(
 			buttons.map((name) => shown.getByRole('button', { name }))
@@ -110,6 +119,28 @@ describe("a campaign's setup", { tags: ['medium'] }, () => {
 		expect(await screen.findByText('The Silk Road')).toBeTruthy();
 		expect(screen.getByText(m.campaign_first_session({ number: 0 }))).toBeTruthy();
 		expect(screen.queryByText('The Salt Road')).toBeNull();
+	});
+
+	it('has the lists in use as someone else left them, once it is read again, and leaves the focus where it was', async () => {
+		const { notebook } = openAt();
+		await setupScreen();
+		expect(listNames()).toEqual(['Quests', 'Places']);
+		const pencil = screen.getByRole('button', { name: m.campaign_edit() });
+		pencil.focus();
+		const [quests, rumours, places] = notebook.lists;
+		if (!quests || !rumours || !places) throw new Error('the Salt Road has three lists');
+		notebook.lists = [
+			{ ...rumours, place: 1, archived: false },
+			{ ...places, place: 2, name: 'Harbours' },
+			{ ...quests, id: 'ships', place: 3, name: 'Ships' },
+			{ ...quests, place: 4, archived: true }
+		];
+
+		returnToThePage();
+
+		await screen.findByText('Harbours');
+		expect(listNames()).toEqual(['Rumours', 'Harbours', 'Ships']);
+		expect(document.activeElement).toBe(pencil);
 	});
 
 	it("is linked in the menu of the campaign's page, after the roster, once that shows the campaign", async () => {
@@ -179,7 +210,12 @@ describe("an archived campaign's setup", { tags: ['medium'] }, () => {
 		expect(main.getByText(m.campaign_archived())).toBeTruthy();
 		expect(main.getByText('The Salt Road')).toBeTruthy();
 		expect(main.getByText(m.campaign_first_session({ number: 1 }))).toBeTruthy();
-		expect(main.queryByRole('button', { name: m.campaign_edit() })).toBeNull();
+		expect(listNames()).toEqual(['Quests', 'Places']);
+		expect(
+			main
+				.getAllByRole('button')
+				.map(({ ariaLabel, textContent }) => ariaLabel ?? textContent.trim())
+		).toEqual([m.screen_back(), m.campaign_bring_back()]);
 	});
 
 	it('says that the campaign is in use again once Bring back worked', async () => {

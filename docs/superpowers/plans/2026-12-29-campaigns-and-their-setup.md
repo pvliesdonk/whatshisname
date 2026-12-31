@@ -1354,6 +1354,17 @@ The lists in use on Campaign setup, in their order, without anything that change
 - **They are `content.lists`,** as the main screen has them, so a list that someone else added, renamed, moved or archived shows after the next read. It has no archived lists.
 - **What to test:** the order, the second line, an archived campaign, a long name that has to break, and a list that goes with a read. The quality floor for the screen with lists, at 320 px and with large text; `safe-areas.spec.ts` as it scrolls now.
 - **The documents:** `look.md` (Campaign setup), `architecture.md` (`SetupPage.svelte`), and `README.md` where it says what the setup shows.
+- **Built as** `view/Lists.svelte`, the rows alone, as `Roster.svelte` has a member's; the heading is `SetupPage.svelte`'s. It is given `content.lists.data`.
+
+What later sections need to know of it:
+
+| Section | What it finds |
+|---|---|
+| 36 | "Add a list" goes between `Lists` and `.archive` in `SetupPage.svelte`, 12 px under the last row, as `.add` in `RosterPage.svelte`. The tests of the setup say which buttons there are, in `setup.svelte.test.ts`, and that the line across stands right under the last list, in `setup.spec.ts`: both change |
+| 36, 36d and 37 | `setup.spec.ts` gives the page its lists with `giveLists` and has `list` and `listRows` for them |
+| 36d and 37 | The buttons go at the end of a row in `Lists.svelte`, after `.words`, and only when it is given something to call, as `onedit` in `Roster.svelte`: an archived campaign shows the lists without them. A row with a button has 4 px at its end in place of 16. A row stays the same element when a read moves it, since the rows are keyed by the list's id; whether the focus stays in it then is not tested yet. `focusButtonOf` in `Roster.svelte` is the pattern for giving a row's button the focus |
+| 37 | Three buttons of 44 px and the room at both ends leave a name 168 px of a window of 320 px, where text can be at 200%. The test of the long names in `setup.spec.ts` has a list for that |
+| 38 | `content.lists` has the lists in use alone. The archived ones have to be kept as the campaign is read (`campaign.svelte.ts`), without the main screen getting them. `Lists.svelte` can show them under a heading of their own; their names are `on-surface-variant` there |
 
 ### 36. feat(client): add a list
 
