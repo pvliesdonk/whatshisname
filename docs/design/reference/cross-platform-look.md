@@ -401,9 +401,20 @@ npm, unpacked and read without installing or running it.
 - `Tabs` draws its indicator only for the first five tabs (its rules stop
   at `nth-of-type(-n + 5)`); a sixth list would have no indicator.
   `VariableTabs` places its labels and indicator by grid column for the
-  first five only, so a sixth tab is probably misplaced; that was read from
-  the CSS, not run. [observed: package, `package/nav/Tabs.svelte`,
-  `VariableTabs.svelte`]
+  first five only. [observed: package, `package/nav/Tabs.svelte`,
+  `VariableTabs.svelte`] Run with twelve tabs, a tab after the fifth stands
+  in its place, right after the one before it, since the grid places it by
+  itself; with such a tab chosen, the indicator stands behind the last tab,
+  which makes the row 48 px wider. An indicator that is given a column after
+  the fifth in the tabs' own grid row moves the tabs from there on aside.
+  [observed: the notebook's main screen, m3-svelte 7.3.0, Chromium 161 and
+  Playwright's WebKit, 2026-12-31] The application gives the indicator its
+  column ([The look](../look.md), Main screen).
+- `VariableTabs` does not scroll the chosen tab into sight, and its radio
+  inputs all stand at the start of the row, so `focus()` on any of them
+  scrolls the row back to its start, which `focus({ preventScroll: true })`
+  does not. A tap on a tab that was scrolled to ends with the row at its
+  start. [observed: the same runs]
 - `VariableTabs` moves its indicator with the Web Animations API from
   script, 350 ms; a stylesheet rule that stops transitions under reduced
   motion does not reach it. [observed: package,

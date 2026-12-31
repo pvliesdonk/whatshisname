@@ -2,6 +2,7 @@
 
 ## 2026-12-31
 
+- For #734: added to [looking at home on iPhone, Android and tablets](cross-platform-look.md) where m3-svelte's `VariableTabs` puts a tab after the fifth and its indicator, which had been read and not run, and that a tap scrolls the row of tabs back to its start, observed with m3-svelte 7.3.0 in Chromium 161 and Playwright's WebKit. Its other claims were not read again, so its `verified` date stays.
 - For #734: added to [Playwright browser tests](playwright-browser-tests.md) that WebKit can send a request that a route still holds as its page closes, observed with Playwright 1.66.1. Its other claims were not read again, so its `verified` date stays.
 - For #734: added [which keyboard a phone shows for a field that takes a whole number](numeric-keyboard.md), from the HTML standard, MDN's compatibility data, the source of WebKit, Chromium and Firefox, and Apple's and Android's documentation. No phone was looked at.
 - For #733: [who may do what in comparable applications](membership-in-comparable-apps.md) says that a member of the campaign links a user in the app, also as they add a member. No claim about the subject was read again, so its `verified` date stays.
