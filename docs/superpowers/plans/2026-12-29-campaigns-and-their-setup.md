@@ -1372,6 +1372,8 @@ What later sections need to know of it:
 
 Branch `feat/734-add-list`, on section 36b's. Refs #734.
 
+Done: [#866](https://github.com/pvliesdonk/whatshisname/pull/866).
+
 The tonal button "Add a list" under the lists, 44 px high, and the sheet with a name and a checkbox. Section 36a has the call and what is typed. Section 29 and `AddMemberState` (`add-member.svelte.ts`) are the pattern.
 
 - **The drawing** is `SetupList`, which corrects a list. The sheet that adds one has none, so its heading "Add a list" and its button "Add" are proposals. The filled field "Name" has the focus; under it a row "Checkbox", with "What is in this list can be marked as done." and a switch (`role="switch"`). Archive at the left of the foot is section 38's. 36d uses the same sheet, so make it a component that is given its heading and its button.
