@@ -1625,6 +1625,8 @@ What later sections need to know of it:
 
 Branch `feat/734-say-archived`, on section 38a's. Refs #734.
 
+Done: [#878](https://github.com/pvliesdonk/whatshisname/pull/878).
+
 Two lines said that a list "is no longer in use" and not where it is: `not_saved_list_gone`, over a correction that is not saved, and `list_gone`, after a move. Once the campaign was read again and the list is in `archivedLists`, two others stand in their place: `not_saved_list_archived` and `list_archived`, "“Quests” was archived. It is under “Archived lists” now."
 
 - **Only when it is in there.** The old words stay where no read tells more: after a move while the read that follows the refusal fails (`wordsBeforeRead` of `move-list.svelte.ts`), after a `no-such-list` in `correct-list.svelte.ts`, and for a list that is in neither. When a later read finds the list, the words follow.
