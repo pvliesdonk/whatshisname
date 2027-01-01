@@ -1,9 +1,9 @@
 # Campaigns and their setup: plan
 
-Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues in 73 pull requests, one of them the fix of #763 (#845) that section 33 begins with. Sections 1 to 22b were one stack, merged into the integration branch on 30 December 2026; from section 23 on each issue has a stack of its own (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
+Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues in 74 pull requests, two of them fixes: that of #763 (#845), which section 33 begins with, and that of #860 (section 35a). Sections 1 to 22b were one stack, merged into the integration branch on 30 December 2026; from section 23 on each issue has a stack of its own (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
 
 - **The integration branch** is `integration/campaigns-and-their-setup` ([how](../../contribute/integration-branches.md)). It is the base of section 1 and of the first section of each later stack; every other section's base is the branch of the section above it on this page.
-- **The stacks from section 23 on:** 23 to 26 ([#732](https://github.com/pvliesdonk/whatshisname/issues/732), with 24a, 25a and 25b, and with 23b for [#635](https://github.com/pvliesdonk/whatshisname/issues/635)), 27 to 32 ([#733](https://github.com/pvliesdonk/whatshisname/issues/733), with 28a, 28b, 29a, 30a, 30b, 30c, 31a, 31e, 31b, 31c, 31d, 32a, 32b and 32c), the fix of [#763](https://github.com/pvliesdonk/whatshisname/issues/763), a pull request by itself, 33 to 39 ([#734](https://github.com/pvliesdonk/whatshisname/issues/734), with 33a, 33b, 33c and 33e before 33, and 33f and 33d after it, and 34a before 34), 40 to 42 ([#735](https://github.com/pvliesdonk/whatshisname/issues/735)), and 43 and 44 ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)). The agent merges each into the integration branch once every pull request in it is settled, and the next starts from there.
+- **The stacks from section 23 on:** 23 to 26 ([#732](https://github.com/pvliesdonk/whatshisname/issues/732), with 24a, 25a and 25b, and with 23b for [#635](https://github.com/pvliesdonk/whatshisname/issues/635)), 27 to 32 ([#733](https://github.com/pvliesdonk/whatshisname/issues/733), with 28a, 28b, 29a, 30a, 30b, 30c, 31a, 31e, 31b, 31c, 31d, 32a, 32b and 32c), the fix of [#763](https://github.com/pvliesdonk/whatshisname/issues/763), a pull request by itself, 33 to 39 ([#734](https://github.com/pvliesdonk/whatshisname/issues/734), with 33a, 33b, 33c and 33e before 33, 33f and 33d after it, 34a before 34, and 35a after 35), 40 to 42 ([#735](https://github.com/pvliesdonk/whatshisname/issues/735)), and 43 and 44 ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)). The agent merges each into the integration branch once every pull request in it is settled, and the next starts from there.
 - **The order** follows GitHub's issue dependencies, with one more that they do not have: the choice of a campaign (#732) stands on archiving one (#728), whose Bring back it shows.
 - **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it: section 16 became 16a and 16b, section 23 became 21b, 23 and 23b, the first of them before section 22, which needs to know the open campaign, section 22 became 22 and 22b, section 24 became 24a and 24, section 25 became 25a, 25 and 25b, section 28 became 28a, 28b and 28, section 29 became 29a and 29, section 30 became 30a, 30b, 30c and 30, section 31 became 31a, 31e, 31, 31b, 31c and 31d, of which 31e, split off last, comes before 31, section 32 became 32a, 32b, 32c and 32, section 33 became 33a, 33b, 33c, 33e, 33, 33f and 33d, of which 33e comes before 33 and 33f, split off last, before 33d, and section 34 became 34a and 34. The numbers after them stayed.
 - **One subagent builds each pull request** and answers its hosted review. The next one starts once the one below is self-reviewed and pushed, and is pushed once that one is settled.
@@ -268,7 +268,7 @@ Branch `feat/729-add-list`. Refs #729. Done: [#766](https://github.com/pvliesdon
 - **For section 16:** the bullet "An archived list takes a new entity" in the API page still stands.
 - **For section 17:** `find_list_added_by` raises `MultipleResultsFound` for a change that adds several lists. A `request_id` that made a campaign and comes again with a list would then be a 500, so section 17 handles that.
 - **For section 17:** `refusal_of_another(database, earlier, user_id, find=, show=)` is in `api/writes.py`. What `find` gives needs a `campaign_id`, which a campaign's own row lacks, and it shows only what is in a campaign the user is part of.
-- **For sections 35 and 36:** a sixth list can exist through the API; its tab has no line under it until section 35, as [the look](../../design/look.md) says.
+- **For sections 35 and 36:** a sixth list can exist through the API; section 35 draws the line under its tab.
 
 ### 14. feat(api): correct a list
 
@@ -1242,6 +1242,8 @@ What Campaign setup does once a campaign is to be archived, without a screen: th
 
 Branch `feat/734-archive-on-setup`, on section 34a's. Refs #734.
 
+Done: [#859](https://github.com/pvliesdonk/whatshisname/pull/859).
+
 The line and the button on Campaign setup, asked once more. The campaign stays open afterwards, as section 25 shows it.
 
 - **The drawings** are `Setup`, `TabletSetup` and `SetupArchive`. Under the row with the name: a line of 1 px (`outline-variant`), "An archived campaign can be read, and not changed, until someone brings it back." (14 on 20 px, `on-surface-variant`) and 12 px below that the outlined button "Archive this campaign", 44 px high, with 16 px around the whole. The lists that the drawings have above it are sections 36 to 38's.
@@ -1272,7 +1274,35 @@ What later sections need to know of it:
 
 Branch `fix/734-sixth-tab`. Refs #734.
 
-m3-svelte draws the indicator for the first five tabs only. First, since section 36 makes a sixth list possible. Whether ours adds the rule or takes the tabs' place is the builder's, after reading the library's present version.
+m3-svelte draws the indicator for the first five tabs only. First, since section 36 makes a sixth list possible.
+
+- **What the library does** (7.3.0): a tab after the fifth stands in its place, and the line behind the last tab.
+- **The rule** is ours, in `MainScreen.svelte`, beside the library's component: the line gets the column of the chosen tab, whose number the screen gives as a custom property. There is no maximum. The line has a grid row of its own, since in that of the tabs it would push a tab after the fifth aside.
+- **The first five** keep the line's place, width and movement.
+- **What is not built here:** the chosen tab is not always in sight, which was so before ([#860](https://github.com/pvliesdonk/whatshisname/issues/860)). That is section 35a.
+
+What later sections need to know of it:
+
+| Section | What it finds |
+|---|---|
+| 35a | `client/e2e/tabs.spec.ts` has the names of twelve lists and what puts them in the page |
+| 36 to 38 | A list that is added, renamed, moved or archived needs nothing for its tab or the line. `giveListsNamed` in `tabs.spec.ts`, followed by `returnToPage`, has an open page read other lists |
+| 39 | Nothing |
+
+### 35a. fix(client): keep the chosen tab in sight
+
+Branch `fix/734-tab-in-sight`, on section 35's. Closes #860. Refs #734.
+
+When the tabs do not fit the window, the tab of the chosen list can be out of sight, with the line under it, and a tap on a tab that was scrolled to throws the tabs back to their start. Five lists on a window 360 px wide are enough. What was measured stands on the issue, and what m3-svelte does in [the reference](../../design/reference/cross-platform-look.md).
+
+- **A tap does not throw the tabs back.** The library's radio buttons all stand at the start of the tabs, and the focus that a tap gives one scrolls there.
+- **The chosen tab is wholly in sight, with its line,** after a tap, an arrow key, a swipe and an address, when the page chooses the list (an entity just added, a chosen list that went), when a read moves or renames lists, and when the screen opens. A tab wider than the window, which a long name with large text can be, shows its start.
+- **Nothing moves** when the tab is wholly in sight already.
+- **Focus stays where it is:** the scrolling neither takes nor gives it. The ring on a tab that has keyboard focus is in sight with the tab.
+- **The page itself does not scroll,** nor do the lists: only the tabs move, sideways.
+- **Under reduced motion** the tabs jump there at once. The theme's rule makes smooth scrolling jump, but not one that a script asks for with `behavior: 'smooth'`.
+- **What to test where:** that each of these leaves the tab in sight, that a tab in sight does not move, that the page's own scroll stays and that focus stays, in the browser and in both engines (`tabs.spec.ts`), since jsdom neither lays out nor scrolls. With a phone 360 px wide and five lists, with twelve lists, and at 320 px with text at 200%. In Vitest only what is decided without layout, such as when the screen asks for it.
+- **The documents:** `look.md`, whose words on the line under the chosen tab name #860.
 
 ### 36. feat(client): add a list
 
@@ -1340,4 +1370,4 @@ At each start with no campaign and no admin named, the log says so, with `WHATSH
 
 ## After the last stack
 
-The final pull request to `main` lists `Closes` for all twelve issues and #635, `main` is merged in, `make test-browser` runs on the branch, and the owner merges with a merge commit. The roadmap's entry for the milestone changes there.
+The final pull request to `main` lists `Closes` for all twelve issues, #635, #763 and #860, `main` is merged in, `make test-browser` runs on the branch, and the owner merges with a merge commit. The roadmap's entry for the milestone changes there.
