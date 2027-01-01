@@ -375,17 +375,24 @@ export function addSession(
 	return session;
 }
 
-/** Corrects a campaign, as any user who is part of it can. What the numbers move is `renumber`'s. */
+/** Corrects a campaign, as any user who is part of it can, or an admin. What the numbers move is `renumber`'s. */
 function correctFieldsOfCampaign(notebook: Notebook, id: string, of: CampaignFields): void {
 	notebook.campaignCorrections.push({ campaign: id, of });
 	notebook.campaigns = notebook.campaigns.map((each) =>
 		each.id === id ? { ...each, ...of } : each
 	);
+	notebook.othersCampaigns = notebook.othersCampaigns.map((each) =>
+		each.id === id ? { ...each, ...of } : each
+	);
 }
 
-/** Gives the campaign, the first in the user's list, another name, as any user of it can. */
-export function nameCampaign(notebook: Notebook, name: string): void {
-	correctFieldsOfCampaign(notebook, notebook.campaigns[0]?.id ?? '', { name });
+/** Gives a campaign, the first in the user's list unless told otherwise, another name, as any user of it can. */
+export function nameCampaign(
+	notebook: Notebook,
+	name: string,
+	id = notebook.campaigns[0]?.id ?? ''
+): void {
+	correctFieldsOfCampaign(notebook, id, { name });
 }
 
 /** Gives the first session another number, by which every session's moves, as a correction of the campaign, the first in the user's list, does. */
@@ -1308,16 +1315,19 @@ const isFirstNumber = (number = -1) => number >= 0 && number <= 1_000_000;
 /**
  * Corrects a campaign's name and the number of its first session, archives it or brings it back,
  * or refuses each that would become different and was corrected after `based_on`. An archived one
- * takes nothing but being brought back alone (docs/design/api.md, Correcting a campaign).
+ * takes nothing but being brought back alone (docs/design/api.md, Correcting a campaign). An admin who
+ * is not part of it is not given the number, and a request with one is refused whole.
  */
 async function correctCampaignOf(
 	id: string,
 	request: Request,
 	notebook: Notebook
 ): Promise<Response> {
-	const campaign = notebook.campaigns.find((each) => each.id === id);
+	const campaign = correctableIn(notebook, id);
 	if (!campaign) return noSuchCampaign();
 	const { based_on, ...sent } = await correctionOfCampaign(request);
+	if (campaign.first_session_number === null && 'first_session_number' in sent)
+		return noSuchCampaign();
 	if (campaign.archived && JSON.stringify(sent) !== '{"archived":false}') return campaignArchived();
 	const since = notebook.campaignCorrections
 		.slice(correctionsBefore(based_on))
@@ -1338,9 +1348,21 @@ async function correctCampaignOf(
 	changeCampaign(id, fields, notebook);
 	const body: Schemas['Answer_CorrectedCampaign_'] = {
 		position: afterCampaignCorrections('position-13', notebook),
-		data: notebook.campaigns.find((each) => each.id === id) ?? campaign
+		data: correctableIn(notebook, id) ?? campaign
 	};
 	return Response.json(body);
+}
+
+/** The campaign as an answer to a correction has it: one that the user is not part of for an admin alone, without its numbers. */
+function correctableIn(
+	{ campaigns, othersCampaigns, user }: Notebook,
+	id: string
+): Schemas['CorrectedCampaign'] | undefined {
+	const own = campaigns.find((each) => each.id === id);
+	const other = user.is_admin ? othersCampaigns.find((each) => each.id === id) : undefined;
+	if (own || !other) return own;
+	const { name, archived } = other;
+	return { id, name, archived, first_session_number: null, next_session_number: null };
 }
 
 /** Changes these fields of a campaign, whose sessions have to be the notebook's for a number. */

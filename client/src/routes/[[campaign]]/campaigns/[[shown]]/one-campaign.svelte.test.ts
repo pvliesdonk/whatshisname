@@ -98,6 +98,7 @@ describe('one campaign of the notebook', { tags: ['medium'] }, () => {
 		expect(shown.queryByText(m.campaign_archived())).toBeNull();
 		expect(shown.getAllByRole('button').map(nameOf)).toEqual([
 			m.one_campaign_back(),
+			m.one_campaign_edit_name(),
 			...['Bram', 'Mei', 'Tijn'].map((name) => m.member_edit({ name })),
 			m.member_add(),
 			m.member_bring_back_name({ name: 'Koen' })

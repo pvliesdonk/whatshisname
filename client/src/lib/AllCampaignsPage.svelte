@@ -7,10 +7,11 @@ SPDX-License-Identifier: MIT
 	import { onMount, untrack, type Snippet } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
-	import AnyRosterMembers from '#lib/AnyRosterMembers.svelte';
+	import AnyCampaignChanges from '#lib/AnyCampaignChanges.svelte';
 	import type { Api, Failure, Member, ReadEveryCampaignFailure } from '#lib/api/client.ts';
 	import { AnyRoster } from '#lib/any-roster.svelte.ts';
-	import type { CampaignReader, RosterContent } from '#lib/campaign.svelte.ts';
+	import type { CampaignReader } from '#lib/campaign.svelte.ts';
+	import type { NamedContent } from '#lib/correct-campaign.svelte.ts';
 	import { EveryCampaign } from '#lib/every-campaign.svelte.ts';
 	import type { KeptCampaigns } from '#lib/kept-campaigns.svelte.ts';
 	import { login, onShownAgain } from '#lib/login.svelte.ts';
@@ -27,10 +28,10 @@ SPDX-License-Identifier: MIT
 
 	/**
 	 * Every campaign of the notebook, for an admin, part of them or not, and the one that the address
-	 * names, with its roster, which they change here (AnyRosterMembers.svelte): in the list's place on a
-	 * phone, and beside it from 840 px (docs/design/look.md, All campaigns and One campaign). It reads
-	 * these as it opens them, after each change and as the page is shown again, and nothing of what a
-	 * group wrote. Its route shows it to an admin alone.
+	 * names, with its name and its roster, which they change here (AnyCampaignChanges.svelte): in the
+	 * list's place on a phone, and beside it from 840 px (docs/design/look.md, All campaigns and One
+	 * campaign). It reads these as it opens them, after each change and as the page is shown again, and
+	 * nothing of what a group wrote. Its route shows it to an admin alone.
 	 */
 	let {
 		api,
@@ -143,15 +144,39 @@ SPDX-License-Identifier: MIT
 		return [m.all_campaigns_behind(), whyOf(notReadAgain)].filter(Boolean).join(' ');
 	});
 
-	/** What the roster's sheets and controls need of the campaign, once all of it was read. */
-	const content = $derived.by((): RosterContent | undefined => {
-		const [members, admin] = [roster?.members, reader.user];
-		return campaign && members && admin?.id === user
-			? { campaign, members, user: admin }
-			: undefined;
+	/**
+	 * What a correction of the campaign starts from: its name, the number of its first session and the
+	 * position, all of one read, or a name that someone else gave it meanwhile could be overwritten
+	 * unseen. If the admin is part of it, that is the read of their own campaigns, which has the number:
+	 * Campaign setup goes on with what is typed here.
+	 */
+	const startsFrom = $derived.by(() => {
+		const own = reader.open.content;
+		const mine = own?.campaigns.find(({ id }) => id === campaignId);
+		if (own && mine) {
+			const { name, first_session_number } = mine;
+			return { named: { name, first_session_number }, campaignsPosition: own.campaignsPosition };
+		}
+		return {
+			named: { first_session_number: null },
+			campaignsPosition: every.campaigns?.position ?? ''
+		};
 	});
-	let members:
+	/** What the sheets and controls need of the campaign, once all of it was read. */
+	const content = $derived.by((): NamedContent | undefined => {
+		const [members, admin] = [roster?.members, reader.user];
+		if (!campaign || !members || admin?.id !== user) return undefined;
+		const { named, campaignsPosition } = startsFrom;
+		return {
+			campaign: { ...campaign, ...named },
+			campaignsPosition,
+			members,
+			user: admin
+		};
+	});
+	let changes:
 		| {
+				nameControl: () => Snippet | undefined;
 				rowsForScreen: () => Snippet | undefined;
 				membersNow: () => readonly Member[] | undefined;
 				isCovering: () => boolean;
@@ -159,7 +184,8 @@ SPDX-License-Identifier: MIT
 		  }
 		| undefined = $state();
 	/** The same while that is of the campaign that is open: it is bound a moment longer. */
-	const changing = $derived(content && members);
+	const changing = $derived(content && changes);
+	const nameControl = $derived(changing?.nameControl());
 	const memberRows = $derived(changing?.rowsForScreen());
 	/** The members for what is said over the rows, which goes by the same ones. */
 	const membersNow = $derived(changing?.membersNow() ?? roster?.members?.data);
@@ -234,6 +260,7 @@ SPDX-License-Identifier: MIT
 				bind:this={frame}
 				title={campaign.name}
 				backTo={m.one_campaign_back()}
+				control={nameControl}
 				onback={onbacktolist}
 				{isCovered}
 			>
@@ -252,7 +279,7 @@ SPDX-License-Identifier: MIT
 			scrollsInParts={isBeside}
 		>
 			{#if isBeside}
-				<ListAndPane bind:this={beside} list={rows} opened={campaign}>
+				<ListAndPane bind:this={beside} list={rows} opened={campaign} control={nameControl}>
 					{#if campaign}
 						<OneCampaign {campaign} members={membersNow} {user} rows={memberRows} beside />
 						{#if !isRead}{@render unread()}{/if}
@@ -282,8 +309,8 @@ SPDX-License-Identifier: MIT
 	     that a sheet stays as it is when that changes. -->
 	{#if content}
 		{#key content.campaign.id}
-			<AnyRosterMembers
-				bind:this={members}
+			<AnyCampaignChanges
+				bind:this={changes}
 				{content}
 				{kept}
 				{reader}

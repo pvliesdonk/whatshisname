@@ -16,6 +16,8 @@ import Page from './PageInLayout.svelte';
 export const PAGE = '/[[campaign]]/[[entity]]';
 /** The route of every campaign, and of one of them. */
 export const CAMPAIGNS = '/[[campaign]]/campaigns/[[shown]]';
+/** The route of a campaign's setup, to go to from there. */
+export const SETUP = '/[[campaign]]/setup';
 /** The read of every campaign, as `openAt` keeps it. */
 export const ALL = 'GET /api/admin/campaigns';
 
@@ -67,7 +69,11 @@ export function openAt(
 		const from = state.page;
 		leaveForAddress(to.params, by.type);
 		state.page = { route: { id: to.route }, params: to.params };
-		await page.rerender({ params: to.params, isOnCampaigns: to.route === CAMPAIGNS });
+		await page.rerender({
+			params: to.params,
+			isOnCampaigns: to.route === CAMPAIGNS,
+			isOnSetup: to.route === SETUP
+		});
 		arrive({ from, ...by });
 	};
 	const timesAsked = (name: string) => asked.filter((each) => each === name).length;

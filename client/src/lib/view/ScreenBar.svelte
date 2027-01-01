@@ -5,14 +5,16 @@ SPDX-License-Identifier: MIT
 <script lang="ts">
 	import iconBack from '@ktibow/iconset-material-symbols/arrow-back';
 	import { Button, Icon } from 'm3-svelte';
+	import type { Snippet } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
 
-	/** The bar of a screen beside a campaign's page (ScreenFrame.svelte): Back, the screen's title and, where the screen itself does not say it first, the campaign's name. */
+	/** The bar of a screen beside a campaign's page (ScreenFrame.svelte): Back, the screen's title and, where the screen itself does not say it first, the campaign's name, with a control at its end where its caller gives one. */
 	let {
 		title,
 		titleId,
 		campaign,
 		backTo = m.screen_back(),
+		control,
 		onback
 	}: {
 		/** The screen's heading. */
@@ -23,6 +25,8 @@ SPDX-License-Identifier: MIT
 		campaign?: string | undefined;
 		/** What Back is called, where it says where it leads. */
 		backTo?: string | undefined;
+		/** What stands at the end of the bar, if anything. */
+		control?: Snippet | undefined;
 		/** Called when Back is chosen. */
 		onback: () => void;
 	} = $props();
@@ -36,6 +40,7 @@ SPDX-License-Identifier: MIT
 		<h1 id={titleId} class="type-title-large">{title}</h1>
 		{#if campaign !== undefined}<p class="type-body-medium">{campaign}</p>{/if}
 	</div>
+	{@render control?.()}
 </header>
 
 <style>

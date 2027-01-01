@@ -737,6 +737,27 @@ export async function giveEveryCampaign(
 	await page.route('**/api/admin/campaigns', (route) => route.fulfill({ json }));
 }
 
+/** The same, and takes what this page corrects of the name of one that the admin is not part of. */
+export async function keepEveryCampaign(
+	page: Page,
+	campaigns: readonly Schemas['CampaignForAdmin'][]
+): Promise<void> {
+	await giveEveryCampaign(page, campaigns);
+	await answerCampaignCorrection(page, async (route) => {
+		const id = new URL(route.request().url()).pathname.split('/').at(-1) ?? '';
+		const { name } = route.request().postDataJSON() as { name: string };
+		const json: Schemas['Answer_CorrectedCampaign_'] = {
+			position: 'a-position',
+			data: { id, name, archived: false, first_session_number: null, next_session_number: null }
+		};
+		await giveEveryCampaign(
+			page,
+			campaigns.map((each) => (each.id === id ? { ...each, name } : each))
+		);
+		await route.fulfill({ json });
+	});
+}
+
 /** Who the server takes this page's user for. */
 export async function servedUser(request: APIRequestContext): Promise<Schemas['User']> {
 	return (await (await request.get('/api/me')).json()) as Schemas['User'];

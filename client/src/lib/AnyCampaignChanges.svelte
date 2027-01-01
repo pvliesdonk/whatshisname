@@ -3,22 +3,29 @@ SPDX-FileCopyrightText: 2027 Peter van Liesdonk
 SPDX-License-Identifier: MIT
 -->
 <script lang="ts">
-	import { onDestroy, untrack, type Snippet } from 'svelte';
+	import iconEdit from '@ktibow/iconset-material-symbols/edit-outline';
+	import { Button, Icon } from 'm3-svelte';
+	import { onDestroy, tick, untrack, type Snippet } from 'svelte';
+	import ChooseVersion from '#lib/ChooseVersion.svelte';
 	import RosterMembers from '#lib/RosterMembers.svelte';
 	import { createApi, type Member } from '#lib/api/client.ts';
-	import type { CampaignReader, RosterContent } from '#lib/campaign.svelte.ts';
+	import type { CampaignReader } from '#lib/campaign.svelte.ts';
 	import { apiBaseUrl } from '#lib/config.ts';
+	import { CorrectAnyNameState } from '#lib/correct-any-name.svelte.ts';
+	import type { NamedContent } from '#lib/correct-campaign.svelte.ts';
 	import type { KeptCampaigns } from '#lib/kept-campaigns.svelte.ts';
 	import { LastDone } from '#lib/last-done.svelte.ts';
 	import { endLogin, login } from '#lib/login.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
+	import CampaignSheet from '#lib/view/CampaignSheet.svelte';
 	import { stopSecondTaps } from '#lib/view/double-tap.ts';
 
 	/**
-	 * The members of a campaign that an admin opened from the list of every campaign, with what
-	 * changes them (RosterMembers.svelte), whether the admin is part of it or not. Each change has the
-	 * admin's own campaigns read again too, since it can be about themselves. An admin who leaves the
-	 * campaign stays here: they still see it.
+	 * What changes a campaign that an admin opened from the list of every campaign, whether they are
+	 * part of it or not: its members, with what changes these (RosterMembers.svelte), and the pencil and
+	 * the sheet for its name. The screen renders the rows and the pencil. Each change has the admin's own
+	 * campaigns read again too, since it can be about one of them. An admin who leaves the campaign stays
+	 * here: they still see it.
 	 */
 	let {
 		content,
@@ -29,7 +36,7 @@ SPDX-License-Identifier: MIT
 		isBeside
 	}: {
 		/** The campaign as it was last read: always the same one, for the same admin. */
-		content: RosterContent;
+		content: NamedContent;
 		/** What each user typed and has not saved. The same one for as long as this is there. */
 		kept: KeptCampaigns;
 		/** Reads the admin's own campaigns. The same one for as long as this is there. */
@@ -99,11 +106,52 @@ SPDX-License-Identifier: MIT
 		  }
 		| undefined = $state();
 
+	/** The sheet that corrects the campaign's name. */
+	const correcting = new CorrectAnyNameState(
+		reads.api,
+		untrack(() => kept),
+		lastDone,
+		{
+			get content() {
+				return content;
+			},
+			read,
+			close: () => sheet?.close()
+		}
+	);
+	let sheet: { close: () => void; takeFocus: () => void } | undefined = $state();
+	/** What the pencil stands in, while the screen has it. */
+	let pencil: HTMLElement | undefined = $state();
+
+	/** Leaves that sheet, and gives the focus to the pencil, wherever that is by now and also where a tap on it gave it none, or else to the screen. */
+	async function leaveSheet(): Promise<void> {
+		correcting.leave();
+		await tick();
+		pencil?.querySelector('button')?.focus();
+		frame.takeFocus();
+	}
+
+	/** After each read: a sheet with nothing corrected in it goes once the campaign is archived. */
+	function lookAtName(): void {
+		if (correcting.look())
+			void tick().then(() => {
+				frame.takeFocus();
+			});
+	}
+
 	// After each read: why something failed goes once that is over, and an empty sheet once the campaign is archived.
 	$effect(() => {
 		const [opened] = [members, content];
-		untrack(() => opened?.lookAgain());
+		untrack(() => {
+			opened?.lookAgain();
+			lookAtName();
+		});
 	});
+
+	/** The pencil for the name, for the screen to render beside that, unless the campaign is archived. */
+	export function nameControl(): Snippet | undefined {
+		return content.campaign.archived ? undefined : editName;
+	}
 
 	/** The rows, with the button that adds a member, for the screen to render in its `main`. */
 	export function rowsForScreen(): Snippet | undefined {
@@ -117,7 +165,7 @@ SPDX-License-Identifier: MIT
 
 	/** Whether a sheet lies over the screen. */
 	export function isCovering(): boolean {
-		return members?.isCovering() ?? false;
+		return correcting.inSheet !== undefined || (members?.isCovering() ?? false);
 	}
 
 	/** What to say was done last, until the admin goes on. */
@@ -128,6 +176,22 @@ SPDX-License-Identifier: MIT
 
 <!-- A tap here can bring what changes something or throws it away under the finger. -->
 <svelte:window onclickcapture={stopSecondTap} onkeydowncapture={stopSecondTap} />
+
+{#snippet editName()}
+	<div bind:this={pencil}>
+		<Button
+			variant="text"
+			iconType="full"
+			aria-label={m.one_campaign_edit_name()}
+			aria-haspopup="dialog"
+			onclick={() => {
+				correcting.open();
+			}}
+		>
+			<Icon icon={iconEdit} />
+		</Button>
+	</div>
+{/snippet}
 
 <RosterMembers
 	bind:this={members}
@@ -140,3 +204,20 @@ SPDX-License-Identifier: MIT
 	{leaveCampaign}
 	archivedHeading={{ text: m.one_campaign_archived_members(), element: isBeside ? 'h3' : 'h2' }}
 />
+
+{#if correcting.inSheet}
+	<!-- Without the number: an admin who is not part of the campaign is not given it. -->
+	<CampaignSheet
+		bind:this={sheet}
+		unsaved={correcting.inSheet.typed}
+		numbers={undefined}
+		notSaved={correcting.whyNot}
+		onsave={() => void reads.seeThrough(correcting.save())}
+		oncancel={() => {
+			correcting.discard();
+		}}
+		onclose={() => void leaveSheet()}
+	/>
+{/if}
+
+<ChooseVersion {correcting} seeThrough={reads.seeThrough} takeFocus={() => sheet?.takeFocus()} />

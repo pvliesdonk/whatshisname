@@ -43,6 +43,8 @@ SPDX-License-Identifier: MIT
 		onclose: () => void;
 	} = $props();
 
+	/** Whether a save would send a number that the sheet does not show, as one typed on Campaign setup: Save waits then. */
+	const hidesNumber = $derived(numbers === undefined && unsaved.correctsNumber);
 	const numbersId = $props.id();
 	const rested = onceRested(() => numbers?.said);
 
@@ -122,7 +124,7 @@ SPDX-License-Identifier: MIT
 		asks={undefined}
 		onanswer={undefined}
 		action={unsaved.retries ? m.sheet_retry() : m.correct_save()}
-		ready={unsaved.isComplete}
+		ready={unsaved.isComplete && !hidesNumber}
 		oncancel={cancel}
 		{onsave}
 	/>
