@@ -3,10 +3,11 @@
 
 // What a campaign's screen beside its page, such as the roster, asks of the server: reading the
 // campaign again, seeing a change through that outlasts the screen, archiving the campaign and
-// bringing it back, and moving its lists.
+// bringing it back, and moving, archiving and bringing back its lists.
 
 import { createApi, type Api } from '#lib/api/client.ts';
 import { ArchiveCampaign } from '#lib/archive-campaign.svelte.ts';
+import { ArchiveList } from '#lib/archive-list.svelte.ts';
 import type { CampaignReader, OpenCampaign } from '#lib/campaign.svelte.ts';
 import { apiBaseUrl } from '#lib/config.ts';
 import type { LastDone } from '#lib/last-done.svelte.ts';
@@ -89,6 +90,21 @@ export class ScreenReads {
 			},
 			show: (id, list, said) => {
 				this.#reader.showPlace(id, list, said);
+			},
+			read: this.readAgain
+		});
+	}
+
+	/**
+	 * Make what archives the lists of the screen's campaign and brings them back, one at a time.
+	 *
+	 * @param lastDone - Says what became of a try.
+	 */
+	archivingList(lastDone: Pick<LastDone, 'forget' | 'sayOfArchivedList'>): ArchiveList {
+		const campaign = this.#campaign;
+		return new ArchiveList(this.api, lastDone, {
+			get content() {
+				return campaign.content;
 			},
 			read: this.readAgain
 		});

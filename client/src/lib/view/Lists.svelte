@@ -4,7 +4,7 @@ SPDX-License-Identifier: MIT
 -->
 <script lang="ts" module>
 	import type { List } from '#lib/api/client.ts';
-	import type { SaidOfList } from '#lib/last-done.svelte.ts';
+	import type { SaidOfArchivedList, SaidOfList } from '#lib/last-done.svelte.ts';
 
 	/** What the rows need to know and do to move a list. */
 	export interface ListMoves {
@@ -18,6 +18,18 @@ SPDX-License-Identifier: MIT
 		readonly onmove: (list: List, by: -1 | 1) => void;
 		/** Called as a finger or the mouse lets go of a button that does nothing now. */
 		readonly onwaitingtap: () => void;
+	}
+
+	/** What the rows need to know and do to bring an archived list back. */
+	export interface ListReturns {
+		/** The id of the list that is being brought back, if one is. */
+		readonly saving: string | undefined;
+		/** Whether the buttons that bring a list back do nothing for now. */
+		readonly waits: boolean;
+		/** What is said of the last try. */
+		readonly said: SaidOfArchivedList | undefined;
+		/** Called with a list to bring back. */
+		readonly onbringback: (list: List) => void;
 	}
 </script>
 
@@ -33,14 +45,16 @@ SPDX-License-Identifier: MIT
 	 * A campaign's lists, one in each row: the name, and under it whether the list has a checkbox, and
 	 * what became of its last move (docs/design/look.md, Campaign setup). At its end are two buttons
 	 * that move it when it is given moves, and a pencil when it is given onedit. An archived list has
-	 * its name alone, in another colour.
+	 * its name in another colour, without the checkbox, Bring back when it is given returns, and
+	 * under its name why it was not brought back.
 	 */
 	let {
 		lists,
 		labelledby,
 		onedit,
 		waits = false,
-		moves
+		moves,
+		returns
 	}: {
 		/** The lists to show, in their order. */
 		lists: readonly List[];
@@ -52,6 +66,8 @@ SPDX-License-Identifier: MIT
 		waits?: boolean | undefined;
 		/** What moves a list; without it there are no buttons for that. */
 		moves?: ListMoves | undefined;
+		/** What brings a list back, for archived ones; without it there are no buttons for that. */
+		returns?: ListReturns | undefined;
 	} = $props();
 
 	let rows: HTMLUListElement | undefined;
@@ -87,14 +103,15 @@ SPDX-License-Identifier: MIT
 
 	/** What stands under a list's name, if anything. */
 	function under({ id, has_checkbox, archived }: List): string {
+		if ((moves ?? returns)?.saving === id) return m.sheet_saving();
 		if (archived) return '';
-		if (moves?.saving === id) return m.sheet_saving();
 		const place = moves?.said?.list === id ? moves.said.place : undefined;
 		return [has_checkbox ? m.list_with_checkbox() : undefined, place].filter(Boolean).join(' · ');
 	}
 
-	/** Why a list was not moved, or what else happened to it. */
-	function notMoved({ id }: List): string | undefined {
+	/** Why a list was not moved or not brought back, or what else happened to it. */
+	function whyNot({ id }: List): string | undefined {
+		if (returns?.said?.list === id && !returns.said.isDone) return returns.said.words;
 		const said = moves?.said;
 		return said?.list === id && said.place === undefined ? said.words : undefined;
 	}
@@ -132,7 +149,7 @@ SPDX-License-Identifier: MIT
 <ul role="list" bind:this={rows} aria-labelledby={labelledby}>
 	{#each lists as list, at (list.id)}
 		{const line = $derived(under(list))}
-		{const why = $derived(notMoved(list))}
+		{const why = $derived(whyNot(list))}
 		<li data-list={list.id} class={{ archived: list.archived }}>
 			<div class="words">
 				<p class="type-body-large">{list.name}</p>
@@ -160,6 +177,22 @@ SPDX-License-Identifier: MIT
 							<Icon icon={iconEdit} />
 						</Button>
 					{/if}
+				</div>
+			{:else if returns}
+				<div class="buttons">
+					<!-- Not disabled while it waits, which would take its focus. -->
+					<Button
+						variant="text"
+						aria-label={m.list_bring_back_name({ name: list.name })}
+						aria-disabled={returns.waits}
+						onclick={({ currentTarget }: { currentTarget: HTMLElement }) => {
+							// A tap gives a button no focus in every browser.
+							currentTarget.focus({ preventScroll: true });
+							if (!returns.waits) returns.onbringback(list);
+						}}
+					>
+						<span>{m.list_bring_back()}</span>
+					</Button>
 				</div>
 			{/if}
 		</li>
@@ -200,10 +233,12 @@ SPDX-License-Identifier: MIT
 	.buttons {
 		display: flex;
 		margin-inline-start: auto;
+		/* The words of a button stay on one line; the text beside it wraps. */
+		white-space: nowrap;
 	}
 
-	/* On the icon alone, so that the ring around a button with the focus stays whole. */
-	.buttons :global([aria-disabled='true'] svg) {
+	/* On the icon or the words alone, so that the ring around a button with the focus stays whole. */
+	.buttons :global([aria-disabled='true'] :is(svg, span)) {
 		opacity: 0.38;
 	}
 

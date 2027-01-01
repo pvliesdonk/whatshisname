@@ -328,6 +328,16 @@ async function moveFirstList(page: Page): Promise<Locator> {
 	return page.getByRole('listitem').filter({ hasText: 'Quests' });
 }
 
+/** Brings an archived list back on the campaign's setup, beside another one, and gives its row. What becomes of that is told to the page before. */
+async function bringOneBack(page: Page): Promise<Locator> {
+	const archived = ['Old rumours', 'Songs'].map((name) => ({ ...listNamed(name), archived: true }));
+	await giveLists(page, [...THREE_LISTS, ...archived]);
+	await openSetup(page);
+	const name = m.list_bring_back_name({ name: 'Old rumours' });
+	await page.getByRole('button', { name }).click();
+	return page.getByRole('listitem').filter({ hasText: 'Old rumours' });
+}
+
 /** Asks on the campaign's setup whether to archive it, and gives the question. */
 async function askToArchive(page: Page): Promise<Locator> {
 	await openSetup(page);
@@ -509,6 +519,24 @@ const SETUPS: State[] = [
 		reach: async (page) => {
 			await answerListCorrection(page, (route) => route.abort('connectionrefused'));
 			const row = await moveFirstList(page);
+			await expect(row.getByText(m.server_unreachable())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the setup while an archived list is being brought back',
+		reach: async (page) => {
+			await leaveListCorrectionUnanswered(page);
+			const row = await bringOneBack(page);
+			await expect(row.getByText(m.sheet_saving())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the setup with an archived list that could not be brought back',
+		reach: async (page) => {
+			await answerListCorrection(page, (route) => route.abort('connectionrefused'));
+			const row = await bringOneBack(page);
 			await expect(row.getByText(m.server_unreachable())).toBeVisible();
 			await atRest(page);
 		}

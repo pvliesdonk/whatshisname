@@ -3,10 +3,10 @@
 
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import type { List } from '#lib/api/client.ts';
-import type { SaidOfList } from '#lib/last-done.svelte.ts';
+import type { SaidOfArchivedList, SaidOfList } from '#lib/last-done.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
 import Lists from './Lists.svelte';
 
@@ -218,5 +218,61 @@ describe('the buttons that move a list', { tags: ['medium'] }, () => {
 			[],
 			[m.list_with_checkbox(), 'Out of order']
 		]);
+	});
+});
+
+describe('the button that brings an archived list back', { tags: ['medium'] }, () => {
+	const ARCHIVED = [list('Loot', true), list('Places')].map((each) => ({
+		...each,
+		archived: true
+	}));
+
+	/** Two archived lists with what brings them back. */
+	function showReturns(
+		state: { saving?: string; waits?: boolean; said?: SaidOfArchivedList } = {}
+	) {
+		const onbringback = vi.fn<(list: List) => void>();
+		const returns = { saving: undefined, waits: false, said: undefined, onbringback, ...state };
+		render(Lists, { props: { lists: ARCHIVED, labelledby: 'a-heading', returns } });
+		return onbringback;
+	}
+
+	it('is the only one in its row, says its list, gives it, and takes the focus', async () => {
+		const onbringback = showReturns();
+		expect(screen.getAllByRole('button').map((each) => each.getAttribute('aria-label'))).toEqual([
+			m.list_bring_back_name({ name: 'Loot' }),
+			m.list_bring_back_name({ name: 'Places' })
+		]);
+		const button = buttonNamed(m.list_bring_back_name({ name: 'Places' }));
+		expect(button.textContent.trim()).toBe(m.list_bring_back());
+
+		await fireEvent.click(button);
+
+		expect(onbringback.mock.calls).toEqual([[ARCHIVED[1]]]);
+		// Which a tap does not give in every browser.
+		expect(document.activeElement).toBe(button);
+	});
+
+	it('does nothing while it waits, in every row, can have the focus, and its row says which one is under way', async () => {
+		const onbringback = showReturns({ saving: 'Loot', waits: true });
+
+		for (const button of screen.getAllByRole('button')) {
+			expect(button.getAttribute('aria-disabled')).toBe('true');
+			await fireEvent.click(button);
+			expect(document.activeElement).toBe(button);
+		}
+
+		expect(onbringback).not.toHaveBeenCalled();
+		expect(underNames()).toEqual([[m.sheet_saving()], []]);
+	});
+
+	it('has the row say why its list was not brought back, and not that it was', () => {
+		showReturns({ said: { list: 'Loot', words: 'Out of order', isDone: false } });
+		expect(underNames()).toEqual([['Out of order'], []]);
+		cleanup();
+
+		showReturns({ said: { list: 'Loot', words: 'All done', isDone: true } });
+
+		expect(underNames()).toEqual([[], []]);
 	});
 });

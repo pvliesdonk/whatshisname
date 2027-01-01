@@ -1647,6 +1647,8 @@ What later sections need to know of it:
 
 Branch `feat/734-send-list-archived`, on section 38b's. Refs #734.
 
+Done: [#879](https://github.com/pvliesdonk/whatshisname/pull/879).
+
 What archives a list and brings one back, without a screen, as 37b was for a move: the call, `ArchiveList` (`src/lib/archive-list.svelte.ts`), and what `LastDone` keeps of it. Archiving was to be a section of its own, 38e: both ways are one call and one class with another value, as in `archive-member.svelte.ts`, and apart the second would rewrite the first. No screen archives a list before section 38, so in the app bringing back still comes first.
 
 - **The words are worked out, not kept.** `LastDone` has a function that gives what is true by the campaign as it was last read, each time it is asked. So nothing has to correct the words after a read: there is no `look()`, and no note of whether a read has ended.
@@ -1687,14 +1689,24 @@ Branch `feat/734-bring-list-back`, on section 38c's. Refs #734.
 
 A text button "Bring back", 44 px, in each row of the archived lists, as on the canvas and on the roster. The list comes last among those in use.
 
+- **The files:** `screen-reads.ts` (`archivingList(lastDone)`, as `moving`), `setup-lists.svelte.ts`, `SetupLists.svelte`, `view/Lists.svelte` and `SetupPage.svelte`.
 - **An archived campaign** has no such buttons.
-- **What waits for what:** it goes into `saving`, `waits` and `movesWait` of `SetupListsState` and into its `SetupActions`, and runs through `seeThrough`. A move, an addition, a correction, archiving the campaign and bringing a list back wait for each other, and nothing waits for ever after a save that failed.
-- **No other button comes where the one tapped was,** by the layout and not by a pause or a guard ([#874](https://github.com/pvliesdonk/whatshisname/issues/874); #640 did it so). A list that is brought back adds a row of 60 px to those in use and takes one from the archived, so the rows under it stay where they are and those above it come down by one: its Bring back would be the one of the list before it. Settle that in the drawing before coding.
-- **Focus and words:** the row goes, and perhaps the whole section. Focus goes where the list is now, and what was done is said, to a screen reader too. Why it was not brought back stands at its row.
-- **The main screen has its tab again,** without a reload.
-- **At 320 px and text at 200%,** and in the quality floor, the rows with their button, one under way and one that failed.
-- **The browser tests** answer the write in the page: they share one database.
-- **The documents:** besides `look.md`, what says that bringing a list back is through the API alone: `README.md`, `architecture.md`, `ontology.md`, `api.md` (what the client uses) and `errors.md`.
+- **What waits for what:** a move, an addition, a correction, archiving the campaign and bringing a list back wait for each other, both ways, and nothing waits for ever after a save that failed. The list's id is `returning` of `SetupListsState`, which counts in `saving` and `waits`; `returnsWait` is what the button waits for, without the pause of the arrows. The words of a button that waits are dimmed to 38%, as the arrows' icons are.
+- **Another button does come where the one tapped was.** The row of the list stays until the campaign was read after the answer. Then the archived rows above it come down by 60 px, the row that those in use get, and the Bring back of the list before it lies under the finger; for the first or the only archived list that is the heading or the page. The second tap of a double tap is dropped, as on all of the campaign's screens; a later one brings that list back too. No place for the button within the canvas's drawing avoids it, and there is no pause, guard or other layout for it ([#874](https://github.com/pvliesdonk/whatshisname/issues/874)). Until section 38 such a list can be archived again through the API alone.
+- **What was done** stands in a polite live region under the archived rows (Proposal), and not above the page, where "Added “Ships”." stands: that would move all rows at the answer, with the finger on them. Why it was not done stands at the row, and in full in that region for a screen reader alone; the region shows it when no row does.
+- **Focus** goes to the pencil of the list, as on the roster, unless the user put it elsewhere. The browser scrolls to a pencil that is out of sight, as it does there.
+- **The main screen has its tab again,** last, without a reload.
+- **Tests:** `bringing-list-back.svelte.test.ts`, `setup-bringing-list-back.spec.ts`, and the setup with a list under way and with one that failed in `quality-floor.spec.ts`. `correctList` in `e2e/campaign.ts` brings a list back; it throws for one that is to be archived.
+
+What later sections need to know of it:
+
+| Section | What it finds |
+|---|---|
+| 38 | The `ArchiveList` of the screen is `archivingList` in `SetupActions`, whose `send` takes both ways. One that archives counts in `saving`, `waits` and `returnsWait` by itself, since these go by the id that it gives; `returning` then needs another name |
+| 38 | `told` in `SetupLists.svelte` under the archived rows says what was done, also that a list was archived, and why not when no archived row does. For a try to archive, the sheet says why not: while it is open, leave that out there |
+| 38 | `bringListBack` in `SetupPage.svelte` gives the focus after the read. A list that is archived from its sheet has no pencil, and its Bring back is no target of `focusPencilOf` |
+| 38 | `view/Lists.svelte` says "Saving…" and why not in an archived row by `returns`. The rows in use are not given it |
+| 39 | Nothing |
 
 ### 38. feat(client): archive a list
 
@@ -1703,7 +1715,7 @@ Branch `feat/734-archive-list`, on section 38d's. Refs #734.
 A text button Archive at the left of the foot of the list's sheet, and a question in place of the sheet's content before it is done, as for a member (canvas: `SetupList`, `SetupListArchive`, `SetupLast`).
 
 - **What becomes of its entities is said before it is done.** The canvas has "What is in it stays, and opens from a mention. Nothing can be added to Places until someone brings it back." That a mention opens one is section 39's, later in the same stack: say so in the pull request.
-- **Nothing of the question comes where Archive was** in the sheet's foot, as Remove moved away from Save (#640): a second tap there does nothing. No pause and no guard (#874).
+- **The question stands as the canvas draws it,** without a pause, a guard, a timer or another layout of ours (#874). Where its drawing leaves the place of Archive in the sheet's foot free, as Remove moved away from Save (#640), keep it so; where it does not, accept that and say so in the pull request. `CampaignScreen.svelte` has the guard against double taps already.
 - **The last list in use says why it cannot be,** before the user tries: "This is the last list in use, so it cannot be archived.", with Archive dimmed.
 - **What is typed in the sheet and not saved:** the question says what becomes of it. It is never lost without a word, and is behind the pencil again once the list is back.
 - **What waits for what,** as in 38d, now with both ways.
