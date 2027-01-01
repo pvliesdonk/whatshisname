@@ -1687,6 +1687,8 @@ What later sections need to know of it:
 
 Branch `feat/734-bring-list-back`, on section 38c's. Refs #734.
 
+Done: [#880](https://github.com/pvliesdonk/whatshisname/pull/880).
+
 A text button "Bring back", 44 px, in each row of the archived lists, as on the canvas and on the roster. The list comes last among those in use.
 
 - **The files:** `screen-reads.ts` (`archivingList(lastDone)`, as `moving`), `setup-lists.svelte.ts`, `SetupLists.svelte`, `view/Lists.svelte` and `SetupPage.svelte`.
