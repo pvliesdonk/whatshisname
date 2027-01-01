@@ -102,6 +102,7 @@ describe("a campaign's setup", { tags: ['medium'] }, () => {
 			m.list_move_down({ name: 'Places' }),
 			m.list_edit({ name: 'Places' }),
 			m.list_add(),
+			m.list_bring_back_name({ name: 'Rumours' }),
 			m.campaign_archive()
 		];
 		expect(shown.getAllByRole('button')).toEqual(

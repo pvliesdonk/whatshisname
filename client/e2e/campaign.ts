@@ -217,7 +217,7 @@ export async function answerListCorrection(
 }
 
 /**
- * Answers a correction of one of these lists or a move of one, and this page's reads of the lists
+ * Answers a correction of one of these lists, a move of one or bringing one back, and this page's reads of the lists
  * from then on, as when it did so. Gives the lists as they are then, for the next one.
  */
 export async function correctList(
@@ -225,15 +225,21 @@ export async function correctList(
 	route: Route,
 	before: readonly Schemas['List'][]
 ): Promise<readonly Schemas['List'][]> {
-	const { name, has_checkbox, place } = route.request().postDataJSON() as Partial<Schemas['List']>;
+	const { name, has_checkbox, place, archived } = route.request().postDataJSON() as Partial<
+		Schemas['List']
+	>;
+	if (archived) throw new Error('this does not archive a list');
 	const id = new URL(route.request().url()).pathname.split('/').at(-1);
 	const list = before.find((each) => each.id === id);
 	if (!list) throw new Error('that list was not given');
+	// One that is brought back comes after those in use, which are given before the archived ones.
+	const lastInUse = before.filter((each) => !each.archived).length + 1;
 	const data = {
 		...list,
 		name: name ?? list.name,
 		has_checkbox: has_checkbox ?? list.has_checkbox,
-		place: place ?? before.indexOf(list) + 1
+		archived: archived ?? list.archived,
+		place: place ?? (archived === false ? lastInUse : before.indexOf(list) + 1)
 	};
 	const after = before.filter((each) => each !== list).toSpliced(data.place - 1, 0, data);
 	await giveLists(page, after);

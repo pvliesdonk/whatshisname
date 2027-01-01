@@ -1,14 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// What Campaign setup asks of the lists' two sheets and of moving a list together, without the
-// screen: what waits for what. What each does by itself is in add-list.test.ts, correct-list.test.ts
-// and move-list.test.ts, and all on the screen in adding-list, correcting-list and
-// moving-list.svelte.test.ts in src/routes/[[campaign]]/setup/.
+// What Campaign setup asks of the lists' two sheets, of moving a list and of bringing one back
+// together, without the screen: what waits for what. What each does by itself is in
+// add-list.test.ts, correct-list.test.ts, move-list.test.ts and archive-list.test.ts, and all on the
+// screen in adding-list, correcting-list, moving-list and bringing-list-back.svelte.test.ts in src/routes/[[campaign]]/setup/.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { saltRoad, serving, setArchived } from '../../tests/support/campaign.ts';
 import { rosterPage } from '../../tests/support/roster-sheet.ts';
+import { ArchiveList } from './archive-list.svelte.ts';
 import { MoveList } from './move-list.svelte.ts';
 import { SetupListsState } from './setup-lists.svelte.ts';
 import { LONGEST_PAUSE } from './view/double-tap.ts';
@@ -39,7 +40,14 @@ async function setupLists({ isArchiving = false, fails = false } = {}) {
 		show: () => undefined,
 		read: readAgain
 	});
-	const lists = new SetupListsState(api, kept, lastDone, { archiving, moving }, (opened) => ({
+	const archivingList = new ArchiveList(api, lastDone, {
+		get content() {
+			return page.content;
+		},
+		read: readAgain
+	});
+	const actions = { archiving, moving, archivingList };
+	const lists = new SetupListsState(api, kept, lastDone, actions, (opened) => ({
 		get content() {
 			return page.content;
 		},
@@ -47,7 +55,8 @@ async function setupLists({ isArchiving = false, fails = false } = {}) {
 		close: () => opened()?.close()
 	}));
 	const [quests] = page.content.lists.data;
-	if (!quests) throw new Error('the Salt Road has a list in use');
+	const [rumours] = page.content.archivedLists;
+	if (!quests || !rumours) throw new Error('the Salt Road has a list in use and an archived one');
 	const open = {
 		'adds a list': () => {
 			lists.add();
@@ -77,7 +86,11 @@ async function setupLists({ isArchiving = false, fails = false } = {}) {
 		}
 	};
 	const moveDown = () => lists.move(quests, 1);
-	return { archiving, lists, notebook, open, save, moveDown, sent, readAgain, release };
+	const bringBack = () => lists.bringBack(rumours);
+	return {
+		...{ archiving, lists, notebook, open, save, moveDown, bringBack },
+		...{ sent, readAgain, release }
+	};
 }
 
 const sheets = ['adds a list', 'corrects a list'] as const;
@@ -242,5 +255,91 @@ describe('moving a list on the setup', { tags: ['small'] }, () => {
 		expect(lists.movesWait).toBe(false);
 		await moveDown();
 		expect(sent).toHaveLength(1);
+	});
+});
+
+describe('bringing a list back on the setup', { tags: ['small'] }, () => {
+	const waiting = ({ returning, saving, waits, movesWait, returnsWait }: SetupListsState) => ({
+		returning,
+		rest: [saving, waits, movesWait, returnsWait]
+	});
+	const nothingWaits = { returning: undefined, rest: [false, false, false, false] };
+
+	it.each([{ fails: false }, { fails: true }])(
+		'ends what was said of archiving, and has all else wait until it is answered (fails: $fails)',
+		async ({ fails }) => {
+			const { archiving, lists, open, moveDown, bringBack, sent, release } = await setupLists({
+				fails
+			});
+
+			const brought = bringBack();
+
+			expect(archiving.forget).toHaveBeenCalledOnce();
+			expect(waiting(lists)).toEqual({ returning: 'rumours', rest: [true, true, true, true] });
+			for (const sheet of sheets) open[sheet]();
+			await moveDown();
+			await bringBack();
+			expect(lists.isTyping).toBe(false);
+			release();
+			await brought;
+			expect(sent).toHaveLength(1);
+			expect(waiting(lists)).toEqual(nothingWaits);
+		}
+	);
+
+	it.each(sheets)(
+		'waits for a save of the sheet that %s, and no longer once that has failed',
+		async (sheet) => {
+			const { lists, bringBack, save, sent, release } = await setupLists({ fails: true });
+			const saved = save[sheet]();
+
+			await bringBack();
+
+			expect([lists.returning, lists.returnsWait]).toEqual([undefined, true]);
+			release();
+			await saved;
+			expect(sent).toHaveLength(1);
+			await bringBack();
+			expect(sent).toHaveLength(2);
+		}
+	);
+
+	it('waits for a move, and no longer once that has failed', async () => {
+		const { lists, bringBack, moveDown, sent, release } = await setupLists({ fails: true });
+		const moved = moveDown();
+
+		await bringBack();
+
+		expect([lists.returning, lists.returnsWait]).toEqual([undefined, true]);
+		release();
+		await moved;
+		expect(sent).toHaveLength(1);
+		await bringBack();
+		expect(sent).toHaveLength(2);
+	});
+
+	it('waits for the campaign to be archived', async () => {
+		const { archiving, lists, bringBack, sent } = await setupLists({ isArchiving: true });
+
+		await bringBack();
+
+		expect([lists.returnsWait, sent]).toEqual([true, []]);
+		expect(archiving.forget).not.toHaveBeenCalled();
+	});
+
+	it('does not wait for the pause of the buttons that move a list', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		try {
+			const { lists, bringBack, sent, release } = await setupLists();
+			release();
+			lists.rest();
+
+			expect([lists.movesWait, lists.returnsWait]).toEqual([true, false]);
+			await bringBack();
+
+			expect(sent).toHaveLength(1);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });

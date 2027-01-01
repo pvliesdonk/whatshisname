@@ -156,6 +156,8 @@
 	"list_archived_done": "Archived “{name}”.",
 	"list_brought_back": "“{name}” is in use again.",
 	"list_in_use": "“{name}” is in use now.",
+	"list_bring_back": "Bring back",
+	"list_bring_back_name": "Bring back {name}",
 	"list_last_in_use": "This is the last list in use, so it cannot be archived.",
 	"list_name_in_use": "Another list in use has this name: “{name}”. Rename that one, and then bring this one back.",
 	"list_empty": "Nothing in {list} yet.",

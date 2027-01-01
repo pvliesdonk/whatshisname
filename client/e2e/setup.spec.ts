@@ -209,6 +209,10 @@ for (const { where, size, column } of [
 			});
 			expect(await archivedHeading.boundingBox()).toEqual({ ...column, y, height: 44 });
 			expect(await archivedRows(page).boundingBox()).toEqual({ ...column, y: y + 44, height: 60 });
+			const name = m.list_bring_back_name({ name: 'Rumours' });
+			const back = await archivedRows(page).getByRole('button', { name }).boundingBox();
+			if (!back) throw new Error('the button that brings a list back has no box');
+			expect([back.x + back.width, back.y, back.height]).toEqual([end, y + 52, 44]);
 			const colourOf = (words: Locator) =>
 				words.evaluate((element) => getComputedStyle(element).color);
 			const quiet = await colourOf(archivedHeading);
