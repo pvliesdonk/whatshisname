@@ -11,6 +11,7 @@ SPDX-License-Identifier: MIT
 	import SetupLists from '#lib/SetupLists.svelte';
 	import SetupListSheets from '#lib/SetupListSheets.svelte';
 	import type { List } from '#lib/api/client.ts';
+	import ArchiveCampaignButton from '#lib/view/ArchiveCampaignButton.svelte';
 	import ArchiveCampaignSheet from '#lib/view/ArchiveCampaignSheet.svelte';
 	import CampaignSheet from '#lib/view/CampaignSheet.svelte';
 	import { firstSessionOf, lineUnderNumber } from '#lib/campaign-numbers.ts';
@@ -36,7 +37,6 @@ SPDX-License-Identifier: MIT
 		reads.end();
 	});
 	const { api, read, seeThrough } = reads;
-	const aboutId = $props.id();
 	/** Says that a list was added, what became of moving one, archiving one or bringing one back, or that the campaign is in use again. */
 	const lastDone = new LastDone(() => content);
 	/** What the screen knows and does for a sheet on it, which `opened` gives while it is there. */
@@ -85,8 +85,8 @@ SPDX-License-Identifier: MIT
 	/** The lists, which can give the focus back to what opened a sheet of theirs. */
 	let listsShown: { focusAdd: () => void; focusPencilOf: (list: string) => void } | undefined =
 		$state();
-	/** What the button that archives the campaign stands in, while it is there. */
-	let archive: HTMLElement | undefined = $state();
+	/** What archives the campaign, while it is there. */
+	let archive: { focusButton: () => void } | undefined = $state();
 
 	/** After each read: a sheet with nothing corrected or typed in it goes once the campaign is archived, or its list is, and the question goes with the first. */
 	function lookAgain(): void {
@@ -139,7 +139,7 @@ SPDX-License-Identifier: MIT
 	function leaveQuestion(): void {
 		asked = false;
 		archiving.forget();
-		void giveFocusBack(() => archive?.querySelector('button')?.focus());
+		void giveFocusBack(() => archive?.focusButton());
 	}
 
 	/** Leaves the sheet that corrects the name and the number. */
@@ -204,29 +204,13 @@ SPDX-License-Identifier: MIT
 		onbringback={(list: List) => void bringListBack(list)}
 	/>
 	{#if !content.campaign.archived}
-		<div class="archive" bind:this={archive}>
-			<p class="type-body-medium" id={aboutId}>{m.campaign_archive_line()}</p>
-			<Button
-				variant="outlined"
-				aria-haspopup="dialog"
-				aria-describedby={aboutId}
-				aria-disabled={saving}
-				onclick={ask}
-			>
-				{m.campaign_archive()}
-			</Button>
-			<!-- What a sheet says while it is open: a phone's Back can close one during a save. Kept while
-			     it is empty, so that what it says is announced. -->
-			<div class="said type-body-medium" aria-live="polite">
-				{#if !isAsking && !isTyping}
-					{#if saving}
-						<p>{m.sheet_saving()}</p>
-					{:else if archiving.whyNotArchived}
-						<p>{archiving.whyNotArchived}</p>
-					{/if}
-				{/if}
-			</div>
-		</div>
+		<ArchiveCampaignButton
+			bind:this={archive}
+			{saving}
+			whyNot={archiving.whyNotArchived}
+			isCovered={isAsking || isTyping}
+			onask={ask}
+		/>
 	{/if}
 </CampaignScreen>
 
@@ -286,22 +270,6 @@ SPDX-License-Identifier: MIT
 
 	p {
 		margin: 0;
-	}
-
-	/* A line across, and under it what belongs to the button. */
-	.archive {
-		margin: 1rem 1rem 0;
-		padding-block-start: 1rem;
-		border-block-start: 1px solid var(--m3c-outline-variant);
-		color: var(--m3c-on-surface-variant);
-	}
-
-	.archive > p {
-		margin-block-end: 0.75rem;
-	}
-
-	.said > p {
-		margin-block-start: 0.5rem;
 	}
 
 	.number {

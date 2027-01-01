@@ -895,6 +895,32 @@ const EVERY_CAMPAIGN: State[] = [
 		}
 	},
 	{
+		name: 'the question whether to archive a campaign of the notebook, for an admin',
+		reach: async (page) => {
+			await openOneCampaign(page);
+			await page.getByRole('button', { name: m.campaign_archive() }).click();
+			await expect(page.getByRole('dialog')).toContainText(m.campaign_archive_about());
+			await settled(page);
+		}
+	},
+	{
+		name: 'one campaign of the notebook while it is being archived, for an admin who closed the question',
+		reach: async (page) => {
+			await leaveCampaignCorrectionUnanswered(page);
+			await openOneCampaign(page);
+			await page.getByRole('button', { name: m.campaign_archive() }).click();
+			const question = page.getByRole('dialog');
+			await question.getByRole('button', { name: m.campaign_archive_confirm() }).click();
+			await expect(question.getByText(m.sheet_saving())).toBeVisible();
+			await question.evaluate((dialog: HTMLDialogElement) => {
+				dialog.close();
+			});
+			await expect(question).toHaveCount(0);
+			await expect(page.getByRole('main').getByText(m.sheet_saving())).toBeVisible();
+			await settled(page);
+		}
+	},
+	{
 		name: 'an archived campaign of the notebook, for an admin, which could not be read again',
 		reach: async (page) => {
 			await openOneCampaign(page, { archived: true });

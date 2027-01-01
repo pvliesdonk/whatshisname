@@ -101,7 +101,8 @@ describe('one campaign of the notebook', { tags: ['medium'] }, () => {
 			m.one_campaign_edit_name(),
 			...['Bram', 'Mei', 'Tijn'].map((name) => m.member_edit({ name })),
 			m.member_add(),
-			m.member_bring_back_name({ name: 'Koen' })
+			m.member_bring_back_name({ name: 'Koen' }),
+			m.campaign_archive()
 		]);
 		expect(shown.queryByRole('link')).toBeNull();
 		expect(document.body.textContent).not.toContain('mei.lin');

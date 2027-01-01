@@ -18,15 +18,19 @@ SPDX-License-Identifier: MIT
 	import { LastDone } from '#lib/last-done.svelte.ts';
 	import { endLogin, login } from '#lib/login.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
+	import ArchiveCampaignButton from '#lib/view/ArchiveCampaignButton.svelte';
+	import ArchiveCampaignSheet from '#lib/view/ArchiveCampaignSheet.svelte';
 	import CampaignSheet from '#lib/view/CampaignSheet.svelte';
 	import { stopSecondTaps } from '#lib/view/double-tap.ts';
 
 	/**
 	 * What changes a campaign that an admin opened from the list of every campaign, whether they are
 	 * part of it or not: its members, with what changes these (RosterMembers.svelte), the pencil and the
-	 * sheet for its name, and what brings it back once it is archived. The screen renders the rows, the
-	 * pencil and Bring back. Each change has the admin's own campaigns read again too, since it can be
-	 * about one of them. An admin who leaves the campaign stays here: they still see it.
+	 * sheet for its name, and what archives it, once the admin was asked once more, and brings it back.
+	 * The screen renders the rows with the button that archives it, the pencil and Bring back. Saving
+	 * the name, changing a member and archiving the campaign wait for each other. Each change has the
+	 * admin's own campaigns read again too, since it can be about one of them. An admin who leaves the
+	 * campaign stays here: they still see it.
 	 */
 	let {
 		content,
@@ -88,8 +92,15 @@ SPDX-License-Identifier: MIT
 		}
 	};
 
+	/** What was done last here. Whatever the admin does next has this stop saying why the campaign was not archived too. */
+	class LastDoneHere extends LastDone {
+		override forget(): void {
+			super.forget();
+			archiving.forget();
+		}
+	}
 	/** Says that a member was added, archived or brought back, or that the campaign is in use again. */
-	const lastDone = new LastDone(() => undefined);
+	const lastDone = new LastDoneHere(() => undefined);
 
 	/** Takes note that the admin asks to leave the campaign, before the server is asked. */
 	function startLeaving(): void {
@@ -102,13 +113,13 @@ SPDX-License-Identifier: MIT
 		await goOn();
 	}
 
-	/** What bringing the campaign back goes by: that it is archived, and up to when, are both of the list's read. */
+	/** What archiving the campaign and bringing it back go by: whether it is archived, and up to when, are both of the list's read. */
 	const archivable = $derived({
 		campaign: content.campaign,
 		user: content.user,
 		campaignsPosition: listPosition
 	});
-	/** Brings the campaign back. */
+	/** Archives the campaign and brings it back. */
 	const archiving = new ArchiveCampaign(reads.api, lastDone, {
 		get content() {
 			return isGone ? undefined : archivable;
@@ -128,6 +139,7 @@ SPDX-License-Identifier: MIT
 				rowsForScreen: () => Snippet;
 				membersNow: () => readonly Member[];
 				isCovering: () => boolean;
+				isSaving: () => boolean;
 				lookAgain: () => void;
 		  }
 		| undefined = $state();
@@ -149,30 +161,66 @@ SPDX-License-Identifier: MIT
 	/** What the pencil stands in, while the screen has it. */
 	let pencil: HTMLElement | undefined = $state();
 
-	/** Leaves that sheet, and gives the focus to the pencil, wherever that is by now and also where a tap on it gave it none, or else to the screen. */
-	async function leaveSheet(): Promise<void> {
-		correcting.leave();
+	/** Whether the question whether to archive the campaign was put, and not left yet. */
+	let asked = $state(false);
+	const isAsking = $derived(asked && !archivable.campaign.archived);
+	/** Whether the campaign is being archived, which waits for the others, or its name or a member saved, which wait for that. */
+	const saving = $derived(archiving.saving || correcting.saving || (members?.isSaving() ?? false));
+	/** What archives the campaign, while the screen has it. */
+	let archive: { focusButton: () => void } | undefined = $state();
+
+	/** Opens the sheet that corrects the name, unless the campaign is being archived. */
+	function correct(): void {
+		if (!archiving.saving) correcting.open();
+	}
+
+	/** Asks whether to archive the campaign, unless something of it is being saved. */
+	function ask(): void {
+		if (saving) return;
+		lastDone.forget();
+		asked = true;
+	}
+
+	/** Once what was open has closed, gives focus by `give` to what opened it, wherever that is by now and also where a tap on it gave it none, or else to the screen. */
+	async function giveFocusBack(give: () => void): Promise<void> {
 		await tick();
-		pencil?.querySelector('button')?.focus();
+		give();
 		frame.takeFocus();
 	}
 
-	/** After each read: a sheet with nothing corrected in it goes once the campaign is archived. */
-	function lookAtName(): void {
-		if (correcting.look())
+	/** Leaves the sheet that corrects the name. */
+	function leaveSheet(): void {
+		correcting.leave();
+		void giveFocusBack(() => pencil?.querySelector('button')?.focus());
+	}
+
+	/** Leaves the question. A try that is under way goes on. */
+	function leaveQuestion(): void {
+		asked = false;
+		archiving.forget();
+		void giveFocusBack(() => archive?.focusButton());
+	}
+
+	/** After each read: a name's sheet with nothing corrected in it goes once the campaign is archived, and so does the question. */
+	function lookAtSheets(): void {
+		const sheetWent = correcting.look();
+		const questionWent = asked && !isAsking;
+		// It does not come back by itself once the campaign is in use again.
+		if (questionWent) asked = false;
+		if (sheetWent || questionWent)
 			void tick().then(() => {
 				frame.takeFocus();
 			});
 	}
 
-	// After each read: why something failed goes once that is over, and an empty sheet once the campaign is archived.
+	// After each read: why something failed goes once that is over, and an empty sheet and the question once the campaign is archived.
 	$effect(() => {
 		const [opened, { campaign }] = [members, archivable];
 		untrack(() => {
 			if (campaign.archived) lastDone.forgetBroughtBack();
 			archiving.look();
 			opened?.lookAgain();
-			lookAtName();
+			lookAtSheets();
 		});
 	});
 
@@ -181,9 +229,9 @@ SPDX-License-Identifier: MIT
 		return content.campaign.archived ? undefined : editName;
 	}
 
-	/** The rows, with the button that adds a member, for the screen to render in its `main`. */
+	/** The rows, with the button that adds a member and under them what archives the campaign, for the screen to render in its `main`. */
 	export function rowsForScreen(): Snippet | undefined {
-		return members?.rowsForScreen();
+		return members && rows;
 	}
 
 	/** The members as the rows have them, once these are there. */
@@ -193,7 +241,7 @@ SPDX-License-Identifier: MIT
 
 	/** Whether a sheet lies over the screen. */
 	export function isCovering(): boolean {
-		return correcting.inSheet !== undefined || (members?.isCovering() ?? false);
+		return isAsking || correcting.inSheet !== undefined || (members?.isCovering() ?? false);
 	}
 
 	/** Bringing the campaign back, for the screen to render in the line that says that it is archived. */
@@ -215,19 +263,31 @@ SPDX-License-Identifier: MIT
 <svelte:window onclickcapture={stopSecondTap} onkeydowncapture={stopSecondTap} />
 
 {#snippet editName()}
-	<div bind:this={pencil}>
+	<div class={{ waits: archiving.saving }} bind:this={pencil}>
 		<Button
 			variant="text"
 			iconType="full"
 			aria-label={m.one_campaign_edit_name()}
 			aria-haspopup="dialog"
-			onclick={() => {
-				correcting.open();
-			}}
+			aria-disabled={archiving.saving}
+			onclick={correct}
 		>
 			<Icon icon={iconEdit} />
 		</Button>
 	</div>
+{/snippet}
+
+{#snippet rows()}
+	{@render members?.rowsForScreen()()}
+	{#if !content.campaign.archived}
+		<ArchiveCampaignButton
+			bind:this={archive}
+			{saving}
+			whyNot={archiving.whyNotArchived}
+			isCovered={isCovering()}
+			onask={ask}
+		/>
+	{/if}
 {/snippet}
 
 <RosterMembers
@@ -239,6 +299,7 @@ SPDX-License-Identifier: MIT
 	{frame}
 	{startLeaving}
 	{leaveCampaign}
+	waits={archiving.saving}
 	archivedHeading={{ text: m.one_campaign_archived_members(), element: isBeside ? 'h3' : 'h2' }}
 />
 
@@ -253,8 +314,25 @@ SPDX-License-Identifier: MIT
 		oncancel={() => {
 			correcting.discard();
 		}}
-		onclose={() => void leaveSheet()}
+		onclose={leaveSheet}
+	/>
+{/if}
+
+{#if isAsking}
+	<ArchiveCampaignSheet
+		name={content.campaign.name}
+		saving={archiving.saving}
+		whyNot={archiving.whyNotArchived}
+		onarchive={() => void reads.seeThrough(archiving.archive())}
+		onclose={leaveQuestion}
 	/>
 {/if}
 
 <ChooseVersion {correcting} seeThrough={reads.seeThrough} takeFocus={() => sheet?.takeFocus()} />
+
+<style>
+	/* As the pencils of the members are, which wait with it (view/Roster.svelte). */
+	.waits :global(svg) {
+		opacity: 0.38;
+	}
+</style>
