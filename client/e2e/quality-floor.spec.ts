@@ -31,6 +31,7 @@ import {
 	giveMembers,
 	giveNoCampaign,
 	giveSessions,
+	giveSetup,
 	giveUsers,
 	latestSession,
 	longAgo,
@@ -231,6 +232,33 @@ async function openRoster(page: Page): Promise<void> {
 	await expect(page.getByRole('main', { name: m.roster() })).toBeVisible();
 	await atRest(page);
 }
+
+/** Opens the setup of the campaign, with a long name. */
+async function openSetup(page: Page, setup: Parameters<typeof giveSetup>[1] = {}): Promise<void> {
+	await giveSetup(page, { name: 'Wolfeschlegelsteinhausenbergerdorff'.repeat(3), ...setup });
+	await page.goto(`/${await addressOf(page, 'setup')}`);
+	await expect(page.getByRole('main', { name: m.campaign_setup() })).toBeVisible();
+	await atRest(page);
+}
+
+/** A campaign's setup, on a phone and on a tablet. */
+const SETUPS: State[] = [
+	{ name: "the campaign's setup", reach: (page) => openSetup(page) },
+	{
+		name: 'the setup of a campaign without a session',
+		reach: async (page) => {
+			await openSetup(page, { hasSession: false });
+			await expect(page.getByText(m.campaign_first_session_to_come({ number: 1 }))).toBeVisible();
+		}
+	},
+	{
+		name: "an archived campaign's setup",
+		reach: async (page) => {
+			await openSetup(page, { archived: true });
+			await expect(page.getByText(m.campaign_archived())).toBeVisible();
+		}
+	}
+];
 
 /** Opens the sheet that adds a member on the roster. */
 async function openMemberSheet(page: Page): Promise<Locator> {
@@ -1893,6 +1921,7 @@ const STATES: State[] = [
 	},
 	...JUST_OPENED,
 	...ROSTERS,
+	...SETUPS,
 	...ARCHIVED,
 	{
 		name: 'the sheet with a title and no first entry, asking a while after the latest session',
@@ -1985,6 +2014,7 @@ const TABLET_STATES: State[] = [
 	...[
 		...JUST_OPENED,
 		...ROSTERS,
+		...SETUPS,
 		...ARCHIVED,
 		...FIRST_ENTRIES,
 		...JOURNALS,

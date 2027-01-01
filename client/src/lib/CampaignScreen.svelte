@@ -24,6 +24,7 @@ SPDX-License-Identifier: MIT
 	 */
 	let {
 		title,
+		isNamedInBar = true,
 		reader,
 		campaign: given,
 		content,
@@ -37,6 +38,8 @@ SPDX-License-Identifier: MIT
 	}: ScreenProps & {
 		/** The screen's heading, which the document's title has too. */
 		title: string;
+		/** Whether the bar has the campaign's name under that. Not on a screen whose first row says it. */
+		isNamedInBar?: boolean;
 		/** Reads the campaign for this screen. The same one for as long as the screen is there. */
 		reads: ScreenReads;
 		/** What was done last. The same one for as long as the screen is there. */
@@ -123,7 +126,12 @@ SPDX-License-Identifier: MIT
 <!-- Takes focus as it opens, so that a screen reader starts at its title and a keyboard at Back;
      it is no control, so it takes no ring. -->
 <main bind:this={main} aria-labelledby={titleId} tabindex="-1">
-	<ScreenBar {titleId} {title} campaign={content.campaign.name} {onback} />
+	<ScreenBar
+		{titleId}
+		{title}
+		campaign={isNamedInBar ? content.campaign.name : undefined}
+		{onback}
+	/>
 	<!-- Both are kept while they are empty, so that what they say is announced. -->
 	<div aria-live="polite">
 		{#if content.campaign.archived}

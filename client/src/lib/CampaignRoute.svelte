@@ -57,7 +57,10 @@ SPDX-License-Identifier: MIT
 	>
 		{#snippet menu(menuId: string)}
 			{#if shown !== undefined}
-				<CampaignLinks roster={resolve('/[[campaign]]/roster', { campaign: shown })} />
+				<CampaignLinks
+					roster={resolve('/[[campaign]]/roster', { campaign: shown })}
+					setup={resolve('/[[campaign]]/setup', { campaign: shown })}
+				/>
 			{/if}
 			<AccountMenu
 				me={data.me}

@@ -370,6 +370,30 @@ export async function giveArchived(
 	await page.route('**/api/campaigns', (route) => route.fulfill({ json }));
 }
 
+/**
+ * Answers this page's reads of the campaign and its sessions as when its setup is this: one session,
+ * the first, or none, the first number 1 unless told otherwise, and the rest as the server has it.
+ * Takes the place of `giveSessions` and `giveArchived`, whichever came last.
+ */
+export async function giveSetup(
+	page: Page,
+	setup: Partial<Pick<Schemas['Campaign'], 'name' | 'archived' | 'first_session_number'>> & {
+		hasSession?: boolean;
+	} = {}
+): Promise<void> {
+	const { hasSession = true, first_session_number = 1, ...others } = setup;
+	await giveSessions(page, hasSession ? [latestSession(first_session_number)] : []);
+	const { position, data } = (await (
+		await page.request.get('/api/campaigns')
+	).json()) as Schemas['Answer_list_Campaign__'];
+	const next_session_number = first_session_number + (hasSession ? 1 : 0);
+	const json: Schemas['Answer_list_Campaign__'] = {
+		position,
+		data: data.map((each) => ({ ...each, ...others, first_session_number, next_session_number }))
+	};
+	await page.route('**/api/campaigns', (route) => route.fulfill({ json }));
+}
+
 /** Has `answer` decide what becomes of this page's tries to bring a campaign back, so that none reaches the server. */
 export async function answerBringBack(
 	page: Page,

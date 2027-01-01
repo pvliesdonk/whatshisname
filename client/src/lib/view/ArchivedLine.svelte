@@ -8,9 +8,10 @@ SPDX-License-Identifier: MIT
 
 	/**
 	 * The line that says that the campaign is archived, with Bring back in it, as the canvas draws
-	 * it: under the top bar, or the roster's, and at the foot of a panel that covers that. Under
-	 * its words it says that the campaign is being brought back, or why that failed. Its caller
-	 * has it in a live region, which announces that too.
+	 * it: under the top bar, or the bar of another screen of the campaign, and at the foot
+	 * of a panel that covers the top bar. Under its words it says that the campaign is being
+	 * brought back, or why that failed. Its caller has it in a live region, which announces
+	 * that too.
 	 */
 	let {
 		saving,

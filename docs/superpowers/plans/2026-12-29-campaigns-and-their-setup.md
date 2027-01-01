@@ -1053,6 +1053,8 @@ What the roster had to itself and a second screen needs too stands apart, and no
 
 Branch `feat/734-keep-name`. Refs #734.
 
+Done: [#847](https://github.com/pvliesdonk/whatshisname/pull/847).
+
 What the sheets of sections 33 and 33d stand on, without a screen, as section 30a did for a member's name.
 
 - **A fourth class on `UnsavedFields`,** with the two fields `name` and `first_session_number`, as an entity's correction has a title and a summary. Only what changed is sent. Both are words there: the number is kept as it is typed, and is a number only in the request and out of the answer (`wordsIn`).
@@ -1095,6 +1097,19 @@ Campaign setup in the menu, under Roster and above the divider, and its screen a
 - **From the roster's address to this one** no link leads, only an address typed by hand: Back then goes to the campaign's page in this one's place.
 - **In an archived campaign** the screen is there to read (section 26 counts on it), under the archived line.
 - **`#/setup` without a campaign** says that nothing is there, as `#/roster` does.
+- **Without a session** (Proposal) the line under the name is "The first session will be Session 1.", since there is no first session yet.
+
+What the sections after this one need to know of it:
+
+| For | What it gives |
+|---|---|
+| 33 | `SetupPage.svelte` has a `LastDone`, an empty `onread` and `isCovered={false}`: the sheet's state goes there, as in `RosterPage.svelte`. `CampaignScreen`'s `takeFocus` is not bound yet |
+| 33 | The row is a `div` with two `p`s, a column. The pencil makes it a row of two, with 4 px at its end as `Roster.svelte` has |
+| 33 | "It changes neither yet" stands in `SetupPage.svelte` and in `architecture.md`; `look.md`, Campaign setup, says that it is there to read, and `README.md`, The first campaign, that the name and the number are changed through the API. The first test of `setup.svelte.test.ts` holds that Back is the only button |
+| 33d | `m.campaign_first_session` and `m.campaign_first_session_to_come` are the line's words, by whether `content.latestSession` is there. What the sheet says for a campaign with no session should agree with the second |
+| 34 to 38 | Everything goes in the children of `CampaignScreen`, under the row. An archived campaign shows the same screen, so each control asks `content.campaign.archived`. `content.lists` has no archived list: section 38 needs them read |
+| 34 | Archiving from here leaves the user on this screen, which then has the archived line with Bring back |
+| Tests | `PageInLayout.svelte` shows the screen with `isOnSetup`. `giveSetup` in `client/e2e/campaign.ts` gives a browser test the name, the first number, a session or none, and whether the campaign is archived. It and `giveSessions`, `giveArchived` and `giveCampaigns` each answer the read of the campaigns whole, so the last one called counts. `SETUPS` in `quality-floor.spec.ts` has the screen's states |
 
 ### 33. feat(client): change a campaign's name
 
