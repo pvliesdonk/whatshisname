@@ -1573,6 +1573,8 @@ What later sections need to know of it:
 
 Branch `feat/734-move-list`, on section 37b's. Refs #734.
 
+Done: [#873](https://github.com/pvliesdonk/whatshisname/pull/873).
+
 Two buttons in each row of the setup's lists, up and down, no dragging. The new place shows and is announced.
 
 - **The files:** `screen-reads.ts` (`moving(lastDone)`, as `archiving`), `setup-lists.svelte.ts`, `SetupLists.svelte`, `view/Lists.svelte` and `SetupPage.svelte`. Of `view/double-tap.ts` only the length of its pause is used, which it exports now.
