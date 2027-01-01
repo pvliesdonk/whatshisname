@@ -6,7 +6,7 @@
 // entity, with its first entry, and every text it is asked to; it starts a session, adds a
 // member with a user or without one, adds a list, corrects an entity, an entry or a member's name, archives a
 // member and brings one back, links a user to a member and unlinks one, has a member wait for a
-// username or stop that, corrects a list's name and whether it has a checkbox or moves it, corrects a campaign's name and the number of its first session, and
+// username or stop that, corrects a list's name and whether it has a checkbox, moves it, archives it or brings it back, corrects a campaign's name and the number of its first session, and
 // archives a campaign or brings it back, or refuses to, as the server does. It makes the entities that any of these texts mentions as new ones. Of the requests that arrive again it knows
 // only a member, a list and a correction with those; `losingFirstAnswer` knows the first one that adds something,
 // and `losingFirstCorrection` loses the answer to the first correction.
@@ -18,6 +18,7 @@ import type { components } from '#lib/api/generated/schema.ts';
 import {
 	campaignArchived,
 	changedSince,
+	lastListInUse,
 	listNameTaken,
 	memberIsLinked,
 	noSuchCampaign,
@@ -46,8 +47,8 @@ type CampaignFields = Schemas['RefusedCampaignFields'];
 /** The name of a member, whether they are archived, whom they are linked to or wait for, or several of these. */
 type MemberFields = Schemas['RefusedMemberFields'];
 
-/** The name of a list, its place, whether it has a checkbox, or several of these. */
-type ListFields = Pick<Schemas['RefusedListFields'], 'name' | 'place' | 'has_checkbox'>;
+/** The name of a list, its place, whether it has a checkbox, whether it is archived, or several of these. */
+type ListFields = Schemas['RefusedListFields'];
 
 /** A user as others see them. */
 type UserNames = Schemas['UserWithName'];
@@ -998,16 +999,29 @@ export function putList(notebook: Notebook, id: string, place: number): void {
 	arrange(notebook, others.toSpliced(place - 1, 0, ...moved), archived);
 }
 
-/** Archives a list in use, which goes right after those that stay so, as any user of the campaign can. */
-export function putListAway(notebook: Notebook, id: string): void {
+/**
+ * Archives a list in use, or brings an archived one back, as any user of the campaign can. It goes
+ * after those that stay in use and before the other archived ones: last of the former, or first of the latter.
+ */
+function setListArchived(notebook: Notebook, id: string, archived: boolean): void {
 	const { lists } = notebook;
-	const away = lists.filter((each) => each.id === id).map((each) => ({ ...each, archived: true }));
+	const changed = lists.filter((each) => each.id === id).map((each) => ({ ...each, archived }));
 	const others = lists.filter((each) => each.id !== id);
-	arrange(
-		notebook,
-		others.filter((each) => !each.archived),
-		[...away, ...others.filter((each) => each.archived)]
-	);
+	const inUse = others.filter((each) => !each.archived);
+	const away = others.filter((each) => each.archived);
+	notebook.corrections.push({ list: id, of: { archived } });
+	if (archived) arrange(notebook, inUse, [...changed, ...away]);
+	else arrange(notebook, [...inUse, ...changed], away);
+}
+
+/** Archives a list in use, as any user of the campaign can. */
+export function putListAway(notebook: Notebook, id: string): void {
+	setListArchived(notebook, id, true);
+}
+
+/** Brings an archived list back, as any user of the campaign can. */
+export function bringListBack(notebook: Notebook, id: string): void {
+	setListArchived(notebook, id, false);
 }
 
 /** Whether the server lets a list have a place: any that a list in use has, or its own for an archived one. */
@@ -1026,26 +1040,72 @@ export function changeList(
 	notebook.lists = notebook.lists.map((each) => (each.id === id ? { ...each, ...of } : each));
 }
 
+/** What the server takes for each field of a list to correct. */
+const LIST_FIELDS: Record<keyof ListFields, { takes: (value: unknown) => boolean; what: string }> =
+	{
+		name: { takes: (value) => String(value).trim() !== '', what: 'a name that is not blank' },
+		place: {
+			takes: (value) => Number.isInteger(value) && Number(value) >= 1,
+			what: 'a whole number from 1'
+		},
+		has_checkbox: { takes: (value) => typeof value === 'boolean', what: 'a boolean' },
+		archived: { takes: (value) => typeof value === 'boolean', what: 'a boolean' }
+	};
+
 /** What a request corrects of a list, unless the server does not take that or this one does not know it. */
 async function correctionOfList(request: Request): Promise<{ based_on: string } & ListFields> {
 	const correction = (await request.json()) as Schemas['ListToCorrect'];
-	const { name, has_checkbox, place } = correction;
-	const known = ['based_on', 'name', 'place', 'has_checkbox'];
-	if (Object.keys(correction).some((field) => !known.includes(field)))
-		throw new Error('this server does not know how to archive a list');
-	if ('place' in correction && !(Number.isInteger(place) && Number(place) >= 1))
-		throw new Error('the server takes nothing but a whole number from 1 for a place');
-	if (Object.keys(correction).length < 2 || name?.trim() === '')
-		throw new Error('the server takes no correction of nothing, and no blank name');
-	if ('has_checkbox' in correction && typeof has_checkbox !== 'boolean')
-		throw new Error('the server takes nothing but a boolean for the checkbox');
-	return correction;
+	const { based_on, ...fields } = correction;
+	if (Object.keys(fields).length === 0)
+		throw new Error('the server takes no correction of nothing');
+	for (const [field, value] of Object.entries(fields)) {
+		if (!(field in LIST_FIELDS)) throw new Error(`the server knows no ${field} of a list`);
+		const { takes, what } = LIST_FIELDS[field as keyof ListFields];
+		if (!takes(value)) throw new Error(`the server takes nothing but ${what} for ${field}`);
+	}
+	if ('archived' in fields && 'place' in fields)
+		throw new Error('this server does not know how to archive a list or bring it back at a place');
+	return { based_on, ...fields };
 }
 
 /**
- * Corrects a list's name and whether it has a checkbox and moves it, or refuses each that would
- * become different and was corrected after `based_on`, then a place that it cannot have, and then a
- * name that another list in use has, unless the list is archived (docs/design/api.md, Correcting a list).
+ * The list in use that has the name of this one, when that keeps a correction from being made: it
+ * renames a list that is in use afterwards, or brings one back, by the name it has then.
+ */
+function takenBy(list: Schemas['List'], fields: ListFields, { lists }: Notebook) {
+	const { name, archived } = { ...list, ...fields };
+	if (archived || (fields.name === undefined && fields.archived === undefined)) return undefined;
+	return listWithName(
+		lists.filter((each) => each.id !== list.id && !each.archived),
+		name
+	);
+}
+
+/** Whether a list is the only one in use. */
+const isLastInUse = ({ id }: Schemas['List'], { lists }: Notebook): boolean =>
+	lists.every((each) => each.archived || each.id === id);
+
+/**
+ * Why the server does not make a correction of a list that nobody else's stands in the way of: a
+ * place that it cannot have, then that it is to archive the last one in use, and then a name that
+ * another list in use has, unless the list is archived afterwards.
+ */
+function refusalOfList(
+	list: Schemas['List'],
+	fields: ListFields,
+	notebook: Notebook
+): Response | undefined {
+	if (fields.place !== undefined && !canHavePlace(list, fields.place, notebook))
+		return noSuchPlace();
+	if (fields.archived && isLastInUse(list, notebook)) return lastListInUse();
+	const taken = takenBy(list, fields, notebook);
+	return taken && listNameTaken(taken, afterCorrections('position-12', notebook));
+}
+
+/**
+ * Corrects a list's name and whether it has a checkbox, moves it, archives it or brings it back, or
+ * refuses each that would become different and was corrected after `based_on`, and then what
+ * `refusalOfList` does (docs/design/api.md, Correcting a list).
  */
 async function correctListOf(id: string, request: Request, notebook: Notebook): Promise<Response> {
 	const { based_on, ...sent } = await correctionOfList(request);
@@ -1066,17 +1126,15 @@ async function correctListOf(id: string, request: Request, notebook: Notebook): 
 			Object.fromEntries(now) as ListFields
 		);
 	}
-	const { place, ...rest } = fields;
-	if (place !== undefined && !canHavePlace(list, place, notebook)) return noSuchPlace();
-	const others = notebook.lists.filter((each) => each.id !== id && !each.archived);
-	const taken =
-		list.archived || fields.name === undefined ? undefined : listWithName(others, fields.name);
-	if (taken) return listNameTaken(taken, afterCorrections('position-12', notebook));
+	const refusal = refusalOfList(list, fields, notebook);
+	if (refusal) return refusal;
+	const { place, archived, ...rest } = fields;
 	if (Object.keys(rest).length > 0) changeList(notebook, id, rest);
 	if (place !== undefined) putList(notebook, id, place);
+	if (archived !== undefined) setListArchived(notebook, id, archived);
 	const body: Schemas['Answer_List_'] = {
 		position: afterCorrections('position-19', notebook),
-		data: { ...list, ...fields }
+		data: { ...list, ...fields, place: placesOf(notebook).indexOf(id) + 1 }
 	};
 	return Response.json(body);
 }

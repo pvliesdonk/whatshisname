@@ -41,6 +41,12 @@ export interface SaidOfList {
 	readonly place?: string;
 }
 
+/** What is said of a list that was to be archived or brought back: what became of it, or why it was not done. */
+export interface SaidOfArchivedList extends Pick<SaidOfList, 'list' | 'words'> {
+	/** Whether it is as the user asked. */
+	readonly isDone: boolean;
+}
+
 /** Holds what the user did last, and says it until they go on. */
 export class LastDone {
 	readonly #campaign: () => ListsAndEntities | undefined;
@@ -58,6 +64,7 @@ export class LastDone {
 	/** The name of the list that was added. */
 	#list: string | undefined = $state();
 	#ofMovedList: SaidOfList | undefined = $state.raw();
+	#ofArchivedList: (() => SaidOfArchivedList | undefined) | undefined = $state.raw();
 	#isBroughtBack = $state(false);
 
 	/** @param campaign - Gives the campaign as the page shows it; none while it shows none. */
@@ -132,6 +139,15 @@ export class LastDone {
 		this.#ofMovedList = said;
 	}
 
+	/**
+	 * Say what became of archiving a list or of bringing one back.
+	 *
+	 * @param said - Gives what is true of it now, or nothing once there is nothing to say.
+	 */
+	sayOfArchivedList(said: () => SaidOfArchivedList | undefined): void {
+		this.#ofArchivedList = said;
+	}
+
 	/** Stop saying what became of a move. */
 	forgetMove(): void {
 		this.#moved = undefined;
@@ -162,6 +178,7 @@ export class LastDone {
 		this.#member = undefined;
 		this.#list = undefined;
 		this.#ofMovedList = undefined;
+		this.#ofArchivedList = undefined;
 		this.forgetInPanel();
 	}
 
@@ -181,6 +198,11 @@ export class LastDone {
 	/** What to say of the list that was moved last, or was to be. */
 	get ofMovedList(): SaidOfList | undefined {
 		return this.#ofMovedList;
+	}
+
+	/** What to say of the list that was archived or brought back last, or was to be. */
+	get ofArchivedList(): SaidOfArchivedList | undefined {
+		return this.#ofArchivedList?.();
 	}
 
 	/** What to say, above the lists or in a panel over them, once the user brought the campaign back. */

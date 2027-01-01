@@ -107,6 +107,22 @@ describe('what was done last', { tags: ['small'] }, () => {
 		expect(done.ofMovedList).toBeUndefined();
 	});
 
+	it('says what is true by then of the list that was archived or brought back, until the user goes on', () => {
+		const { done } = doneIn();
+		const quests = { list: 'quests', isDone: true };
+		let words: string | undefined = 'Archived Quests.';
+
+		done.sayOfArchivedList(() => (words === undefined ? undefined : { ...quests, words }));
+		expect(done.ofArchivedList).toEqual({ ...quests, words: 'Archived Quests.' });
+		words = undefined;
+		expect(done.ofArchivedList).toBeUndefined();
+		words = 'Quests is in use now.';
+		expect(done.ofArchivedList?.words).toBe(words);
+
+		done.forget();
+		expect(done.ofArchivedList).toBeUndefined();
+	});
+
 	it('says of a move the list in the panel of the entity, and its title as well elsewhere', () => {
 		const { done, page } = doneIn();
 

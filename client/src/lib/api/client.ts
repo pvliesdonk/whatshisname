@@ -65,6 +65,10 @@ export type ListToCorrect = Readonly<
 export type ListToMove = Readonly<
 	Required<Pick<components['schemas']['ListToCorrect'], 'based_on' | 'place'>>
 >;
+/** Whether a list is to be archived or in use, and the position of the read in which the user saw that it was not. */
+export type ListToArchive = Readonly<
+	Required<Pick<components['schemas']['ListToCorrect'], 'based_on' | 'archived'>>
+>;
 /** What can be corrected of a campaign beside whether it is archived: its name, and the number of its first session. */
 export type CampaignFields = Readonly<
 	Pick<components['schemas']['RefusedCampaignFields'], 'name' | 'first_session_number'>
@@ -286,6 +290,13 @@ export type CorrectListFailure =
  */
 export type MoveListFailure =
 	Failure | { reason: 'no-such-list' } | { reason: 'changed-since' } | { reason: 'no-such-place' };
+
+/**
+ * Why a list was not archived or not brought back: as for another correction of it, or it is the one
+ * list in use, which a campaign keeps. Only bringing it back is refused since another list in use has
+ * its name. Nothing is changed after any refusal (docs/design/errors.md, last-list-in-use).
+ */
+export type ArchiveListFailure = CorrectListFailure | { reason: 'last-list-in-use' };
 
 /**
  * A member who was added, as they are now, and whether an earlier try had added them already: then
@@ -939,6 +950,29 @@ export function moveList(
 	move: ListToMove
 ): Promise<Answer<Read<List>, MoveListFailure>> {
 	return answerOf(patchList(api, campaign, list, move), refusalToMoveList);
+}
+
+const LAST_LIST_IN_USE: components['schemas']['LastListInUse']['type'] =
+	'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#last-list-in-use';
+
+/** The refusals that archiving a list and bringing one back have beside those of any call. */
+function refusalToArchiveList(error: unknown): Exclude<ArchiveListFailure, Failure> | undefined {
+	if (isProblem(error, LAST_LIST_IN_USE)) return { reason: 'last-list-in-use' };
+	return refusalToCorrectList(error);
+}
+
+/**
+ * Ask the server to archive a list or to bring one back (docs/design/api.md, Correcting a list).
+ * Either can be asked again after any failure: a list that is so already stays as it is, also since
+ * someone else did it.
+ */
+export function archiveOrBringBackList(
+	api: Api,
+	campaign: string,
+	list: string,
+	correction: ListToArchive
+): Promise<Answer<Read<List>, ArchiveListFailure>> {
+	return answerOf(patchList(api, campaign, list, correction), refusalToArchiveList);
 }
 
 /** The `detail` of the 404 for such a member, as for an entity. */
