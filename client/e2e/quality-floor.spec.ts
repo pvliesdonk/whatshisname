@@ -25,11 +25,13 @@ import {
 	answerMemberCorrection,
 	answerStart,
 	answerText,
+	campaignNamed,
 	correctList,
 	correctMember,
 	giveArchived,
 	giveCampaigns,
 	giveEntities,
+	giveEveryCampaign,
 	giveJournal,
 	giveMatches,
 	giveLists,
@@ -808,6 +810,38 @@ async function openSheetWithLongUsername(
 	await expect(sheet.getByText(m.member_waits_on_add({ username }))).toBeVisible();
 	return { sheet, username };
 }
+
+/** Opens every campaign of the notebook, which are these, as the admin that the browser tests' user is. */
+async function openEveryCampaign(
+	page: Page,
+	campaigns: Parameters<typeof giveEveryCampaign>[1]
+): Promise<void> {
+	await giveEveryCampaign(page, campaigns);
+	await page.goto('/#/campaigns');
+	await expect(page.getByRole('heading', { level: 1, name: m.all_campaigns() })).toBeVisible();
+	await expect(page.getByText(m.all_campaigns_reading())).toHaveCount(0);
+	await expect(page.getByRole('listitem')).toHaveCount(campaigns.length);
+}
+
+/** Every campaign of the notebook, on a phone and on a tablet. */
+const EVERY_CAMPAIGN: State[] = [
+	{
+		name: 'every campaign of the notebook, for an admin',
+		reach: (page) =>
+			openEveryCampaign(page, [
+				campaignNamed('Ember Coast'),
+				campaignNamed('Wolfeschlegelsteinhausenbergerdorff'.repeat(3), { linked_members: 0 }),
+				campaignNamed('Winter at Karst', { archived: true })
+			])
+	},
+	{
+		name: 'a notebook without a campaign, for an admin',
+		reach: async (page) => {
+			await openEveryCampaign(page, []);
+			await expect(page.getByText(m.all_campaigns_none())).toBeVisible();
+		}
+	}
+];
 
 /** A campaign's roster, on a phone and on a tablet. */
 const ROSTERS: State[] = [
@@ -2408,6 +2442,7 @@ const STATES: State[] = [
 		}
 	},
 	...JUST_OPENED,
+	...EVERY_CAMPAIGN,
 	...ROSTERS,
 	...SETUPS,
 	...ARCHIVED,
@@ -2501,6 +2536,7 @@ const TABLET_STATES: State[] = [
 	},
 	...[
 		...JUST_OPENED,
+		...EVERY_CAMPAIGN,
 		...ROSTERS,
 		...SETUPS,
 		...ARCHIVED,

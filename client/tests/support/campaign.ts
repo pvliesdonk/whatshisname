@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 // A server that has a campaign, for tests that read one: a stand-in for the
-// routes under /api/campaigns and for /api/me (docs/design/api.md). It adds every
+// routes under /api/campaigns, for /api/me and for every campaign, which it gives to an admin
+// alone (docs/design/api.md). It adds every
 // entity, with its first entry, and every text it is asked to; it starts a session, adds a
 // member with a user or without one, adds a list, corrects an entity, an entry or a member's name, archives a
 // member and brings one back, links a user to a member and unlinks one, has a member wait for a
@@ -29,6 +30,7 @@ import {
 	noSuchPlace,
 	noSuchSession,
 	noSuchUser,
+	notAnAdmin,
 	savedAndRemoved,
 	savedBefore,
 	sessionMovedOn,
@@ -62,6 +64,8 @@ export interface Notebook {
 	journals: Record<string, Schemas['Entry'][]>;
 	sessions: Schemas['Session'][];
 	members: Schemas['Member'][];
+	/** What an admin sees of the campaigns that the user is not part of, which come after those in `campaigns`. */
+	othersCampaigns: Schemas['CampaignForAdmin'][];
 	/** The users to choose from when a member is linked, in their order: who of them has a member here follows from `members`. */
 	usersToLink: UserNames[];
 	/** Users whom only their exact `preferred_username` finds. */
@@ -149,6 +153,7 @@ export function saltRoad(): Notebook {
 			{ id: 'joost', name: 'Joost', user_id: null, waits_for: null, archived: false },
 			{ id: 'zoe', name: 'Zoë', user_id: 'user-zoe', waits_for: null, archived: false }
 		],
+		othersCampaigns: [],
 		usersToLink: [
 			{ id: 'user-sanne', name: 'Sanne Vos', preferred_username: 'sanne' },
 			{ id: 'user-zoe', name: 'Zoë', preferred_username: 'zoe' }
@@ -905,6 +910,30 @@ function entityOf(id: string, notebook: Notebook): Response | undefined {
 	return Response.json(body);
 }
 
+/**
+ * Every campaign, to an admin: those that the user is part of, with how many members are in use and
+ * have a user, and the others. The refusal to anyone else.
+ */
+function everyCampaign(notebook: Notebook): Response {
+	if (!notebook.user.is_admin) return notAnAdmin();
+	const inUse = notebook.members.filter(({ archived }) => !archived);
+	const linked = inUse.filter(({ user_id }) => user_id !== null);
+	const body: Schemas['Answer_list_CampaignForAdmin__'] = {
+		position: afterCampaignCorrections(POSITIONS.campaigns, notebook),
+		data: [
+			...notebook.campaigns.map(({ id, name, archived }) => ({
+				id,
+				name,
+				archived,
+				members: inUse.length,
+				linked_members: linked.length
+			})),
+			...notebook.othersCampaigns
+		]
+	};
+	return Response.json(body);
+}
+
 /** The answer to a read of an address, or `undefined` for one that is no campaign's. */
 function answerTo({ pathname: path, searchParams }: URL, notebook: Notebook): Response | undefined {
 	if (path === '/api/campaigns') {
@@ -915,6 +944,7 @@ function answerTo({ pathname: path, searchParams }: URL, notebook: Notebook): Re
 		return Response.json(body);
 	}
 	if (path === '/api/me') return Response.json(notebook.user);
+	if (path === '/api/admin/campaigns') return everyCampaign(notebook);
 	const campaign = notebook.campaigns.find(({ id }) => path.startsWith(`/api/campaigns/${id}/`));
 	if (!campaign) return undefined;
 	const part = path.slice(`/api/campaigns/${campaign.id}/`.length);
