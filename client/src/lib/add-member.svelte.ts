@@ -6,6 +6,7 @@
 // typed in it new-member.svelte.ts's, and choosing the member's user user-to-add.svelte.ts's.
 
 import type { Api, Member } from '#lib/api/client.ts';
+import type { ScreenSheetPage } from '#lib/campaign-screens.ts';
 import type { CampaignContent } from '#lib/campaign.svelte.ts';
 import type { KeptCampaigns } from '#lib/kept-campaigns.svelte.ts';
 import type { LastDone } from '#lib/last-done.svelte.ts';
@@ -21,16 +22,6 @@ import { m } from '#lib/paraglide/messages.js';
 import { whyInArchived } from '#lib/stays-open.svelte.ts';
 import { UserToAdd } from '#lib/user-to-add.svelte.ts';
 import { shownNameOf } from '#lib/users-to-link.svelte.ts';
-
-/** What the roster's screen knows and does for the sheet. */
-export interface AddMemberPage {
-	/** The campaign as it was last read: always the same one, for the same user. */
-	readonly content: CampaignContent;
-	/** Reads the campaign again. */
-	readonly read: () => void;
-	/** Closes the sheet on the screen, if it is there. */
-	readonly close: () => void;
-}
 
 /** Why a member is not added, if a try failed, also in an earlier page, or an earlier try arrived. */
 function whyNotAdded(typed: UnsavedMember): string | undefined {
@@ -106,7 +97,7 @@ export class AddMemberState {
 	readonly #api: Api;
 	readonly #kept: Pick<KeptCampaigns, 'in'>;
 	readonly #lastDone: Pick<LastDone, 'forget' | 'sayMemberAdded'>;
-	readonly #page: AddMemberPage;
+	readonly #page: ScreenSheetPage;
 	/** The user to link the member to or the username they are to wait for, and the picker in which one is chosen. */
 	readonly user: UserToAdd;
 
@@ -123,7 +114,7 @@ export class AddMemberState {
 		api: Api,
 		kept: Pick<KeptCampaigns, 'in'>,
 		lastDone: Pick<LastDone, 'forget' | 'sayMemberAdded'>,
-		page: AddMemberPage
+		page: ScreenSheetPage
 	) {
 		this.#api = api;
 		this.#kept = kept;
