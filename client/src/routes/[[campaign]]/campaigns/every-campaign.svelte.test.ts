@@ -198,14 +198,26 @@ describe('every campaign of the notebook', { tags: ['medium'] }, () => {
 	});
 
 	describe('for anyone else', () => {
-		/** What the page has at an address, without the comments and the ids that Svelte makes. */
+		/** The HTML in an element, without the comments and the ids that Svelte makes. */
+		function htmlIn(element: Element): string {
+			const copy = element.cloneNode(true) as Element;
+			const walker = document.createTreeWalker(copy, NodeFilter.SHOW_COMMENT);
+			const comments: Node[] = [];
+			while (walker.nextNode()) comments.push(walker.currentNode);
+			for (const comment of comments) comment.parentNode?.removeChild(comment);
+			for (const { attributes } of copy.querySelectorAll('*'))
+				for (const attribute of attributes)
+					attribute.value = attribute.value.replaceAll(/\bc\d+/g, '');
+			return copy.innerHTML;
+		}
+		/** What the page has at an address. */
 		const shownAt = async (...[notebook, params, route]: Parameters<typeof openAt>) => {
 			const { asked, container } = openAt(notebook, params, route);
 			await settled();
 			await settled();
 			return {
 				asked,
-				html: container.innerHTML.replaceAll(/<!--.*?-->|\bc\d+/g, ''),
+				html: htmlIn(container),
 				title: document.title
 			};
 		};
