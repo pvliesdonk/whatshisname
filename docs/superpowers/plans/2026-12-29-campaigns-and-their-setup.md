@@ -1737,7 +1737,7 @@ What later sections need to know of it:
 
 ### 39. feat(client): open an entity of an archived list
 
-Branch `feat/734-archived-panel`. Closes #734.
+Branch `feat/734-archived-panel`. Closes #734. Done: [#883](https://github.com/pvliesdonk/whatshisname/pull/883).
 
 A mention, or an address, opens its panel, which says that its list is archived, with Move. There it is read, corrected and written about (canvas: `PanelListArchived`, `TabletPanelListArchived`).
 
