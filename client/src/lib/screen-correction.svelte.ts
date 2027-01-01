@@ -3,7 +3,7 @@
 
 // What every sheet that corrects a name on a campaign's screen beside its page has in common,
 // whatever has the name: what is open, what it says of a save that failed, the choice once someone
-// else changed the name meanwhile, and what becomes of saving. What differs is with each:
+// else changed meanwhile what the user corrects, and what becomes of saving. What differs is with each:
 // correct-member.svelte.ts for a member, correct-campaign.svelte.ts for the campaign. What is typed
 // in one is in unsaved-fields.svelte.ts.
 
@@ -13,6 +13,7 @@ import type { LastDone } from '#lib/last-done.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { whyInArchived } from '#lib/stays-open.svelte.ts';
 import type { UnsavedFields } from '#lib/unsaved-fields.svelte.ts';
+import type { Version } from '#lib/view/BothTexts.svelte';
 
 /** What is typed in such a sheet: a correction with a name among its fields. */
 type NameCorrection = Typed &
@@ -32,13 +33,24 @@ type NameCorrection = Typed &
 		readonly problem: object | undefined;
 	};
 
+/** What the sheet with both versions says and shows (view/BothTexts.svelte). */
+export interface Versions {
+	readonly heading: string;
+	readonly about: string;
+	readonly savedLabel: string;
+	readonly saved: Version;
+	readonly typed: Version;
+	readonly add: string;
+	readonly leave: string;
+}
+
 /** Whether what the screen shows may be out of date by a try: it was refused, or it may have arrived. */
 function mayHaveChanged(typed: NameCorrection): boolean {
 	const { saving, problem, changed, mayHaveArrived } = typed;
 	return !saving && (problem !== undefined || changed !== undefined || mayHaveArrived);
 }
 
-/** Holds what the open sheet is of, and saves the name in it. */
+/** Holds what the open sheet is of, and saves what is typed in it. */
 export abstract class ScreenCorrection<Open extends { readonly typed: NameCorrection }> {
 	/** What the screen knows and does for the sheet. */
 	protected readonly page: ScreenSheetPage;
@@ -65,15 +77,8 @@ export abstract class ScreenCorrection<Open extends { readonly typed: NameCorrec
 	/** Takes up what the browser keeps of a user, once a read said that they are logged in. */
 	protected abstract refresh(campaign: string, user: string): void;
 
-	/** What the sheet is of, while it is open. */
-	get inSheet(): Open | undefined {
-		return this.#open;
-	}
-
-	/** The words of the sheet with both versions, while the user is to choose between them. */
-	get versions() {
-		const typed = this.#open?.typed;
-		const choice = typed === this.#choosing.about ? typed?.choice : undefined;
+	/** The words for both versions, once there is something to choose. A name's, unless a correction has more than that. */
+	protected versionsOf({ choice }: Open['typed']): Versions | undefined {
 		if (!choice) return undefined;
 		return {
 			heading: m.versions_name_heading(),
@@ -84,6 +89,23 @@ export abstract class ScreenCorrection<Open extends { readonly typed: NameCorrec
 			add: m.versions_save(),
 			leave: m.versions_leave()
 		};
+	}
+
+	/** What to say that someone else changed meanwhile, if the last save met anything. Of a name, as `versionsOf`. */
+	protected whatChanged({ changed }: Open['typed']): string | undefined {
+		const name = changed?.now.name;
+		return name === undefined ? undefined : m.member_name_changed({ name });
+	}
+
+	/** What the sheet is of, while it is open. */
+	get inSheet(): Open | undefined {
+		return this.#open;
+	}
+
+	/** The words of the sheet with both versions, while the user is to choose between them. */
+	get versions(): Versions | undefined {
+		const typed = this.#open?.typed;
+		return typed && typed === this.#choosing.about ? this.versionsOf(typed) : undefined;
 	}
 
 	/** Why what the open sheet holds is not saved, and that the browser keeps it, for as long as it does. Both versions say enough while they show. */
@@ -134,8 +156,8 @@ export abstract class ScreenCorrection<Open extends { readonly typed: NameCorrec
 	}
 
 	/**
-	 * Save the name, close the sheet once the server has it, and have the campaign read again, also
-	 * when someone else turns out to have changed the name: both versions then open to choose from.
+	 * Save what is typed, close the sheet once the server has it, and have the campaign read again, also
+	 * when someone else turns out to have changed it too: both versions then open to choose from.
 	 * With nothing corrected it only closes.
 	 */
 	async save(): Promise<void> {
@@ -167,11 +189,9 @@ export abstract class ScreenCorrection<Open extends { readonly typed: NameCorrec
 
 	/** Why the last save saved nothing, if it did not, also in an earlier page. */
 	#whyNotCorrected(typed: Open['typed']): string | undefined {
-		const { changed, choice, problem, tried } = typed;
-		if (changed?.now.name !== undefined) {
-			const said = m.member_name_changed({ name: changed.now.name });
-			return choice ? `${said} ${m.correct_choose()}` : said;
-		}
+		const { choice, problem, tried } = typed;
+		const changed = this.whatChanged(typed);
+		if (changed) return choice ? `${changed} ${m.correct_choose()}` : changed;
 		if (problem) return this.whyRefused(typed);
 		return tried ? m.correct_unconfirmed() : undefined;
 	}

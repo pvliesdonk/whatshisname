@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: MIT
 
 // The sheet that corrects a campaign's name, without the screen: what it opens on, what it sends,
-// and what it says of what a campaign's correction can be refused for. What holds for every such
-// sheet is in correct-member.test.ts, what is sent and kept in kept-campaign-corrections.test.ts,
-// and the sheet on the screen in src/routes/[[campaign]]/setup/correcting-campaign.svelte.test.ts.
+// and what it says of what a campaign's correction can be refused for, also one of the number of
+// the first session, for which the sheet has no field yet. The words for what someone else changed
+// are in campaign-versions.test.ts. What holds for every such sheet is in correct-member.test.ts,
+// what is sent and kept in kept-campaign-corrections.test.ts, and the sheet on the screen in src/routes/[[campaign]]/setup/correcting-campaign.svelte.test.ts.
 
 import { afterEach, describe, expect, it } from 'vitest';
 import {
@@ -126,6 +127,29 @@ describe("the sheet that corrects a campaign's name", { tags: ['small'] }, () =>
 			name: 'The Silk Road',
 			first_session_number: number
 		});
+	});
+
+	it('says what someone else made of the number too, in both versions and once that choice is closed', async () => {
+		const notebook = saltRoad();
+		const { sheet, type } = await sheetOver(notebook);
+		const typed = type('The Silk Road');
+		typed.firstSessionNumber = '0';
+		renumber(notebook, 4);
+
+		await sheet.save();
+
+		expect(sheet.versions).toMatchObject({
+			heading: m.versions_number_heading(),
+			saved: { number: m.campaign_first_number({ number: 4 }) },
+			typed: { number: m.campaign_first_number({ number: 0 }) }
+		});
+		expect(sheet.whyNot).toBeUndefined();
+		sheet.stopChoosing();
+		const changed = m.campaign_number_changed({ number: 4 });
+		expect(sheet.whyNot).toBe(keptToo(`${changed} ${m.correct_choose()}`));
+		// A number that cannot be sent leaves nothing to choose.
+		typed.firstSessionNumber = '-1';
+		expect(sheet.whyNot).toBe(keptToo(changed));
 	});
 
 	it('corrects nothing as someone else, and says so until its user is back', async () => {

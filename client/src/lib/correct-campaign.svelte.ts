@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 // The sheet on Campaign setup in which the campaign's name is corrected: where what is typed is
-// kept, and how it is saved. What it has in common with every such sheet is in
+// kept, how it is saved, and which words say that someone else changed the name, the number of the
+// first session or both meanwhile (campaign-versions.ts). What it has in common with every such sheet is in
 // screen-correction.svelte.ts. How it looks is view/CampaignSheet.svelte's and
 // view/BothTexts.svelte's, and what is typed in it campaign-correction.svelte.ts's.
 
@@ -11,11 +12,12 @@ import {
 	startOfCampaign,
 	type UnsavedCampaignCorrection
 } from '#lib/campaign-correction.svelte.ts';
+import { versionsOfCampaign, whatChangedOfCampaign } from '#lib/campaign-versions.ts';
 import type { ScreenSheetPage } from '#lib/campaign-screens.ts';
 import type { KeptCampaigns } from '#lib/kept-campaigns.svelte.ts';
 import type { LastDone } from '#lib/last-done.svelte.ts';
 import { whyRefused } from '#lib/not-saved.ts';
-import { ScreenCorrection } from '#lib/screen-correction.svelte.ts';
+import { ScreenCorrection, type Versions } from '#lib/screen-correction.svelte.ts';
 
 /** What is typed in the open sheet. */
 export interface CorrectingCampaign {
@@ -58,6 +60,14 @@ export class CorrectCampaignState extends ScreenCorrection<CorrectingCampaign> {
 
 	protected override whyRefused({ problem }: UnsavedCampaignCorrection): string | undefined {
 		return problem && whyRefused(problem);
+	}
+
+	protected override versionsOf({ choice }: UnsavedCampaignCorrection): Versions | undefined {
+		return choice && versionsOfCampaign(choice);
+	}
+
+	protected override whatChanged({ changed }: UnsavedCampaignCorrection): string | undefined {
+		return changed && whatChangedOfCampaign(changed.now);
 	}
 
 	protected override refresh(campaign: string, user: string): void {
