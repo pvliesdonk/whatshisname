@@ -1880,7 +1880,7 @@ The states behind the roster's sheets and rows take a whole `CampaignContent`, w
 
 ### 41e. refactor(client): give the roster's members and sheets a component of their own
 
-Branch `refactor/735-roster-component`. Refs #735.
+Branch `refactor/735-roster-component`. Refs #735. Done: [#894](https://github.com/pvliesdonk/whatshisname/pull/894).
 
 The rows with their sheets, and what opens, closes and saves these, move out of `RosterPage.svelte` into `RosterMembers.svelte`, which gets a `RosterContent`, so that section 41c can show it on the admin's screen. Nothing changes for a user.
 
