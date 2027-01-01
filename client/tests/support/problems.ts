@@ -144,6 +144,16 @@ export function listNameTaken(
 	return Response.json(problem, { status: problem.status });
 }
 
+/** What the server answers to archiving the one list that is in use. */
+export function lastListInUse(): Response {
+	const problem: components['schemas']['LastListInUse'] = {
+		type: 'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#last-list-in-use',
+		title: 'A campaign keeps at least one list in use',
+		status: 409
+	};
+	return Response.json(problem, { status: problem.status });
+}
+
 /** What the server answers to a link of a member who is linked to another user. */
 export function memberIsLinked(): Response {
 	const problem: components['schemas']['MemberIsLinked'] = {

@@ -1647,15 +1647,39 @@ What later sections need to know of it:
 
 Branch `feat/734-send-list-archived`, on section 38b's. Refs #734.
 
-What archives a list and brings one back, without a screen, as 37b was for a move: the call, a class for it, and what `LastDone` keeps of it. Archiving was to be a section of its own, 38e: both ways are one call and one class with another value, as in `archive-member.svelte.ts`, and apart the second would rewrite the first. No screen archives a list before section 38, so in the app bringing back still comes first.
+What archives a list and brings one back, without a screen, as 37b was for a move: the call, `ArchiveList` (`src/lib/archive-list.svelte.ts`), and what `LastDone` keeps of it. Archiving was to be a section of its own, 38e: both ways are one call and one class with another value, as in `archive-member.svelte.ts`, and apart the second would rewrite the first. No screen archives a list before section 38, so in the app bringing back still comes first.
 
-- **The simplest that holds:** nothing is shown before the server answered, and no position is kept between the answer and the read. After the answer what was done is said and the campaign is read again, as after an addition. Sent again it is no error: the server answers 200.
-- **One class for both ways,** so that they wait for each other. Both go through `patchList` of `api/client.ts`.
+- **The words are worked out, not kept.** `LastDone` has a function that gives what is true by the campaign as it was last read, each time it is asked. So nothing has to correct the words after a read: there is no `look()`, and no note of whether a read has ended.
+- **Nothing is shown before the server answered,** and no position is kept between the answer and the read. After the answer it is said what was done, and the campaign is read again, as after an addition.
+- **What that gives up:** while no read succeeds after it, the list stands where it was, under words that say otherwise. Asked again then, it is no error: the server answers 200. And after a refusal since someone archived it and brought it back, or the other way round, another try is refused in the same way until a read succeeds.
+- **One class for both ways,** so that they wait for each other. Both go through `patchList` of `api/client.ts`, in `archiveOrBringBackList`.
 - **The server checks in this order:** `changed-since`, the last list in use, the name.
-- **What either way meets,** each with words that are true once the campaign was read again: someone else did it already (no failure), the campaign was archived, no answer, someone else logged in or the login ended.
-- **Bringing back alone:** another list in use has the name meanwhile (`list-name-taken`; say which, and that renaming that one makes room).
-- **Archiving alone:** it is the last list in use (`last-list-in-use`, which the client does not tell apart yet, and for which `client/tests/support/problems.ts` has no helper). When the read after it finds others in use again, say what is true then.
-- **For the tests:** `serving` refuses `archived` in a correction of a list; teach it. `putListAway` archives one, but records the places alone as its correction. There is no helper yet for someone else who brings a list back.
+- **What either way meets,** with words that are Proposals. "The lists were changed meanwhile." comes with where the list is now: "“Quests” is in use now.", or "“Quests” was archived. It is under “Archived lists” now."
+
+| What it meets | What is said at once | What is said once the campaign was read again |
+|---|---|---|
+| Nothing, or someone else did it already | "Archived “Quests”.", or "“Quests” is in use again." | The same, for as long as it is so. Otherwise that the lists were changed, and where it is |
+| Someone did the same and undid it (`changed-since`) | "The lists were changed meanwhile." | That, and where it is |
+| It is the last list in use | "This is the last list in use, so it cannot be archived." | The same while it is the only one. Otherwise that the lists were changed, and where it is |
+| Another list in use has its name | "Another list in use has this name: “Loot”. Rename that one, and then bring this one back." | The same while a list in use has it. Otherwise that the lists were changed, and where it is |
+| The campaign does not have the list | "“Quests” is no longer in use." | The same, or that the lists were changed and where it is, when the read finds it after all |
+| The campaign was archived | The reason for a save that is refused | Nothing: the screen itself says that it is archived |
+| No answer, or a server that cannot save | The usual reason, which does not say that it was not done | That it was done, when the read finds it so; otherwise the same |
+| Someone else logged in, or the login ended | The usual words for those | Nothing |
+| Any of these but the first, and the campaign was archived after it | As above | Nothing, as in the row of the archived campaign. What was done is still said |
+
+- **For the tests:** `serving` archives a list and brings one back, and refuses to, as the server does, with the places of all lists. `putListAway` counts as a correction of whether the list is archived too, `bringListBack` is someone else who brings one back, and `lastListInUse` is the refusal.
+
+What later sections need to know of it:
+
+| Section | What it finds |
+|---|---|
+| 38d, 38 | `new ArchiveList(api, lastDone, page)` with `content` and `read`, made in `ScreenReads` as `moving` is; `send(list, false)` brings back and `send(list, true)` archives. `saving` has the id of the list, and is empty from the answer on; `send` settles once the read after it has ended. Nothing is to be called after a read |
+| 38d, 38 | `lastDone.ofArchivedList` has the `list`, the `words`, and `isDone`: then the words are what was done, and the list has gone from its row once the campaign was read. Without it they are why not, for the row or the sheet that asked. "This list" in two of them is that one. They can change with any read, also from one to the other, until the user goes on (`forget`), and `list` can be one that the page does not have |
+| 38d, 38 | Between the answer and the end of the read the row still stands where it was, with its button. A tap there is no harm: it asks for what was done already |
+| 38d, 38 | It goes by nothing else that saves, nor by whether the campaign is archived: what waits for what, and that an archived campaign has no such buttons, is the screen's |
+| 38 | `list_last_in_use` has the words that section 38 gives for the last list in use, for the sheet to say before the user tries |
+| 39 | Nothing |
 
 ### 38d. feat(client): bring an archived list back
 

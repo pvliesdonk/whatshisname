@@ -96,7 +96,7 @@ For a campaign `data` has those of `name`, `first_session_number` and `archived`
 
 A client shows its user both texts and sends what they choose, with every field that is still to change, based on the `position` of the refusal: if someone changed a refused field once more in between, that is refused again. A field that was not refused can go with it: nobody had changed it up to that position, or it already had the value sent.
 
-The notebook's own page does so in one sheet for all refused fields ([The look](look.md), The panel, When a correction meets another). By itself it sends a correction once more, based on the `position` of the refusal, when its user knows each value in `data`: they began from it, chose to replace it, or sent it themselves in a try whose answer was lost. When archiving a campaign or bringing it back is refused so, there are no versions to choose from: it reads the campaign again, says why, and leaves another try to its user (there, Archiving the campaign and Part of no campaign). The move of a list has none either, and goes the same way (`client/src/lib/move-list.svelte.ts`).
+The notebook's own page does so in one sheet for all refused fields ([The look](look.md), The panel, When a correction meets another). By itself it sends a correction once more, based on the `position` of the refusal, when its user knows each value in `data`: they began from it, chose to replace it, or sent it themselves in a try whose answer was lost. When archiving a campaign or bringing it back is refused so, there are no versions to choose from: it reads the campaign again, says why, and leaves another try to its user (there, Archiving the campaign and Part of no campaign). The move of a list has none either, and goes the same way (`client/src/lib/move-list.svelte.ts`), and so does archiving a list or bringing one back (`client/src/lib/archive-list.svelte.ts`), which no screen does yet.
 
 ### no-such-user
 
@@ -152,7 +152,7 @@ Two more fields show the list that has the name: `data`, as the campaign's lists
 }
 ```
 
-It is shown because a client may not have it: someone can have added it since the client read the lists, and its name can be written with other capitals than the one sent. A client keeps what its user typed, and can offer that list or ask for another name. A request that adds a list can be sent with that and the same `request_id`. The notebook's own page names that list at the field, keeps what was typed, and takes the words away once another name is typed ([The look](look.md), Adding a list, Correcting a list).
+It is shown because a client may not have it: someone can have added it since the client read the lists, and its name can be written with other capitals than the one sent. A client keeps what its user typed, and can offer that list or ask for another name. A request that adds a list can be sent with that and the same `request_id`. The notebook's own page names that list at the field, keeps what was typed, and takes the words away once another name is typed ([The look](look.md), Adding a list, Correcting a list). When it is an archived list that is brought back, `client/src/lib/archive-list.svelte.ts` names the list that has the name and says to rename that one first, until a read finds no list in use with that name; no screen brings a list back yet.
 
 ### list-archived
 
@@ -174,7 +174,7 @@ It is shown because one request can name several lists, and `data` says which of
 
 ### last-list-in-use
 
-`https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#last-list-in-use`, status 409. The request archives the one list of the campaign that is in use, and a campaign keeps at least one ([API](api.md), Correcting a list). Nothing of the request is saved. A client can say that another list has to be added or brought back first, and reads the lists again, since someone else can have archived the others.
+`https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#last-list-in-use`, status 409. The request archives the one list of the campaign that is in use, and a campaign keeps at least one ([API](api.md), Correcting a list). Nothing of the request is saved. A client can say that another list has to be added or brought back first, and reads the lists again, since someone else can have archived the others. The notebook's client says that it is the last list in use and reads the campaign again; once a read finds another list in use, it says that the lists were changed instead (`client/src/lib/archive-list.svelte.ts`). No screen archives a list yet.
 
 ### saved-and-removed
 

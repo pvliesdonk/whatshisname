@@ -13,6 +13,7 @@ import {
 	noSuchUser,
 	userHasAMember,
 	usernameWaitedFor,
+	lastListInUse,
 	listNameTaken,
 	noSuchList,
 	noSuchPlace,
@@ -43,6 +44,7 @@ import {
 	correctCampaign,
 	correctEntity,
 	correctEntry,
+	archiveOrBringBackList,
 	correctList,
 	correctMember,
 	createApi,
@@ -823,6 +825,49 @@ describe('moveList', { tags: ['small'] }, () => {
 
 		expect(timeout).toHaveBeenCalledExactlyOnceWith(SAVE_TIMEOUT);
 		timeout.mockRestore();
+	});
+});
+
+describe('archiveOrBringBackList', { tags: ['small'] }, () => {
+	const send = (response: () => Response) => {
+		const server = answering(response);
+		const api = createApi({ baseUrl: BASE, fetch: server.fetch });
+		const asked = { based_on: 'p', archived: true };
+		return { ...server, answer: archiveOrBringBackList(api, 'salt-road', 'omens', asked) };
+	};
+	const omens = { id: 'omens', name: 'Omens', place: 4, has_checkbox: false, archived: true };
+	const other = { ...omens, id: 'signs', place: 1, archived: false };
+
+	it('patches whether it is archived alone, and gives the list as it is then', async () => {
+		const body = { position: 'q', data: omens };
+		const { answer, requests } = send(() => Response.json(body));
+
+		expect(await answer).toEqual({ ok: true, value: body });
+
+		const [request] = requests;
+		expect([request?.method, request?.url]).toEqual([
+			'PATCH',
+			'http://api.test/api/campaigns/salt-road/lists/omens'
+		]);
+		expect(await request?.json()).toEqual({ based_on: 'p', archived: true });
+	});
+
+	it.each([
+		['it is the last list in use', lastListInUse, { reason: 'last-list-in-use' }],
+		[
+			'another has its name',
+			() => listNameTaken(other),
+			{ reason: 'list-name-taken', list: other }
+		],
+		[
+			'someone did the same and undid it',
+			() => changedSince('q', { archived: false }),
+			{ reason: 'changed-since', position: 'q', now: { archived: false } }
+		],
+		['the campaign has no such list', noSuchList, { reason: 'no-such-list' }],
+		['the campaign is archived', campaignArchived, { reason: 'campaign-archived' }]
+	])('says when %s', async (_, response, failure) => {
+		expect(await send(response).answer).toEqual({ ok: false, ...failure });
 	});
 });
 
