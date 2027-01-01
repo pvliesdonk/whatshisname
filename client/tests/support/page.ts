@@ -21,6 +21,7 @@ import {
 	type Place
 } from './navigation.ts';
 import Page from './PageInLayout.svelte';
+import { FakeResizeObserver } from './resize.ts';
 
 export const zoe = Promise.resolve<Answer<User>>({
 	ok: true,
@@ -83,6 +84,8 @@ export function setUp(): void {
 	// Nor does it scroll, or have media queries: the window is a phone's.
 	Element.prototype.scrollTo = vi.fn();
 	vi.stubGlobal('matchMedia', mediaQueries());
+	// Nor does it tell of an element's size.
+	vi.stubGlobal('ResizeObserver', FakeResizeObserver);
 	vi.stubEnv('VITE_API_BASE_URL', 'http://api.test');
 }
 
