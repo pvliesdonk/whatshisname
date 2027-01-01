@@ -9,7 +9,8 @@ SPDX-License-Identifier: MIT
 	import ChooseVersion from '#lib/ChooseVersion.svelte';
 	import RosterMembers from '#lib/RosterMembers.svelte';
 	import { createApi, type Member } from '#lib/api/client.ts';
-	import type { CampaignReader } from '#lib/campaign.svelte.ts';
+	import { ArchiveCampaign } from '#lib/archive-campaign.svelte.ts';
+	import type { CampaignReader, SaidOfArchived } from '#lib/campaign.svelte.ts';
 	import { apiBaseUrl } from '#lib/config.ts';
 	import { CorrectAnyNameState } from '#lib/correct-any-name.svelte.ts';
 	import type { NamedContent } from '#lib/correct-campaign.svelte.ts';
@@ -22,25 +23,31 @@ SPDX-License-Identifier: MIT
 
 	/**
 	 * What changes a campaign that an admin opened from the list of every campaign, whether they are
-	 * part of it or not: its members, with what changes these (RosterMembers.svelte), and the pencil and
-	 * the sheet for its name. The screen renders the rows and the pencil. Each change has the admin's own
-	 * campaigns read again too, since it can be about one of them. An admin who leaves the campaign stays
-	 * here: they still see it.
+	 * part of it or not: its members, with what changes these (RosterMembers.svelte), the pencil and the
+	 * sheet for its name, and what brings it back once it is archived. The screen renders the rows, the
+	 * pencil and Bring back. Each change has the admin's own campaigns read again too, since it can be
+	 * about one of them. An admin who leaves the campaign stays here: they still see it.
 	 */
 	let {
 		content,
+		listPosition,
 		kept,
 		reader,
+		showArchived,
 		readShown,
 		frame,
 		isBeside
 	}: {
 		/** The campaign as it was last read: always the same one, for the same admin. */
 		content: NamedContent;
+		/** Up to which change it is true whether the campaign is archived: that of the list, which says so, and not of the admin's own campaigns. */
+		listPosition: string;
 		/** What each user typed and has not saved. The same one for as long as this is there. */
 		kept: KeptCampaigns;
 		/** Reads the admin's own campaigns. The same one for as long as this is there. */
 		reader: CampaignReader;
+		/** Shows the campaign with this id as archived or in use in the list, as the server said. The same one for as long as this is there. */
+		showArchived: (campaign: string, said: SaidOfArchived) => void;
 		/** Reads what the screen shows, and settles once that ended. The same one for as long as this is there. */
 		readShown: () => Promise<void>;
 		/** The screen, which takes the focus unless something has it or a sheet lies over it. */
@@ -81,7 +88,7 @@ SPDX-License-Identifier: MIT
 		}
 	};
 
-	/** Says that a member was added, archived or brought back. */
+	/** Says that a member was added, archived or brought back, or that the campaign is in use again. */
 	const lastDone = new LastDone(() => undefined);
 
 	/** Takes note that the admin asks to leave the campaign, before the server is asked. */
@@ -94,6 +101,25 @@ SPDX-License-Identifier: MIT
 		reader.leave(id);
 		await goOn();
 	}
+
+	/** What bringing the campaign back goes by: that it is archived, and up to when, are both of the list's read. */
+	const archivable = $derived({
+		campaign: content.campaign,
+		user: content.user,
+		campaignsPosition: listPosition
+	});
+	/** Brings the campaign back. */
+	const archiving = new ArchiveCampaign(reads.api, lastDone, {
+		get content() {
+			return isGone ? undefined : archivable;
+		},
+		show: (campaign, said) => {
+			showArchived(campaign, said);
+			// The admin can be part of it, and then finds it so where they choose a campaign.
+			reader.showArchived(campaign, said);
+		},
+		read: readAgain
+	});
 
 	const stopSecondTap = stopSecondTaps();
 
@@ -141,8 +167,10 @@ SPDX-License-Identifier: MIT
 
 	// After each read: why something failed goes once that is over, and an empty sheet once the campaign is archived.
 	$effect(() => {
-		const [opened] = [members, content];
+		const [opened, { campaign }] = [members, archivable];
 		untrack(() => {
+			if (campaign.archived) lastDone.forgetBroughtBack();
+			archiving.look();
 			opened?.lookAgain();
 			lookAtName();
 		});
@@ -168,9 +196,18 @@ SPDX-License-Identifier: MIT
 		return correcting.inSheet !== undefined || (members?.isCovering() ?? false);
 	}
 
+	/** Bringing the campaign back, for the screen to render in the line that says that it is archived. */
+	export function bringBack() {
+		return {
+			saving: archiving.saving,
+			whyNot: archiving.whyNotBroughtBack,
+			onbringback: () => void reads.seeThrough(archiving.bringBack())
+		};
+	}
+
 	/** What to say was done last, until the admin goes on. */
 	export function done(): string | undefined {
-		return lastDone.ofMember;
+		return lastDone.ofMember ?? lastDone.broughtAnyBack;
 	}
 </script>
 

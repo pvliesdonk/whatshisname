@@ -6,17 +6,19 @@ SPDX-License-Identifier: MIT
 	import type { Snippet } from 'svelte';
 	import type { CampaignForAdmin, Member } from '#lib/api/client.ts';
 	import { m } from '#lib/paraglide/messages.js';
+	import ArchivedLine from './ArchivedLine.svelte';
 
 	/**
-	 * What an admin sees of one campaign, under its name: whether it is archived, whether they are
-	 * part of it, and its roster, whose rows it is given. On a tablet it stands beside the list of
-	 * campaigns, and in a narrower window in a column in the middle.
+	 * What an admin sees of one campaign, under its name: that it is archived, with Bring back,
+	 * whether they are part of it, and its roster, whose rows it is given. On a tablet it stands
+	 * beside the list of campaigns, and in a narrower window in a column in the middle.
 	 */
 	let {
 		campaign,
 		members,
 		user,
 		rows,
+		bringBack,
 		beside
 	}: {
 		/** The campaign, of which it shows whether it is archived. */
@@ -27,6 +29,8 @@ SPDX-License-Identifier: MIT
 		user: string;
 		/** The members' rows, the archived ones apart, with what changes them (RosterMembers.svelte), once they are there. */
 		rows: Snippet | undefined;
+		/** Bringing it back: whether that is under way, why it failed, and what does it. None until that can be done. */
+		bringBack: { saving: boolean; whyNot: string | undefined; onbringback: () => void } | undefined;
 		/** Whether it stands in a pane beside the list, under a name that is a heading of level 2, and not under the page's own. */
 		beside: boolean;
 	} = $props();
@@ -35,9 +39,16 @@ SPDX-License-Identifier: MIT
 	const isPartOfIt = $derived(inUse.some(({ user_id }) => user_id === user));
 </script>
 
-{#if campaign.archived}
-	<p class={{ 'archived type-body-medium': true, beside }}>{m.campaign_archived()}</p>
-{/if}
+<!-- Kept while it is empty, so that what it says is announced. -->
+<div class={{ archived: campaign.archived, beside }} aria-live="polite">
+	{#if campaign.archived}
+		<ArchivedLine
+			saving={bringBack?.saving ?? false}
+			whyNot={bringBack?.whyNot}
+			onbringback={bringBack?.onbringback}
+		/>
+	{/if}
+</div>
 {#if members}
 	<div class={{ column: !beside }}>
 		{#if !isPartOfIt}<p class="type-body-medium">{m.one_campaign_not_part()}</p>{/if}
@@ -66,13 +77,6 @@ SPDX-License-Identifier: MIT
 		padding: 1.25rem 1rem 0.25rem;
 	}
 
-	/* As the line that says so on a campaign's own screens. */
-	.archived {
-		padding-block: 1rem;
-		background-color: var(--m3c-surface-container);
-		color: var(--m3c-on-surface);
-	}
-
 	.archived + div {
 		padding-block-start: 0.5rem;
 	}
@@ -84,7 +88,7 @@ SPDX-License-Identifier: MIT
 	}
 
 	/* In the pane, which has room around it. */
-	.beside {
+	.archived.beside {
 		margin-block-start: 0.5rem;
 		border-radius: 1rem;
 	}

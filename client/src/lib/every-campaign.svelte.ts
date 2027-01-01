@@ -11,14 +11,25 @@ import {
 	type Read,
 	type ReadEveryCampaignFailure
 } from '#lib/api/client.ts';
+import type { SaidOfArchived } from '#lib/campaign.svelte.ts';
+
+/** A campaign as the list has it. */
+export interface ListedCampaign extends CampaignForAdmin {
+	/**
+	 * Up to which change it is true whether it is archived, once the server said so after the read of
+	 * the list: what archiving it or bringing it back starts from then. A correction of its name does
+	 * not, since that is still the one of the read.
+	 */
+	readonly archivedPosition?: string | undefined;
+}
 
 /**
  * Reads every campaign for one admin, and holds what the last read gave. Another user gets one of
  * their own, so that nobody sees what was read for someone else.
  */
 export class EveryCampaign {
-	/** The campaigns, the oldest first, as last read, with the position that a correction of one starts from. None before that, and none once the user turned out to be no admin; any other failure leaves them. */
-	campaigns: Read<readonly CampaignForAdmin[]> | undefined = $state.raw();
+	/** The campaigns, the oldest first, as last read, with the position that a correction of one starts from, and archived or in use as the server said after that. None before that, and none once the user turned out to be no admin; any other failure leaves them. */
+	campaigns: Read<readonly ListedCampaign[]> | undefined = $state.raw();
 	/** Why the last read to end failed, if it did, which stays so while the next one is under way. */
 	failure: ReadEveryCampaignFailure | undefined = $state.raw();
 	/** Whether a read is under way. */
@@ -56,5 +67,14 @@ export class EveryCampaign {
 			this.campaigns = undefined;
 			this.#onNotAnAdmin();
 		}
+	}
+
+	/** Take note that a campaign was archived or brought back, so that it shows also while no read succeeds after that. */
+	showArchived(id: string, { archived, position }: SaidOfArchived): void {
+		if (!this.campaigns) return;
+		const data = this.campaigns.data.map((each) =>
+			each.id === id ? { ...each, archived, archivedPosition: position } : each
+		);
+		this.campaigns = { ...this.campaigns, data };
 	}
 }

@@ -41,14 +41,16 @@ export function forAdmin(...others: CampaignForAdmin[]) {
 
 /**
  * The notebook loaded at an address, that of every campaign unless told otherwise. `instead` gives
- * the answer to a request, by its method and path, in the server's place; `asked` has all of them.
+ * the answer to a request, by its method and path or by itself, in the server's place; `asked` has all of them.
  */
 export function openAt(
 	notebook = forAdmin(),
 	params: Place['params'] = {},
 	route = CAMPAIGNS,
-	instead: (request: string) => Response | Promise<Response | undefined> | undefined = () =>
-		undefined
+	instead: (
+		name: string,
+		request: Request
+	) => Response | Promise<Response | undefined> | undefined = () => undefined
 ) {
 	cleanup();
 	const asked: string[] = [];
@@ -56,7 +58,7 @@ export function openAt(
 	vi.stubGlobal('fetch', async (request: Request) => {
 		const name = `${request.method} ${new URL(request.url).pathname}`;
 		asked.push(name);
-		return (await instead(name)) ?? server(request);
+		return (await instead(name, request)) ?? server(request);
 	});
 	state.page = { route: { id: route }, params };
 	const props = { data: { version: answered, me: zoe }, params };

@@ -145,4 +145,32 @@ describe('EveryCampaign', { tags: ['small'] }, () => {
 
 		expect([every.campaigns, every.reading]).toEqual([after, false]);
 	});
+
+	it('has a campaign archived as the server said, apart from the position of the read, until it is read again', async () => {
+		const other = { ...saltRoad, id: 'ember-coast' };
+		const { every, readNow } = readingInTurn(
+			() => Response.json({ ...before, data: [saltRoad, other] }),
+			down,
+			() => Response.json(after)
+		);
+		await readNow();
+
+		every.showArchived('salt-road', { archived: true, position: 'position-5' });
+		await readNow();
+
+		expect(every.campaigns).toEqual({
+			position: 'position-1',
+			data: [{ ...saltRoad, archived: true, archivedPosition: 'position-5' }, other]
+		});
+		await readNow();
+		expect(every.campaigns).toEqual(after);
+	});
+
+	it('shows nothing of a campaign before any was read', () => {
+		const { every } = readingInTurn();
+
+		every.showArchived('salt-road', { archived: true });
+
+		expect(every.campaigns).toBeUndefined();
+	});
 });

@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// Archiving the campaign that is open and bringing it back: whether a try is under way, and why the
-// last one failed. Both are one thing here, so that they wait for each other, and so that only one
-// request is on its way where the line that offers to bring it back (view/ArchivedLine.svelte) is on
-// the page twice.
+// Archiving a campaign and bringing it back, the one that is open or, for an admin, any: whether a try
+// is under way, and why the last one failed. Both are one thing here, so that they wait for each
+// other, and so that only one request is on its way where the line that offers to bring it back
+// (view/ArchivedLine.svelte) is on the page twice.
 
 import {
 	archiveOrBringBack,
@@ -14,16 +14,25 @@ import {
 	type CorrectedCampaign,
 	type Read
 } from '#lib/api/client.ts';
-import type { CampaignContent, SaidOfArchived } from '#lib/campaign.svelte.ts';
+import type { CampaignContent, RosterContent, SaidOfArchived } from '#lib/campaign.svelte.ts';
 import { notTheirs } from '#lib/journal.svelte.ts';
 import type { LastDone } from '#lib/last-done.svelte.ts';
 import { whyRefused } from '#lib/not-saved.ts';
 import { m } from '#lib/paraglide/messages.js';
 
+/** What it asks for of a campaign, which an admin who is not part of it can read too: `CampaignContent` has all of it. Each read gives another object, by which it tells that the campaign was read again. */
+export interface ArchivableContent extends Pick<
+	CampaignContent,
+	'campaignsPosition' | 'archivedPosition'
+> {
+	readonly campaign: Pick<RosterContent['campaign'], 'id' | 'archived'>;
+	readonly user: Pick<RosterContent['user'], 'id'>;
+}
+
 /** What the page knows and does for it. */
 export interface ArchiveCampaignPage {
 	/** The campaign as it was last read; none while none is open. */
-	readonly content: CampaignContent | undefined;
+	readonly content: ArchivableContent | undefined;
 	/** Shows the campaign with this id as archived or in use, as the server said, until it is read again. */
 	readonly show: (campaign: string, said: SaidOfArchived) => void;
 	/** Reads the campaign again, and settles once that read has ended. */
@@ -37,7 +46,7 @@ type Problem = ArchiveCampaignFailure | { readonly reason: 'another-user' };
 interface Failed {
 	readonly archives: boolean;
 	readonly problem: Problem;
-	readonly content: CampaignContent | undefined;
+	readonly content: ArchivableContent | undefined;
 }
 
 /**
@@ -55,7 +64,7 @@ function isOfLogin({ reason }: Problem): boolean {
 	return reason === 'another-user' || reason === 'login-ended';
 }
 
-/** Archives the open campaign and brings it back, and holds what became of the last try. */
+/** Archives a campaign and brings it back, and holds what became of the last try. */
 export class ArchiveCampaign {
 	readonly #api: Api;
 	readonly #lastDone: Pick<LastDone, 'sayBroughtBack'>;
@@ -159,7 +168,7 @@ export class ArchiveCampaign {
 	async #end(
 		archives: boolean,
 		answer: Answer<Read<CorrectedCampaign>, Problem>,
-		{ campaign, user }: CampaignContent
+		{ campaign, user }: ArchivableContent
 	): Promise<void> {
 		if (answer.ok) {
 			this.#page.show(campaign.id, { archived: archives, position: answer.value.position });

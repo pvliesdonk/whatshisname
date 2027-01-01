@@ -207,7 +207,12 @@ export class LastDone {
 
 	/** What to say, above the lists or in a panel over them, once the user brought the campaign back. */
 	get broughtBack(): string | undefined {
-		return this.#campaign() && this.#isBroughtBack ? m.campaign_brought_back() : undefined;
+		return this.#campaign() && this.broughtAnyBack;
+	}
+
+	/** The same on a screen that shows a campaign without its lists and entities, which an admin need not be able to read. */
+	get broughtAnyBack(): string | undefined {
+		return this.#isBroughtBack ? m.campaign_brought_back() : undefined;
 	}
 
 	/** What the panel of an entity says of the last move of it, or of an entry of its journal that was removed. */
