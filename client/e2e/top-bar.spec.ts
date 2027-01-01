@@ -9,7 +9,7 @@ import { expect, test } from '@playwright/test';
 import { servedCampaign, TESTS_USER } from './campaign.ts';
 
 test(
-	'the menu opens from the top bar and holds the links to the roster and to Campaign setup above who is logged in, the version and Log out',
+	'the menu opens from the top bar and holds the links to the roster, to Campaign setup and, for an admin, to All campaigns above who is logged in, the version and Log out',
 	{ tag: '@large' },
 	async ({ page, request }) => {
 		const campaign = await servedCampaign(request);
@@ -28,8 +28,10 @@ test(
 		await expect(roster).toHaveAttribute('href', new RegExp(`#/${campaign.id}/roster$`));
 		const setup = page.getByRole('link', { name: m.campaign_setup() });
 		await expect(setup).toHaveAttribute('href', new RegExp(`#/${campaign.id}/setup$`));
+		const all = page.getByRole('link', { name: m.all_campaigns() });
+		await expect(all).toHaveAttribute('href', /#\/campaigns$/);
 		const tops = await Promise.all(
-			[roster, setup, name, page.getByRole('status'), logOut].map(
+			[roster, setup, all, name, page.getByRole('status'), logOut].map(
 				async (each) => (await each.boundingBox())?.y ?? 0
 			)
 		);
@@ -54,6 +56,8 @@ test(
 		await page.keyboard.press('Tab');
 		await expect(page.getByRole('link', { name: m.campaign_setup() })).toBeFocused();
 		await page.keyboard.press('Tab');
+		await expect(page.getByRole('link', { name: m.all_campaigns() })).toBeFocused();
+		await page.keyboard.press('Tab');
 		await expect(page.getByRole('button', { name: m.log_out() })).toBeFocused();
 
 		await page.keyboard.press('Escape');
@@ -62,6 +66,33 @@ test(
 		await expect(menuButton).toBeFocused();
 	}
 );
+
+for (const { where, size, text } of [
+	{ where: 'in a low window', size: { width: 640, height: 200 }, text: '100%' },
+	{ where: 'on a narrow phone with large text', size: { width: 320, height: 640 }, text: '200%' }
+])
+	test(
+		`the menu stays inside the window ${where}, and all of it can be reached`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.setViewportSize(size);
+			const { name } = await servedCampaign(page.request);
+			await page.goto('/');
+			await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
+			await page.addStyleTag({ content: `:root { font-size: ${text}; }` });
+
+			await page.getByRole('button', { name: m.menu() }).click();
+
+			await expect(page.locator('[popover]:popover-open')).toBeInViewport({ ratio: 1 });
+			for (const each of [
+				page.getByRole('button', { name: m.log_out() }),
+				page.getByRole('link', { name: m.roster() })
+			]) {
+				await each.scrollIntoViewIfNeeded();
+				await expect(each).toBeInViewport({ ratio: 1 });
+			}
+		}
+	);
 
 test('a tap outside the menu closes it', { tag: '@large' }, async ({ page }) => {
 	await page.goto('/');

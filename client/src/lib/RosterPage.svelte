@@ -136,7 +136,10 @@ SPDX-License-Identifier: MIT
 				member?.user_id === content.user.id
 					? {
 							heading: m.member_archive_yourself(),
-							about: m.member_archive_yourself_about({ campaign })
+							// An admin still sees that there is such a campaign, and may read who is in it.
+							about: content.user.is_admin
+								? m.member_archive_yourself_about_admin({ campaign })
+								: m.member_archive_yourself_about({ campaign })
 						}
 					: undefined,
 			onchoose:

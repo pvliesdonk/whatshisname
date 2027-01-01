@@ -19,8 +19,8 @@ SPDX-License-Identifier: MIT
 	 * Shows a campaign's page in a route of its layout (src/routes/[[campaign]]/+layout.svelte):
 	 * in the page's own, and in that of another screen while there is nothing for that one to show.
 	 * It adds what stands outside a campaign: the links and the login in the menu, and what a user
-	 * reads who is part of none. The layout has which campaign is open and what is typed and not
-	 * saved. The rest is CampaignPage's.
+	 * reads who is part of none, both with the way to every campaign for an admin. The layout has
+	 * which campaign is open and what is typed and not saved. The rest is CampaignPage's.
 	 */
 	let {
 		data,
@@ -41,6 +41,11 @@ SPDX-License-Identifier: MIT
 	const cameBackTo = untrack(() => (reader.open.wasRead ? reader.open : undefined));
 	/** The campaign whose content shows, for the links to its other screens. */
 	const shown = $derived(login.loggedOut ? undefined : reader.open.content?.campaign.id);
+
+	/** The address of every campaign of the notebook, for an admin as the campaigns were last read; none for anyone else, whom nothing tells that there is such a screen. */
+	const allCampaigns = $derived(
+		!login.loggedOut && reader.user?.is_admin ? resolve('/[[campaign]]/campaigns', {}) : undefined
+	);
 
 	/** What went wrong with logging out, said on the page once the menu has closed. */
 	let logOutProblem: string | undefined = $state();
@@ -68,6 +73,9 @@ SPDX-License-Identifier: MIT
 					]}
 				/>
 			{/if}
+			{#if allCampaigns !== undefined}
+				<MenuLinks links={[{ name: m.all_campaigns(), address: allCampaigns }]} />
+			{/if}
 			<AccountMenu
 				me={data.me}
 				version={data.version}
@@ -79,7 +87,7 @@ SPDX-License-Identifier: MIT
 			/>
 		{/snippet}
 		{#snippet outside(user: User)}
-			<NotInRoster {user} />
+			<NotInRoster {user} {allCampaigns} />
 		{/snippet}
 	</CampaignPage>
 {/key}

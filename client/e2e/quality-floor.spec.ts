@@ -823,8 +823,17 @@ async function openEveryCampaign(
 	await expect(page.getByRole('listitem')).toHaveCount(campaigns.length);
 }
 
-/** Every campaign of the notebook, on a phone and on a tablet. */
+/** Every campaign of the notebook and the page that leads an admin there who is part of none, on a phone and on a tablet. */
 const EVERY_CAMPAIGN: State[] = [
+	{
+		name: 'the page of an admin who is part of no campaign',
+		reach: async (page) => {
+			await giveNoCampaign(page);
+			await page.goto('/');
+			await expect(page.getByText(m.in_no_campaign_admin())).toBeVisible();
+			await settled(page);
+		}
+	},
 	{
 		name: 'every campaign of the notebook, for an admin',
 		reach: (page) =>

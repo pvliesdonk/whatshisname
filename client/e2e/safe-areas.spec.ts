@@ -412,7 +412,7 @@ test(
 );
 
 test(
-	'on a phone on its side, the content keeps clear of a notch at either edge',
+	'on a phone on its side, the content keeps clear of a notch at either edge, and the menu of the home indicator',
 	{ tag: '@large' },
 	async ({ page, browserName }) => {
 		// Skipped in WebKit, which has no DevTools protocol in Playwright: see CHROMIUM_ONLY.
@@ -423,9 +423,11 @@ test(
 
 		const title = await page.getByRole('heading', { level: 1 }).boundingBox();
 		await page.getByRole('button', { name: m.menu() }).click();
+		await expect(page.getByRole('link', { name: m.all_campaigns() })).toBeVisible();
 		const menu = await page.locator('[popover]').boundingBox();
 
 		expect(title?.x).toBeGreaterThanOrEqual(59);
 		expect((menu?.x ?? 0) + (menu?.width ?? 0)).toBeLessThanOrEqual(852 - 59);
+		expect((menu?.y ?? 0) + (menu?.height ?? 0)).toBeLessThanOrEqual(393 - 21);
 	}
 );

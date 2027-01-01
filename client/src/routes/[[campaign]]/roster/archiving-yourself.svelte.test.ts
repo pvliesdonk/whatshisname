@@ -78,6 +78,17 @@ describe('archiving yourself on the roster', { tags: ['medium'] }, () => {
 		expect(notebook.corrections).toEqual([]);
 	});
 
+	it('tells an admin that they no longer see what is written there, and can undo it', async () => {
+		const notebook = saltRoad();
+		notebook.user = { ...notebook.user, is_admin: true };
+		open(notebook);
+
+		await ask();
+
+		const about = m.member_archive_yourself_about_admin({ campaign: 'The Salt Road' });
+		expect(question.sheet().getByText(about)).toBeTruthy();
+	});
+
 	it('is not asked of anyone else', async () => {
 		const notebook = saltRoad();
 		open(notebook);
