@@ -1532,6 +1532,8 @@ What later sections need to know of it:
 
 Branch `feat/734-send-move`, on section 37a's. Refs #734.
 
+Done: [#872](https://github.com/pvliesdonk/whatshisname/pull/872).
+
 What Campaign setup does once a list is to be moved, without a screen: the call, `MoveList` (`src/lib/move-list.svelte.ts`), and what the open campaign and `LastDone` keep of it. Split off from section 37, as 34a was from 34: with the buttons it was nine source files.
 
 - **A call of its own,** `moveList`, and not `place` in `correctList`, as section 36c expected: a move answers other refusals (no such place), its `changed-since` needs no values, and nothing typed is kept for it. Both send through one helper.
