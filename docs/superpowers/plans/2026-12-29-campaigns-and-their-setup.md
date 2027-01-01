@@ -1816,7 +1816,7 @@ What later sections need to know of it:
 
 ### 40d. feat(client): show an admin every campaign
 
-Branch `feat/735-every-campaign`. Refs #735.
+Branch `feat/735-every-campaign`. Refs #735. Done: [#890](https://github.com/pvliesdonk/whatshisname/pull/890).
 
 The screen at its address, `#/campaigns`, for an admin only: each campaign with its number of members, the archived ones apart, and "nobody can open it" where that is so. The empty notebook's text too. Anyone else sees there what an unknown address shows. Nothing of what a group wrote is read for it or shown, nothing opens a campaign, and nothing leads to it yet: section 40 does, split off since the screen alone is one behaviour and five files of source, and its tests are of other pages.
 
