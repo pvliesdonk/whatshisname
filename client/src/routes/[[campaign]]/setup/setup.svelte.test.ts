@@ -3,13 +3,13 @@
 
 // @vitest-environment jsdom
 
-// A campaign's setup at its address: what it says, its lists too, that it follows a read, where it is
-// not, when it has a pencil and the button that archives the campaign, and Bring back. Correcting the name:
-// correcting-campaign.svelte.test.ts, the number of the first session:
-// correcting-first-session.svelte.test.ts, and archiving: archiving-campaign.svelte.test.ts. What its
-// route and frame share with the roster's, as when it goes, a Bring back that fails and what becomes
-// of what was typed, ../roster/roster.svelte.test.ts checks there; moving between the screens in a
-// browser: client/e2e/setup.spec.ts.
+// A campaign's setup at its address: what it says, its lists too, that it follows a read, where it
+// is not, when it has a pencil and the buttons that add a list and archive the campaign, and Bring
+// back. Correcting the name: correcting-campaign.svelte.test.ts, the number of the first session:
+// correcting-first-session.svelte.test.ts, adding a list: adding-list.svelte.test.ts, and archiving:
+// archiving-campaign.svelte.test.ts. What its route and frame share with the roster's, as when it
+// goes, a Bring back that fails and what becomes of what was typed, ../roster/roster.svelte.test.ts
+// checks there; moving between the screens in a browser: client/e2e/setup.spec.ts.
 
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -76,7 +76,7 @@ describe("a campaign's setup", { tags: ['medium'] }, () => {
 	beforeEach(setUp);
 	afterEach(tearDown);
 
-	it('has the name, with a pencil, the number of the first session, the lists under a heading, and what archives the campaign', async () => {
+	it('has the name, with a pencil, the number of the first session, the lists under a heading with what adds one, and what archives the campaign', async () => {
 		openAt(inSaltRoad(), SETUP, afterTwoSessions());
 
 		const shown = within(await setupScreen());
@@ -89,7 +89,7 @@ describe("a campaign's setup", { tags: ['medium'] }, () => {
 			['H1', m.campaign_setup()],
 			['H2', m.campaign_lists()]
 		]);
-		const buttons = [m.screen_back(), m.campaign_edit(), m.campaign_archive()];
+		const buttons = [m.screen_back(), m.campaign_edit(), m.list_add(), m.campaign_archive()];
 		expect(shown.getAllByRole('button')).toEqual(
 			buttons.map((name) => shown.getByRole('button', { name }))
 		);

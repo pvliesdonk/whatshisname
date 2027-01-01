@@ -1348,6 +1348,8 @@ What the sheet of section 36 stands on, without a screen, as section 29a is for 
 
 Branch `feat/734-show-lists`, on section 36a's. Refs #734.
 
+Done: [#864](https://github.com/pvliesdonk/whatshisname/pull/864).
+
 The lists in use on Campaign setup, in their order, without anything that changes them. An archived campaign shows them too.
 
 - **The drawings** are `Setup`, `TabletSetup` and their dark ones. Between the row with the name and `.archive` in `SetupPage.svelte`: the heading "Lists" (500, 14 on 20 px, `on-surface-variant`, 20 px above and 4 px below), and a row of at least 60 px for each list, with its name (16 on 24 px) and below it "With a checkbox" (14 on 20 px, `on-surface-variant`) for a list that has one alone. The buttons that move a list are section 37's, the pencil is 36d's, the tonal "Add a list" is 36's, and "Archived lists" is section 38's: leave them out, and leave no gap in their place.
@@ -1386,6 +1388,21 @@ The tonal button "Add a list" under the lists, 44 px high, and the sheet with a 
 - **A second field** stays clear of the foot with large text: compare #856 and `CampaignSheet.svelte`. The switch is that field here: have the focus ring in sight too.
 - **Browser tests:** the lists of a run are shared, so answer the write in the page. A phone and a tablet, focus and the live region, a failure and Retry, a taken name, a reload with a name typed, a double tap (`e2e/double-tap.ts`), and the quality floor for the sheet, saving, not saved and with a taken name, in both schemes, at 320 px and with text at 200%.
 - **The documents:** `look.md` (Campaign setup, and where it says which typed texts are kept), `api.md` (what the client uses), `errors.md` (list-name-taken: what the client shows), `ontology.md` (List, and what is not built), `architecture.md` ("No screen shows it yet" in `UnsavedList`'s row), `threat-model.md` ("No screen types one yet" in the row of the list, and Today, which lists what the browser keeps), and `README.md` ("Its lists can be changed through the API so far").
+
+- **Built as** `AddListState` in `add-list.svelte.ts` and `view/ListSheet.svelte`, which is given its heading, its button, what is typed, and why it is not saved in two parts: `nameTaken`, said at the name, and `notSaved`, said above the buttons. The words that no drawing has are proposals: `list_*` and `not_saved_list_*` in the messages.
+- **The switch is a button of this project's own,** the whole row of it, and not m3-svelte's, for the reasons in [the reference](../../design/reference/cross-platform-look.md) (m3-svelte).
+- **The words for a list that is there already** do not say where it is corrected, since nothing corrects one before 36d.
+- **After a repeat** "Added" has the name that was sent.
+
+What later sections need to know of it:
+
+| Section | What it finds |
+|---|---|
+| 36c | `ListSheet` reads and writes `name`, a text, and `hasCheckbox`, true or false, of what it is given, and reads `saving`, `kept` and `retries`. With the checkbox as a word in `UnsavedFields`, the correction needs `hasCheckbox` as a property that reads and writes that word. `isSameName` in `new-list.svelte.ts` is the comparison that ends `list-name-taken` once another name is typed |
+| 36d | `ListSheet` is ready for "Edit list" and Save. `takeFocus`, which the choice between both versions needs once it goes by itself, is not in it yet: `CampaignSheet.svelte` has it. `not_saved_list_same` can say by then that the list is corrected with the pencil at its name. `SetupPage.svelte` has a sheet, its state and its way back for the focus for each thing: the correction adds a third to `saving`, `isCovered`, `.said` and `lookAgain`. "Added" goes with `lastDone.forget()`, which `ScreenCorrection` calls as its sheet opens |
+| 36d and 37 | `e2e/setup-adding-list.spec.ts` has the browser tests of a list that is added; `answerList`, `addList`, `refuseNameOf`, `leaveListUnanswered` and `listNamed` in `e2e/campaign.ts` answer in place of the server, and `giveLists` answers reads alone now |
+| 37 | The list just added is the last row, right above "Add a list". `CampaignScreen.svelte` says what was done from `LastDone`: `ofMember`, then `ofList`, then `broughtBack` |
+| 38 | Archive stands at the left of the foot of `ListSheet`, which passes no `start` to `SheetEntry.svelte` yet, as `MemberSheet.svelte` does. "Archive this campaign" and the pencil and buttons of the lists wait for each other through `saving` and `archiving.saving` |
 
 ### 36c. feat(client): keep a list's correction until the server has it
 

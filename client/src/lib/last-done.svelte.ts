@@ -45,6 +45,8 @@ export class LastDone {
 	#member:
 		{ readonly done: string; readonly link?: (() => string | undefined) | undefined } | undefined =
 		$state.raw();
+	/** The name of the list that was added. */
+	#list: string | undefined = $state();
 	#isBroughtBack = $state(false);
 
 	/** @param campaign - Gives the campaign as the page shows it; none while it shows none. */
@@ -109,6 +111,11 @@ export class LastDone {
 		this.#member = { done: archived ? m.member_archived({ name }) : m.member_in_use({ name }) };
 	}
 
+	/** Say that a list was added, by the name that it was added with. */
+	sayListAdded(name: string): void {
+		this.#list = name;
+	}
+
 	/** Stop saying what became of a move. */
 	forgetMove(): void {
 		this.#moved = undefined;
@@ -137,6 +144,7 @@ export class LastDone {
 		this.#added = undefined;
 		this.#wroteOn = undefined;
 		this.#member = undefined;
+		this.#list = undefined;
 		this.forgetInPanel();
 	}
 
@@ -146,6 +154,11 @@ export class LastDone {
 		const { done, link } = this.#member;
 		const words = link?.();
 		return words === undefined ? done : `${done} ${words}`;
+	}
+
+	/** What to say on the campaign's setup once a list was added. */
+	get ofList(): string | undefined {
+		return this.#list === undefined ? undefined : m.list_added({ name: this.#list });
 	}
 
 	/** What to say, above the lists or in a panel over them, once the user brought the campaign back. */

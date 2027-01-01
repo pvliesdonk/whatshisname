@@ -444,6 +444,21 @@ npm, unpacked and read without installing or running it.
   A `StandardSideSheet.svelte` is in the package but not exported, so an
   application cannot import it. [observed: package,
   `llms/components/nav-for-c-m-l-x.md`, `package/index.js`]
+- Its `Switch` is a checkbox with `role="switch"` that measures 3.25 by
+  2rem (52 by 32 px), and its source says that it must be wrapped in a
+  `<label>`: what shows under a pointer, a circle of 3rem, lies over the
+  checkbox and takes the tap. [observed: package,
+  `package/forms/Switch.svelte`; read, not run]
+- It turns by a drag as well. It notes where a pointer goes down on it and,
+  at the next `pointerup` anywhere in the window, turns when that is more
+  than 16 px aside. It has no handler for `pointercancel`, so a touch that
+  becomes a scroll leaves the note, and by the source a later tap elsewhere
+  can turn it. [observed: the same file; read, not run]
+- It puts its own `onkeydown`, by which Enter and the arrow keys turn it,
+  after what its caller passes, so a caller can hold it still only with
+  `disabled`, which takes the focus from it. [observed: the same file;
+  read, not run] The application has a button with `role="switch"` instead
+  ([The look](../look.md), Adding a list).
 
 ### Libraries that render an iOS look on iPhones
 

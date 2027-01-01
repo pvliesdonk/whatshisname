@@ -66,7 +66,7 @@ SPDX-License-Identifier: MIT
 		})
 	);
 
-	const done = $derived(lastDone.ofMember ?? lastDone.broughtBack);
+	const done = $derived(lastDone.ofMember ?? lastDone.ofList ?? lastDone.broughtBack);
 	const archiving = untrack(() => givenArchiving ?? reads.archiving(lastDone));
 
 	// After each read: what was said of the campaign goes once it is no longer true.
