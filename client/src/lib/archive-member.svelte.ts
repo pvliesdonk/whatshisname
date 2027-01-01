@@ -10,10 +10,9 @@ import {
 	type Api,
 	type CorrectMemberFailure,
 	type Member,
-	type Read,
-	type User
+	type Read
 } from '#lib/api/client.ts';
-import type { CampaignContent } from '#lib/campaign.svelte.ts';
+import type { RosterContent } from '#lib/campaign.svelte.ts';
 import { notTheirs } from '#lib/journal.svelte.ts';
 import type { LastDone } from '#lib/last-done.svelte.ts';
 import { whyRefused } from '#lib/not-saved.ts';
@@ -22,7 +21,7 @@ import { m } from '#lib/paraglide/messages.js';
 /** What the roster's screen knows and does for it. */
 export interface ArchiveMemberPage {
 	/** The campaign as it was last read: always the same one, for the same user, and none once the screen is gone. */
-	readonly content: CampaignContent | undefined;
+	readonly content: RosterContent | undefined;
 	/** Reads the campaign again, and settles once that read has ended. */
 	readonly read: () => Promise<void>;
 	/** Follows a member, by their id, to the other list: their row is there, and their sheet is done with. */
@@ -40,7 +39,8 @@ interface Wish {
 }
 
 /** Whether it takes the user out of the campaign: it archives their own member. */
-const isLeaving = ({ member, archived }: Wish, { id }: User) => archived && member.user_id === id;
+const isLeaving = ({ member, archived }: Wish, { id }: RosterContent['user']) =>
+	archived && member.user_id === id;
 
 /** Why a try did not do it, as far as is known. */
 type Problem = CorrectMemberFailure | { readonly reason: 'another-user' };

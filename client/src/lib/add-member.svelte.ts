@@ -7,7 +7,7 @@
 
 import type { Api, Member } from '#lib/api/client.ts';
 import type { ScreenSheetPage } from '#lib/campaign-screens.ts';
-import type { CampaignContent } from '#lib/campaign.svelte.ts';
+import type { RosterContent } from '#lib/campaign.svelte.ts';
 import type { KeptCampaigns } from '#lib/kept-campaigns.svelte.ts';
 import type { LastDone } from '#lib/last-done.svelte.ts';
 import { wordsForTaken, wordsForWaitedFor } from '#lib/link-member.svelte.ts';
@@ -97,7 +97,7 @@ export class AddMemberState {
 	readonly #api: Api;
 	readonly #kept: Pick<KeptCampaigns, 'in'>;
 	readonly #lastDone: Pick<LastDone, 'forget' | 'sayMemberAdded'>;
-	readonly #page: ScreenSheetPage;
+	readonly #page: ScreenSheetPage<RosterContent>;
 	/** The user to link the member to or the username they are to wait for, and the picker in which one is chosen. */
 	readonly user: UserToAdd;
 
@@ -114,7 +114,7 @@ export class AddMemberState {
 		api: Api,
 		kept: Pick<KeptCampaigns, 'in'>,
 		lastDone: Pick<LastDone, 'forget' | 'sayMemberAdded'>,
-		page: ScreenSheetPage
+		page: ScreenSheetPage<RosterContent>
 	) {
 		this.#api = api;
 		this.#kept = kept;
@@ -218,7 +218,7 @@ export class AddMemberState {
 	 * @param member - The member as the server gave them then.
 	 * @param before - The members as they were read before they were sent, which say nothing of that.
 	 */
-	#isStill({ id, user_id, waits_for }: Member, before: CampaignContent['members']): boolean {
+	#isStill({ id, user_id, waits_for }: Member, before: RosterContent['members']): boolean {
 		const { members } = this.#page.content;
 		if (members === before) return true;
 		const now = members.data.find((each) => each.id === id);
