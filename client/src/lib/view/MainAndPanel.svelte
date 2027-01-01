@@ -43,7 +43,7 @@ SPDX-License-Identifier: MIT
 		opened: string | undefined;
 		/** The main screen's address, from resolve(). */
 		home: string;
-		/** Called on the main screen with the id of the entity whose panel was left, to give its row focus. */
+		/** Called on the main screen with the id of the entity whose panel was left, to give focus to its row, if it has one. */
 		onleft: (entity: string) => void;
 		/** The top bar. */
 		top: Snippet;

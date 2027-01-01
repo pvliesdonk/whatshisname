@@ -211,6 +211,6 @@ describe('the panel of an entity whose list is archived', { tags: ['medium'] }, 
 
 		arrive({ from: { ...state.page, params: inSaltRoad('well') }, type: 'popstate' });
 
-		expect(document.activeElement).not.toBe(document.body);
+		expect(document.activeElement).toBe(screen.getByRole('main'));
 	});
 });

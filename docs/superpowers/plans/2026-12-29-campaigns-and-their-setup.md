@@ -1747,7 +1747,7 @@ A mention, or an address, opens its panel, which says that its list is archived,
 - **Back** is "Back" there, as on the canvas. With no row to go to, the page's `main` gets the focus.
 - **After Move's sheet** focus is on More, as it always was after that sheet, also when Move opened it (Proposal): one way for both, and Move is gone once the entity moved.
 - **The sheet of Move** has the focus on Cancel, since no list offered is the entity's own.
-- **A text kept for such an entity** is named as not saved, and is in its field. What is about an entity that is gone is left over as before.
+- **A text kept for such an entity** is named as not saved, and is in its field. The line says "Open it", which takes a mention, its address or bringing the list back: a link in the line would be a control that the canvas does not have (for the owner). What is about an entity that is gone is left over as before.
 - **Left as it is:** the sheet of ＋ leaves such an entity out of what matches the title, as an @ does. The client has no words of its own for `list-archived`: a list archived since the last read, and then chosen in the sheet of ＋ or of Move, gives the words for any other refusal (409).
 - **Tests:** `page-archived-list.svelte.test.ts`, `e2e/archived-list.spec.ts`, and a state in `quality-floor.spec.ts`, on a phone and a tablet. What was pinned on "has no panel" with an entity in an archived list, in `waiting.test.ts` and `opening.test.ts`, is now about one that is gone.
 
