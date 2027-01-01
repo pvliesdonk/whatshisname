@@ -1972,7 +1972,7 @@ What section 41c needed to know of the component is in the docstrings of its pro
 
 ### 41c. feat(client): change any campaign's roster as an admin
 
-Branch `feat/735-any-roster`. Refs #735.
+Branch `feat/735-any-roster`. Refs #735. Done: [#900](https://github.com/pvliesdonk/whatshisname/pull/900).
 
 The roster's rows and sheets on that screen, by `RosterMembers.svelte` (section 41h). An admin who adds themselves finds the campaign in the choice at once, and one who archives or unlinks themselves stays where they are. The questions before those two are true there as they are (section 40).
 
