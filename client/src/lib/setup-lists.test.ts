@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// What Campaign setup asks of the lists' two sheets, of moving a list and of bringing one back
-// together, without the screen: what waits for what. What each does by itself is in
-// add-list.test.ts, correct-list.test.ts, move-list.test.ts and archive-list.test.ts, and all on the
-// screen in adding-list, correcting-list, moving-list and bringing-list-back.svelte.test.ts in src/routes/[[campaign]]/setup/.
+// What Campaign setup asks of the lists' two sheets, of moving a list, of archiving one and of
+// bringing one back together, without the screen: what waits for what. What each does by itself is
+// in add-list.test.ts, correct-list.test.ts, move-list.test.ts and archive-list.test.ts, and all on
+// the screen in adding-list, correcting-list, moving-list, archiving-list and
+// bringing-list-back.svelte.test.ts in src/routes/[[campaign]]/setup/.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { saltRoad, serving, setArchived } from '../../tests/support/campaign.ts';
@@ -87,8 +88,13 @@ async function setupLists({ isArchiving = false, fails = false } = {}) {
 	};
 	const moveDown = () => lists.move(quests, 1);
 	const bringBack = () => lists.bringBack(rumours);
+	/** Archives a list from its sheet, opened by then unless it was before. */
+	const archive = () => {
+		if (!lists.correcting.inSheet) lists.correct(quests);
+		return lists.archiveInSheet();
+	};
 	return {
-		...{ archiving, lists, notebook, open, save, moveDown, bringBack },
+		...{ archiving, lists, notebook, open, save, moveDown, bringBack, archive },
 		...{ sent, readAgain, release }
 	};
 }
@@ -259,11 +265,11 @@ describe('moving a list on the setup', { tags: ['small'] }, () => {
 });
 
 describe('bringing a list back on the setup', { tags: ['small'] }, () => {
-	const waiting = ({ returning, saving, waits, movesWait, returnsWait }: SetupListsState) => ({
-		returning,
-		rest: [saving, waits, movesWait, returnsWait]
+	const waiting = ({ switching, saving, waits, movesWait, switchesWait }: SetupListsState) => ({
+		switching,
+		rest: [saving, waits, movesWait, switchesWait]
 	});
-	const nothingWaits = { returning: undefined, rest: [false, false, false, false] };
+	const nothingWaits = { switching: undefined, rest: [false, false, false, false] };
 
 	it.each([{ fails: false }, { fails: true }])(
 		'ends what was said of archiving, and has all else wait until it is answered (fails: $fails)',
@@ -275,7 +281,7 @@ describe('bringing a list back on the setup', { tags: ['small'] }, () => {
 			const brought = bringBack();
 
 			expect(archiving.forget).toHaveBeenCalledOnce();
-			expect(waiting(lists)).toEqual({ returning: 'rumours', rest: [true, true, true, true] });
+			expect(waiting(lists)).toEqual({ switching: 'rumours', rest: [true, true, true, true] });
 			for (const sheet of sheets) open[sheet]();
 			await moveDown();
 			await bringBack();
@@ -295,7 +301,7 @@ describe('bringing a list back on the setup', { tags: ['small'] }, () => {
 
 			await bringBack();
 
-			expect([lists.returning, lists.returnsWait]).toEqual([undefined, true]);
+			expect([lists.switching, lists.switchesWait]).toEqual([undefined, true]);
 			release();
 			await saved;
 			expect(sent).toHaveLength(1);
@@ -310,7 +316,7 @@ describe('bringing a list back on the setup', { tags: ['small'] }, () => {
 
 		await bringBack();
 
-		expect([lists.returning, lists.returnsWait]).toEqual([undefined, true]);
+		expect([lists.switching, lists.switchesWait]).toEqual([undefined, true]);
 		release();
 		await moved;
 		expect(sent).toHaveLength(1);
@@ -323,7 +329,7 @@ describe('bringing a list back on the setup', { tags: ['small'] }, () => {
 
 		await bringBack();
 
-		expect([lists.returnsWait, sent]).toEqual([true, []]);
+		expect([lists.switchesWait, sent]).toEqual([true, []]);
 		expect(archiving.forget).not.toHaveBeenCalled();
 	});
 
@@ -334,12 +340,65 @@ describe('bringing a list back on the setup', { tags: ['small'] }, () => {
 			release();
 			lists.rest();
 
-			expect([lists.movesWait, lists.returnsWait]).toEqual([true, false]);
+			expect([lists.movesWait, lists.switchesWait]).toEqual([true, false]);
 			await bringBack();
 
 			expect(sent).toHaveLength(1);
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+});
+
+describe('archiving a list on the setup', { tags: ['small'] }, () => {
+	it.each([{ fails: false }, { fails: true }])(
+		'ends what was said of archiving the campaign, and has all else wait until it is answered (fails: $fails)',
+		async ({ fails }) => {
+			const { archiving, lists, open, moveDown, bringBack, archive, sent, release } =
+				await setupLists({
+					fails
+				});
+			open['corrects a list']();
+			archiving.forget.mockClear();
+
+			const archived = archive();
+
+			expect(archiving.forget).toHaveBeenCalledOnce();
+			expect(lists.archive).toMatchObject({ saving: true, waits: true });
+			expect([lists.switching, lists.saving, lists.waits]).toEqual(['quests', true, true]);
+			await Promise.all([archive(), moveDown(), bringBack()]);
+			release();
+			await archived;
+			expect(sent).toHaveLength(1);
+			expect([lists.switching, lists.saving, lists.waits]).toEqual([undefined, false, false]);
+		}
+	);
+
+	it('waits for a list that is being added, and no longer once that has failed', async () => {
+		const { lists, archive, save, sent, release } = await setupLists({ fails: true });
+		const saved = save['adds a list']();
+
+		await archive();
+
+		expect(lists.archive).toMatchObject({ saving: false, waits: true });
+		release();
+		await saved;
+		expect(sent).toHaveLength(1);
+		await archive();
+		expect(sent).toHaveLength(2);
+	});
+
+	it('waits for a save of its own sheet', async () => {
+		const { lists, open, archive, sent, release } = await setupLists({ fails: true });
+		open['corrects a list']();
+		if (lists.correcting.inSheet) lists.correcting.inSheet.typed.name = 'Errands';
+		const saved = lists.correcting.save();
+
+		await archive();
+
+		release();
+		await saved;
+		expect(sent).toHaveLength(1);
+		expect(lists.archive?.waits).toBe(false);
 	});
 });

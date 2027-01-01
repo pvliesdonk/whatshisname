@@ -7,8 +7,9 @@
 // is not, when it has pencils and the buttons that add a list and archive the campaign, and Bring
 // back. Correcting the name: correcting-campaign.svelte.test.ts, the number of the first session:
 // correcting-first-session.svelte.test.ts, adding a list: adding-list.svelte.test.ts, correcting one:
-// correcting-list.svelte.test.ts, moving one: moving-list.svelte.test.ts, and archiving:
-// archiving-campaign.svelte.test.ts. What its route and frame share with the roster's, as when it
+// correcting-list.svelte.test.ts, moving one: moving-list.svelte.test.ts, archiving one:
+// archiving-list.svelte.test.ts, bringing one back: bringing-list-back.svelte.test.ts, and archiving
+// the campaign: archiving-campaign.svelte.test.ts. What its route and frame share with the roster's, as when it
 // goes, a Bring back that fails and what becomes of what was typed, ../roster/roster.svelte.test.ts
 // checks there; moving between the screens in a browser: client/e2e/setup.spec.ts.
 

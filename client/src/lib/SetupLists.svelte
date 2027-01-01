@@ -15,8 +15,9 @@ SPDX-License-Identifier: MIT
 	 * The lists on Campaign setup, under their heading: those in use, each with two buttons that
 	 * move it, and a pencil for the sheet that corrects it, what became of the last move, and a button
 	 * for the sheet that adds one. Under those, apart, the archived ones, if there are any, each with
-	 * Bring back, and what became of the last try of that (docs/design/look.md, Campaign setup). An
-	 * archived campaign's have no buttons. The sheets are SetupListSheets.svelte's.
+	 * Bring back, and what became of the last try of that, or of archiving one
+	 * (docs/design/look.md, Campaign setup). An archived campaign's have no buttons. The sheets are
+	 * SetupListSheets.svelte's.
 	 */
 	let {
 		lists,
@@ -29,7 +30,7 @@ SPDX-License-Identifier: MIT
 		lists: SetupListsState;
 		/** The campaign as it was last read. */
 		content: CampaignContent;
-		/** Says what became of the last move, or of the last try to bring a list back. */
+		/** Says what became of the last move, or of the last try to archive a list or bring one back. */
 		lastDone: Pick<LastDone, 'ofMovedList' | 'ofArchivedList'>;
 		/** Waits for a move that the user asked for, also when the screen goes meanwhile. */
 		seeThrough: (change: Promise<void>) => Promise<void>;
@@ -44,7 +45,8 @@ SPDX-License-Identifier: MIT
 	let add: HTMLElement | undefined = $state();
 
 	const said = $derived(lastDone.ofMovedList);
-	const saidBack = $derived(lastDone.ofArchivedList);
+	/** What became of archiving a list or bringing one back. While the sheet of a list is open, that says it. */
+	const saidBack = $derived(lists.correcting.inSheet ? undefined : lastDone.ofArchivedList);
 
 	/** What of the lists decides where a row stands. Of a move that did not work nothing changes but what is said, which makes a row higher. */
 	const layout = $derived(
@@ -134,7 +136,7 @@ SPDX-License-Identifier: MIT
 		labelledby={archivedId}
 		returns={content.campaign.archived
 			? undefined
-			: { saving: lists.returning, waits: lists.returnsWait, said: saidBack, onbringback }}
+			: { saving: lists.switching, waits: lists.switchesWait, said: saidBack, onbringback }}
 	/>
 {/if}
 <!-- Under the rows, so that no row moves as it comes. -->

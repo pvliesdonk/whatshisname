@@ -22,7 +22,7 @@ SPDX-License-Identifier: MIT
 
 	/** What the rows need to know and do to bring an archived list back. */
 	export interface ListReturns {
-		/** The id of the list that is being brought back, if one is. */
+		/** The id of the list that is being brought back, or archived, if one is. */
 		readonly saving: string | undefined;
 		/** Whether the buttons that bring a list back do nothing for now. */
 		readonly waits: boolean;

@@ -37,7 +37,7 @@ SPDX-License-Identifier: MIT
 	});
 	const { api, read, seeThrough } = reads;
 	const aboutId = $props.id();
-	/** Says that a list was added, what became of moving one or of bringing one back, or that the campaign is in use again. */
+	/** Says that a list was added, what became of moving one, archiving one or bringing one back, or that the campaign is in use again. */
 	const lastDone = new LastDone(() => content);
 	/** What the screen knows and does for a sheet on it, which `opened` gives while it is there. */
 	const sheetPage = (opened: () => { close: () => void } | undefined): ScreenSheetPage => ({
@@ -57,7 +57,7 @@ SPDX-License-Identifier: MIT
 	let sheet: { close: () => void; takeFocus: () => void } | undefined = $state();
 	/** Archives the campaign and brings it back. */
 	const archiving = reads.archiving(lastDone);
-	/** The sheets of the lists, and what moves a list and brings one back. */
+	/** The sheets of the lists, and what moves a list, archives one and brings one back. */
 	const lists = new SetupListsState(
 		api,
 		untrack(() => kept),
