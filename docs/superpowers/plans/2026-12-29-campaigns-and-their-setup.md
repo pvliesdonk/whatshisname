@@ -2016,7 +2016,7 @@ What later sections need to know of it:
 
 ### 41j. refactor(client): let a roster wait for the archiving of its campaign
 
-Branch `refactor/735-roster-waits`. Refs #735.
+Branch `refactor/735-roster-waits`. Refs #735. Done: [#905](https://github.com/pvliesdonk/whatshisname/pull/905).
 
 On Campaign setup each save waits for the archiving of the campaign, and the archiving for each save. A campaign's roster has no archiving on its screen, so its states do neither. This section gives them both, for section 41, and nothing changes for a user: no screen has a roster wait yet.
 
