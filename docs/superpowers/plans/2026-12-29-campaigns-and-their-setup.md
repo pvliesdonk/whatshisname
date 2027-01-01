@@ -1964,7 +1964,7 @@ What later sections need to know of it:
 
 ### 41g. feat(client): go on with a roster after leaving its campaign
 
-Branch `feat/735-go-on-after-leaving`. Refs #735.
+Branch `feat/735-go-on-after-leaving`. Refs #735. Done: [#898](https://github.com/pvliesdonk/whatshisname/pull/898).
 
 Once the server has archived or unlinked the user's own member, `ArchiveMember` and `LinkMember` call `leave` and nothing else, since the roster's own screen goes with the campaign. On the admin's screen the roster stays. From here on both hand `leave` what they do after anyone else's member: say what was done, have the row show it, follow the member to the other list, which closes the sheet after archiving, and read again. The screen that stays does it, and the other one leaves it. No screen stays yet, so nothing changes for a user. Three files of source; split off from 41c, which shows it.
 
