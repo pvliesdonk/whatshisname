@@ -1964,7 +1964,7 @@ What section 41c needs to know of it is in the table of section 41h.
 
 ### 41h. refactor(client): let a roster's sheets stand without its screen in them
 
-Branch `refactor/735-roster-apart`. Refs #735.
+Branch `refactor/735-roster-apart`. Refs #735. Done: [#899](https://github.com/pvliesdonk/whatshisname/pull/899).
 
 `RosterMembers.svelte` rendered the whole screen around its rows, and it is there for one campaign, once its roster was read. This section was to divide it into a state, one component for the rows and one for the sheets, as `setup-lists.svelte.ts`, `SetupLists.svelte` and `SetupListSheets.svelte` are for the lists. A trial on the admin's screen, in Chromium and WebKit, showed that it needs a smaller change: the component stands after the screen, with its sheets, and gives the screen its rows as a snippet, to render in `main` or in the pane. Nothing changes for a user, and the tests of the roster stay as they are.
 
