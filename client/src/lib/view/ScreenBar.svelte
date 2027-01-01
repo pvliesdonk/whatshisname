@@ -7,7 +7,7 @@ SPDX-License-Identifier: MIT
 	import { Button, Icon } from 'm3-svelte';
 	import { m } from '#lib/paraglide/messages.js';
 
-	/** The bar of a campaign's screen beside its page: Back, the screen's title and, where the screen itself does not say it first, the campaign's name. */
+	/** The bar of a screen beside a campaign's page (ScreenFrame.svelte): Back, the screen's title and, where the screen itself does not say it first, the campaign's name. */
 	let {
 		title,
 		titleId,
