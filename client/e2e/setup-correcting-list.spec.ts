@@ -3,8 +3,9 @@
 
 // Correcting a list on a campaign's setup in a browser: the focus, also where a read moves or takes
 // the row, a failure with a reload, a name that another list has, both versions of a name, a double
-// tap, and the room that a pencil leaves a name with large text. What the screens have after it and
-// what waits for what: src/routes/[[campaign]]/setup/correcting-list.svelte.test.ts. The sheet's own
+// tap. The room that the buttons of a row leave a name: setup-moving-list.spec.ts. What the screens
+// have after it and what waits for what:
+// src/routes/[[campaign]]/setup/correcting-list.svelte.test.ts. The sheet's own
 // layout, and its switch: setup-adding-list.spec.ts, which has the same sheet.
 // Every test of a run shares the campaign's lists, so none of these reaches the server.
 
@@ -22,7 +23,7 @@ import {
 	returnToPage
 } from './campaign.ts';
 import { doubleTap } from './double-tap.ts';
-import { accessibilityProblems, settled, smallTargets } from './floor.ts';
+import { settled } from './floor.ts';
 
 const [QUESTS, PLACES] = [listNamed('Quests', true), listNamed('Places')];
 const LISTS = [QUESTS, PLACES];
@@ -241,21 +242,3 @@ for (const { where, size, fontSize } of [
 			expect(sent).toHaveLength(1);
 		}
 	);
-
-test(
-	'a pencil leaves a list’s name most of a narrow phone with large text',
-	{ tag: '@large' },
-	async ({ page }) => {
-		await page.setViewportSize({ width: 320, height: 640 });
-		await openSetup(page);
-		await page.addStyleTag({ content: ':root { font-size: 200%; }' });
-		const words = await rows(page).first().getByText('Quests', { exact: true }).boundingBox();
-		const pencil = await pencilOf(page, 'Quests').boundingBox();
-		if (!words || !pencil) throw new Error('the name or the pencil has no box');
-
-		expect(words.width).toBeGreaterThanOrEqual(160);
-		expect(words.x + words.width).toBeLessThanOrEqual(pencil.x);
-		expect(await smallTargets(page), 'touch targets').toEqual([]);
-		expect(await accessibilityProblems(page), 'axe, WCAG AA').toEqual([]);
-	}
-);

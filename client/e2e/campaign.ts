@@ -216,27 +216,30 @@ export async function answerListCorrection(
 	await page.route('**/api/campaigns/*/lists/*', answer);
 }
 
-/** Answers a correction of one of these lists, and this page's reads of the lists from then on, as when it corrected it. */
+/**
+ * Answers a correction of one of these lists or a move of one, and this page's reads of the lists
+ * from then on, as when it did so. Gives the lists as they are then, for the next one.
+ */
 export async function correctList(
 	page: Page,
 	route: Route,
 	before: readonly Schemas['List'][]
-): Promise<void> {
-	const { name, has_checkbox } = route.request().postDataJSON() as Partial<Schemas['List']>;
+): Promise<readonly Schemas['List'][]> {
+	const { name, has_checkbox, place } = route.request().postDataJSON() as Partial<Schemas['List']>;
 	const id = new URL(route.request().url()).pathname.split('/').at(-1);
 	const list = before.find((each) => each.id === id);
 	if (!list) throw new Error('that list was not given');
 	const data = {
 		...list,
 		name: name ?? list.name,
-		has_checkbox: has_checkbox ?? list.has_checkbox
+		has_checkbox: has_checkbox ?? list.has_checkbox,
+		place: place ?? before.indexOf(list) + 1
 	};
-	await giveLists(
-		page,
-		before.map((each) => (each === list ? data : each))
-	);
+	const after = before.filter((each) => each !== list).toSpliced(data.place - 1, 0, data);
+	await giveLists(page, after);
 	const json: Schemas['Answer_List_'] = { position: 'a-position', data };
 	await route.fulfill({ json });
+	return after;
 }
 
 /** A member to give the page, with what is not as with someone in use whom no user is linked to. */

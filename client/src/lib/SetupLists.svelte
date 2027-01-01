@@ -7,28 +7,53 @@ SPDX-License-Identifier: MIT
 	import Lists from '#lib/view/Lists.svelte';
 	import type { List } from '#lib/api/client.ts';
 	import type { CampaignContent } from '#lib/campaign.svelte.ts';
+	import type { SaidOfList } from '#lib/last-done.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { SetupListsState } from '#lib/setup-lists.svelte.ts';
 
 	/**
-	 * The lists on Campaign setup, under their heading: those in use, each with a pencil for the sheet
-	 * that corrects it, and a button for the sheet that adds one (docs/design/look.md, Campaign setup).
-	 * An archived campaign's have neither. The sheets are SetupListSheets.svelte's.
+	 * The lists on Campaign setup, under their heading: those in use, each with two buttons that
+	 * move it, and a pencil for the sheet that corrects it, what became of the last move, and a button
+	 * for the sheet that adds one (docs/design/look.md, Campaign setup). An archived campaign's have
+	 * no buttons. The sheets are SetupListSheets.svelte's.
 	 */
 	let {
 		lists,
-		content
+		content,
+		said,
+		seeThrough
 	}: {
-		/** Opens the sheets. The same one for as long as the screen is there. */
+		/** Opens the sheets and moves a list. The same one for as long as the screen is there. */
 		lists: SetupListsState;
 		/** The campaign as it was last read. */
 		content: CampaignContent;
+		/** What is said of the last move. */
+		said: SaidOfList | undefined;
+		/** Waits for a move that the user asked for, also when the screen goes meanwhile. */
+		seeThrough: (change: Promise<void>) => Promise<void>;
 	} = $props();
 
 	const headingId = $props.id();
 	let rows: { focusPencilOf: (list: string) => boolean } | undefined = $state();
 	/** What the button that adds a list stands in, while it is there. */
 	let add: HTMLElement | undefined = $state();
+
+	/** What of the lists decides where a row stands. Of a move that did not work nothing changes but what is said, which makes a row higher. */
+	const layout = $derived(
+		JSON.stringify([
+			lists.moved,
+			said?.words,
+			content.lists.data.map(({ id, name, has_checkbox }) => [id, name, has_checkbox])
+		])
+	);
+	let laidOut: string | undefined;
+	$effect.pre(() => {
+		if (laidOut !== undefined && laidOut !== layout) lists.rest();
+		laidOut = layout;
+	});
+
+	/** Whether the list that was moved last has a row, which then says what became of that. */
+	const hasRow = $derived(content.lists.data.some(({ id }) => id === said?.list));
 
 	/** Gives focus to the pencil of this list, wherever its row is by now, if it has one. */
 	export function focusPencilOf(list: string): void {
@@ -52,7 +77,25 @@ SPDX-License-Identifier: MIT
 				lists.correct(list);
 			}}
 	waits={lists.waits}
+	moves={content.campaign.archived
+		? undefined
+		: {
+				saving: lists.moved,
+				waits: lists.movesWait,
+				said,
+				onmove: (list: List, by: -1 | 1) => void seeThrough(lists.move(list, by)),
+				onwaitingtap: () => {
+					lists.rest();
+				}
+			}}
 />
+<!-- For a screen reader, in full, since the focus stays on the button. Seen only once the list has no
+     row that says it. Kept while it is empty, so that what it says is announced. -->
+<div class="told">
+	<div class={{ 'type-body-medium': true, unseen: hasRow }} aria-live="polite">
+		{#if said}<p>{said.words}</p>{/if}
+	</div>
+</div>
 {#if !content.campaign.archived}
 	<div class="add" bind:this={add}>
 		<Button
@@ -73,6 +116,28 @@ SPDX-License-Identifier: MIT
 		margin: 0;
 		padding: 1.25rem 1rem 0.25rem;
 		color: var(--m3c-on-surface-variant);
+	}
+
+	/* What is there for a screen reader alone stands in here, so that it scrolls with the screen and
+	   does not make the page around that longer. */
+	.told {
+		position: relative;
+	}
+
+	.told p {
+		margin: 0;
+		padding: 0.5rem 1rem 0;
+		overflow-wrap: anywhere;
+	}
+
+	/* On the page for a screen reader, without a place in it. */
+	.unseen {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 
 	.add {
