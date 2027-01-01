@@ -1647,6 +1647,8 @@ What later sections need to know of it:
 
 Branch `feat/734-send-list-archived`, on section 38b's. Refs #734.
 
+Done: [#879](https://github.com/pvliesdonk/whatshisname/pull/879).
+
 What archives a list and brings one back, without a screen, as 37b was for a move: the call, `ArchiveList` (`src/lib/archive-list.svelte.ts`), and what `LastDone` keeps of it. Archiving was to be a section of its own, 38e: both ways are one call and one class with another value, as in `archive-member.svelte.ts`, and apart the second would rewrite the first. No screen archives a list before section 38, so in the app bringing back still comes first.
 
 - **The words are worked out, not kept.** `LastDone` has a function that gives what is true by the campaign as it was last read, each time it is asked. So nothing has to correct the words after a read: there is no `look()`, and no note of whether a read has ended.
