@@ -4,27 +4,22 @@ SPDX-License-Identifier: MIT
 -->
 <script lang="ts">
 	import { Button } from 'm3-svelte';
-	import { onDestroy, onMount, tick, untrack } from 'svelte';
-	import ArchivedLine from '#lib/view/ArchivedLine.svelte';
-	import BehindLine from '#lib/view/BehindLine.svelte';
+	import { onDestroy, tick, untrack } from 'svelte';
+	import CampaignScreen from '#lib/CampaignScreen.svelte';
 	import BothTexts from '#lib/view/BothTexts.svelte';
 	import MemberSheet from '#lib/view/MemberSheet.svelte';
 	import Roster from '#lib/view/Roster.svelte';
-	import ScreenBar from '#lib/view/ScreenBar.svelte';
 	import UserPicker from '#lib/view/UserPicker.svelte';
 	import { AddMemberState } from '#lib/add-member.svelte.ts';
-	import { createApi, type Member, type UserToLink } from '#lib/api/client.ts';
+	import type { Member, UserToLink } from '#lib/api/client.ts';
 	import { ArchiveMember } from '#lib/archive-member.svelte.ts';
-	import { BringBack } from '#lib/bring-back.svelte.ts';
-	import type { CampaignContent, CampaignReader, OpenCampaign } from '#lib/campaign.svelte.ts';
+	import type { ScreenProps } from '#lib/campaign-screens.ts';
 	import { ChooseUserState } from '#lib/choose-user.svelte.ts';
-	import { apiBaseUrl } from '#lib/config.ts';
 	import { CorrectMemberState } from '#lib/correct-member.svelte.ts';
-	import type { KeptCampaigns } from '#lib/kept-campaigns.svelte.ts';
 	import { LastDone } from '#lib/last-done.svelte.ts';
-	import { endLogin, login, onShownAgain } from '#lib/login.svelte.ts';
+	import { login } from '#lib/login.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
-	import { stopSecondTaps } from '#lib/view/double-tap.ts';
+	import { ScreenReads } from '#lib/screen-reads.ts';
 
 	/**
 	 * A campaign's roster: its members, the archived ones apart, a pencil at each of the others for
@@ -33,49 +28,16 @@ SPDX-License-Identifier: MIT
 	 * user, a username to wait for or neither (docs/design/look.md, The roster). An archived
 	 * campaign's has the line that says so, and none of these. All of it scrolls as one.
 	 */
-	let {
-		reader,
-		campaign: given,
-		content,
-		kept,
-		onback
-	}: {
-		/** Reads the campaign. The same one for as long as this screen is there. */
-		reader: CampaignReader;
-		/** What it read of this campaign. The same one for as long as this screen is there. */
-		campaign: OpenCampaign;
-		/** The campaign as it was last read. */
-		content: CampaignContent;
-		/** What each user typed and has not saved: the member they add, the names they correct, and what waits here for the campaign's page. */
-		kept: KeptCampaigns;
-		/** Called when Back is chosen. */
-		onback: () => void;
-	} = $props();
+	let { reader, campaign: given, content, kept, onback }: ScreenProps = $props();
 
-	const api = createApi({
-		baseUrl: apiBaseUrl(),
-		onLoginEnded: endLogin,
-		onCampaignGone: read,
-		onCampaignArchived: read
-	});
-	// Always the same one, so nothing that is made with it has to follow it.
+	// Always the same one. The prop gives what is open by then once the screen has gone.
 	const own = untrack(() => given);
-	const titleId = $props.id();
-
-	/** Whether another screen took this one's place, which then reads what became of what this one began. No state: nothing follows it. */
-	let isGone = false;
+	const reads = untrack(() => new ScreenReads(reader, own));
+	// First, so that whatever stops below knows that the screen is gone.
 	onDestroy(() => {
-		isGone = true;
+		reads.end();
 	});
-
-	/** Read the campaign again, and wait for it: not once the login has ended, when that could only fail. */
-	async function readAgain(): Promise<void> {
-		if (!login.ended && !isGone) await reader.read();
-	}
-
-	function read(): void {
-		void readAgain();
-	}
+	const { api, readAgain, read, seeThrough } = reads;
 
 	/**
 	 * Lets go of the campaign, of which the user is no part any more, and reads what is there for them
@@ -91,29 +53,12 @@ SPDX-License-Identifier: MIT
 		reader.startLeaving(content.campaign.id);
 	}
 
-	onMount(() =>
-		onShownAgain(document, () => {
-			kept.showAgain(content.user.id);
-			read();
-		})
-	);
-
 	/** Says that a member was added, archived or brought back, or that the campaign is in use again. */
 	const lastDone = new LastDone(() => content);
-	const done = $derived(lastDone.ofMember ?? lastDone.broughtBack);
-	const bringBack = new BringBack(api, lastDone, {
-		get content() {
-			return own.content;
-		},
-		showInUse: (campaign) => {
-			reader.broughtBack(campaign);
-		},
-		read: readAgain
-	});
 	/** Archives a member and brings one back. */
 	const archiving = new ArchiveMember(api, lastDone, {
 		get content() {
-			return isGone ? undefined : content;
+			return reads.isGone ? undefined : content;
 		},
 		read: readAgain,
 		follow: (member) => void follow(member),
@@ -123,7 +68,7 @@ SPDX-License-Identifier: MIT
 	/** The user of the member whose sheet is open, the sheet in which one is chosen, and the question before one is unlinked. */
 	const choosing = new ChooseUserState(api, {
 		get content() {
-			return isGone ? undefined : content;
+			return reads.isGone ? undefined : content;
 		},
 		get members() {
 			return archiving.members;
@@ -204,43 +149,21 @@ SPDX-License-Identifier: MIT
 		};
 	});
 
-	// After each read: what was said of the campaign goes once the opposite is true, and so does a
-	// sheet with nothing typed in it once the campaign is archived.
-	$effect(() => {
-		const { archived } = content.campaign;
-		untrack(() => {
-			if (archived) lastDone.forgetBroughtBack();
-			else bringBack.forget();
-			archiving.look();
-			choosing.look();
-			const [addingWent, correctingWent] = [adding.look(), correcting.look()];
-			// Not whenever no sheet is open: the member's row may say why linking or unlinking failed.
-			if (correctingWent) choosing.leave();
-			if (addingWent || correctingWent) void tick().then(takeFocus);
-		});
-	});
-
-	/**
-	 * Waits for a change that the user asked for. When this screen went meanwhile, the one that is
-	 * there by then reads what became of it.
-	 */
-	async function seeThrough(change: Promise<void>): Promise<void> {
-		await change;
-		if (isGone && !login.ended) await reader.readUnseen(own.id);
+	/** After each read: what it made untrue is no longer said, and a sheet with nothing typed in it goes once the campaign is archived. */
+	function lookAgain(): void {
+		archiving.look();
+		choosing.look();
+		const [addingWent, correctingWent] = [adding.look(), correcting.look()];
+		// Not whenever no sheet is open: the member's row may say why linking or unlinking failed.
+		if (correctingWent) choosing.leave();
+		if (addingWent || correctingWent) void tick().then(takeFocus);
 	}
 
-	const stopSecondTap = stopSecondTaps();
-
-	let main: HTMLElement | undefined = $state();
+	/** What the roster has in common with the campaign's other screens, which can take the focus. */
+	let frame: { takeFocus: () => void; isFocusFree: () => boolean } | undefined = $state();
+	const takeFocus = () => frame?.takeFocus();
 	/** What the button to add a member stands in, while it is there. */
 	let add: HTMLElement | undefined = $state();
-
-	/** Gives focus to the screen, unless something has it or a sheet lies over it. */
-	function takeFocus(): void {
-		if (adding.inSheet ?? correcting.inSheet) return;
-		if (document.activeElement === document.body) main?.focus({ preventScroll: true });
-	}
-	onMount(takeFocus);
 
 	/** Gives focus to the button once the sheet has closed, also where a tap on it gave it none, or else to the screen. */
 	async function leaveSheet(): Promise<void> {
@@ -261,12 +184,11 @@ SPDX-License-Identifier: MIT
 
 	/** Goes along with a member to the other list: their sheet closes, and the button there gets the focus unless the user is elsewhere by now. */
 	async function follow(member: string): Promise<void> {
-		if (isGone) return;
+		if (reads.isGone) return;
 		if (correcting.inSheet?.member === member) correctSheet?.close();
 		await tick();
-		const has = document.activeElement;
 		// A tap gives a button no focus in every browser: what it is in has it then.
-		if (has === document.body || has === main) focusRowOf(member);
+		if (frame?.isFocusFree()) focusRowOf(member);
 	}
 
 	/** Gives focus to the button in the member's row once their sheet has closed, also where a tap on it gave it none. */
@@ -364,20 +286,7 @@ SPDX-License-Identifier: MIT
 			});
 		};
 	});
-
-	/** Whether it says that the campaign could not be read again. */
-	const isBehind = $derived(reader.failed && !login.ended);
-	// Bring back and Try again go with the line that they are in, and their focus with them.
-	$effect.pre(() => {
-		const lines = [content.campaign.archived, isBehind];
-		if (lines.every(Boolean) || document.activeElement === document.body) return;
-		void tick().then(takeFocus);
-	});
 </script>
-
-<svelte:head>
-	<title>{m.screen_page_title({ screen: m.roster(), app: m.app_title() })}</title>
-</svelte:head>
 
 <svelte:document
 	onvisibilitychange={() => {
@@ -385,66 +294,55 @@ SPDX-License-Identifier: MIT
 	}}
 />
 
-<!-- A tap here can bring what archives, links, unlinks, has someone wait or throws away under the finger. -->
-<svelte:window onclickcapture={stopSecondTap} onkeydowncapture={stopSecondTap} />
-
-<BehindLine {isBehind} failure={reader.failure} onagain={read} />
-
-<!-- Takes focus as it opens, so that a screen reader starts at its title and a keyboard at Back;
-     it is no control, so it takes no ring. -->
-<main bind:this={main} aria-labelledby={titleId} tabindex="-1">
-	<ScreenBar {titleId} title={m.roster()} campaign={content.campaign.name} {onback} />
-	<!-- Both are kept while they are empty, so that what they say is announced. -->
-	<div aria-live="polite">
-		{#if content.campaign.archived}
-			<ArchivedLine
-				saving={bringBack.saving}
-				whyNot={bringBack.whyNot}
-				onbringback={() => void seeThrough(bringBack.send())}
-			/>
-		{/if}
-	</div>
-	<div class="column">
-		<div aria-live="polite">
-			{#if done}<p class="done">{done}</p>{/if}
+<CampaignScreen
+	bind:this={frame}
+	title={m.roster()}
+	{reader}
+	campaign={own}
+	{content}
+	{kept}
+	{onback}
+	{reads}
+	{lastDone}
+	isCovered={(adding.inSheet ?? correcting.inSheet) !== undefined}
+	onread={lookAgain}
+>
+	<p class="about type-body-medium">{m.roster_about()}</p>
+	<Roster
+		bind:this={rows}
+		members={inUse}
+		user={content.user.id}
+		onedit={content.campaign.archived ? undefined : correct}
+		saving={correcting.inSheet ? undefined : (archiving.saving ?? choosing.saving)}
+		{whyNot}
+	/>
+	{#if !content.campaign.archived}
+		<div class="add" bind:this={add}>
+			<Button
+				variant="tonal"
+				aria-haspopup="dialog"
+				onclick={() => {
+					archiving.forget();
+					choosing.forget();
+					adding.open();
+				}}
+			>
+				{m.member_add()}
+			</Button>
 		</div>
-		<p class="about type-body-medium">{m.roster_about()}</p>
+	{/if}
+	{#if archivedMembers.length > 0}
+		<h2 class="type-title-small">{m.roster_archived()}</h2>
 		<Roster
-			bind:this={rows}
-			members={inUse}
+			bind:this={archivedRows}
+			members={archivedMembers}
 			user={content.user.id}
-			onedit={content.campaign.archived ? undefined : correct}
-			saving={correcting.inSheet ? undefined : (archiving.saving ?? choosing.saving)}
+			onbringback={content.campaign.archived ? undefined : bringMemberBack}
+			saving={archiving.saving}
 			{whyNot}
 		/>
-		{#if !content.campaign.archived}
-			<div class="add" bind:this={add}>
-				<Button
-					variant="tonal"
-					aria-haspopup="dialog"
-					onclick={() => {
-						archiving.forget();
-						choosing.forget();
-						adding.open();
-					}}
-				>
-					{m.member_add()}
-				</Button>
-			</div>
-		{/if}
-		{#if archivedMembers.length > 0}
-			<h2 class="type-title-small">{m.roster_archived()}</h2>
-			<Roster
-				bind:this={archivedRows}
-				members={archivedMembers}
-				user={content.user.id}
-				onbringback={content.campaign.archived ? undefined : bringMemberBack}
-				saving={archiving.saving}
-				{whyNot}
-			/>
-		{/if}
-	</div>
-</main>
+	{/if}
+</CampaignScreen>
 
 {#if adding.inSheet}
 	<MemberSheet
@@ -520,37 +418,9 @@ SPDX-License-Identifier: MIT
 {/if}
 
 <style>
-	/* It scrolls below the status bar, where nothing passes under that, and its end is clear of
-	   the phone's home bar. */
-	main {
-		flex: 1;
-		min-height: 0;
-		margin-block-start: env(safe-area-inset-top);
-		overflow-y: auto;
-		padding-block-end: calc(1rem + env(safe-area-inset-bottom));
-	}
-
-	main:focus {
-		outline: none;
-		animation: none;
-	}
-
-	/* As wide as the canvas has it on a tablet. */
-	.column {
-		max-width: 40rem;
-		margin-inline: auto;
-	}
-
 	p,
 	h2 {
 		margin: 0;
-	}
-
-	/* A username is spelled as it was typed, also with more spaces than one in it. */
-	.done {
-		overflow-wrap: anywhere;
-		white-space: pre-wrap;
-		padding: 1rem;
 	}
 
 	.add {
