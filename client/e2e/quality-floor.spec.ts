@@ -2221,6 +2221,7 @@ const STATES: State[] = [
 				.getByRole('textbox', { name: m.bar_label() })
 				.fill('He left his cloak.\nIt is wet.');
 			await giveNoCampaign(page);
+			await giveUser(page, { is_admin: false, notebook_has_admin: false });
 			await returnToPage(page);
 			await expect(page.getByText(m.in_no_campaign())).toBeVisible();
 			await expect(page.getByRole('button', { name: m.text_throw_away() })).toBeVisible();
