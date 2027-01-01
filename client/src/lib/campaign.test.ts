@@ -120,7 +120,7 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 		});
 	});
 
-	it('has a campaign that was brought back in use, the open one or another, until the next read', async () => {
+	it('has a campaign archived or in use as the server said, the open one or another, until the next read', async () => {
 		const notebook = withLowTide({ archived: true });
 		const reader = readerOf(serving(notebook), { campaign: 'low-tide' });
 		await reader.read();
@@ -131,17 +131,24 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 		});
 		expect(isArchived()).toEqual({ open: true, ofOpen: [false, true], ofUser: [false, true] });
 
-		reader.broughtBack('low-tide');
+		reader.showArchived('low-tide', { archived: false, position: 'q' });
+		reader.showArchived('salt-road', { archived: true, position: 'r' });
 
-		expect(isArchived()).toEqual({ open: false, ofOpen: [false, false], ofUser: [false, false] });
+		expect(isArchived()).toEqual({ open: false, ofOpen: [true, false], ofUser: [true, false] });
+		// Only of the open one, and apart from the position that a corrected name starts from.
+		expect(reader.open.content).toMatchObject({
+			archivedPosition: 'q',
+			campaignsPosition: POSITIONS.campaigns
+		});
 		await reader.read();
+		expect(reader.open.content?.archivedPosition).toBeUndefined();
 		expect(isArchived()).toEqual({ open: true, ofOpen: [false, true], ofUser: [false, true] });
 	});
 
 	it('takes note of a campaign that was brought back before the open one was read', () => {
 		const reader = readerOf(serving(saltRoad()));
 
-		reader.broughtBack('salt-road');
+		reader.showArchived('salt-road', { archived: false });
 
 		expect(reader.open.content).toBeUndefined();
 	});
@@ -659,7 +666,7 @@ describe('the campaign that a CampaignReader has open', { tags: ['small'] }, () 
 		expect(reader.open).toMatchObject({ id: undefined, isFirst: false, content: undefined });
 		expect(reader.leadsElsewhere({})).toBe(false);
 		// As when a try to bring it back that was under way arrives only now.
-		reader.broughtBack('salt-road');
+		reader.showArchived('salt-road', { archived: false });
 		expect(reader.leadsElsewhere({})).toBe(true);
 	});
 

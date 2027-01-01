@@ -36,7 +36,7 @@ import {
 	addEntity,
 	addMember,
 	addText,
-	bringCampaignBack,
+	archiveOrBringBack,
 	correctCampaign,
 	correctEntity,
 	correctEntry,
@@ -1163,34 +1163,36 @@ describe('correctEntity', { tags: ['small'] }, () => {
 	});
 });
 
-describe('bringCampaignBack', { tags: ['small'] }, () => {
-	const bringBack = (fetch: (request: Request) => Promise<Response>) =>
-		bringCampaignBack(createApi({ baseUrl: BASE, fetch }), 'salt-road', 'p');
+describe('archiveOrBringBack', { tags: ['small'] }, () => {
+	const toArchive = { based_on: 'p', archived: true };
+	const send = (fetch: (request: Request) => Promise<Response>) =>
+		archiveOrBringBack(createApi({ baseUrl: BASE, fetch }), 'salt-road', toArchive);
 
 	it('patches that alone, based on the read, and gives the campaign as it is then', async () => {
-		const body = { position: 'q', data: { id: 'salt-road', archived: false } };
+		const body = { position: 'q', data: { id: 'salt-road', archived: true } };
 		const server = answering(() => Response.json(body));
 
-		expect(await bringBack(server.fetch)).toEqual({ ok: true, value: body });
+		expect(await send(server.fetch)).toEqual({ ok: true, value: body });
 
 		const [request] = server.requests;
 		expect([request?.method, request?.url]).toEqual([
 			'PATCH',
 			'http://api.test/api/campaigns/salt-road'
 		]);
-		expect(await request?.json()).toEqual({ based_on: 'p', archived: false });
+		expect(await request?.json()).toEqual(toArchive);
 	});
 
 	it.each([
 		[
-			'it was archived again meanwhile',
-			() => changedSince('q', { archived: true }),
-			{ reason: 'changed-since' }
+			'it was changed meanwhile',
+			() => changedSince('q', { archived: false }),
+			{ reason: 'changed-since', position: 'q', now: { archived: false } }
 		],
+		['it is archived already', campaignArchived, { reason: 'campaign-archived' }],
 		['the login has ended', notLoggedIn, { reason: 'login-ended' }],
 		['the user was put out', noSuchCampaign, { reason: 'status', status: 404 }]
 	])('says when %s', async (_, response, failure) => {
-		expect(await bringBack(answering(response).fetch)).toEqual({ ok: false, ...failure });
+		expect(await send(answering(response).fetch)).toEqual({ ok: false, ...failure });
 	});
 });
 
