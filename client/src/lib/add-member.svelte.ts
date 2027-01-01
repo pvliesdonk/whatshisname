@@ -129,11 +129,22 @@ export class AddMemberState {
 				return typed();
 			}
 		});
+		// Asked before `saving` is: what the first ask makes cannot be made while a value is derived.
+		kept.in(page.content.campaign.id);
 	}
 
 	/** What the sheet holds, while it is open. */
 	get inSheet(): UnsavedMember | undefined {
 		return this.#open;
+	}
+
+	/** Whether a member is being added, also once the sheet has closed, or by another screen of this page. */
+	get saving(): boolean {
+		const { campaign, user } = this.#page.content;
+		return this.#kept
+			.in(campaign.id)
+			.members.waitingOf(user.id)
+			.some(({ text }) => text.saving);
 	}
 
 	/** Whether the member can be added: with a name, and with no user and no username that the user cannot have seen. */

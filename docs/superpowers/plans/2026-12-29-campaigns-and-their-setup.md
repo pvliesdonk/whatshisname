@@ -2007,8 +2007,8 @@ What later sections need to know of it:
 
 | Section | What it finds |
 |---|---|
-| 41j and 41 | `AnyCampaignChanges.svelte` stands after the screen at each width, in a `{#key}` by the campaign's id, and only once the roster was read. So the question of archiving belongs there, or a turned tablet loses it, and its `isCovering()` has to include it. It has `archiving`, which archives too, from the position of the list, and `showArchived`, which shows that in the list and among the admin's own campaigns. `readAgain` reads all three |
-| 41j and 41 | The admin's last campaign that goes to "None in use", or comes back from it, has the layout open another one behind this screen by itself, and the screen stays |
+| 41 | `AnyCampaignChanges.svelte` stands after the screen at each width, in a `{#key}` by the campaign's id, and only once the roster was read. So the question of archiving belongs there, or a turned tablet loses it, and its `isCovering()` has to include it. It has `archiving`, which archives too, from the position of the list, and `showArchived`, which shows that in the list and among the admin's own campaigns. `readAgain` reads all three |
+| 41 | The admin's last campaign that goes to "None in use", or comes back from it, has the layout open another one behind this screen by itself, and the screen stays |
 | 41 | The line, the words and the button go under the roster in `view/OneCampaign.svelte`, at each width. They can go there as Bring back does (`bringBack`), or as a snippet (`nameControl`). `view/ArchiveCampaignSheet.svelte` is the question and can be used as it is; what stands around the button is `.archive` in `SetupPage.svelte` |
 | 41 | `correcting.saving` tells of a save of the name, also one that Campaign setup began. The pencil is not dimmed yet. On Campaign setup it is `aria-disabled` while the archiving is under way, and does nothing then |
 | 41 | In the layout's tests the fake server archives a campaign of `othersCampaigns` too, and `openAt` can answer a request in its place. In a browser test `keepEveryCampaign` takes a name and `archived`, and returns what was sent |
@@ -2018,10 +2018,20 @@ What later sections need to know of it:
 
 Branch `refactor/735-roster-waits`. Refs #735.
 
-On Campaign setup each save waits for the archiving of the campaign, and the archiving for each save. A campaign's roster has no archiving on its screen, so its states do neither. This section gives them both, for section 41, and nothing changes for a user. Four files of source.
+On Campaign setup each save waits for the archiving of the campaign, and the archiving for each save. A campaign's roster has no archiving on its screen, so its states do neither. This section gives them both, for section 41, and nothing changes for a user: no screen has a roster wait yet.
 
-- **A save that is under way,** also one that outlasts its sheet: `AddMemberState` and `CorrectMemberState` get a `saving`, asked of the texts that are kept for the user, as `AddListState` and `CorrectListState` have it.
-- **`RosterMembers.svelte`** says whether anything in it is being saved, the archiving of a member and the linking of a user included, and takes whether it has to wait. While it has, no sheet of it opens or saves and no member is brought back, and `view/Roster.svelte` dims its buttons.
+- **The files with changed logic:** `add-member.svelte.ts`, `correct-member.svelte.ts`, `RosterMembers.svelte` and `view/Roster.svelte`.
+- **A save that is under way,** also one that outlasts its sheet: `AddMemberState` and `CorrectMemberState` have a `saving`, asked of the texts that are kept for the user, as `AddListState` and `CorrectListState` have it.
+- **`RosterMembers.svelte`** says whether anything in it is being saved, the archiving of a member and the linking of a user included, and takes whether it has to wait. While it has, no sheet of it opens or saves and no member is archived or brought back, and `view/Roster.svelte` dims its buttons. "Add a member" is `aria-disabled` alone, as "Add a list" is.
+
+What later sections need to know of it:
+
+| Section | What it finds |
+|---|---|
+| 41 | `waits` of `RosterMembers.svelte` has all of it wait: give it `archiving.saving`. Its `isSaving()`, beside `isCovering()`, is what the archiving waits for, with `correcting.saving` of the name. Both can be asked while a value is derived |
+| 41 | What another screen of the page began counts in `isSaving()` when it adds a member or corrects a name. Archiving a member, bringing one back and linking a user do not: these go by what the component itself asked, as moving and archiving a list do on Campaign setup. The server takes such changes in the order in which they arrive |
+| 41 | Save in a sheet that is open, and what is chosen in the sheets over it, send nothing while the roster waits, and do not look so. Whom a member to add is to be linked to can still be chosen, and is kept with the name. The question of archiving is a modal dialog and none of these sheets opens after it, so no user comes to that; Campaign setup's are the same |
+| 41 | `tests/support/RosterAlone.svelte` shows the members without a screen. `RosterMembers.svelte.test.ts` tests each thing that waits with it, so the screen's own tests need only show that the two are connected |
 
 ### 41. feat(client): archive any campaign as an admin
 

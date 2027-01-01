@@ -23,15 +23,16 @@ SPDX-License-Identifier: MIT
 		onedit,
 		onbringback,
 		saving,
+		waits = false,
 		whyNot
 	}: {
 		/** The members to show, in their order. */
 		members: readonly Member[];
 		/** The id of the user who looks at them. */
 		user: string;
-		/** Called with a member whose pencil is chosen; without it there are no pencils. */
+		/** Called with a member whose pencil is chosen, also while it waits; without it there are no pencils. */
 		onedit?: ((member: Member) => void) | undefined;
-		/** Called with a member whose Bring back is chosen, also while a try is under way; without it there is none. */
+		/** Called with a member whose Bring back is chosen, also while it waits or a try is under way; without it there is none. */
 		onbringback?: ((member: Member) => void) | undefined;
 		/**
 		 * The id of the member who is being archived, brought back, linked to a user or unlinked from
@@ -39,6 +40,8 @@ SPDX-License-Identifier: MIT
 		 * is.
 		 */
 		saving?: string | undefined;
+		/** Whether the buttons wait for something else of the campaign, and are dimmed until then. */
+		waits?: boolean;
 		/**
 		 * Gives why the last try to archive a member, to bring them back, to link a user to them or
 		 * unlink theirs, or to have them wait for a username or no longer failed, by their id, if it
@@ -65,7 +68,7 @@ SPDX-License-Identifier: MIT
 	}
 </script>
 
-<ul bind:this={list}>
+<ul bind:this={list} class={{ waits }}>
 	{#each members as member (member.id)}
 		{const label = $derived(labelOf(member))}
 		{const why = $derived(whyNot?.(member.id))}
@@ -90,6 +93,7 @@ SPDX-License-Identifier: MIT
 					iconType="full"
 					aria-label={m.member_edit({ name: member.name })}
 					aria-haspopup="dialog"
+					aria-disabled={waits}
 					onclick={() => {
 						onedit(member);
 					}}
@@ -101,12 +105,12 @@ SPDX-License-Identifier: MIT
 				<Button
 					variant="text"
 					aria-label={m.member_bring_back_name({ name: member.name })}
-					aria-disabled={saving !== undefined}
+					aria-disabled={waits || saving !== undefined}
 					onclick={() => {
 						onbringback(member);
 					}}
 				>
-					{m.member_bring_back()}
+					<span>{m.member_bring_back()}</span>
 				</Button>
 			{/if}
 		</li>
@@ -133,6 +137,11 @@ SPDX-License-Identifier: MIT
 	/* A button has a margin of its own around what shows of it, as Back has in the bar. */
 	li:has(:global(button)) {
 		padding-inline-end: 0.25rem;
+	}
+
+	/* On the icon or the words alone, so that the ring around a button with the focus stays whole. */
+	.waits :global(button :is(svg, span)) {
+		opacity: 0.38;
 	}
 
 	.who {
