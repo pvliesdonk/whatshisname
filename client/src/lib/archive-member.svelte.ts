@@ -28,8 +28,12 @@ export interface ArchiveMemberPage {
 	readonly follow: (member: string) => void;
 	/** Takes note, before the server is asked, that the user asks to leave the campaign by archiving their own member. */
 	readonly startLeaving: () => void;
-	/** Has the page let go of the campaign, once the user is no part of it any more, and go on elsewhere. */
-	readonly leave: () => Promise<void>;
+	/**
+	 * Has the page let go of the campaign, once the user is no part of it any more. It goes on
+	 * elsewhere, or, where the roster stays, with what it is given: that shows, says and reads what
+	 * follows for anyone else.
+	 */
+	readonly leave: (goOn: () => Promise<void>) => Promise<void>;
 }
 
 /** What a try is to make of a member. */
@@ -130,7 +134,7 @@ export class ArchiveMember {
 	/**
 	 * Archive a member, or bring one back, as the user saw them. While one try is under way, another
 	 * does nothing. The server is asked first who is logged in, as for a move. A user who archives
-	 * their own member leaves the campaign, and nothing is said of it here.
+	 * their own member leaves the campaign, and the page tells whether the rest follows here.
 	 */
 	async send(member: Member, archived: boolean): Promise<void> {
 		const { content } = this.#page;
@@ -147,9 +151,12 @@ export class ArchiveMember {
 			(await notTheirs(this.#api, user.id)) ??
 			(await correctMember(this.#api, campaign.id, member.id, { based_on, archived }));
 		this.#underWay = undefined;
-		if (!answer.ok) await this.#learnFrom(wish, answer);
-		else if (leaves) await this.#page.leave();
-		else await this.#succeed(wish, answer.value);
+		if (!answer.ok) {
+			await this.#learnFrom(wish, answer);
+			return;
+		}
+		const goOn = () => this.#succeed(wish, answer.value);
+		await (leaves ? this.#page.leave(goOn) : goOn());
 	}
 
 	/** Shows and says what the server did, and has the campaign read again. */

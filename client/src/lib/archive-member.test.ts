@@ -17,7 +17,7 @@ import {
 } from '../../tests/support/campaign.ts';
 import { noSuchMember, notLoggedIn } from '../../tests/support/problems.ts';
 import { rosterPage } from '../../tests/support/roster-sheet.ts';
-import { ArchiveMember } from './archive-member.svelte.ts';
+import { ArchiveMember, type ArchiveMemberPage } from './archive-member.svelte.ts';
 import { m } from './paraglide/messages.js';
 
 /** Answers a request in the server's place, or does something before the server does. */
@@ -40,7 +40,7 @@ async function openRoster(isArchived = false, others: Notebook['members'] = []) 
 	);
 	const follow = vi.fn<(member: string) => void>();
 	const startLeaving = vi.fn<() => void>();
-	const leave = vi.fn(() => Promise.resolve());
+	const leave = vi.fn<ArchiveMemberPage['leave']>(() => Promise.resolve());
 	const archiving = new ArchiveMember(api, lastDone, {
 		get content() {
 			return page.content;
@@ -70,7 +70,19 @@ async function openRoster(isArchived = false, others: Notebook['members'] = []) 
 		await archiving.send(zoe, true);
 		return { startLeaving, leave };
 	};
-	return { archiveOwn, archiving, lastDone, net, notebook, now, page, readAgain, send, sent };
+	return {
+		archiveOwn,
+		archiving,
+		lastDone,
+		leave,
+		net,
+		notebook,
+		now,
+		page,
+		readAgain,
+		send,
+		sent
+	};
 }
 
 const done = (isArchived: boolean, name = 'Joost') => ({
@@ -321,5 +333,21 @@ describe("archiving the user's own member", { tags: ['small'] }, () => {
 		expect(startLeaving).toHaveBeenCalledOnce();
 		expect(leave).not.toHaveBeenCalled();
 		expect(archiving.whyNot('zoe')).toBe(m.server_unreachable());
+	});
+
+	it('goes on as for anyone else when the page lets it, as where an admin stays', async () => {
+		const { archiveOwn, archiving, leave, net, now } = await openRoster();
+		const reads: string[] = [];
+		net.instead = ({ method, url }) => {
+			if (method === 'GET' && url.endsWith('/campaigns')) reads.push(url);
+			return undefined;
+		};
+		leave.mockImplementation((goOn) => goOn());
+
+		await archiveOwn();
+
+		expect(archiving.members.find(({ id }) => id === 'zoe')?.archived).toBe(true);
+		expect(now()).toMatchObject({ says: m.member_archived({ name: 'Zoë' }), followed: ['zoe'] });
+		expect(reads).toHaveLength(1);
 	});
 });

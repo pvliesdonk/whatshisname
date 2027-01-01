@@ -154,7 +154,7 @@ export class ChooseUserState {
 			startLeaving: () => {
 				page.startLeaving();
 			},
-			leave: () => page.leave()
+			leave: (goOn) => page.leave(goOn)
 		});
 	}
 

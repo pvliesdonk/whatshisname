@@ -34,8 +34,12 @@ export interface LinkMemberPage {
 	readonly read: () => Promise<void>;
 	/** Takes note, before the server is asked, that the user asks to leave the campaign by unlinking themselves. */
 	readonly startLeaving: () => void;
-	/** Has the page let go of the campaign, once the user is no part of it any more, and go on elsewhere. */
-	readonly leave: () => Promise<void>;
+	/**
+	 * Has the page let go of the campaign, once the user is no part of it any more. It goes on
+	 * elsewhere, or, where the roster stays, with what it is given: that shows, says and reads what
+	 * follows for anyone else.
+	 */
+	readonly leave: (goOn: () => Promise<void>) => Promise<void>;
 }
 
 /** What a try is to make of whom a member is linked to or waits for. */
@@ -298,7 +302,7 @@ export class LinkMember {
 	/**
 	 * Unlink the user of a member, as `send` links one. It does nothing either once the member is
 	 * known to be linked to someone else than the user who asks saw. Users who unlink themselves leave
-	 * the campaign, and nothing is said of it here.
+	 * the campaign, and the page tells whether the rest follows here.
 	 *
 	 * @param id - The member's id.
 	 * @param user - The id of the user whom the user who asks saw that they have.
@@ -348,13 +352,19 @@ export class LinkMember {
 			(await notTheirs(this.#api, content.user.id)) ??
 			(await this.#ask(wish, content.campaign.id, position));
 		this.#underWay = undefined;
-		if (!answer.ok) await this.#learnFrom(wish, answer);
-		else if (leaves) await this.#page.leave();
-		else {
-			this.#learn(id, answer.value.data, answer.value.position);
-			this.#done = { wish, now: answer.value.data };
-			await this.#page.read();
+		if (!answer.ok) {
+			await this.#learnFrom(wish, answer);
+			return;
 		}
+		const goOn = () => this.#succeed(wish, answer.value);
+		await (leaves ? this.#page.leave(goOn) : goOn());
+	}
+
+	/** Shows and says what the server did, and has the campaign and the users read again. */
+	async #succeed(wish: Wish, { position, data }: Read<Member>): Promise<void> {
+		this.#learn(wish.member.id, data, position);
+		this.#done = { wish, now: data };
+		await this.#page.read();
 	}
 
 	/** Asks the server, from this position on. */

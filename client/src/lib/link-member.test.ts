@@ -23,7 +23,7 @@ import {
 	notLoggedIn
 } from '../../tests/support/problems.ts';
 import { rosterPage } from '../../tests/support/roster-sheet.ts';
-import { LinkMember } from './link-member.svelte.ts';
+import { LinkMember, type LinkMemberPage } from './link-member.svelte.ts';
 import { m } from './paraglide/messages.js';
 
 /** Answers a request in the server's place, or does something before the server does. */
@@ -47,7 +47,8 @@ async function openRoster() {
 		() => sessionStorage
 	);
 	const read = vi.fn(readAgain);
-	const [startLeaving, leave] = [vi.fn<() => void>(), vi.fn(() => Promise.resolve())];
+	const startLeaving = vi.fn<() => void>();
+	const leave = vi.fn<LinkMemberPage['leave']>(() => Promise.resolve());
 	const linking = new LinkMember(api, {
 		get content() {
 			return page.content;
@@ -834,6 +835,17 @@ describe('unlinking yourself', { tags: ['small'] }, () => {
 		expect(leave).toHaveBeenCalledOnce();
 		expect(read).not.toHaveBeenCalled();
 		expect(linking.said('zoe')).toBeUndefined();
+	});
+
+	it('goes on as for anyone else when the page lets it, as where an admin stays', async () => {
+		const { leave, linking, read } = await openRoster();
+		leave.mockImplementation((goOn) => goOn());
+
+		await linking.unlink('zoe', 'user-zoe');
+
+		expect(linking.members.find(({ id }) => id === 'zoe')?.user_id).toBeNull();
+		expect(linking.said('zoe')).toBe(m.member_unlinked({ name: 'Zoë' }));
+		expect(read).toHaveBeenCalledOnce();
 	});
 
 	it('does not leave when it did not arrive, and reads what became of it', async () => {
