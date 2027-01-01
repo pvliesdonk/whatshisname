@@ -1712,7 +1712,7 @@ What later sections need to know of it:
 
 ### 38. feat(client): archive a list
 
-Branch `feat/734-archive-list`, on section 38d's. Refs #734.
+Branch `feat/734-archive-list`, on section 38d's. Refs #734. Done: [#881](https://github.com/pvliesdonk/whatshisname/pull/881).
 
 A text button Archive at the left of the foot of the list's sheet, and a question in place of the sheet's content before it is done, as for a member (canvas: `SetupList`, `SetupListArchive`, `SetupLast`).
 
