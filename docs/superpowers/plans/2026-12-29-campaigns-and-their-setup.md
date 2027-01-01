@@ -1604,6 +1604,8 @@ What sections 38 and 39 need to know is what section 37b says of them, and:
 
 Branch `feat/734-archived-lists`, on section 37's. Refs #734.
 
+Done: [#877](https://github.com/pvliesdonk/whatshisname/pull/877).
+
 The archived lists stand apart under those in use, to read alone. Split off from section 38, which was eleven source files or more and four behaviours: seeing the archived lists, saying where a list went, bringing one back and archiving one. The parts come in that order, so that no list can be archived in the app before it can be brought back there.
 
 - **The files:** `campaign.svelte.ts` (`archivedLists`), `SetupLists.svelte` and `view/Lists.svelte`.
