@@ -74,6 +74,7 @@ export function changedSince(
 		| components['schemas']['RefusedCampaignFields']
 		| components['schemas']['RefusedEntityFields']
 		| components['schemas']['RefusedEntryFields']
+		| components['schemas']['RefusedListFields']
 		| components['schemas']['RefusedMemberFields']
 ): Response {
 	const problem: Omit<components['schemas']['ChangedSince_RefusedEntityFields_'], 'data'> & {

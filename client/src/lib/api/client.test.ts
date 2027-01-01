@@ -42,6 +42,7 @@ import {
 	correctCampaign,
 	correctEntity,
 	correctEntry,
+	correctList,
 	correctMember,
 	createApi,
 	linkMember,
@@ -705,6 +706,54 @@ describe('addMember', { tags: ['small'] }, () => {
 		const timeout = vi.spyOn(AbortSignal, 'timeout');
 
 		await add(answering(() => Response.json({ position: 'p', data: noor })).fetch);
+
+		expect(timeout).toHaveBeenCalledExactlyOnceWith(SAVE_TIMEOUT);
+		timeout.mockRestore();
+	});
+});
+
+describe('correctList', { tags: ['small'] }, () => {
+	const toCorrect = { based_on: 'p', name: ' Omens', has_checkbox: false };
+	const omens = { id: 'omens', name: ' Omens', place: 4, has_checkbox: false, archived: false };
+	const correct = (fetch: (request: Request) => Promise<Response>) =>
+		correctList(createApi({ baseUrl: BASE, fetch }), 'salt-road', 'omens', toCorrect);
+
+	it('patches the fields as they are, and gives the list as it is then', async () => {
+		const body = { position: 'q', data: omens };
+		const server = answering(() => Response.json(body));
+
+		expect(await correct(server.fetch)).toEqual({ ok: true, value: body });
+
+		const [request] = server.requests;
+		expect([request?.method, request?.url]).toEqual([
+			'PATCH',
+			'http://api.test/api/campaigns/salt-road/lists/omens'
+		]);
+		expect(await request?.json()).toEqual(toCorrect);
+	});
+
+	it.each([
+		['the campaign has no such list', noSuchList, { reason: 'no-such-list' }],
+		[
+			'another list in use has the name',
+			() => listNameTaken(omens),
+			{ reason: 'list-name-taken', list: omens }
+		],
+		[
+			'someone changed a field meanwhile',
+			() => changedSince('q', { has_checkbox: true }),
+			{ reason: 'changed-since', position: 'q', now: { has_checkbox: true } }
+		],
+		['the campaign is archived', campaignArchived, { reason: 'campaign-archived' }],
+		['the user was put out', noSuchCampaign, { reason: 'status', status: 404 }]
+	])('says when %s', async (_, response, failure) => {
+		expect(await correct(answering(response).fetch)).toEqual({ ok: false, ...failure });
+	});
+
+	it('waits no longer than a save may take', async () => {
+		const timeout = vi.spyOn(AbortSignal, 'timeout');
+
+		await correct(answering(() => Response.json({ position: 'q', data: omens })).fetch);
 
 		expect(timeout).toHaveBeenCalledExactlyOnceWith(SAVE_TIMEOUT);
 		timeout.mockRestore();
