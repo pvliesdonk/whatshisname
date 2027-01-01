@@ -4,7 +4,8 @@
 // A campaign's setup in a browser: the way there and back with the focus, its addresses, where all
 // of it stands, its lists too, correcting the name and the number of the first session, with the
 // focus, a reload and what may not move meanwhile, and archiving the campaign, with the focus and a
-// double tap. Adding a list: setup-adding-list.spec.ts, and correcting one: setup-correcting-list.spec.ts.
+// double tap. Adding a list: setup-adding-list.spec.ts, correcting one: setup-correcting-list.spec.ts,
+// and moving one: setup-moving-list.spec.ts.
 // What it says: src/routes/[[campaign]]/setup/setup.svelte.test.ts, correcting-campaign.svelte.test.ts,
 // correcting-first-session.svelte.test.ts and archiving-campaign.svelte.test.ts there. What becomes of a typed text and of a save on such a way, and the focus after Bring back: roster.spec.ts.
 

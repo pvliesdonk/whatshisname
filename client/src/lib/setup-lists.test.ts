@@ -1,32 +1,45 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// What Campaign setup asks of the lists' two sheets together, without the screen. What each sheet
-// does is in add-list.test.ts and correct-list.test.ts, and both on the screen in adding-list and
-// correcting-list.svelte.test.ts in src/routes/[[campaign]]/setup/.
+// What Campaign setup asks of the lists' two sheets and of moving a list together, without the
+// screen: what waits for what. What each does by itself is in add-list.test.ts, correct-list.test.ts
+// and move-list.test.ts, and all on the screen in adding-list, correcting-list and
+// moving-list.svelte.test.ts in src/routes/[[campaign]]/setup/.
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { saltRoad, serving, setArchived } from '../../tests/support/campaign.ts';
 import { rosterPage } from '../../tests/support/roster-sheet.ts';
+import { MoveList } from './move-list.svelte.ts';
 import { SetupListsState } from './setup-lists.svelte.ts';
+import { LONGEST_PAUSE } from './view/double-tap.ts';
 
 /**
  * The sheets of the lists over the Salt Road's setup, on a server that answers no change until
- * `release`, while the campaign is being archived or not.
+ * `release`, and then refuses it when `fails`, while the campaign is being archived or not.
  */
-async function setupLists({ isArchiving = false } = {}) {
+async function setupLists({ isArchiving = false, fails = false } = {}) {
 	const held = Promise.withResolvers<undefined>();
+	const sent: string[] = [];
 	const notebook = saltRoad();
 	const server = serving(notebook);
 	const { api, kept, lastDone, page, readAgain } = await rosterPage(
 		async (request) => {
-			if (request.method !== 'GET') await held.promise;
-			return server(request);
+			if (request.method === 'GET') return server(request);
+			sent.push(request.method);
+			await held.promise;
+			return fails ? new Response(null, { status: 503 }) : server(request);
 		},
 		() => sessionStorage
 	);
 	const archiving = { saving: isArchiving, forget: vi.fn<() => void>() };
-	const lists = new SetupListsState(api, kept, lastDone, archiving, (opened) => ({
+	const moving = new MoveList(api, lastDone, {
+		get content() {
+			return page.content;
+		},
+		show: () => undefined,
+		read: readAgain
+	});
+	const lists = new SetupListsState(api, kept, lastDone, { archiving, moving }, (opened) => ({
 		get content() {
 			return page.content;
 		},
@@ -46,7 +59,25 @@ async function setupLists({ isArchiving = false } = {}) {
 	const release = () => {
 		held.resolve(undefined);
 	};
-	return { archiving, lists, notebook, open, readAgain, release };
+	/** Saves something in one of the sheets, which closes before that ends. */
+	const save = {
+		'adds a list': () => {
+			lists.add();
+			if (lists.adding.inSheet) lists.adding.inSheet.name = 'Ships';
+			const saving = lists.adding.save();
+			lists.adding.closed();
+			return saving;
+		},
+		'corrects a list': () => {
+			lists.correct(quests);
+			if (lists.correcting.inSheet) lists.correcting.inSheet.typed.name = 'Errands';
+			const saving = lists.correcting.save();
+			lists.correcting.leave();
+			return saving;
+		}
+	};
+	const moveDown = () => lists.move(quests, 1);
+	return { archiving, lists, notebook, open, save, moveDown, sent, readAgain, release };
 }
 
 const sheets = ['adds a list', 'corrects a list'] as const;
@@ -110,5 +141,106 @@ describe('the sheets of the lists on the setup', { tags: ['small'] }, () => {
 
 		expect(lists.saving).toBe(false);
 		expect(close).not.toHaveBeenCalled();
+	});
+});
+
+describe('moving a list on the setup', { tags: ['small'] }, () => {
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it('ends what was said of archiving, and counts as a save until it is answered', async () => {
+		const { archiving, lists, moveDown, release } = await setupLists();
+
+		const moved = moveDown();
+
+		expect(archiving.forget).toHaveBeenCalledOnce();
+		expect([lists.moved, lists.saving, lists.waits, lists.movesWait]).toEqual([
+			'quests',
+			true,
+			true,
+			true
+		]);
+		release();
+		await moved;
+		expect([lists.moved, lists.saving, lists.waits, lists.movesWait]).toEqual([
+			undefined,
+			false,
+			false,
+			false
+		]);
+	});
+
+	it.each(sheets)('leaves the sheet that %s closed while it is under way', async (sheet) => {
+		const { lists, open, moveDown, release } = await setupLists();
+		const moved = moveDown();
+
+		open[sheet]();
+
+		expect(lists.isTyping).toBe(false);
+		release();
+		await moved;
+		open[sheet]();
+		expect(lists.isTyping).toBe(true);
+	});
+
+	it.each(sheets)(
+		'waits for a save of the sheet that %s, and no longer once that has failed',
+		async (sheet) => {
+			const { lists, moveDown, save, sent, release } = await setupLists({ fails: true });
+			const saved = save[sheet]();
+
+			await moveDown();
+
+			expect([lists.moved, lists.movesWait]).toEqual([undefined, true]);
+			release();
+			await saved;
+			expect(lists.movesWait).toBe(false);
+			expect(sent).toHaveLength(1);
+			await moveDown();
+			expect(sent).toHaveLength(2);
+		}
+	);
+
+	it('waits for the campaign to be archived', async () => {
+		const { archiving, lists, moveDown, sent } = await setupLists({ isArchiving: true });
+
+		await moveDown();
+
+		expect([lists.movesWait, sent]).toEqual([true, []]);
+		expect(archiving.forget).not.toHaveBeenCalled();
+	});
+
+	it('leaves nothing waiting once it has failed', async () => {
+		const { lists, moveDown, release } = await setupLists({ fails: true });
+		const moved = moveDown();
+
+		release();
+		await moved;
+
+		expect([lists.saving, lists.waits, lists.movesWait]).toEqual([false, false, false]);
+	});
+
+	it('waits after the rows have changed for as long as a second tap can take, from the last tap that did nothing', async () => {
+		const { lists, moveDown, sent, release } = await setupLists();
+		release();
+		lists.rest();
+		vi.advanceTimersByTime(LONGEST_PAUSE - 1);
+		await moveDown();
+		expect([lists.movesWait, sent]).toEqual([true, []]);
+
+		lists.rest();
+		vi.advanceTimersByTime(LONGEST_PAUSE - 1);
+		expect(lists.movesWait).toBe(true);
+		// Nothing else waits for that.
+		expect([lists.waits, lists.saving]).toEqual([false, false]);
+		vi.advanceTimersByTime(1);
+
+		expect(lists.movesWait).toBe(false);
+		await moveDown();
+		expect(sent).toHaveLength(1);
 	});
 });

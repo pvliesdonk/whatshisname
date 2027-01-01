@@ -9,12 +9,16 @@ import { m } from '#lib/paraglide/messages.js';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
 	addressOf,
+	answerListCorrection,
+	correctList,
 	giveArchived,
 	giveEntities,
+	giveLists,
 	giveMembers,
 	giveSessions,
 	giveUsers,
 	latestSession,
+	listNamed,
 	servedCampaign
 } from './campaign.ts';
 import { settled } from './floor.ts';
@@ -346,6 +350,37 @@ test(
 			await page.keyboard.press('Escape');
 			await expect(page.getByRole('dialog')).toHaveCount(0);
 		}
+	}
+);
+
+test(
+	"a list's row that is moved out of the window scrolls clear of the home indicator",
+	{ tag: '@large' },
+	async ({ page, browserName }) => {
+		// Skipped in WebKit, which has no DevTools protocol in Playwright: see CHROMIUM_ONLY.
+		test.skip(browserName !== 'chromium', CHROMIUM_ONLY);
+		const height = 400;
+		await page.setViewportSize({ width: 412, height });
+		const lists = ['Quests', 'Places', 'People', 'Lore', 'Loot', 'Ships', 'Songs'].map((name) =>
+			listNamed(name)
+		);
+		await answerListCorrection(page, (route) => correctList(page, route, lists));
+		await giveLists(page, lists);
+		await page.goto(`/${await addressOf(page, 'setup')}`);
+		const down = page.getByRole('button', { name: m.list_move_down({ name: 'People' }) });
+		await expect(down).toBeVisible();
+		await withSafeAreas(page, PORTRAIT);
+		await settled(page);
+		const row = page.getByRole('listitem').filter({ hasText: 'People' });
+		const bottom = () =>
+			row.evaluate((element) => Math.round(element.getBoundingClientRect().bottom));
+		// The next row ends under the indicator or below the window.
+		expect((await bottom()) + 60).toBeGreaterThan(height - PORTRAIT.bottom);
+
+		await down.click();
+
+		await expect(page.getByRole('listitem').nth(3)).toContainText('People');
+		await expect.poll(bottom).toBe(height - PORTRAIT.bottom);
 	}
 );
 

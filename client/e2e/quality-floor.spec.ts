@@ -25,6 +25,7 @@ import {
 	answerMemberCorrection,
 	answerStart,
 	answerText,
+	correctList,
 	correctMember,
 	giveArchived,
 	giveCampaigns,
@@ -319,6 +320,14 @@ async function saveListCorrection(page: Page, name?: string): Promise<Locator> {
 	return sheet;
 }
 
+/** Moves the first of three lists one down on the campaign's setup, and gives its row. What becomes of that is told to the page before. */
+async function moveFirstList(page: Page): Promise<Locator> {
+	await giveLists(page, THREE_LISTS);
+	await openSetup(page);
+	await page.getByRole('button', { name: m.list_move_down({ name: 'Quests' }) }).click();
+	return page.getByRole('listitem').filter({ hasText: 'Quests' });
+}
+
 /** Asks on the campaign's setup whether to archive it, and gives the question. */
 async function askToArchive(page: Page): Promise<Locator> {
 	await openSetup(page);
@@ -334,6 +343,8 @@ async function tryToArchive(page: Page): Promise<Locator> {
 	await question.getByRole('button', { name: m.campaign_archive_confirm() }).click();
 	return question;
 }
+
+const THREE_LISTS = [listNamed('Quests', true), listNamed('Places'), listNamed('Loot')];
 
 /** A campaign's setup, on a phone and on a tablet. */
 const SETUPS: State[] = [
@@ -453,6 +464,34 @@ const SETUPS: State[] = [
 			await expect(
 				page.getByRole('button', { name: m.list_edit({ name: 'Ships' }) })
 			).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the setup while a list is being moved',
+		reach: async (page) => {
+			await leaveListCorrectionUnanswered(page);
+			const row = await moveFirstList(page);
+			await expect(row.getByText(m.sheet_saving())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the setup with a list just moved',
+		reach: async (page) => {
+			await answerListCorrection(page, (route) => correctList(page, route, THREE_LISTS));
+			const row = await moveFirstList(page);
+			await expect(row).toContainText(m.list_place({ place: 2, count: 3 }));
+			await expect(row.getByRole('button', { disabled: true })).toHaveCount(0);
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the setup with a list that could not be moved',
+		reach: async (page) => {
+			await answerListCorrection(page, (route) => route.abort('connectionrefused'));
+			const row = await moveFirstList(page);
+			await expect(row.getByText(m.server_unreachable())).toBeVisible();
 			await atRest(page);
 		}
 	},

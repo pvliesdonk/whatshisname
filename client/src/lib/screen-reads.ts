@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 // What a campaign's screen beside its page, such as the roster, asks of the server: reading the
-// campaign again, seeing a change through that outlasts the screen, and archiving the campaign and
-// bringing it back.
+// campaign again, seeing a change through that outlasts the screen, archiving the campaign and
+// bringing it back, and moving its lists.
 
 import { createApi, type Api } from '#lib/api/client.ts';
 import { ArchiveCampaign } from '#lib/archive-campaign.svelte.ts';
@@ -11,6 +11,7 @@ import type { CampaignReader, OpenCampaign } from '#lib/campaign.svelte.ts';
 import { apiBaseUrl } from '#lib/config.ts';
 import type { LastDone } from '#lib/last-done.svelte.ts';
 import { endLogin, login } from '#lib/login.svelte.ts';
+import { MoveList } from '#lib/move-list.svelte.ts';
 
 /** Reads the campaign for one screen, for as long as that is there. */
 export class ScreenReads {
@@ -70,6 +71,24 @@ export class ScreenReads {
 			},
 			show: (id, said) => {
 				this.#reader.showArchived(id, said);
+			},
+			read: this.readAgain
+		});
+	}
+
+	/**
+	 * Make what moves the lists of the screen's campaign, one at a time.
+	 *
+	 * @param lastDone - Says what became of a move.
+	 */
+	moving(lastDone: Pick<LastDone, 'forget' | 'ofMovedList' | 'sayOfMovedList'>): MoveList {
+		const campaign = this.#campaign;
+		return new MoveList(this.api, lastDone, {
+			get content() {
+				return campaign.content;
+			},
+			show: (id, list, said) => {
+				this.#reader.showPlace(id, list, said);
 			},
 			read: this.readAgain
 		});

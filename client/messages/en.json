@@ -145,6 +145,8 @@
 	"list_edit_heading": "Edit list",
 	"list_checkbox_changed": "Whether the list has a checkbox was changed while you were correcting it.",
 	"list_added": "Added “{name}”.",
+	"list_move_up": "Move {name} up",
+	"list_move_down": "Move {name} down",
 	"list_place": "{place} of {count}",
 	"list_moved": "“{name}” is {where} now.",
 	"list_moved_meanwhile": "The lists were changed meanwhile.",

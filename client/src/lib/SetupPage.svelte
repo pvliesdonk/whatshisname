@@ -37,7 +37,7 @@ SPDX-License-Identifier: MIT
 	});
 	const { api, read, seeThrough } = reads;
 	const aboutId = $props.id();
-	/** Says that a list was added, or that the campaign is in use again. */
+	/** Says that a list was added, what became of the move of one, or that the campaign is in use again. */
 	const lastDone = new LastDone(() => content);
 	/** What the screen knows and does for a sheet on it, which `opened` gives while it is there. */
 	const sheetPage = (opened: () => { close: () => void } | undefined): ScreenSheetPage => ({
@@ -57,12 +57,12 @@ SPDX-License-Identifier: MIT
 	let sheet: { close: () => void; takeFocus: () => void } | undefined = $state();
 	/** Archives the campaign and brings it back. */
 	const archiving = reads.archiving(lastDone);
-	/** The sheets of the lists. */
+	/** The sheets of the lists, and what moves a list. */
 	const lists = new SetupListsState(
 		api,
 		untrack(() => kept),
 		lastDone,
-		archiving,
+		{ archiving, moving: reads.moving(lastDone) },
 		sheetPage
 	);
 	/** Whether the question whether to archive the campaign was put, and not left yet. */
@@ -184,7 +184,7 @@ SPDX-License-Identifier: MIT
 			</Button>
 		{/if}
 	</div>
-	<SetupLists bind:this={listsShown} {lists} {content} />
+	<SetupLists bind:this={listsShown} {lists} {content} said={lastDone.ofMovedList} {seeThrough} />
 	{#if !content.campaign.archived}
 		<div class="archive" bind:this={archive}>
 			<p class="type-body-medium" id={aboutId}>{m.campaign_archive_line()}</p>

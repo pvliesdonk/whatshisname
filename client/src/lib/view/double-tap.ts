@@ -4,7 +4,7 @@
 // The second tap of a double tap, which lands on whatever the first one brought under the finger.
 
 /** How long after a tap another one can be of the same double tap, in milliseconds: the slowest double click that systems take for one by default. */
-const LONGEST_PAUSE = 500;
+export const LONGEST_PAUSE = 500;
 
 /** How far apart the two can be, in CSS pixels: about as wide as what a finger covers. */
 const FARTHEST = 48;
