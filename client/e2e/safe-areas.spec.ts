@@ -301,7 +301,7 @@ test(
 );
 
 test(
-	"the sheet that corrects a campaign's name keeps clear of the home indicator",
+	"the sheet that corrects a campaign's name and first session keeps clear of the home indicator",
 	{ tag: '@large' },
 	async ({ page, browserName }) => {
 		// Skipped in WebKit, which has no DevTools protocol in Playwright: see CHROMIUM_ONLY.

@@ -370,28 +370,39 @@ export async function giveArchived(
 	await page.route('**/api/campaigns', (route) => route.fulfill({ json }));
 }
 
+/** What a campaign's setup has, and how many sessions the campaign has, for `giveSetup`. */
+type GivenSetup = Partial<
+	Pick<Schemas['Campaign'], 'name' | 'archived' | 'first_session_number'>
+> & { sessions?: number };
+
 /**
- * Answers this page's reads of the campaign and its sessions as when its setup is this: one session,
- * the first, or none, the first number 1 unless told otherwise, and the rest as the server has it.
+ * Answers this page's reads of the campaign and its sessions as when its setup is this: one session
+ * unless told otherwise, the first number 1 unless told otherwise, and the rest as the server has it.
  * Takes the place of `giveSessions` and `giveArchived`, whichever came last.
+ *
+ * @returns The campaign as the page then reads it, and the position of that read.
  */
 export async function giveSetup(
 	page: Page,
-	setup: Partial<Pick<Schemas['Campaign'], 'name' | 'archived' | 'first_session_number'>> & {
-		hasSession?: boolean;
-	} = {}
-): Promise<void> {
-	const { hasSession = true, first_session_number = 1, ...others } = setup;
-	await giveSessions(page, hasSession ? [latestSession(first_session_number)] : []);
+	setup: GivenSetup = {}
+): Promise<{ position: string; data: Schemas['Campaign'] }> {
+	const { sessions = 1, first_session_number = 1, ...others } = setup;
+	await giveSessions(
+		page,
+		Array.from({ length: sessions }, (_, at) => latestSession(first_session_number + at))
+	);
 	const { position, data } = (await (
 		await page.request.get('/api/campaigns')
 	).json()) as Schemas['Answer_list_Campaign__'];
-	const next_session_number = first_session_number + (hasSession ? 1 : 0);
+	const next_session_number = first_session_number + sessions;
 	const json: Schemas['Answer_list_Campaign__'] = {
 		position,
 		data: data.map((each) => ({ ...each, ...others, first_session_number, next_session_number }))
 	};
 	await page.route('**/api/campaigns', (route) => route.fulfill({ json }));
+	const [campaign] = json.data;
+	if (!campaign) throw new Error('the server has no campaign');
+	return { position, data: campaign };
 }
 
 /** Has `answer` decide what becomes of this page's corrections of a campaign, of which bringing it back is one, so that none reaches the server. */
@@ -415,16 +426,18 @@ export async function bringBack(page: Page, route: Route): Promise<void> {
 	await route.fulfill({ json: answer });
 }
 
-/** Answers a correction of the campaign's name, and this page's reads from then on, as when its setup was that of `giveSetup` with this name. */
-export async function correctCampaign(page: Page, route: Route): Promise<void> {
-	const { name } = route.request().postDataJSON() as Pick<Schemas['Campaign'], 'name'>;
-	await giveSetup(page, { name });
-	const { position, data } = (await (
-		await page.request.get('/api/campaigns')
-	).json()) as Schemas['Answer_list_Campaign__'];
-	const [campaign] = data;
-	if (!campaign) throw new Error('the server has no campaign');
-	const json: Schemas['Answer_CorrectedCampaign_'] = { position, data: { ...campaign, name } };
+/** Answers a correction of the campaign's name, the number of its first session or both, and this page's reads from then on, as when `setup` was given to `giveSetup` before. */
+export async function correctCampaign(
+	page: Page,
+	route: Route,
+	setup: GivenSetup = {}
+): Promise<void> {
+	const { name, first_session_number } = route.request().postDataJSON() as GivenSetup;
+	const json: Schemas['Answer_CorrectedCampaign_'] = await giveSetup(page, {
+		...setup,
+		...(name === undefined ? {} : { name }),
+		...(first_session_number === undefined ? {} : { first_session_number })
+	});
 	await route.fulfill({ json });
 }
 

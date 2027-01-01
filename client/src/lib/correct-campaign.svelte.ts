@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// The sheet on Campaign setup in which the campaign's name is corrected: where what is typed is
-// kept, how it is saved, and which words say that someone else changed the name, the number of the
-// first session or both meanwhile (campaign-versions.ts). What it has in common with every such sheet is in
-// screen-correction.svelte.ts. How it looks is view/CampaignSheet.svelte's and
-// view/BothTexts.svelte's, and what is typed in it campaign-correction.svelte.ts's.
+// The sheet on Campaign setup in which the campaign's name and the number of its first session are
+// corrected: where what is typed is kept, how it is saved, and which words say that someone else
+// changed either or both meanwhile (campaign-versions.ts). What it has in common with every such
+// sheet is in screen-correction.svelte.ts. How it looks is view/CampaignSheet.svelte's and
+// view/BothTexts.svelte's, what it says of the sessions' numbers campaign-numbers.ts's, and what is
+// typed in it campaign-correction.svelte.ts's.
 
 import type { Api } from '#lib/api/client.ts';
 import {
@@ -24,7 +25,7 @@ export interface CorrectingCampaign {
 	readonly typed: UnsavedCampaignCorrection;
 }
 
-/** Holds what is typed in the sheet while it is open, and saves the campaign's name. */
+/** Holds what is typed in the sheet while it is open, and saves the campaign's name and the number of its first session. */
 export class CorrectCampaignState extends ScreenCorrection<CorrectingCampaign> {
 	readonly #api: Api;
 	readonly #kept: Pick<KeptCampaigns, 'in'>;
@@ -46,7 +47,7 @@ export class CorrectCampaignState extends ScreenCorrection<CorrectingCampaign> {
 		this.#kept = kept;
 	}
 
-	/** Open the sheet on the campaign's name, or on what was typed there and not saved. */
+	/** Open the sheet on the campaign's name and number, or on what was typed there and not saved. */
 	open(): void {
 		const { campaign, campaignsPosition, user } = this.page.content;
 		const typed = this.#kept.in(campaign.id).setup.of({ user: user.id, title: campaign.name });

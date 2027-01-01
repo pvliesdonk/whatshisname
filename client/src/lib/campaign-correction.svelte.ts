@@ -118,14 +118,18 @@ export class UnsavedCampaignCorrection extends UnsavedFields<
 		this.type('first_session_number', typed);
 	}
 
+	/** Whether a save sends the number: not when it is typed another way, as "05" for 5. */
+	get correctsNumber(): boolean {
+		return this.corrects('first_session_number');
+	}
+
 	/**
 	 * Whether it can be saved: blanks are no name, and a number that is corrected has to be one
 	 * that the server takes. One that it did not give does not hold up a name.
 	 */
 	get isComplete(): boolean {
 		const isNumberRight =
-			!this.corrects('first_session_number') ||
-			firstNumberIn(this.firstSessionNumber) !== undefined;
+			!this.correctsNumber || firstNumberIn(this.firstSessionNumber) !== undefined;
 		return this.name.trim() !== '' && isNumberRight;
 	}
 

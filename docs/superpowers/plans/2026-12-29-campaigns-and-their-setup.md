@@ -1163,6 +1163,8 @@ The pencil, "Edit name and first session", and the sheet behind it, with the nam
 
 Branch `feat/734-both-numbers`, on section 33's. Refs #734.
 
+Done: [#853](https://github.com/pvliesdonk/whatshisname/pull/853).
+
 What the sheets say once someone else changed the number of the first session, or the name and the number, while the user corrected them. Split off from section 33d, since with it that has nine source files. Without a field for the number no user sees it yet.
 
 - **The files:**
@@ -1183,29 +1185,38 @@ Branch `feat/734-first-session`, on section 33f's. Refs #734.
 
 The second field of that sheet, "Number of the first session", with a line under it that says what the numbers become.
 
-- **The files** (Proposal):
+- **The files:**
 
 | File | What it does |
 |---|---|
-| `src/lib/campaign-numbers.ts`, new | The line under the number, as a function of the campaign as it was last read, what is typed and whether that is a correction, and whether the campaign has a session yet |
+| `src/lib/campaign-numbers.ts`, new | `lineUnderNumber`: the line under the number, by the campaign as it was last read, what is typed and whether that is a correction, with every line that could stand there. `firstSessionOf`: the words of the screen's first row |
 | `src/lib/campaign-correction.svelte.ts` | `correctsNumber`, since `corrects` is protected |
 | `src/lib/view/after-typing.svelte.ts`, new | Words that follow others once those have rested for a moment, for a screen reader |
 | `src/lib/view/CampaignSheet.svelte` | The field and the line, both left out when the caller gives no line |
-| `src/lib/SetupPage.svelte` | Gives the line to the sheet, and asks `campaign-numbers.ts` too whether there is a session |
+| `src/lib/SetupPage.svelte` | Gives the line to the sheet, and takes the words of its first row from `campaign-numbers.ts` |
 
 - **The words of the pencil and the heading** become "Edit name and first session" and "Name and first session". Without the number the heading stays "Name".
-- **What someone else changed meanwhile** is said since section 33f. Add the layout's and the browser's tests of it, and its states in the quality floor, once the number can be typed.
+- **What someone else changed meanwhile** is said since section 33f. The layout's tests have it with either choice, and the quality floor both versions with a number.
 - **The line** follows what is typed, "Every session’s number moves with it: Sessions 1 to 13 become Sessions 0 to 12.", and needs no list of the sessions: they are numbered from `first_session_number` to one below `next_session_number` without a gap. With one session it speaks of one, with none it says what number the first one gets, with the number unchanged it says what they are, and with something that is no such number it says what is needed instead (each a Proposal).
 - **The line goes by the last read, and a save by what the user began from.** When someone else moved the number while the sheet was open and the user did not touch it, the field has the old number, and a save leaves the new one alone. The line then says that the number was changed meanwhile and which sessions there are, not that they move. A number that is typed as it was read last is unchanged, whatever the user began from.
 - **Whether there is a session** follows from the campaign alone, `next_session_number` above `first_session_number`. `content.latestSession` comes from a later read, so the two can differ for a moment. The screen's own line, "The first session will be Session 1.", has to go by the same, or the two contradict each other.
 - **The announcement** waits until the typing has paused. The line that shows follows each letter and is hidden from a screen reader. A live region beside it, out of sight, takes the words after the pause and describes the field.
-- **Nothing moves under a finger:** the sheet stands at the bottom, so a line that wraps once more pushes both fields up. Keep room for the longest of the lines, also at 320 px with large text, and test the boxes of the fields and buttons for each line.
-- **The keyboard:** `type="text"` with `inputmode="numeric"`, since `type="number"` gives an empty value for what is no number. No page of `docs/design/reference/` has which keyboard that opens on each phone: write that first (the `researching-references` skill).
+- **Nothing moves under a finger:** the sheet stands at the bottom, so a line that wraps once more pushes both fields up. The sheet keeps room for the longest of the lines, also at 320 px with large text: each lies unseen in the same place. The label of the field takes a second line there, and the field is higher.
+- **The keyboard:** `type="text"` with `inputmode="numeric"`, since `type="number"` gives an empty value for what is no number. Which keyboard each browser then asks the phone for: `docs/design/reference/numeric-keyboard.md`. Nobody has looked at it on a phone yet.
 - **A number that cannot be sent** is refused in the sheet, in words, and Save sends nothing.
-- **After a save** a read of the campaign is enough for the sessions, the rows and the bar. A journal that is open is read by itself: check that a panel reached by Back shows the new numbers. Whoever had answered which session is told by `SessionChoice`, so this screen does not say it.
-- **For section 41:** an admin who is not part of the campaign neither sees nor sends the number: the sheet has to be able to leave the field out. Test that no number is sent then.
-- **The tests' support:** `correctCampaign` in `client/e2e/campaign.ts` knows a name alone: teach it the number, with the sessions and journals that move with it. In the layout `serving` moves them all, so a panel that Back leads to can be tested there.
-- **The documents** that say that the number is only there to read, or only changed through the API: `README.md` (twice under The first campaign), the ontology under Member, `architecture.md` (`SetupPage.svelte`, `campaign-correction.svelte.ts`, `campaign-versions.ts`), the threat model's row, and `look.md` (Campaign setup, Correcting the campaign's name, the states of the quality floor).
+- **After a save** a read of the campaign is enough for the sessions, the rows and the bar. A journal that is open is read by itself, and a panel that Back leads to shows the new numbers. Whoever had answered which session is told by `SessionChoice`, so this screen does not say it.
+- **For section 41:** an admin who is not part of the campaign neither sees nor sends the number: without `numbers` the sheet leaves the field out, its heading is "Name", and no number is sent.
+- **The tests' support:** `giveSetup` in `client/e2e/campaign.ts` gives as many sessions as told, and `correctCampaign` takes the setup that was given before and corrects the name, the number or both in it. No journal follows there: in the layout `serving` moves them all, so what a panel shows is tested there.
+
+What later sections need to know of it:
+
+| Section | What it finds |
+|---|---|
+| 34 | A save of the number moves every session's, and is a save as the name's: saving and archiving have to wait for each other. `correctCampaign` in the browser tests' support answers a name and a number, not `archived` |
+| 34, 36 and 38 | A row on the setup that goes by the campaign's sessions asks `campaign-numbers.ts`, not `content.latestSession`, which comes from a later read |
+| 36 and 37 | `onceRested` of `view/after-typing.svelte.ts` gives a live region words that follow what is typed, once that rests. Words that follow a tap, as a list's new place, need no wait |
+| 36 | A sheet's second field can lie behind the foot when that takes two rows, with large text on a narrow phone: `scroll-margin-block-end` on it, and `keepFieldInSight` of `SheetEntry.svelte` as it gets focus, since WebKit's own scrolling left the field there all the same, as `CampaignSheet.svelte` has them. A label too long for one line there lies over what is typed: that sheet makes the field higher by a container query |
+| 41 | `CampaignSheet.svelte` without `numbers` has the name alone, under the heading "Name". The pencil's words there are section 41's own. A correction that an admin began without the number, and goes on with once they are part of the campaign, has an empty number: the line then asks for one, and Save saves the name without it |
 
 ### 34. feat(client): archive a campaign
 
