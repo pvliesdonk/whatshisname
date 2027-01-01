@@ -42,7 +42,7 @@ Log in again, in the layout's notice that a login has ended, is a filled m3-svel
 
 ## Top bar
 
-`client/src/lib/view/TopBar.svelte` is the app's top bar (design page, section 9), built for [#334](https://github.com/pvliesdonk/whatshisname/issues/334). The front page renders it, and gives its menu the content in `client/src/lib/view/CampaignLinks.svelte` and `client/src/lib/view/AccountMenu.svelte`:
+`client/src/lib/view/TopBar.svelte` is the app's top bar (design page, section 9), built for [#334](https://github.com/pvliesdonk/whatshisname/issues/334). The front page renders it, and gives its menu the content in `client/src/lib/view/MenuLinks.svelte` and `client/src/lib/view/AccountMenu.svelte`:
 
 - The title is the main screen's heading (`h1`), and the page's only one but for the title of an entity's panel beside it (On a tablet), in Material's title large; a long one wraps. It is the campaign's name; on the front page it is the notebook's name while no campaign is shown (Main screen; None in use).
 - **The name opens the choice of a campaign** for a user who is part of more than one, archived ones counted ([#732](https://github.com/pvliesdonk/whatshisname/issues/732); the owner, 29 December 2026, [#726, Verdict](https://github.com/pvliesdonk/whatshisname/issues/726#issuecomment-8193571608), Q1). It is then a button in the heading, with the session button's chevron, at least 48 px high, and the title stands where it does without one. To a screen reader the heading is still the name alone, and the button is "The Salt Road, choose a campaign", which opens a dialog (`aria-haspopup`; the words are the agent's call, open to the owner). For anyone else the name is text. What it opens: Choosing a campaign.

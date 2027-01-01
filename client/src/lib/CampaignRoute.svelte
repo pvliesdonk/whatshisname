@@ -5,14 +5,15 @@ SPDX-License-Identifier: MIT
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import AccountMenu from '#lib/view/AccountMenu.svelte';
-	import CampaignLinks from '#lib/view/CampaignLinks.svelte';
 	import CampaignPage from '#lib/CampaignPage.svelte';
+	import MenuLinks from '#lib/view/MenuLinks.svelte';
 	import NotInRoster from '#lib/view/NotInRoster.svelte';
 	import { resolve } from '$app/paths';
 	import type { Address } from '#lib/address.ts';
 	import { campaignScreens, type AskedAtOpening } from '#lib/campaign-screens.ts';
 	import { logOut, type User } from '#lib/api/client.ts';
 	import { endLoginByLoggingOut, login } from '#lib/login.svelte.ts';
+	import { m } from '#lib/paraglide/messages.js';
 
 	/**
 	 * Shows a campaign's page in a route of its layout (src/routes/[[campaign]]/+layout.svelte):
@@ -57,9 +58,14 @@ SPDX-License-Identifier: MIT
 	>
 		{#snippet menu(menuId: string)}
 			{#if shown !== undefined}
-				<CampaignLinks
-					roster={resolve('/[[campaign]]/roster', { campaign: shown })}
-					setup={resolve('/[[campaign]]/setup', { campaign: shown })}
+				<MenuLinks
+					links={[
+						{ name: m.roster(), address: resolve('/[[campaign]]/roster', { campaign: shown }) },
+						{
+							name: m.campaign_setup(),
+							address: resolve('/[[campaign]]/setup', { campaign: shown })
+						}
+					]}
 				/>
 			{/if}
 			<AccountMenu
