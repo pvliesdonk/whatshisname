@@ -25,7 +25,8 @@ SPDX-License-Identifier: MIT
 	 * session, who wrote it, its text and Correct. A mention in the text shows in
 	 * the accent and links to its entity's panel. At its foot, a bar adds to
 	 * tonight's entry. More opens a menu with its one choice, "Move to another
-	 * list", a popover as the top bar's is (docs/design/reference/popover-menu.md).
+	 * list", a popover as the top bar's is (docs/design/reference/popover-menu.md). When its
+	 * list is archived it says so under the summary, with Move, which does the same.
 	 *
 	 * What its caller cannot do it does not offer: without a control's callback
 	 * there is no such control, and without what the bar needs there is no bar. In the bar's
@@ -37,6 +38,7 @@ SPDX-License-Identifier: MIT
 		aboutJournal,
 		href,
 		listName,
+		isListArchived = false,
 		entities,
 		onedit,
 		onmove,
@@ -57,11 +59,13 @@ SPDX-License-Identifier: MIT
 		href: (entity: string) => string;
 		/** The name of the list the entity is in. */
 		listName: string;
+		/** Whether that list is archived, so that the main screen does not show it. */
+		isListArchived?: boolean;
 		/** The campaign's entities, for the titles of those that a text in the bar mentions. */
 		entities: readonly Entity[];
 		/** Called when Edit is chosen. */
 		onedit?: () => void;
-		/** Called when "Move to another list" is chosen under More; without it there is no More. */
+		/** Called when "Move to another list" is chosen under More, or Move where the panel says that the list is archived; without it there is neither. */
 		onmove?: (() => void) | undefined;
 		/** What became of the last move of this entity, that an entry of its journal was removed, or that the campaign is in use again, if there is something to say of it. */
 		done?: string | undefined;
@@ -177,7 +181,7 @@ SPDX-License-Identifier: MIT
 				<Button
 					variant="text"
 					iconType="full"
-					aria-label={m.panel_back({ list: listName })}
+					aria-label={isListArchived ? m.screen_back() : m.panel_back({ list: listName })}
 					onclick={onback}
 				>
 					<Icon icon={iconBack} />
@@ -227,6 +231,17 @@ SPDX-License-Identifier: MIT
 		{#if entity.summary}
 			<p class="summary type-body-large">{entity.summary}</p>
 		{/if}
+		<!-- Kept while it is empty, so that what it says is announced. -->
+		<div aria-live="polite">
+			{#if isListArchived}
+				<div class="list-archived">
+					<p class="type-body-medium">{m.panel_list_archived({ list: listName })}</p>
+					{#if onmove}
+						<Button variant="text" onclick={onmove}>{m.panel_move()}</Button>
+					{/if}
+				</div>
+			{/if}
+		</div>
 	</div>
 
 	<section class="journal" aria-label={m.panel_journal()}>
@@ -389,6 +404,28 @@ SPDX-License-Identifier: MIT
 	h1 {
 		margin-block: 0.25rem 0.5rem;
 		overflow-wrap: anywhere;
+	}
+
+	/* As on the canvas: the button stays on one line, and the text beside it wraps. */
+	.list-archived {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		box-sizing: border-box;
+		min-height: 3.75rem;
+		margin-block-start: 1rem;
+		padding: 0.5rem 0.25rem 0.5rem 1rem;
+		border-radius: var(--m3-shape-medium);
+		background-color: var(--m3c-surface-container-high);
+		white-space: nowrap;
+	}
+
+	.list-archived p {
+		flex: 1;
+		min-width: 0;
+		margin: 0;
+		overflow-wrap: anywhere;
+		white-space: normal;
 	}
 
 	/* A divider inset from both edges, as on the canvas. */

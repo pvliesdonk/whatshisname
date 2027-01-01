@@ -53,6 +53,7 @@ const places: List = {
 	has_checkbox: false,
 	archived: false
 };
+const archivedPlaces: List = { ...places, archived: true };
 
 describe("the main screen and an entity's panel", { tags: ['medium'] }, () => {
 	beforeEach(() => {
@@ -69,10 +70,15 @@ describe("the main screen and an entity's panel", { tags: ['medium'] }, () => {
 
 	// A main screen of one line, and a panel that is a button for its Back,
 	// named by what the panel is given.
-	function show(opened?: string, lists: readonly List[] = [places]) {
+	function show(
+		opened?: string,
+		lists: readonly List[] = [places],
+		archivedLists: readonly List[] = []
+	) {
 		state.page.params = opened === undefined ? {} : { entity: opened };
 		return render(MainAndPanel, {
 			lists,
+			archivedLists,
 			entities: [inn, mill],
 			opened,
 			home: '#/',
@@ -88,15 +94,15 @@ describe("the main screen and an entity's panel", { tags: ['medium'] }, () => {
 			})),
 			panel: createRawSnippet(
 				(
-					shown: () => { entity: Entity; listName: string },
+					shown: () => { entity: Entity; list: List },
 					beside: () => boolean,
 					onback: () => () => void
 				) => ({
 					render: () => '<button></button>',
 					setup: (button) => {
 						$effect(() => {
-							const { entity, listName } = shown();
-							button.textContent = `${entity.title} in ${listName}${beside() ? ', beside' : ''}`;
+							const { entity, list } = shown();
+							button.textContent = `${entity.title} in ${list.name}${beside() ? ', beside' : ''}`;
 						});
 						button.addEventListener('click', onback());
 					}
@@ -119,6 +125,17 @@ describe("the main screen and an entity's panel", { tags: ['medium'] }, () => {
 		expect(mainInReach()).toBe(false);
 	});
 
+	it("gives an archived list's entity a panel, and keeps it open once the list is archived or in use again", async () => {
+		const { rerender } = show('inn', [], [archivedPlaces]);
+		const panel = screen.getByRole('button', { name: 'The Bitter Cup in Places' });
+
+		await rerender({ lists: [places], archivedLists: [] });
+		expect(screen.getByRole('button')).toBe(panel);
+
+		await rerender({ lists: [], archivedLists: [archivedPlaces] });
+		expect(screen.getByRole('button')).toBe(panel);
+	});
+
 	it('shows the main screen alone on a phone before an entity is chosen', () => {
 		show();
 
@@ -128,7 +145,7 @@ describe("the main screen and an entity's panel", { tags: ['medium'] }, () => {
 
 	it.each([
 		['no entity has that identity', 'nobody', [places]],
-		['its list is not shown', 'inn', [{ ...places, id: 'quests' }]]
+		['its list is not there', 'inn', [{ ...places, id: 'quests' }]]
 	])('shows the main screen alone when the address names an entity and %s', (_, id, lists) => {
 		show(id, lists);
 

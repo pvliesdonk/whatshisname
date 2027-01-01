@@ -30,7 +30,7 @@ export interface CampaignContent {
 	readonly campaign: Campaign;
 	/** The lists in use, in the campaign's order: the archived ones are left out. */
 	readonly lists: Read<readonly List[]>;
-	/** The archived lists, in the server's order, from the same read: for Campaign setup alone, apart from `lists`, so that nothing else takes one for a list in use. */
+	/** The archived lists, in the server's order, from the same read: for Campaign setup and the panel of an entity in one, apart from `lists`, so that nothing else takes one for a list in use. */
 	readonly archivedLists: readonly List[];
 	/** The entities of all lists together, most recently changed first. */
 	readonly entities: Read<readonly Entity[]>;

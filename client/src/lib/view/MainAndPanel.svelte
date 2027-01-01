@@ -24,6 +24,7 @@ SPDX-License-Identifier: MIT
 	 */
 	let {
 		lists,
+		archivedLists,
 		entities,
 		opened,
 		home,
@@ -34,6 +35,8 @@ SPDX-License-Identifier: MIT
 	}: {
 		/** The lists the main screen shows; none while there is nothing to choose from. */
 		lists: readonly List[];
+		/** The archived lists, which the main screen does not show: an entity in one has a panel too. */
+		archivedLists: readonly List[];
 		/** The entities of all those lists together. */
 		entities: readonly Entity[];
 		/** The id the address gives, if any, which may be of no entity in these lists. */
@@ -46,18 +49,16 @@ SPDX-License-Identifier: MIT
 		top: Snippet;
 		/** The page's main element, given the entity whose panel shows, if any. */
 		main: Snippet<[shown: Entity | undefined]>;
-		/** The panel: its entity and the name of its list, whether it stands beside the list, and what its Back does. */
-		panel: Snippet<
-			[shown: { entity: Entity; listName: string }, beside: boolean, onback: () => void]
-		>;
+		/** The panel: its entity and its list, whether it stands beside the list, and what its Back does. */
+		panel: Snippet<[shown: { entity: Entity; list: List }, beside: boolean, onback: () => void]>;
 	} = $props();
 
-	// The entity the address names, with its list, whose name the panel shows.
+	// The entity the address names, with its list, which the panel names, also one that is archived.
 	// Without both the main screen shows alone, never a blank page.
 	const shown = $derived.by(() => {
 		const entity = entities.find((each) => each.id === opened);
-		const list = lists.find((each) => each.id === entity?.list_id);
-		return entity && list ? { entity, listName: list.name } : undefined;
+		const list = [...lists, ...archivedLists].find((each) => each.id === entity?.list_id);
+		return entity && list ? { entity, list } : undefined;
 	});
 
 	const wide = new MediaQuery('min-width: 840px');

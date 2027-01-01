@@ -41,7 +41,7 @@ export type Selected = Pick<HTMLTextAreaElement, 'selectionStart' | 'selectionEn
 /** The campaign as the page last read it. */
 export interface KnownCampaign {
 	readonly campaign: string;
-	/** Its lists in use. An entity in another one is on no screen, and is not offered either. */
+	/** Its lists in use. An entity in another one is not offered. */
 	readonly lists: readonly Pick<List, 'id'>[];
 	/** Its entities, most recently changed first. */
 	readonly entities: readonly Entity[];

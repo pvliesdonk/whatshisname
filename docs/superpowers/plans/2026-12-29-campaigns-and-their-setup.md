@@ -1717,7 +1717,7 @@ Branch `feat/734-archive-list`, on section 38d's. Refs #734. Done: [#881](https:
 A text button Archive at the left of the foot of the list's sheet, and a question in place of the sheet's content before it is done, as for a member (canvas: `SetupList`, `SetupListArchive`, `SetupLast`).
 
 - **The files:** `setup-lists.svelte.ts` (`archive`, what the sheet shows of it, and `archiveInSheet`; `returning` and `returnsWait` of section 38d are `switching` and `switchesWait`, now that they hold for both ways), `view/ListSheet.svelte`, `SetupListSheets.svelte` and `SetupLists.svelte`.
-- **What becomes of its entities is said before it is done,** in the canvas's words: "What is in it stays, and opens from a mention. Nothing can be added to Places until someone brings it back." That a mention opens one is section 39's, later in the same stack.
+- **What becomes of its entities is said before it is done,** in the canvas's words: "What is in it stays, and opens from a mention. Nothing can be added to Places until someone brings it back." That a mention opens one is section 39's.
 - **The question stands as the canvas draws it,** without a pause, a guard, a timer or another layout of ours (#874). Nothing comes under the finger: on one line the question's Archive stands where Save was, and the place of the first Archive is free. At 320 px with the text at 200%, where the buttons stand under each other, words of the question lie there.
 - **The last list in use says why it cannot be archived,** before the user tries: "This is the last list in use, so it cannot be archived.", with Archive dimmed. The server's refusal says the same, when the lists were changed since.
 - **What is typed in the sheet and not saved** is not sent along, and is behind the pencil again once the list is back. The question says so (the words are a Proposal): "What you changed here is not saved. It is in this sheet again once the list is back."
@@ -1731,7 +1731,7 @@ What later sections need to know of it:
 
 | Section | What it finds |
 |---|---|
-| 39 | The question says already that what is in the list opens from a mention. Until section 39 that is not so, so this section does not reach `main` without it |
+| 39 | The question says already that what is in the list opens from a mention. That was not so until section 39, so this section does not reach `main` without it |
 | 39 | An entity whose panel is open, and whose list is archived on the setup, is in none of the lists in use after the read |
 | 39 | `client/e2e/campaign.ts` has `correctList` and `giveLists` for an archived list in a browser test, and `putListAway` in `tests/support/campaign.ts` archives one in the layout's tests |
 
@@ -1739,9 +1739,19 @@ What later sections need to know of it:
 
 Branch `feat/734-archived-panel`. Closes #734.
 
-A mention, or an address, opens its panel, which says that its list is archived, with Move. There it is read, corrected and written about. Today the reader keeps archived lists apart (`archivedLists`, section 38a) and `MainAndPanel` then finds no entity: the panel gets all lists, and the tabs, the sheets and the offer after an @ those in use.
+A mention, or an address, opens its panel, which says that its list is archived, with Move. There it is read, corrected and written about (canvas: `PanelListArchived`, `TabletPanelListArchived`).
 
-- **A text kept for such an entity** is no longer left over.
+- **The files:** `view/MainAndPanel.svelte` and `hasPanel` in `shown-campaign.svelte.ts`, which both decide whether an entity has a panel and now look among `archivedLists` too; `view/EntityPanel.svelte`, the line; `CampaignPage.svelte`; and a condition each in `view/MoveEntitySheet.svelte` and `view/MainScreen.svelte`. Six with changed logic, for one behaviour: without the last two a held key moves the entity, and Back after Move leads to another tab than the one it names.
+- **`content.lists` stays the lists in use,** so the tabs, the sheets and the offer after an @ are unchanged.
+- **The line** stands under the summary in a region of its own that is there from the start, so a read that finds the list archived is heard.
+- **Back** is "Back" there, as on the canvas. With no row to go to, the page's `main` gets the focus.
+- **After Move's sheet** focus is on More, as it always was after that sheet, also when Move opened it (Proposal): one way for both, and Move is gone once the entity moved.
+- **The sheet of Move** has the focus on Cancel, since no list offered is the entity's own.
+- **A text kept for such an entity** is named as not saved, and is in its field. What is about an entity that is gone is left over as before.
+- **Left as it is:** the sheet of ＋ leaves such an entity out of what matches the title, as an @ does. The client has no words of its own for `list-archived`: a list archived since the last read, and then chosen in the sheet of ＋ or of Move, gives the words for any other refusal (409).
+- **Tests:** `page-archived-list.svelte.test.ts`, `e2e/archived-list.spec.ts`, and a state in `quality-floor.spec.ts`, on a phone and a tablet. What was pinned on "has no panel" with an entity in an archived list, in `waiting.test.ts` and `opening.test.ts`, is now about one that is gone.
+
+What later sections need to know of it: nothing for 40 to 42, the admin's screen, which shows no list and no entity.
 
 ## The admin's screen (#735)
 

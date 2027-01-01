@@ -17,8 +17,10 @@ const user = 'user-zoe';
 const position = 'position-1';
 /** Has a panel. */
 const inn = { user, entity: 'inn', title: 'The Cup' };
-/** Is there, in a list that is not shown. */
+/** Has a panel too, in an archived list. */
 const well = { user, entity: 'well', title: 'The well' };
+/** Is not there. */
+const harbour = { user, entity: 'harbour', title: 'The Harbour' };
 
 /** What the browser keeps for Zoë, taken up in the campaign that was read, or in none. */
 async function keptFor(content: CampaignContent | undefined): Promise<KeptCampaigns> {
@@ -90,7 +92,7 @@ afterEach(() => {
 describe('what is typed and not saved', { tags: ['small'] }, () => {
 	it('is named by its title of now with a panel, and is left over without one', async () => {
 		const { waiting, writeOn, correct, correctEntry } = await waitingFor();
-		for (const type of [writeOn, correct, correctEntry]) [inn, well].forEach((at) => type(at));
+		for (const type of [writeOn, correct, correctEntry]) [inn, harbour].forEach((at) => type(at));
 
 		const now = { title: 'The Bitter Cup' };
 		expect(waiting.notSaved.map(({ words }) => words)).toEqual([
@@ -99,10 +101,23 @@ describe('what is typed and not saved', { tags: ['small'] }, () => {
 			m.entry_correction_not_saved({ ...now, number: 2 })
 		]);
 		expect(waiting.leftOver.map(({ about }) => about)).toEqual([
-			m.text_left_over({ title: well.title }),
-			m.correction_left_over({ title: well.title }),
-			m.entry_correction_left_over({ title: well.title, number: 2 })
+			m.text_left_over({ title: harbour.title }),
+			m.correction_left_over({ title: harbour.title }),
+			m.entry_correction_left_over({ title: harbour.title, number: 2 })
 		]);
+	});
+
+	it('is not left over of an entity in an archived list, which has a panel', async () => {
+		const { waiting, writeOn, correct, correctEntry } = await waitingFor();
+		for (const type of [writeOn, correct, correctEntry]) type(well);
+
+		const now = { title: 'The well sings' };
+		expect(waiting.notSaved.map(({ words }) => words)).toEqual([
+			m.text_not_saved(now),
+			m.correction_not_saved(now),
+			m.entry_correction_not_saved({ ...now, number: 2 })
+		]);
+		expect(waiting.leftOver).toEqual([]);
 	});
 
 	it('is not named while it is on its way', async () => {
@@ -116,17 +131,17 @@ describe('what is typed and not saved', { tags: ['small'] }, () => {
 		const over = async (entity: string) => {
 			const { waiting, writeOn } = await waitingFor({ panel: { entity } });
 			writeOn(inn);
-			writeOn(well);
+			writeOn(harbour);
 			return idsOf([...waiting.notSaved, ...waiting.leftOver]);
 		};
 
-		expect(await over('inn')).toEqual(['text-salt-road-well']);
-		expect(await over('well')).toEqual(['text-inn', 'text-salt-road-well']);
+		expect(await over('inn')).toEqual(['text-salt-road-harbour']);
+		expect(await over('harbour')).toEqual(['text-inn', 'text-salt-road-harbour']);
 	});
 
 	it('shows a title without a summary as one line, of a correction that is left over', async () => {
 		const { waiting, correct } = await waitingFor();
-		correct(well);
+		correct(harbour);
 
 		expect(waiting.leftOver.map(({ words }) => words)).toEqual(['The Mug']);
 	});
@@ -138,7 +153,7 @@ describe('what is typed in a campaign that is archived', { tags: ['small'] }, ()
 			isArchived: true,
 			panel: { entity: 'inn', journal: { entries: [], failed: false } }
 		});
-		for (const type of [writeOn, correct, correctEntry]) [inn, well].forEach((at) => type(at));
+		for (const type of [writeOn, correct, correctEntry]) [inn, harbour].forEach((at) => type(at));
 		kept.sheets.ofUser(user).title = 'The Old Mill';
 
 		expect(waiting.notSaved).toEqual([]);
@@ -162,7 +177,7 @@ describe('what names no campaign', { tags: ['small'] }, () => {
 		const sheet = before.sheets.ofUser(user);
 		sheet.title = 'The Old Mill';
 	}
-	const title = 'The Harbour';
+	const { title } = harbour;
 	const words = [
 		[m.text_unplaced({ title }), 'Ask @Find the ferryman.'],
 		[m.correction_unplaced({ title }), 'The Mug'],
@@ -175,7 +190,7 @@ describe('what names no campaign', { tags: ['small'] }, () => {
 		['who is part of none', { isPutOut: true }],
 		['whose open campaign is archived', { isArchived: true }]
 	])('is left over for a user %s, without a word on where it went', async (_, where) => {
-		typedBefore({ user, entity: 'harbour', title });
+		typedBefore(harbour);
 
 		const { waiting } = await waitingFor(where);
 
@@ -186,14 +201,14 @@ describe('what names no campaign', { tags: ['small'] }, () => {
 	});
 
 	it('is left over beside one in its campaign, each by an id of its own', async () => {
-		typedBefore(well);
-		new KeptTyped(() => sessionStorage, 'salt-road').texts.of(well).text = 'Dark by nine.';
+		typedBefore(harbour);
+		new KeptTyped(() => sessionStorage, 'salt-road').texts.of(harbour).text = 'Dark by nine.';
 
 		const { waiting } = await waitingFor();
 
 		const ids = idsOf(waiting.leftOver);
-		expect(ids).toContain('text-salt-road-well');
-		expect(ids).toContain('text-unnamed-well');
+		expect(ids).toContain('text-salt-road-harbour');
+		expect(ids).toContain('text-unnamed-harbour');
 		expect(new Set(ids).size).toBe(ids.length);
 	});
 });

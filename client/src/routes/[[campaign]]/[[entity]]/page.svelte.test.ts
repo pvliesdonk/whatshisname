@@ -242,11 +242,8 @@ describe('the page', { tags: ['medium'] }, () => {
 		expect(document.activeElement).toBe(row);
 	});
 
-	it.each([
-		['no entity', 'nobody'],
-		['an entity in an archived list', 'well']
-	])('says so over the lists when its address names %s', async (_, entity) => {
-		renderAt(entity);
+	it('says so over the lists when its address names no entity', async () => {
+		renderAt('nobody');
 
 		expect(await screen.findByText(m.entity_not_there())).toBeTruthy();
 		expect(screen.getByRole('link', { name: 'Find the ferryman' })).toBeTruthy();

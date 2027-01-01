@@ -48,7 +48,10 @@ SPDX-License-Identifier: MIT
 		element.focus();
 	}
 
-	/** Has the sheet open with focus here: on a list that moves nothing, so that a key held down does not either. */
+	/** Whether the entity is in one of these: not when its list is archived. */
+	const hasCurrent = $derived(lists.some(({ id }) => id === current));
+
+	/** Has the sheet open with focus here: on what moves nothing, so that a key held down does not either. */
 	function startHere(button: HTMLButtonElement): void {
 		button.autofocus = true;
 	}
@@ -92,11 +95,12 @@ SPDX-License-Identifier: MIT
 			{#if saving}{m.sheet_saving()}{/if}
 		</p>
 		<!-- What is on its way to the server cannot be called back. It takes the focus of the
-		     lists when they go. -->
+		     lists when they go, and has it from the start when none of them is the entity's. -->
 		<Button
 			variant="text"
 			disabled={saving}
 			{@attach lists.length === 0 ? focus : undefined}
+			{@attach hasCurrent ? undefined : startHere}
 			onclick={close}
 		>
 			{m.sheet_cancel()}

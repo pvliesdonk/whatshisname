@@ -75,7 +75,7 @@ SPDX-License-Identifier: MIT
 	// The list of the entity in view, if it is one of those shown. It comes into
 	// view when that entity changes, so its marked row shows and can take focus.
 	// If the entity moves to another list, that one follows only when the list it
-	// left is in view: a list chosen since stays.
+	// left is in view, or was archived and had no tab: a list chosen since stays.
 	const currentList = $derived.by(() => {
 		const entity = entities.find((each) => each.id === current);
 		return lists.find((list) => list.id === entity?.list_id)?.id;
@@ -120,8 +120,9 @@ SPDX-License-Identifier: MIT
 			const before = seen;
 			seen = now;
 			if (now.entity !== before?.entity) wentOn = true;
-			if (now.list !== undefined && (now.entity !== before?.entity || chosen === before?.list))
-				chooseTab(now.list);
+			if (now.list === undefined) return;
+			const isOther = now.entity !== before?.entity || before?.list === undefined;
+			if (isOther || chosen === before.list) chooseTab(now.list);
 		});
 	});
 

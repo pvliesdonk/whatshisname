@@ -13,8 +13,8 @@ import { Opening, type OpeningPage } from './opening.svelte.ts';
 const user = 'user-zoe';
 const position = 'position-1';
 const inn = { user, entity: 'inn', title: 'The Bitter Cup' };
-/** Is there, in a list that is not shown. */
-const well = { user, entity: 'well', title: 'The well sings' };
+/** Is not there. */
+const harbour = { user, entity: 'harbour', title: 'The Harbour' };
 
 /** A page at an address, and what it did as it opened, one after the other. */
 async function pageAt(entity?: string, instead: Partial<OpeningPage> = {}, notebook = saltRoad()) {
@@ -169,9 +169,9 @@ describe('where the page opens', { tags: ['small'] }, () => {
 		expect(opening.hasOpened).toBe(true);
 	});
 
-	it('is its address, with no sheet for what is typed about an entity there without a panel', async () => {
-		const { kept, did, opening, goOn } = await pageAt('well');
-		correctEntry(kept, well);
+	it('is its address, with no sheet for what is typed about an entity that is not there', async () => {
+		const { kept, did, opening, goOn } = await pageAt('harbour');
+		correctEntry(kept, harbour);
 
 		await goOn();
 

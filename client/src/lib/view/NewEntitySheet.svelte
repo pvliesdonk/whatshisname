@@ -103,7 +103,7 @@ SPDX-License-Identifier: MIT
 		return lists.find((each) => each.id === entity.list_id)?.name;
 	}
 
-	// Without a list to name, as when it is archived, no screen shows the entity.
+	// An entity in an archived list is left out, as after an @.
 	// Without a field for a text there is nothing to write on one with.
 	const matching = $derived(
 		onanswer ? matches.filter((entity) => listName(entity) !== undefined) : []
