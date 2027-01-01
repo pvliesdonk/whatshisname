@@ -1117,6 +1117,8 @@ What the sections after this one need to know of it:
 
 Branch `refactor/734-screen-correction`. Refs #734.
 
+Done: [#850](https://github.com/pvliesdonk/whatshisname/pull/850).
+
 What `CorrectMemberState` had to itself and the campaign's name needs too stands apart, and nothing changes for a user. The tests of the roster stay as they are, which is what shows that. Split off from section 33, since with it that has seven source files, and a refactoring is a pull request of its own.
 
 - **The files:**
@@ -1136,7 +1138,7 @@ Branch `feat/734-name`, on section 33e's. Refs #734.
 
 The pencil, "Edit name and first session", and the sheet behind it, with the name alone so far. The top bar, the sheet with the campaigns and this screen have the new name without a reload. No document's title has a campaign's name in it.
 
-- **The drawings** are `SetupCampaign` and its dark one. The heading is "Name and first session" once section 33d adds the number; until then the pencil and the sheet say "Name" (Proposal). The field "Name" has the focus, and Cancel and Save stand at the right of the foot.
+- **The drawings** are `SetupCampaign` and its dark one. The heading is "Name and first session" once section 33d adds the number; until then the pencil says "Edit name" and the sheet "Name" (Proposal). The field "Name" has the focus, and Cancel and Save stand at the right of the foot.
 - **The files:**
 
 | File | What it does |
@@ -1144,17 +1146,16 @@ The pencil, "Edit name and first session", and the sheet behind it, with the nam
 | `src/lib/correct-campaign.svelte.ts`, new | `CorrectCampaignState` on `ScreenCorrection`, about 40 lines: `open` begins `setup.of(…)` with `startOfCampaign`, `send` is its `save`, whose answer is only asked whether it is there |
 | `src/lib/view/CampaignSheet.svelte`, new | The heading, the line for a browser that keeps nothing, the name, and the foot of `SheetEntry.svelte`, as `MemberSheet.svelte` has them |
 | `src/lib/SetupPage.svelte` | The pencil, the sheet, `BothTexts`, and the focus, as in `RosterPage.svelte`: `isCovered`, `onread` with `look`, `takeFocus`, `seeThrough` around each save, and the effect that ends the choice |
-| `src/lib/campaign-correction.svelte.ts` | `correctsNumber`, below |
 | `src/lib/choice.svelte.ts` | `Typed` gets `UnsavedCampaignCorrection`; `ScreenCorrection` takes it as it is then |
 
 - **It follows section 30b:** the choice between both versions in `BothTexts.svelte`, focus back on the pencil, a sheet that stays open in an archived campaign only while something is typed, and nothing said after a save. A blank name makes Save wait without words, as in the sheet for a member.
 - **In an archived campaign** there is no pencil. Archived meanwhile, the refusal is said in the sheet by `whyInArchived`.
-- **A number in what the browser kept** (Proposal) cannot be typed here yet, but a page of a later version can have kept one, also in another tab while this sheet is open. `UnsavedFields` would send a changed number with the name, or let one that cannot be sent hold up the name without a word. So while the correction has a changed number (`correctsNumber`, since `corrects` is protected) the sheet says that a number was typed too, that this page cannot save it, and that Cancel throws both away. Save is not offered, and the state itself sends nothing and shows no choice then, since another tab can bring the number in while both versions show. The tests write such a value in the storage, with a number that can be sent and with one that cannot.
 - **No longer part of the campaign:** the 404 has the campaign read again, and the screen goes with it. The name stays in the storage for its user, and `look.md`, Part of no campaign, says that it is not shown there.
 - **The name's length:** the server sets no limit of its own, so the field has none.
 - **The documents** beside those of the tables above: `api.md` (what the client uses), the ontology under Member ("Not built there"), `README.md` (what the app does, and twice under The first campaign), `kept-text.md`, and in `look.md` the states of the quality floor.
-- **For section 41:** `CorrectCampaignState` goes by a `CampaignContent`, for the campaign, the user and `campaignsPosition`. An admin who is not part of the campaign has none.
-- **For section 34:** once Archive stands on this screen, saving the name and archiving have to wait for each other, as `RosterPage.svelte` does for a member.
+- **For section 33d:** the second field goes in `CampaignSheet.svelte`, whose words `campaign_edit` and `campaign_edit_heading` change with it. `UnsavedCampaignCorrection` holds the number already, and sends it once it differs. The tests' support is there: `openSetup` in `page-roster.ts`, and in `e2e/campaign.ts` `answerCampaignCorrection` and `correctCampaign`, which knows a name alone.
+- **For section 34:** once Archive stands on this screen, saving the name and archiving have to wait for each other, as `RosterPage.svelte` does for a member. After a refusal in an archived campaign the sheet goes on saying that it was archived once it was brought back, as the roster's does ([#851](https://github.com/pvliesdonk/whatshisname/issues/851)); Retry saves.
+- **For section 41:** `CorrectCampaignState` goes by a `CampaignContent`, for the campaign, the user and `campaignsPosition`. An admin who is not part of the campaign has none. `CampaignSheet.svelte` knows only what is typed, so it can be used as it is; the correction's number is empty for such an admin, and is not sent.
 
 ### 33d. feat(client): change the number of a campaign's first session
 
@@ -1162,7 +1163,6 @@ Branch `feat/734-first-session`. Refs #734.
 
 The second field of that sheet, "Number of the first session", with a line under it that says what the numbers become.
 
-- **What section 33 does about a kept number goes:** the words, `correctsNumber` in the state, and Save that is not offered. This sheet shows the number and saves it.
 - **`ScreenCorrection` knows a name alone:** `versions` and the words for what someone else changed read `name`. With the number they have to say either or both, so a subclass has to be able to give them.
 - **The line** follows what is typed, "Every session’s number moves with it: Sessions 1 to 13 become Sessions 0 to 12.", and needs no list of the sessions: they are numbered from `first_session_number` to one below `next_session_number` without a gap. With one session it speaks of one, with none it says what number the first one gets, with the number unchanged it says what they are, and with something that is no such number it says what is needed instead (each a Proposal).
 - **A number that cannot be sent** is refused in the sheet, in words, and Save sends nothing.

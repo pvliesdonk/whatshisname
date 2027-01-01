@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// A campaign's roster in the layout, with its sheets, for the tests of what changes on it (page.ts
-// has the rest). A test file that uses it puts `$app/navigation` and `$app/state` in place itself.
+// A campaign's roster and its setup in the layout, with their sheets, for the tests of what changes
+// on them (page.ts has the rest). A test file that uses it puts `$app/navigation` and `$app/state`
+// in place itself.
 
 import { cleanup, render, screen, within } from '@testing-library/svelte';
 import { expect, vi } from 'vitest';
@@ -12,18 +13,31 @@ import { inSaltRoad, leaveForAddress, navigation, state, type Place } from './na
 import Page from './PageInLayout.svelte';
 import { answered, zoe } from './page.ts';
 
-/** The Salt Road's roster in a page loaded now, on this server. Until `held` settles no change reaches that. */
-export function openRoster(notebook: Notebook, server = serving(notebook)) {
+/** One of the Salt Road's screens in a page loaded now, on this server. Until `held` settles no change reaches that. */
+function openScreen(part: 'roster' | 'setup', server: ReturnType<typeof serving>) {
 	cleanup();
 	const wait: { held?: Promise<undefined> } = {};
 	vi.stubGlobal('fetch', async (request: Request) => {
 		if (request.method !== 'GET') await wait.held;
 		return server(request);
 	});
-	state.page = { route: { id: '/[[campaign]]/roster' }, params: inSaltRoad() };
-	const props = { data: { version: answered, me: zoe }, params: inSaltRoad(), isOnRoster: true };
+	state.page = { route: { id: `/[[campaign]]/${part}` }, params: inSaltRoad() };
+	const props = {
+		data: { version: answered, me: zoe },
+		params: inSaltRoad(),
+		isOnRoster: part === 'roster',
+		isOnSetup: part === 'setup'
+	};
 	return { ...render(Page, { props }), wait };
 }
+
+/** The Salt Road's roster, as `openScreen` has it. */
+export const openRoster = (notebook: Notebook, server = serving(notebook)) =>
+	openScreen('roster', server);
+
+/** The Salt Road's setup, as `openScreen` has it. */
+export const openSetup = (notebook: Notebook, server = serving(notebook)) =>
+	openScreen('setup', server);
 
 /** Low Tide, which has the user as a member too. */
 export function lowTide(): Notebook {
@@ -63,8 +77,8 @@ export const noSheet = () => {
 	expect(screen.queryByRole('dialog')).toBeNull();
 };
 
-/** The sheet with this name: its field, what it says, and its buttons. */
-export function sheetNamed(name: string) {
+/** The sheet with this name: its field for a name, a member's unless told otherwise, what it says, and its buttons. */
+export function sheetNamed(name: string, field = m.member_name()) {
 	const sheet = () => within(screen.getByRole('dialog', { name }));
 	const says = async (why: string) => {
 		const alert = await sheet().findByRole('alert');
@@ -72,7 +86,7 @@ export function sheetNamed(name: string) {
 	};
 	return {
 		sheet,
-		nameField: () => sheet().getByRole<HTMLInputElement>('textbox', { name: m.member_name() }),
+		nameField: () => sheet().getByRole<HTMLInputElement>('textbox', { name: field }),
 		button: (action: string) => sheet().getByRole<HTMLButtonElement>('button', { name: action }),
 		says
 	};

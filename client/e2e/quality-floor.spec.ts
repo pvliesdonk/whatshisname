@@ -15,7 +15,7 @@ import {
 	addMember,
 	addressOf,
 	answerAsRemoved,
-	answerBringBack,
+	answerCampaignCorrection,
 	answerCorrection,
 	answerEntryCorrection,
 	answerMember,
@@ -169,7 +169,7 @@ async function findArchived(page: Page): Promise<void> {
 
 /** Chooses Bring back where it is in reach, and has `answer` decide what becomes of it. */
 async function tryToBringBack(page: Page, answer: (route: Route) => unknown): Promise<void> {
-	await answerBringBack(page, answer);
+	await answerCampaignCorrection(page, answer);
 	await page.getByRole('button', { name: m.campaign_bring_back() }).click();
 }
 
@@ -241,6 +241,24 @@ async function openSetup(page: Page, setup: Parameters<typeof giveSetup>[1] = {}
 	await atRest(page);
 }
 
+/** Opens the sheet that corrects the campaign's name on its setup. */
+async function openNameSheet(page: Page): Promise<Locator> {
+	await openSetup(page);
+	await page.getByRole('button', { name: m.campaign_edit() }).click();
+	const sheet = page.getByRole('dialog', { name: m.campaign_edit_heading(), exact: true });
+	await expect(sheet).toBeVisible();
+	return sheet;
+}
+
+/** Types another name for the campaign in its sheet, saves it, and has `answer` decide what becomes of that. */
+async function saveName(page: Page, answer: (route: Route) => unknown): Promise<Locator> {
+	await answerCampaignCorrection(page, answer);
+	const sheet = await openNameSheet(page);
+	await sheet.getByRole('textbox', { name: m.campaign_name() }).fill('Ember Shore');
+	await sheet.getByRole('button', { name: m.correct_save() }).click();
+	return sheet;
+}
+
 /** A campaign's setup, on a phone and on a tablet. */
 const SETUPS: State[] = [
 	{ name: "the campaign's setup", reach: (page) => openSetup(page) },
@@ -256,6 +274,40 @@ const SETUPS: State[] = [
 		reach: async (page) => {
 			await openSetup(page, { archived: true });
 			await expect(page.getByText(m.campaign_archived())).toBeVisible();
+		}
+	},
+	{
+		name: "the sheet that corrects the campaign's name",
+		reach: async (page) => {
+			await openNameSheet(page);
+			await atRest(page);
+		}
+	},
+	{
+		name: "the sheet with a campaign's name that is being saved",
+		reach: async (page) => {
+			// Never answered.
+			const sheet = await saveName(page, () => undefined);
+			await expect(sheet.getByText(m.sheet_saving())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: "the sheet with a campaign's name that was not saved and that the browser does not keep",
+		reach: async (page) => {
+			await refuseToKeep(page);
+			const sheet = await saveName(page, (route) => route.abort('connectionrefused'));
+			await expect(sheet.getByRole('button', { name: m.sheet_retry() })).toBeVisible();
+			await expect(sheet.getByText(m.text_not_kept())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: "both versions of a campaign's name to choose from, once someone else changed it meanwhile",
+		reach: async (page) => {
+			await saveName(page, (route) => refuseAsChanged(route, { name: 'Ember Isles' }));
+			await expect(page.getByRole('dialog', { name: m.versions_name_heading() })).toBeVisible();
+			await atRest(page);
 		}
 	}
 ];

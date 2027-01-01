@@ -16,7 +16,7 @@ import { entry } from '../tests/support/campaign.ts';
 import {
 	addMember,
 	addressOf,
-	answerBringBack,
+	answerCampaignCorrection,
 	answerMember,
 	answerMemberCorrection,
 	answerText,
@@ -213,7 +213,7 @@ test(
 	async ({ page }) => {
 		await giveMembers(page);
 		await giveArchived(page);
-		await answerBringBack(page, (route) => bringBack(page, route));
+		await answerCampaignCorrection(page, (route) => bringBack(page, route));
 		await page.goto(`/${await addressOf(page, 'roster')}`);
 		await expect(page.getByText(m.campaign_archived())).toBeVisible();
 		await page.getByRole('button', { name: m.campaign_bring_back() }).focus();

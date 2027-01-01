@@ -10,7 +10,7 @@ import { entry } from '../tests/support/campaign.ts';
 import { NOT_LOGGED_IN } from '../tests/support/problems.ts';
 import {
 	addressOf,
-	answerBringBack,
+	answerCampaignCorrection,
 	answerCorrection,
 	answerEntryCorrection,
 	answerStart,
@@ -3391,7 +3391,7 @@ for (const { where, entity, shows } of [
 		async ({ page }) => {
 			await openLongJournal(page);
 			await giveArchived(page);
-			await answerBringBack(page, (route) => bringBack(page, route));
+			await answerCampaignCorrection(page, (route) => bringBack(page, route));
 			await page.goto('about:blank');
 			await page.goto(`/${await addressOf(page, entity)}`);
 			// The panel has the line of the lists behind it, out of reach.
@@ -3419,7 +3419,7 @@ test(
 		await giveArchived(page);
 		await returnToPage(page);
 		const asked = Promise.withResolvers<Route>();
-		await answerBringBack(page, (route) => {
+		await answerCampaignCorrection(page, (route) => {
 			asked.resolve(route);
 		});
 		await page.getByRole('button', { name: m.campaign_bring_back() }).click();
