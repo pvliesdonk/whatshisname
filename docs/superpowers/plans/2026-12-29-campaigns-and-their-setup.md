@@ -1845,7 +1845,7 @@ What later sections need to know of it:
 
 ### 40. feat(client): lead an admin to every campaign
 
-Branch `feat/735-to-every-campaign`. Refs #735.
+Branch `feat/735-to-every-campaign`. Refs #735. Done: [#891](https://github.com/pvliesdonk/whatshisname/pull/891).
 
 All campaigns in the menu and on the page of a user who is part of no campaign, for an admin only, and the words of archiving yourself for one.
 
