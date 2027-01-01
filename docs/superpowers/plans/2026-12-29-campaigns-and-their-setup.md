@@ -1936,7 +1936,7 @@ What later sections need to know of it:
 
 ### 41f. feat(client): show a campaign beside the list on a tablet
 
-Branch `feat/735-campaign-beside-list`. Refs #735.
+Branch `feat/735-campaign-beside-list`. Refs #735. Done: [#897](https://github.com/pvliesdonk/whatshisname/pull/897).
 
 From 840 px on a campaign stands beside the list and not in its place, as `TabletAdmin` and its dark one draw it: one bar, "All campaigns" with Back, over both; the list 412 px wide, with the open row on `--m3c-secondary-container`; and the campaign in a pane to its right, 24 px from the list and from the window's right and bottom, with corners of 24 px, on `--m3c-surface-container-low`, its name a heading of the second level. Section 41b's screen stays as it is on a phone.
 
