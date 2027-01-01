@@ -91,7 +91,6 @@ describe('one campaign of the notebook beside the list', { tags: ['medium'] }, (
 			null
 		]);
 		expect(row(/Ember Coast/).getAttribute('aria-current')).toBe('page');
-		expect(screen.getAllByRole('button').map((each) => each.ariaLabel)).toEqual([m.screen_back()]);
 		expect(document.title).toBe('Ember Coast · Whatshisname');
 	});
 

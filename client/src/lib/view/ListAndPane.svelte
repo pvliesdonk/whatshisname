@@ -30,6 +30,7 @@ SPDX-License-Identifier: MIT
 	/** Whether the pane was given its focus, and nobody went to it with a keyboard. */
 	let given = $state(false);
 
+	/** Gives focus to the pane. Under a sheet, which has the rest of the page inert, the browser gives it none. */
 	function giveFocus(to: HTMLElement): void {
 		to.focus({ preventScroll: true });
 		given = document.activeElement === to;
@@ -38,6 +39,11 @@ SPDX-License-Identifier: MIT
 	/** Gives focus to the pane, if a campaign is open there and nothing has it. */
 	export function takeFocus(): void {
 		if (pane && document.activeElement === document.body) giveFocus(pane);
+	}
+
+	/** Whether the pane itself has the focus, and no control in it. */
+	export function hasFocus(): boolean {
+		return pane !== undefined && document.activeElement === pane;
 	}
 </script>
 

@@ -290,9 +290,40 @@ export async function giveOthersMembers(
 	campaign: string,
 	members: readonly GivenMember[]
 ): Promise<void> {
+	await giveRoster(page, othersMembersOf(members), campaign);
+}
+
+/** These members, with what was not given of each, none of them the page's user unless told so. */
+function othersMembersOf(members: readonly GivenMember[]): Schemas['Member'][] {
 	const without = { user_id: null, waits_for: null, archived: false };
-	const data = members.map((each, at) => ({ id: `member-${String(at)}`, ...without, ...each }));
-	await giveRoster(page, data, campaign);
+	return members.map((each, at) => ({ id: `member-${String(at)}`, ...without, ...each }));
+}
+
+/** The same, and takes what this page changes of them: a name, whether one is archived, and a member to add by a name alone. */
+export async function keepOthersMembers(
+	page: Page,
+	campaign: string,
+	given: readonly GivenMember[]
+): Promise<void> {
+	let members = othersMembersOf(given);
+	const position = 'a-position';
+	await page.route(`**/api/campaigns/${campaign}/members{,/*}`, (route) => {
+		const request = route.request();
+		if (request.method() === 'GET') return route.fulfill({ json: { position, data: members } });
+		const { name, archived } = request.postDataJSON() as Partial<Schemas['Member']>;
+		const fields = {
+			...(name !== undefined && { name }),
+			...(archived !== undefined && { archived })
+		};
+		if (request.method() === 'POST') {
+			const [data] = othersMembersOf([{ name: '', ...fields, id: 'member-added' }]);
+			if (data) members = [...members, data];
+			return route.fulfill({ status: 201, json: { position, data } });
+		}
+		const id = new URL(request.url()).pathname.split('/').at(-1);
+		members = members.map((each) => (each.id === id ? { ...each, ...fields } : each));
+		return route.fulfill({ json: { position, data: members.find((each) => each.id === id) } });
+	});
 }
 
 /**

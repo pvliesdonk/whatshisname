@@ -869,6 +869,32 @@ const EVERY_CAMPAIGN: State[] = [
 		reach: (page) => openOneCampaign(page)
 	},
 	{
+		name: 'the sheet that corrects a member of a campaign that an admin is not part of',
+		reach: async (page) => {
+			await giveUsers(page);
+			await openOneCampaign(page);
+			await page.getByRole('button', { name: m.member_edit({ name: 'Bram' }) }).click();
+			await expect(page.getByRole('dialog', { name: m.member_edit_heading() })).toBeVisible();
+			await settled(page);
+		}
+	},
+	{
+		name: 'one campaign of the notebook, with what an admin did last, while it could not be read again',
+		reach: async (page) => {
+			await openOneCampaign(page);
+			const name = 'Wolfeschlegelsteinhausenbergerdorff'.repeat(3);
+			await answerMemberCorrection(page, (route) => {
+				const data = { id: 'member-2', name, user_id: null, waits_for: null, archived: false };
+				return route.fulfill({ json: { position: 'a-position', data } });
+			});
+			await page.route('**/api/admin/campaigns', (route) => route.fulfill({ status: 503 }));
+			await page.getByRole('button', { name: m.member_bring_back_name({ name: 'Ruben' }) }).click();
+			await expect(page.getByText(m.member_in_use({ name }))).toBeVisible();
+			await expect(page.getByRole('button', { name: m.campaign_try_again() })).toBeVisible();
+			await settled(page);
+		}
+	},
+	{
 		name: 'an archived campaign of the notebook, for an admin, which could not be read again',
 		reach: async (page) => {
 			await openOneCampaign(page, { archived: true });

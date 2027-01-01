@@ -1840,7 +1840,7 @@ What later sections need to know of it:
 | 41b | `#/campaigns/<id>` is an address of two parts, so until then it is taken for an entity in a campaign called `campaigns`: nothing is there |
 | 41b | The line that a read failed stands above the rows and moves them as it comes. Once a row leads somewhere, a tap can then land on another one ([#874](https://github.com/pvliesdonk/whatshisname/issues/874)): settle by the layout where that line goes, not by a guard |
 | 41b | The `EveryCampaign` belongs to `AllCampaignsPage.svelte`, one for each admin. A route with `[[shown]]` keeps that component, and so the list, from one campaign to the next |
-| 41c, 41d, 41 | `howManyMembers` counts from the list, so a change to a roster, a name or whether a campaign is archived shows once the list was read again |
+| 41d, 41 | `howManyMembers` counts from the list, so a change to a roster, a name or whether a campaign is archived shows once the list was read again |
 | 42 | "Make a campaign" goes between the campaigns in use and "Archived", and in the empty notebook under its text, filled, as the canvas draws it |
 
 ### 40. feat(client): lead an admin to every campaign
@@ -1864,8 +1864,7 @@ What later sections need to know of it:
 |---|---|
 | 41a | The question of archiving yourself goes by `user.is_admin`, so the `user` of the type that the sheets take has that too |
 | 41b | From an archived campaign All campaigns has the layout open what the front page leads to, as any address without a campaign does, and Back opens the archived one again, with the focus on `main` |
-| 41c | The words of both questions about yourself hold on that screen as they are, for its user is an admin. `look.md` says under Archiving yourself and Part of no campaign that an admin can do it through the API only so far |
-| 41c, 42 | `in_no_campaign_admin` promises what they build: nothing to change but that line in `look.md`, and in 42 what `README.md` says of `WHATSHISNAME_ADMINS` |
+| 42 | `in_no_campaign_admin` promises what it builds: nothing to change but that line in `look.md`, and what `README.md` says of `WHATSHISNAME_ADMINS` |
 | 42 | `NotInRoster.svelte` has the way to the list alone. Making the first campaign starts there, on the list |
 
 ### 41a. refactor(client): give the roster's sheets no more than a roster
@@ -1914,15 +1913,10 @@ What later sections need to know of it:
 | Section | What it finds |
 |---|---|
 | 41f | `AllCampaignsPage.svelte` shows the list or the campaign, each in a `ScreenFrame.svelte` of its own, and after either the band. The list's column is 412 px wide from 840 px on already. A row is an `a` in `view/AllCampaigns.svelte`, which has `focusRowOf` |
-| 41c | `view/OneCampaign.svelte` has the two headings and the two lists of `view/Roster.svelte`. `RosterMembers.svelte` takes their place, which has the members, its "Add a member" and its own heading "Archived" for the archived ones, where this screen's drawing says "Archived members". "Roster" stays over it, and "No members: nobody can open it" too |
-| 41c | A `RosterContent` is there to make from `campaign` (the list's), `roster.members` and `reader.user`, once both reads were answered. `AnyRoster.members` has the `position` beside the members, and is a new object after each read. What `ScreenReads` asks for has to come from `read` of this screen, which reads the list and the roster both |
-| 41c | A 404 for the members drops them and has the list read again. After an admin archives or unlinks themselves nothing of that happens: they stay an admin, and "You are not part of this campaign." comes with the next read of the members |
-| 41c, 41d, 41 | A sheet goes after the `ScreenFrame` that shows the campaign, with `isCovered` at it, which is always false so far. On a phone that frame is in a `{#key}` by the campaign's id. The band at the foot is beside the frame and has to be covered with it |
-| 41c, 41d, 41 | A double tap on Back here can hit Back of the list, which is at the same place: that leads further back and loses nothing, so nothing is done about it. What saves needs the guard of `CampaignScreen.svelte` |
 | 41d | "Edit the name" goes in the bar on a phone: `ScreenBar.svelte` has no place for a control at its end yet. After the save the list has to be read, which has the name |
 | 41 | The line that the campaign is archived is a plain one in `view/OneCampaign.svelte`. `view/ArchivedLine.svelte`, with Bring back, takes its place |
 | 42 | A campaign that was just made can be led to at `resolve('/[[campaign]]/campaigns/[[shown]]', { shown: id })`, once the list was read again: until then its id names nothing |
-| 41c to 42 | In the layout's tests `tests/support/every-campaign.ts` opens this screen (`forAdmin`, `openAt`), and `othersMembers` of the test's notebook has the members of the campaigns in `othersCampaigns`. In a browser test `giveOthersMembers(page, 'ember-coast', [...])` answers the read |
+| 41d to 42 | In the layout's tests `tests/support/every-campaign.ts` opens this screen (`forAdmin`, `openAt`), and `othersMembers` of the test's notebook has the members of the campaigns in `othersCampaigns`. In a browser test `giveOthersMembers(page, 'ember-coast', [...])` answers the read |
 
 ### 41f. feat(client): show a campaign beside the list on a tablet
 
@@ -1942,14 +1936,10 @@ What later sections need to know of it:
 
 | Section | What it finds |
 |---|---|
-| 41c, 41d, 41 | A campaign shows in two places of `AllCampaignsPage.svelte`: in a `ScreenFrame.svelte` of its own on a phone, and in the pane of `ListAndPane.svelte` from 840 px. Only one is there, and crossing 840 px makes the other anew. So the states of a sheet, and what is typed, belong in the page's script or in a component after both, as that of section 41h, or a turned tablet loses them |
-| 41c, 41d, 41 | A sheet goes after the `ScreenFrame` at each width, never in the pane. `isCovered` at both frames keeps the focus from `main`; the pane takes the focus as it opens and does not know of a sheet yet, so it needs the same before a sheet can be open while a window widens |
-| 41c | The headings in `view/OneCampaign.svelte` are of level 3 in the pane and 2 on a phone, by `beside`. That of `RosterMembers.svelte`, "Archived", has to follow. The pane is 16 px in around its content, so a row of `view/Roster.svelte` stands 32 px in, and a pencil ends at 20 px, as drawn |
 | 41d | "Edit the name" is in the bar on a phone only. From 840 px it stands beside the name in the pane, whose heading is in `ListAndPane.svelte`: the bar there is that of All campaigns |
 | 41 | "Archive this campaign" goes under the roster at each width, in `view/OneCampaign.svelte`; its question is a sheet. The archived line has rounded corners in the pane, which `view/ArchivedLine.svelte` has to get there |
-| 41c to 42 | The band at the foot is beside the frame at each width, across the window |
 | 42 | "Make a campaign" goes in `view/AllCampaigns.svelte`, at each width. After it, the new campaign opens beside the list by its address, as a row does. Going there by a link is one more step for Back, which the route counts; `goto` without `replace` is not counted, so use `replace` or count it in `stepsAfter` |
-| 41c to 42 | In the layout's tests `mediaQueries({ width: 840 })` shows the tablet's layout, as in `campaign-beside-list.svelte.test.ts`. In a browser test the campaign is a `region` by its name there, and a `main` on a phone |
+| 41d to 42 | In the layout's tests `mediaQueries({ width: 840 })` shows the tablet's layout, as in `campaign-beside-list.svelte.test.ts`. In a browser test the campaign is a `region` by its name there, and a `main` on a phone |
 
 ### 41g. feat(client): go on with a roster after leaving its campaign
 
@@ -1959,8 +1949,6 @@ Once the server has archived or unlinked the user's own member, `ArchiveMember` 
 
 - **The difference is in the screen's own `leave`,** and neither state asks where it is or whether the user is an admin. A `leave` that takes nothing is one that leaves, so the roster's screen and its tests stay as they are.
 - **A try whose answer was lost** does not call `leave`, as before: the read after it finds what became of it, and the states then say that it was done by themselves.
-
-What section 41c needs to know of it is in the table of section 41h.
 
 ### 41h. refactor(client): let a roster's sheets stand without its screen in them
 
@@ -1980,40 +1968,32 @@ Branch `refactor/735-roster-apart`. Refs #735. Done: [#899](https://github.com/p
 - **What holds by order alone** is under section 41e, and the log of the running code was compared again, now over every test of the roster, going with two sheets open and with both versions open. What is called, sent, said and given the focus is the same and in the same order, but for one thing: the screen is there first, and its rows come right after it, once the component has given them, so `main` takes the focus just before they are in it. A browser shows no frame between the two: frame by frame the page was the same before and after, in both engines.
 - **As the component opens** it calls `lookAgain` by itself, since the screen's first `onread` comes before it is there.
 
-What section 41c needs to know of the component, in place of what earlier sections said of it:
-
-| What | How it is |
-|---|---|
-| Where it stands | After the `ScreenFrame.svelte` of either width, once, outside what the width chooses: so a sheet outlasts a window that crosses 840 px |
-| How long it is there | For one campaign and one user, so in a `{#key}` by the campaign's id, and only once the roster was read |
-| `content` | A `RosterContent` |
-| `kept`, `reads`, `lastDone` | The same ones for as long as it is there. Of `ScreenReads` it uses `api`, `isGone`, `read`, `readAgain` and `seeThrough`, and of `LastDone` `forget`, `sayMemberAdded` and `sayMemberArchived`. `isGone` is asked each time and is no state, so it has to stay a getter on `reads` |
-| `frame` | `takeFocus` and `isFocusFree` of the screen, once that is there. Beside the list `takeFocus` is that of `AllCampaignsPage.svelte`, which gives the pane the focus first. The pane has no `isFocusFree` yet: with the focus on the pane no control has it |
-| `startLeaving`, `leaveCampaign` | Called before the server is asked to archive or unlink the user's own member, and once it did. `ArchiveMember` and `LinkMember` give `leave` what they do after anyone else's member (section 41g). The component calls `leaveCampaign` without it, in two places, and the type of that prop has none. 41c has both pass it on: TypeScript does not object to a function that drops it, so a test of each of the two on the admin's screen has to. What is passed on reads with the screen's own `read`, so a `leaveCampaign` there needs no more than `reader.leave(id)` and then that |
-| `rowsForScreen()` | Gives the rows with "Add a member" and the archived ones, for the screen to render: `{@render rows?.()}`, with `rows` derived from it, since nothing is there until the component is |
-| `isCovering()` | Whether a sheet lies over the screen: for `isCovered` of both frames, and for the pane, which takes the focus as it opens |
-| `lookAgain()` | To be called after each read, of the list too, which has the name and whether the campaign is archived. From an effect that runs before the component's own, and untracked, as `CampaignScreen.svelte` calls `onread`: one in a component that stands before this one, since an effect in the script of the page that has them both runs after theirs |
-| The heading | "Archived", of level 2. In the drawing it is "Archived members", and in the pane of level 3 |
-| What it does not say | What `view/OneCampaign.svelte` says beside the rows: that the campaign is archived, "You are not part of this campaign.", "Roster", and "No members: nobody can open it" in the place of the members in use, for whom the component shows an empty list |
+What section 41c needed to know of the component is in the docstrings of its props, and in `AnyRosterMembers.svelte`, which has it on the admin's screen.
 
 ### 41c. feat(client): change any campaign's roster as an admin
 
 Branch `feat/735-any-roster`. Refs #735.
 
-The roster's rows and sheets on that screen. An admin who adds themselves finds the campaign in the choice at once, and one who archives or unlinks themselves stays where they are. The questions before those two are true there as they are (section 40).
+The roster's rows and sheets on that screen, by `RosterMembers.svelte` (section 41h). An admin who adds themselves finds the campaign in the choice at once, and one who archives or unlinks themselves stays where they are. The questions before those two are true there as they are (section 40).
 
-- **The user's own campaigns are part of this section** and not of one after it, since the screen is wrong without them. They take no more than what the screen gives the component:
-  - `startLeaving` is `reader.startLeaving`, and `leaveCampaign` is `reader.leave` and then what it is given (section 41g). `reader.leave` takes the campaign from what is open behind the screen at once, also when nothing can be read after that.
-  - What is read after a change is the list, the roster, and `reader`: a user who added themselves or brought themselves back finds the campaign by that, and so does one whose archiving was lost on its way. It also tells when the user is no admin any more, and the screen goes with that.
-- **The pane has to know of a sheet** before one can be open while a window crosses 840 px: it takes the focus as it opens, with `giveFocus`, whatever has it (section 41f).
-- **The words** "Archived members" and the level of that heading follow the drawing, where the roster's own screen says "Archived".
-- **What was done last** ("“Joost” is archived.") has no place in the drawing. On the roster's own screen it stands above the line about the roster, in `CampaignScreen.svelte`, where it moves the rows as it comes.
-- **For the documents:** `look.md` says in two places that an admin can do these through the API only so far: under Part of no campaign, where making a campaign stays so until section 42, and under Archiving yourself. One campaign is "only to read so far".
-
+- **The files:** `AnyRosterMembers.svelte`, new, which gives `RosterMembers.svelte` what this screen does after a change; `AllCampaignsPage.svelte`, which has it after the screen; `RosterMembers.svelte`, which passes on what there is to do after leaving, and takes the words and the level of its heading; `view/OneCampaign.svelte`, which renders the rows it is given; and `view/ListAndPane.svelte`, which says whether the pane has the focus.
+- **The user's own campaigns are part of this section** and not of one after it, since the screen is wrong without them. `leaveCampaign` is `reader.leave`, which takes the campaign from what is open behind the screen at once, also when nothing can be read after that, and then what it is given (section 41g). What is read after a change is the list, the roster, and `reader`: by that an admin who added themselves or brought themselves back finds the campaign, and the screen goes when they are an admin no more.
+- **The pane needs nothing to know of a sheet,** against what section 41f expected: a sheet is a modal dialog, so the browser gives the pane no focus under it. Tried in Chromium and WebKit, with the sheet open as the window crosses 840 px both ways.
+- **What was done last** ("“Joost” is archived.") has no place in the drawing. On the roster's own screen it stands above the line about the roster, where it moves the rows as it comes. Here it stands in the band at the window's foot, above the line that a read failed, and no row moves (Proposal).
+- **The guard against a double tap** is the one of the other screens, `stopSecondTaps`, unchanged, and with the members. Around the whole screen it broke what the list does: Back twice, and a row twice, are two steps there. So a second tap on a row of the list, on a phone, can land on what the campaign brings under it, as one on the menu's Roster can on that screen ([#874](https://github.com/pvliesdonk/whatshisname/issues/874)).
 - **What is typed** is kept by the campaign's id, as on the roster's own screen, so a name that is typed on the one is there on the other.
-- **Section 41a's types** ask for this:
-  - Each read has to give `members` as a new object, as `readMembers` does: by that the states tell that they were read again. `name` and `archived` come from the list, so a read reads both.
-  - `LastDone` says what was done to a member without any campaign. That the campaign is in use again it says only when it is given one with lists and entities, which section 41 has to settle.
+
+What later sections need to know of it:
+
+| Section | What it finds |
+|---|---|
+| 41d, 41 | `AnyRosterMembers.svelte` stands after the screen at each width, outside what the width chooses, in a `{#key}` by the campaign's id, and only once the roster was read. A sheet of the name or the question of archiving belongs after the screen too, or a turned tablet loses it. `isCovered` of both frames asks that component alone: a further sheet has to be added there |
+| 41d, 41 | `readAgain` there reads the list, the roster and the admin's own campaigns, which a new name and an archived campaign need as well: an admin can be part of it. It is in `AnyRosterMembers.svelte`, with the `reads`; what is not about the members needs it from the page |
+| 41d, 41 | The guard against a double tap is there only with that component, so not before the roster was read |
+| 41d, 41 | The campaign has no `position` in `RosterContent`. The list's is at `every.campaigns` in `AllCampaignsPage.svelte` |
+| 41 | `LastDone` is in `AnyRosterMembers.svelte` and is made without a campaign, so it says what was done to a member and never that the campaign is in use again: that it says only when it is given one with lists and entities. The page shows what its `done()` gives in the band at the foot |
+| 41 | Once a read finds the campaign archived the pencils, "Add a member" and Bring back go by themselves, and a sheet with nothing typed in it with them |
+| 42 | The fake server of the tests moves a campaign between `campaigns` and `othersCampaigns` as the admin leaves or joins it, with its members in `othersMembers`. A campaign that is made goes to the one or the other by who its first member is |
 
 ### 41d. feat(client): rename any campaign as an admin
 
