@@ -6,11 +6,11 @@ SPDX-License-Identifier: MIT
 	import type { PageProps } from '../../src/routes/[[campaign]]/[[entity]]/$types';
 	import Layout from '../../src/routes/[[campaign]]/+layout.svelte';
 	import Page from '../../src/routes/[[campaign]]/[[entity]]/+page.svelte';
-	import CampaignsPage from '../../src/routes/[[campaign]]/campaigns/+page.svelte';
+	import CampaignsPage from '../../src/routes/[[campaign]]/campaigns/[[shown]]/+page.svelte';
 	import RosterPage from '../../src/routes/[[campaign]]/roster/+page.svelte';
 	import SetupPage from '../../src/routes/[[campaign]]/setup/+page.svelte';
 
-	/** The main page in the layout of its route, or the page of the roster, of Campaign setup or of every campaign in its place, with one set of props for all, as SvelteKit gives them. */
+	/** The main page in the layout of its route, or the page of the roster, of Campaign setup, or of every campaign or one of them, for an admin, in its place, with one set of props for all, as SvelteKit gives them. */
 	let {
 		data,
 		params,
@@ -25,7 +25,7 @@ SPDX-License-Identifier: MIT
 		isOnRoster?: boolean;
 		/** Whether the address is that of the campaign's setup. */
 		isOnSetup?: boolean;
-		/** Whether the address is that of every campaign, for an admin. */
+		/** Whether the address is that of every campaign, or of the one in `params.shown`, for an admin. */
 		isOnCampaigns?: boolean;
 	} = $props();
 </script>

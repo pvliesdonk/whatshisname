@@ -12,6 +12,7 @@ SPDX-License-Identifier: MIT
 		title,
 		titleId,
 		campaign,
+		backTo = m.screen_back(),
 		onback
 	}: {
 		/** The screen's heading. */
@@ -20,13 +21,15 @@ SPDX-License-Identifier: MIT
 		titleId: string;
 		/** The campaign's name; without it the bar has the title alone. */
 		campaign?: string | undefined;
+		/** What Back is called, where it says where it leads. */
+		backTo?: string | undefined;
 		/** Called when Back is chosen. */
 		onback: () => void;
 	} = $props();
 </script>
 
 <header>
-	<Button variant="text" iconType="full" aria-label={m.screen_back()} onclick={onback}>
+	<Button variant="text" iconType="full" aria-label={backTo} onclick={onback}>
 		<Icon icon={iconBack} />
 	</Button>
 	<div>

@@ -501,11 +501,20 @@ export function readLists(api: Api, campaign: string): Promise<Answer<Read<List[
 	);
 }
 
-/** Ask the server for a campaign's members, in the order they were added, the archived ones too. */
-export function readMembers(api: Api, campaign: string): Promise<Answer<Read<Member[]>>> {
+/**
+ * Ask the server for a campaign's members, in the order they were added, the archived ones too.
+ *
+ * @param signal - Aborted when the answer is no longer waited for, which is then `unreachable`.
+ */
+export function readMembers(
+	api: Api,
+	campaign: string,
+	signal?: AbortSignal
+): Promise<Answer<Read<Member[]>>> {
 	return answerOf(
 		api.GET('/api/campaigns/{campaign_id}/members', {
-			params: { path: { campaign_id: campaign } }
+			params: { path: { campaign_id: campaign } },
+			signal: signal ?? null
 		})
 	);
 }
@@ -680,7 +689,7 @@ function refusalToAdd(error: unknown): Exclude<AddEntityFailure, Failure> | unde
  * server did not answer. Nothing else ends a request that is never answered
  * (docs/design/reference/closing-a-dialog.md, A request without an answer). The
  * server itself gives up after 10 seconds, and a slow phone needs some of its own.
- * Reading every campaign for an admin takes no longer either.
+ * Reading every campaign for an admin, or the roster of any, takes no longer either.
  */
 export const SAVE_TIMEOUT = 30_000;
 

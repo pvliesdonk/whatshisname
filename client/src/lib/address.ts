@@ -9,8 +9,9 @@
 // #/<a campaign's id>/setup, are routes of their own, which have `roster` or `setup` looked up here
 // as the last part while there is no such screen to show. No campaign and no entity is ever taken
 // for one of those words, since the server gives each a UUID for its id. That holds too of
-// `campaigns`, the route at #/campaigns with every campaign of the notebook for an admin: for anyone
-// else it is looked up here as the first part, and after a campaign as the last, and names nothing.
+// `campaigns`, the route at #/campaigns with every campaign of the notebook for an admin, and at
+// #/campaigns/<a campaign's id> with one of them: for anyone else, and for an id that no campaign has,
+// it is looked up here as the first part, and after a campaign as the last, and names nothing.
 
 import type { Campaign } from '#lib/api/client.ts';
 

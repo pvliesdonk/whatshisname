@@ -44,7 +44,9 @@ SPDX-License-Identifier: MIT
 
 	/** The address of every campaign of the notebook, for an admin as the campaigns were last read; none for anyone else, whom nothing tells that there is such a screen. */
 	const allCampaigns = $derived(
-		!login.loggedOut && reader.user?.is_admin ? resolve('/[[campaign]]/campaigns', {}) : undefined
+		!login.loggedOut && reader.user?.is_admin
+			? resolve('/[[campaign]]/campaigns/[[shown]]', {})
+			: undefined
 	);
 
 	/** What went wrong with logging out, said on the page once the menu has closed. */

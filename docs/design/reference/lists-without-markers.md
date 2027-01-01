@@ -42,7 +42,7 @@ sources:
 - With `role="list"` written on it, it is a list as soon as it has one item. [source: webkit-list-role]
 - That holds for an `li` that is not laid out as a list item, such as one with `display: flex`: it keeps its role in a `ul` with that role, and is counted. [source: webkit-list-role]
 - ARIA in HTML calls writing out an element's own role redundant in general, and names this as a case where authors can do so. [source: html-aria]
-- No test here can see the difference: Testing Library and Playwright reckon the role from the markup, without regard to markers. `client/src/lib/view/Lists.svelte.test.ts` therefore holds the attribute itself, and so does `client/src/routes/[[campaign]]/campaigns/every-campaign.svelte.test.ts`. [unverified] A look at Safari's accessibility inspector would show what the browser makes of it.
+- No test here can see the difference: Testing Library and Playwright reckon the role from the markup, without regard to markers. `client/src/lib/view/Lists.svelte.test.ts` therefore holds the attribute itself, and so does `client/src/routes/[[campaign]]/campaigns/[[shown]]/every-campaign.svelte.test.ts`. [unverified] A look at Safari's accessibility inspector would show what the browser makes of it.
 
 ## Where this project departs from the subject
 

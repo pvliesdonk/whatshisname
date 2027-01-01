@@ -9,97 +9,34 @@
 // reads follow each other: src/lib/every-campaign.test.ts; where all of it stands:
 // client/e2e/all-campaigns.spec.ts.
 
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
+import { fireEvent, screen, within } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CampaignForAdmin } from '#lib/api/client.ts';
 import { login } from '#lib/login.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
-import { logInAsJoost, saltRoad, serving } from '../../../../tests/support/campaign.ts';
+import { logInAsJoost, saltRoad } from '../../../../../tests/support/campaign.ts';
 import {
-	arrive,
-	inSaltRoad,
-	leaveForAddress,
-	navigation,
-	state,
-	type Place
-} from '../../../../tests/support/navigation.ts';
-import Page from '../../../../tests/support/PageInLayout.svelte';
-import {
-	answered,
-	returnToThePage,
-	setUp,
-	settled,
-	tearDown,
-	zoe
-} from '../../../../tests/support/page.ts';
-import { notAnAdmin } from '../../../../tests/support/problems.ts';
+	ALL,
+	CAMPAIGNS,
+	forAdmin,
+	openAt,
+	other,
+	PAGE
+} from '../../../../../tests/support/every-campaign.ts';
+import { inSaltRoad, navigation, type Place } from '../../../../../tests/support/navigation.ts';
+import { returnToThePage, setUp, settled, tearDown } from '../../../../../tests/support/page.ts';
+import { notAnAdmin } from '../../../../../tests/support/problems.ts';
 
 vi.mock(
 	'$app/navigation',
-	async () => (await import('../../../../tests/support/navigation.ts')).navigation
+	async () => (await import('../../../../../tests/support/navigation.ts')).navigation
 );
-vi.mock('$app/state', async () => (await import('../../../../tests/support/navigation.ts')).state);
+vi.mock(
+	'$app/state',
+	async () => (await import('../../../../../tests/support/navigation.ts')).state
+);
 
-const PAGE = '/[[campaign]]/[[entity]]';
-const CAMPAIGNS = '/[[campaign]]/campaigns';
-const ALL = 'GET /api/admin/campaigns';
 const ME = 'GET /api/me';
-
-/** A campaign that the admin is not part of. */
-const other = (name: string, more: Partial<CampaignForAdmin> = {}): CampaignForAdmin => ({
-	id: name,
-	name,
-	archived: false,
-	members: 5,
-	linked_members: 3,
-	...more
-});
-
-/** The Salt Road for an admin who is part of it. */
-function forAdmin(...others: CampaignForAdmin[]) {
-	const notebook = saltRoad();
-	notebook.user = { ...notebook.user, is_admin: true, notebook_has_admin: true };
-	notebook.othersCampaigns = others;
-	return notebook;
-}
-
-/**
- * The notebook loaded at an address, that of every campaign unless told otherwise. `instead` gives
- * the answer to a request, by its method and path, in the server's place; `asked` has all of them.
- */
-function openAt(
-	notebook = forAdmin(),
-	params: Place['params'] = {},
-	route = CAMPAIGNS,
-	instead: (request: string) => Response | Promise<Response | undefined> | undefined = () =>
-		undefined
-) {
-	cleanup();
-	const asked: string[] = [];
-	const server = serving(notebook);
-	vi.stubGlobal('fetch', async (request: Request) => {
-		const name = `${request.method} ${new URL(request.url).pathname}`;
-		asked.push(name);
-		return (await instead(name)) ?? server(request);
-	});
-	state.page = { route: { id: route }, params };
-	const props = { data: { version: answered, me: zoe }, params };
-	const page = render(Page, { props: { ...props, isOnCampaigns: route === CAMPAIGNS } });
-	/** Goes to another address, as SvelteKit does. */
-	const stepTo = async (
-		to: { params: Place['params']; route: string },
-		by: { type: string; delta?: number } = { type: 'link' }
-	) => {
-		const from = state.page;
-		leaveForAddress(to.params, by.type);
-		state.page = { route: { id: to.route }, params: to.params };
-		await page.rerender({ params: to.params, isOnCampaigns: to.route === CAMPAIGNS });
-		arrive({ from, ...by });
-	};
-	const timesAsked = (name: string) => asked.filter((each) => each === name).length;
-	return { asked, container: page.container, notebook, stepTo, timesAsked };
-}
 
 const theScreen = () => screen.findByRole('main', { name: m.all_campaigns() });
 const noScreen = () => {
@@ -111,7 +48,7 @@ const listsShown = () =>
 	screen.getAllByRole('list').map((list) =>
 		within(list)
 			.getAllByRole('listitem')
-			.map((row) => [...row.children].map((line) => line.textContent))
+			.map((row) => [...row.querySelectorAll('a > div > div')].map((line) => line.textContent))
 	);
 const again = () => screen.findByRole('button', { name: m.campaign_try_again() });
 
@@ -147,12 +84,19 @@ describe('every campaign of the notebook', { tags: ['medium'] }, () => {
 		expect(document.title).toBe('All campaigns · Whatshisname');
 	});
 
-	it('leads from no row anywhere: Back is all that there is to choose', async () => {
-		openAt(forAdmin(other('Ember Coast')));
+	it('leads from each row, archived or not, to that campaign as an admin sees it', async () => {
+		openAt(forAdmin(other('ember-coast'), other('winter-at-karst', { archived: true })));
 		const shown = within(await theScreen());
-		await shown.findByText('Ember Coast');
+		await shown.findByText('ember-coast');
 
-		expect(shown.queryByRole('link')).toBeNull();
+		const ends = shown
+			.getAllByRole('link')
+			.map((row) => row.getAttribute('href')?.split('/').slice(-2).join('/'));
+		expect(ends).toEqual([
+			'campaigns/salt-road',
+			'campaigns/ember-coast',
+			'campaigns/winter-at-karst'
+		]);
 		expect(shown.getAllByRole('button').map((each) => each.ariaLabel)).toEqual([m.screen_back()]);
 	});
 
@@ -230,6 +174,18 @@ describe('every campaign of the notebook', { tags: ['medium'] }, () => {
 				() => ({ ...saltRoad(), campaigns: [] }),
 				{},
 				{ campaign: 'nothing' }
+			],
+			[
+				'someone who is no admin, with a campaign after it,',
+				() => ({ ...saltRoad(), othersCampaigns: [other('ember-coast')] }),
+				{ shown: 'ember-coast' },
+				{ campaign: 'nothing', entity: 'ember-coast' }
+			],
+			[
+				'someone who is no admin, with a campaign of theirs after it,',
+				() => saltRoad(),
+				{ shown: 'salt-road' },
+				{ campaign: 'nothing', entity: 'salt-road' }
 			],
 			[
 				'an admin, after a campaign of theirs in the address',
@@ -399,6 +355,8 @@ describe('every campaign of the notebook', { tags: ['medium'] }, () => {
 		const why = m.server_error({ status: 503 });
 		expect(await screen.findByText(`${m.all_campaigns_behind()} ${why}`)).toBeTruthy();
 		expect(screen.getByText('Ember Coast')).toBeTruthy();
+		// Beside the screen and not in it, where it would move the rows.
+		expect(screen.getByRole('main').contains(await again())).toBe(false);
 	});
 
 	describe('the way there', () => {

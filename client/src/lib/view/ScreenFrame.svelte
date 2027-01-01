@@ -15,6 +15,7 @@ SPDX-License-Identifier: MIT
 	let {
 		title,
 		campaign,
+		backTo,
 		onback,
 		isCovered,
 		children
@@ -23,6 +24,8 @@ SPDX-License-Identifier: MIT
 		title: string;
 		/** The campaign's name, for the bar; without it that has the title alone. */
 		campaign?: string | undefined;
+		/** What Back is called, where it says where it leads. */
+		backTo?: string | undefined;
 		/** Called when Back is chosen. */
 		onback: () => void;
 		/** Whether a sheet lies over the screen, which then takes no focus. */
@@ -56,7 +59,7 @@ SPDX-License-Identifier: MIT
 <!-- Takes focus as it opens, so that a screen reader starts at its title and a keyboard at Back;
      it is no control, so it takes no ring. -->
 <main bind:this={main} aria-labelledby={titleId} tabindex="-1">
-	<ScreenBar {titleId} {title} {campaign} {onback} />
+	<ScreenBar {titleId} {title} {campaign} {backTo} {onback} />
 	{@render children()}
 </main>
 

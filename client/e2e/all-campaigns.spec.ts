@@ -4,7 +4,8 @@
 // Every campaign of the notebook, for an admin, in a browser: which addresses and links lead to it,
 // the way back with the focus, and where all of it stands on a phone and a tablet, with long names
 // and large text too. What it says, to whom it shows and what it asks the server:
-// src/routes/[[campaign]]/campaigns/every-campaign.svelte.test.ts.
+// src/routes/[[campaign]]/campaigns/[[shown]]/every-campaign.svelte.test.ts. The way from a row to its
+// campaign: one-campaign.spec.ts.
 
 import { m } from '#lib/paraglide/messages.js';
 import { expect, test, type Page } from '@playwright/test';
@@ -209,7 +210,7 @@ for (const { where, size, inset, top } of [
 			expect(await rows.nth(3).boundingBox()).toEqual({ ...row, y: y + 44 });
 			// The words of a row and of the heading start at one line.
 			const starts = await Promise.all(
-				[heading, rows.first()].map((each) =>
+				[heading, rows.first().getByRole('link')].map((each) =>
 					each.evaluate(
 						(element) =>
 							element.getBoundingClientRect().x + parseFloat(getComputedStyle(element).paddingLeft)
