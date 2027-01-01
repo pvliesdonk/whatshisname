@@ -374,9 +374,27 @@ const SETUPS: State[] = [
 		}
 	},
 	{
-		name: "an archived campaign's setup",
+		name: "the campaign's setup with archived lists, one of them with a long name",
 		reach: async (page) => {
+			const long = 'Wolfeschlegelsteinhausenbergerdorff'.repeat(3);
+			const archived = ['Old rumours', long].map((name) => ({
+				...listNamed(name),
+				archived: true
+			}));
+			await giveLists(page, [...THREE_LISTS, ...archived]);
+			await openSetup(page);
+			const rows = page
+				.getByRole('list', { name: m.campaign_lists_archived() })
+				.getByRole('listitem');
+			await expect(rows).toHaveCount(2);
+		}
+	},
+	{
+		name: "an archived campaign's setup, with an archived list",
+		reach: async (page) => {
+			await giveLists(page, [...THREE_LISTS, { ...listNamed('Old rumours'), archived: true }]);
 			await openSetup(page, { archived: true });
+			await expect(page.getByText('Old rumours')).toBeVisible();
 			await expect(page.getByText(m.campaign_archived())).toBeVisible();
 		}
 	},

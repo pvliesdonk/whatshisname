@@ -68,6 +68,12 @@ describe('the rows of a campaign’s lists', { tags: ['medium'] }, () => {
 		).toEqual([['Loot', m.list_with_checkbox()], ['Places'], ['Quests', m.list_with_checkbox()]]);
 	});
 
+	it('have the name alone for an archived list', () => {
+		show([{ ...list('Loot', true), archived: true }]);
+
+		expect(screen.getByRole('listitem').textContent.trim()).toBe('Loot');
+	});
+
 	it('say themselves that they are a list, which VoiceOver is not told of one without markers', () => {
 		show([list('Loot')]);
 

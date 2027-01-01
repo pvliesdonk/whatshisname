@@ -14,8 +14,9 @@ SPDX-License-Identifier: MIT
 	/**
 	 * The lists on Campaign setup, under their heading: those in use, each with two buttons that
 	 * move it, and a pencil for the sheet that corrects it, what became of the last move, and a button
-	 * for the sheet that adds one (docs/design/look.md, Campaign setup). An archived campaign's have
-	 * no buttons. The sheets are SetupListSheets.svelte's.
+	 * for the sheet that adds one. Under those, apart, the archived ones, if there are any, to read
+	 * alone (docs/design/look.md, Campaign setup). An archived campaign's have no buttons. The sheets
+	 * are SetupListSheets.svelte's.
 	 */
 	let {
 		lists,
@@ -34,6 +35,7 @@ SPDX-License-Identifier: MIT
 	} = $props();
 
 	const headingId = $props.id();
+	const archivedId = `${headingId}-archived`;
 	let rows: { focusPencilOf: (list: string) => boolean } | undefined = $state();
 	/** What the button that adds a list stands in, while it is there. */
 	let add: HTMLElement | undefined = $state();
@@ -109,6 +111,10 @@ SPDX-License-Identifier: MIT
 			{m.list_add()}
 		</Button>
 	</div>
+{/if}
+{#if content.archivedLists.length > 0}
+	<h2 id={archivedId} class="type-title-small">{m.campaign_lists_archived()}</h2>
+	<Lists lists={content.archivedLists} labelledby={archivedId} />
 {/if}
 
 <style>

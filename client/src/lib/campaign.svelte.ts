@@ -30,6 +30,8 @@ export interface CampaignContent {
 	readonly campaign: Campaign;
 	/** The lists in use, in the campaign's order: the archived ones are left out. */
 	readonly lists: Read<readonly List[]>;
+	/** The archived lists, in the server's order, from the same read: for Campaign setup alone, apart from `lists`, so that nothing else takes one for a list in use. */
+	readonly archivedLists: readonly List[];
 	/** The entities of all lists together, most recently changed first. */
 	readonly entities: Read<readonly Entity[]>;
 	/** The last in the campaign's order of sessions; none while the campaign has no session. */
@@ -459,13 +461,14 @@ async function readPartsOf(
 	);
 	if (!isPart) return NOT_THERE;
 	const { position, data } = lists.value;
-	const inUse = { position, data: data.filter((list) => !list.archived) };
+	const inUse = { position, data: data.filter(({ archived }) => !archived) };
 	return {
 		ok: true,
 		value: {
 			content: {
 				campaign,
 				lists: inUse,
+				archivedLists: data.filter(({ archived }) => archived),
 				entities: entities.value,
 				latestSession: sessions.value.data.at(-1),
 				members: members.value,

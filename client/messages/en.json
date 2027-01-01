@@ -34,6 +34,7 @@
 	"campaign_edit": "Edit name and first session",
 	"campaign_edit_heading": "Name and first session",
 	"campaign_lists": "Lists",
+	"campaign_lists_archived": "Archived lists",
 	"campaign_archive": "Archive this campaign",
 	"campaign_archive_line": "An archived campaign can be read, and not changed, until someone brings it back.",
 	"campaign_archive_question": "Archive {name}?",

@@ -10,7 +10,7 @@
 // correcting-first-session.svelte.test.ts and archiving-campaign.svelte.test.ts there. What becomes of a typed text and of a save on such a way, and the focus after Bring back: roster.spec.ts.
 
 import { m } from '#lib/paraglide/messages.js';
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import {
 	addressOf,
 	answerCampaignCorrection,
@@ -72,7 +72,11 @@ async function openToArchive(
 	return sent;
 }
 const listRows = (page: Page) =>
-	setupScreen(page).getByRole('list', { name: m.campaign_lists() }).getByRole('listitem');
+	setupScreen(page)
+		.getByRole('list', { name: m.campaign_lists(), exact: true })
+		.getByRole('listitem');
+const archivedRows = (page: Page) =>
+	setupScreen(page).getByRole('list', { name: m.campaign_lists_archived() }).getByRole('listitem');
 const goBack = (page: Page) =>
 	page.getByRole('button', { name: m.screen_back(), exact: true }).click();
 const hashOf = (page: Page) => new URL(page.url()).hash;
@@ -155,12 +159,13 @@ for (const { where, size, column } of [
 	{ where: 'on a tablet', size: { width: 1280, height: 800 }, column: { x: 320, width: 640 } }
 ])
 	test(
-		`the name and the lists, each with its pencil, what adds a list and what archives the campaign stand in their column ${where}, one under the other`,
+		`the name and the lists, each with its pencil, what adds a list, the archived lists and what archives the campaign stand in their column ${where}, one under the other`,
 		{ tag: '@large' },
 		async ({ page }) => {
 			await page.setViewportSize(size);
 			await giveSetup(page, { name: 'Ember Coast' });
-			await giveLists(page, [listNamed('Loot', true), listNamed('Places')]);
+			const rumours = { ...listNamed('Rumours', true), archived: true };
+			await giveLists(page, [listNamed('Loot', true), listNamed('Places'), rumours]);
 			await page.goto(`/${await addressOf(page, 'setup')}`);
 
 			const row = await page.getByText('Ember Coast').locator('../..').boundingBox();
@@ -179,8 +184,11 @@ for (const { where, size, column } of [
 			expect([about.x, about.width]).toEqual([column.x + 16, column.width - 32]);
 
 			const [withCheckbox, without] = [listRows(page).first(), listRows(page).last()];
-			const heading = setupScreen(page).getByRole('heading', { name: m.campaign_lists() });
-			// 20 px above its words and 4 below, 60 a list, and 33 for the line across with its room.
+			const heading = setupScreen(page).getByRole('heading', {
+				name: m.campaign_lists(),
+				exact: true
+			});
+			// 20 px above its words and 4 below, and 60 a list.
 			let y = row.y + row.height;
 			for (const [part, height] of [
 				[heading, 44],
@@ -195,7 +203,19 @@ for (const { where, size, column } of [
 			const add = await addButton(page).boundingBox();
 			if (!add) throw new Error('the button that adds a list has no box');
 			expect([add.x, add.y, add.height]).toEqual([column.x + 16, y + 12, 44]);
-			expect(about.y).toBe(add.y + add.height + 33);
+			y = add.y + add.height;
+			const archivedHeading = setupScreen(page).getByRole('heading', {
+				name: m.campaign_lists_archived()
+			});
+			expect(await archivedHeading.boundingBox()).toEqual({ ...column, y, height: 44 });
+			expect(await archivedRows(page).boundingBox()).toEqual({ ...column, y: y + 44, height: 60 });
+			const colourOf = (words: Locator) =>
+				words.evaluate((element) => getComputedStyle(element).color);
+			const quiet = await colourOf(archivedHeading);
+			expect(await colourOf(archivedRows(page).getByText('Rumours'))).toBe(quiet);
+			expect(await colourOf(without.getByText('Places'))).not.toBe(quiet);
+			// The line across, with its room.
+			expect(about.y).toBe(y + 104 + 33);
 			expect(archive.x).toBe(about.x);
 			expect(archive.y).toBeGreaterThan(about.y + about.height);
 			expect(archive.height).toBe(44);
@@ -424,7 +444,7 @@ test(
 
 for (const archived of [false, true])
 	test(
-		`long names of the campaign and of a list break on a narrow phone with large text, and all of ${archived ? 'an archived' : 'a'} campaign’s setup can be reached`,
+		`long names of the campaign and of lists break on a narrow phone with large text, and all of ${archived ? 'an archived' : 'a'} campaign’s setup can be reached`,
 		{ tag: '@large' },
 		async ({ page }) => {
 			await page.setViewportSize({ width: 320, height: 640 });
@@ -432,7 +452,8 @@ for (const archived of [false, true])
 			await giveSetup(page, { name, archived });
 			await giveLists(page, [
 				listNamed(name, true),
-				...['Quests', 'Places', 'Loot', 'Ships', 'Songs', 'Debts'].map((each) => listNamed(each))
+				...['Quests', 'Places', 'Loot', 'Ships', 'Songs', 'Debts'].map((each) => listNamed(each)),
+				{ ...listNamed(name.slice(0, 70)), archived: true }
 			]);
 			await page.goto(`/${await addressOf(page, 'setup')}`);
 			await page.addStyleTag({ content: ':root { font-size: 200%; }' });
@@ -446,6 +467,8 @@ for (const archived of [false, true])
 			await expect(checkbox).toBeInViewport({ ratio: 1 });
 			await listRows(page).last().scrollIntoViewIfNeeded();
 			await expect(listRows(page).last()).toBeInViewport({ ratio: 1 });
+			await archivedRows(page).scrollIntoViewIfNeeded();
+			await expect(archivedRows(page)).toBeInViewport({ ratio: 1 });
 			await expect(pencil(page)).toHaveCount(archived ? 0 : 1);
 			if (!archived) {
 				await pencil(page).scrollIntoViewIfNeeded();

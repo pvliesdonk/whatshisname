@@ -38,6 +38,7 @@ function read(
 		campaigns: [campaign],
 		campaignsPosition: 'p',
 		lists: { position: 'p', data: [] },
+		archivedLists: [],
 		entities: { position: 'p', data: [] },
 		members: { position: 'p', data: [] },
 		latestSession,
