@@ -10,6 +10,7 @@ SPDX-License-Identifier: MIT
 	import ArchiveCampaignSheet from '#lib/view/ArchiveCampaignSheet.svelte';
 	import BothTexts from '#lib/view/BothTexts.svelte';
 	import CampaignSheet from '#lib/view/CampaignSheet.svelte';
+	import Lists from '#lib/view/Lists.svelte';
 	import { firstSessionOf, lineUnderNumber } from '#lib/campaign-numbers.ts';
 	import type { ScreenProps } from '#lib/campaign-screens.ts';
 	import { CorrectCampaignState } from '#lib/correct-campaign.svelte.ts';
@@ -19,9 +20,9 @@ SPDX-License-Identifier: MIT
 
 	/**
 	 * A campaign's setup: its name and the number of its first session, as last read, with a pencil
-	 * for the sheet that corrects both, and a button that archives the campaign once the user was asked
-	 * once more (docs/design/look.md, Campaign setup). An archived campaign's has the line that says so,
-	 * and neither pencil nor button.
+	 * for the sheet that corrects these two, its lists in use, and a button that archives the campaign once
+	 * the user was asked once more (docs/design/look.md, Campaign setup). An archived campaign's has the
+	 * line that says so, and neither pencil nor button.
 	 */
 	let { reader, campaign: given, content, kept, onback }: ScreenProps = $props();
 
@@ -33,6 +34,7 @@ SPDX-License-Identifier: MIT
 	});
 	const { api, read, seeThrough } = reads;
 	const aboutId = $props.id();
+	const listsId = `${aboutId}-lists`;
 	/** Says that the campaign is in use again. */
 	const lastDone = new LastDone(() => content);
 	/** The sheet that corrects the campaign's name and the number of its first session. */
@@ -152,6 +154,8 @@ SPDX-License-Identifier: MIT
 			</Button>
 		{/if}
 	</div>
+	<h2 id={listsId} class="type-title-small">{m.campaign_lists()}</h2>
+	<Lists lists={content.lists.data} labelledby={listsId} />
 	{#if !content.campaign.archived}
 		<div class="archive" bind:this={archive}>
 			<p class="type-body-medium" id={aboutId}>{m.campaign_archive_line()}</p>
@@ -237,8 +241,14 @@ SPDX-License-Identifier: MIT
 		overflow-wrap: anywhere;
 	}
 
-	p {
+	p,
+	h2 {
 		margin: 0;
+	}
+
+	h2 {
+		padding: 1.25rem 1rem 0.25rem;
+		color: var(--m3c-on-surface-variant);
 	}
 
 	/* A line across, and under it what belongs to the button. */

@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: MIT
 
 // A campaign's setup in a browser: the way there and back with the focus, its addresses, where all
-// of it stands, correcting the name and the number of the first session, with the focus, a reload
-// and what may not move meanwhile, and archiving the campaign, with the focus and a double tap.
+// of it stands, its lists too, correcting the name and the number of the first session, with the
+// focus, a reload and what may not move meanwhile, and archiving the campaign, with the focus and a
+// double tap.
 // What it says: src/routes/[[campaign]]/setup/setup.svelte.test.ts, correcting-campaign.svelte.test.ts,
 // correcting-first-session.svelte.test.ts and archiving-campaign.svelte.test.ts there. What becomes of a typed text and of a save on such a way, and the focus after Bring back: roster.spec.ts.
 
@@ -14,13 +15,14 @@ import {
 	answerCampaignCorrection,
 	correctCampaign,
 	giveArchived,
+	giveLists,
 	giveMembers,
 	giveSetup,
 	refuseAsChanged,
 	returnToPage
 } from './campaign.ts';
 import { doubleTap } from './double-tap.ts';
-import { settled } from './floor.ts';
+import { accessibilityProblems, settled, smallTargets } from './floor.ts';
 
 const EMBER_COAST = { name: 'Ember Coast' };
 const setupScreen = (page: Page) => page.getByRole('main', { name: m.campaign_setup() });
@@ -64,6 +66,16 @@ async function openToArchive(
 	await expect(archiveButton(page)).toBeVisible();
 	return sent;
 }
+/** A list in use of this name. */
+const list = (name: string, has_checkbox = false) => ({
+	id: name,
+	name,
+	place: 1,
+	has_checkbox,
+	archived: false
+});
+const listRows = (page: Page) =>
+	setupScreen(page).getByRole('list', { name: m.campaign_lists() }).getByRole('listitem');
 const goBack = (page: Page) =>
 	page.getByRole('button', { name: m.screen_back(), exact: true }).click();
 const hashOf = (page: Page) => new URL(page.url()).hash;
@@ -146,11 +158,12 @@ for (const { where, size, column } of [
 	{ where: 'on a tablet', size: { width: 1280, height: 800 }, column: { x: 320, width: 640 } }
 ])
 	test(
-		`the name and the first session stand in their column ${where}, 60 px high, right under the bar, with the pencil at the end`,
+		`the name with its pencil, the lists and what archives the campaign stand in their column ${where}, one under the other`,
 		{ tag: '@large' },
 		async ({ page }) => {
 			await page.setViewportSize(size);
 			await giveSetup(page, { name: 'Ember Coast' });
+			await giveLists(page, [list('Loot', true), list('Places')]);
 			await page.goto(`/${await addressOf(page, 'setup')}`);
 
 			const row = await page.getByText('Ember Coast').locator('../..').boundingBox();
@@ -167,7 +180,20 @@ for (const { where, size, column } of [
 			const archive = await archiveButton(page).boundingBox();
 			if (!about || !archive) throw new Error('the line or the button to archive has no box');
 			expect([about.x, about.width]).toEqual([column.x + 16, column.width - 32]);
-			expect(about.y).toBeGreaterThan(row.y + row.height);
+
+			const [withCheckbox, without] = [listRows(page).first(), listRows(page).last()];
+			const heading = setupScreen(page).getByRole('heading', { name: m.campaign_lists() });
+			// 20 px above its words and 4 below, 60 a list, and 33 for the line across with its room.
+			let y = row.y + row.height;
+			for (const [part, height] of [
+				[heading, 44],
+				[withCheckbox, 60],
+				[without, 60]
+			] as const) {
+				expect(await part.boundingBox()).toEqual({ ...column, y, height });
+				y += height;
+			}
+			expect(about.y).toBe(y + 33);
 			expect(archive.x).toBe(about.x);
 			expect(archive.y).toBeGreaterThan(about.y + about.height);
 			expect(archive.height).toBe(44);
@@ -396,12 +422,16 @@ test(
 
 for (const archived of [false, true])
 	test(
-		`a long name breaks on a narrow phone with large text, and all of ${archived ? 'an archived' : 'a'} campaign’s setup can be reached`,
+		`long names of the campaign and of a list break on a narrow phone with large text, and all of ${archived ? 'an archived' : 'a'} campaign’s setup can be reached`,
 		{ tag: '@large' },
 		async ({ page }) => {
 			await page.setViewportSize({ width: 320, height: 640 });
 			const name = 'Wolfeschlegelsteinhausenbergerdorff'.repeat(4);
 			await giveSetup(page, { name, archived });
+			await giveLists(page, [
+				list(name, true),
+				...['Quests', 'Places', 'Loot', 'Ships', 'Songs', 'Debts'].map((each) => list(each))
+			]);
 			await page.goto(`/${await addressOf(page, 'setup')}`);
 			await page.addStyleTag({ content: ':root { font-size: 200%; }' });
 
@@ -409,6 +439,11 @@ for (const archived of [false, true])
 			await number.scrollIntoViewIfNeeded();
 
 			await expect(number).toBeInViewport({ ratio: 1 });
+			const checkbox = setupScreen(page).getByText(m.list_with_checkbox());
+			await checkbox.scrollIntoViewIfNeeded();
+			await expect(checkbox).toBeInViewport({ ratio: 1 });
+			await listRows(page).last().scrollIntoViewIfNeeded();
+			await expect(listRows(page).last()).toBeInViewport({ ratio: 1 });
 			await expect(pencil(page)).toHaveCount(archived ? 0 : 1);
 			if (!archived) {
 				await pencil(page).scrollIntoViewIfNeeded();
@@ -426,6 +461,8 @@ for (const archived of [false, true])
 			await expect(archiveButton(page)).toHaveCount(archived ? 0 : 1);
 			const wider = await setupScreen(page).evaluate((main) => main.scrollWidth - main.clientWidth);
 			expect(wider).toBe(0);
+			expect(await smallTargets(page), 'touch targets').toEqual([]);
+			expect(await accessibilityProblems(page), 'axe, WCAG AA').toEqual([]);
 		}
 	);
 

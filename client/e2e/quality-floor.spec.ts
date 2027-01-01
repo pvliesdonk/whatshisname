@@ -28,6 +28,7 @@ import {
 	giveEntities,
 	giveJournal,
 	giveMatches,
+	giveLists,
 	giveMembers,
 	giveNoCampaign,
 	giveSessions,
@@ -293,6 +294,23 @@ const SETUPS: State[] = [
 		reach: async (page) => {
 			await openSetup(page, { sessions: 0 });
 			await expect(page.getByText(m.campaign_first_session_to_come({ number: 1 }))).toBeVisible();
+		}
+	},
+	{
+		name: 'the setup of a campaign with many lists, one of them with a long name',
+		reach: async (page) => {
+			const [first] = (await servedCampaign(page.request)).lists;
+			const names = [
+				'Wolfeschlegelsteinhausenbergerdorff'.repeat(3),
+				...['Quests', 'Places', 'People & things', 'Lore & rumours', 'Loot', 'Handouts'],
+				...['Ships', 'Songs', 'Debts', 'Maps', 'Letters']
+			];
+			await giveLists(
+				page,
+				names.map((name, at) => ({ ...first, id: name, name, place: at + 1 }))
+			);
+			await openSetup(page);
+			await expect(page.getByRole('listitem')).toHaveCount(names.length);
 		}
 	},
 	{
