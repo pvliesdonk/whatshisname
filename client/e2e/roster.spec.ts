@@ -8,7 +8,7 @@
 // adding-member-with-user.svelte.test.ts, adding-member-who-waits.svelte.test.ts,
 // correcting-member.svelte.test.ts, linking-user.svelte.test.ts, unlinking-user.svelte.test.ts,
 // waiting-for-username.svelte.test.ts,
-// archiving-member.svelte.test.ts and archiving-yourself.svelte.test.ts there.
+// archiving-member.svelte.test.ts, archiving-yourself.svelte.test.ts and sheets-beside.svelte.test.ts there.
 
 import { m } from '#lib/paraglide/messages.js';
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
