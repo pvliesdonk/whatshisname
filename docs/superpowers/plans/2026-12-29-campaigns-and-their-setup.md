@@ -1870,7 +1870,7 @@ What later sections need to know of it:
 
 ### 41a. refactor(client): give the roster's sheets no more than a roster
 
-Branch `refactor/735-roster-members`. Refs #735.
+Branch `refactor/735-roster-members`. Refs #735. Done: [#893](https://github.com/pvliesdonk/whatshisname/pull/893).
 
 The states behind the roster's sheets and rows take a whole `CampaignContent`, which an admin outside the campaign cannot read. They take a type with just what they use in its place, `RosterContent` in `campaign.svelte.ts`. Only types change: the JavaScript is the same, and the tests stay as they are. The component is section 41e, split off since it moves some 300 lines and the two together are more than five files.
 
