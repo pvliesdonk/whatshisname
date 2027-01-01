@@ -264,6 +264,28 @@ describe('changing the roster of any campaign', { tags: ['medium'] }, () => {
 			await comesOutIn(page, 'Ember Coast');
 		});
 
+		it('goes by the rows in what stands over them, also when the roster cannot be read again', async () => {
+			const notebook = withOthers();
+			notebook.othersMembers['ember-coast'] = [
+				member('Zoë', { id: 'zoe', user_id: notebook.user.id, archived: true })
+			];
+			let reads = 0;
+			const fails = (name: string) =>
+				name === `GET ${EMBER}` && ++reads > 1 ? new Response(null, { status: 503 }) : undefined;
+			openOne('ember-coast', fails, notebook);
+			const over = () =>
+				[m.all_campaigns_no_members(), m.one_campaign_not_part()].filter((words) =>
+					screen.queryByText(words)
+				);
+			await screen.findByText(m.one_campaign_not_part());
+			expect(over()).toHaveLength(2);
+
+			await press(m.member_bring_back_name({ name: 'Zoë' }));
+
+			expect(await screen.findByText(new RegExp(m.all_campaigns_behind()))).toBeTruthy();
+			expect(over()).toEqual([]);
+		});
+
 		it('comes back into the campaign that was open, after leaving it here', async () => {
 			const page = openOne('salt-road');
 			await archiveYourself();

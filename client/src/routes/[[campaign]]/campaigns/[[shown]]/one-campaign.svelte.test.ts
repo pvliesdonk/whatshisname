@@ -5,7 +5,8 @@
 
 // One campaign of the notebook at its address, for an admin: what it says of it and of who is in it,
 // what it asks the server, what shows while that is read, when it fails and when the address names
-// nothing, and where Back leads. What an admin changes there: changing-any-roster.svelte.test.ts. Who sees it, and what anyone else sees: every-campaign.svelte.test.ts;
+// nothing, and where Back leads. What an admin changes there: changing-any-roster.svelte.test.ts. Who
+// sees it, and what anyone else sees: every-campaign.svelte.test.ts;
 // how the reads follow each other: src/lib/any-roster.test.ts; the focus and where all of it stands:
 // client/e2e/one-campaign.spec.ts.
 

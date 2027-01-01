@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 <script lang="ts">
 	import { onDestroy, untrack, type Snippet } from 'svelte';
 	import RosterMembers from '#lib/RosterMembers.svelte';
-	import { createApi } from '#lib/api/client.ts';
+	import { createApi, type Member } from '#lib/api/client.ts';
 	import type { CampaignReader, RosterContent } from '#lib/campaign.svelte.ts';
 	import { apiBaseUrl } from '#lib/config.ts';
 	import type { KeptCampaigns } from '#lib/kept-campaigns.svelte.ts';
@@ -91,10 +91,15 @@ SPDX-License-Identifier: MIT
 	const stopSecondTap = stopSecondTaps();
 
 	let members:
-		{ rowsForScreen: () => Snippet; isCovering: () => boolean; lookAgain: () => void } | undefined =
-		$state();
+		| {
+				rowsForScreen: () => Snippet;
+				membersNow: () => readonly Member[];
+				isCovering: () => boolean;
+				lookAgain: () => void;
+		  }
+		| undefined = $state();
 
-	// After each read: what was said goes once it is no longer true.
+	// After each read: why something failed goes once that is over, and an empty sheet once the campaign is archived.
 	$effect(() => {
 		const [opened] = [members, content];
 		untrack(() => opened?.lookAgain());
@@ -103,6 +108,11 @@ SPDX-License-Identifier: MIT
 	/** The rows, with the button that adds a member, for the screen to render in its `main`. */
 	export function rowsForScreen(): Snippet | undefined {
 		return members?.rowsForScreen();
+	}
+
+	/** The members as the rows have them, once these are there. */
+	export function membersNow(): readonly Member[] | undefined {
+		return members?.membersNow();
 	}
 
 	/** Whether a sheet lies over the screen. */

@@ -8,7 +8,7 @@ SPDX-License-Identifier: MIT
 	import { MediaQuery } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
 	import AnyRosterMembers from '#lib/AnyRosterMembers.svelte';
-	import type { Api, Failure, ReadEveryCampaignFailure } from '#lib/api/client.ts';
+	import type { Api, Failure, Member, ReadEveryCampaignFailure } from '#lib/api/client.ts';
 	import { AnyRoster } from '#lib/any-roster.svelte.ts';
 	import type { CampaignReader, RosterContent } from '#lib/campaign.svelte.ts';
 	import { EveryCampaign } from '#lib/every-campaign.svelte.ts';
@@ -153,6 +153,7 @@ SPDX-License-Identifier: MIT
 	let members:
 		| {
 				rowsForScreen: () => Snippet | undefined;
+				membersNow: () => readonly Member[] | undefined;
 				isCovering: () => boolean;
 				done: () => string | undefined;
 		  }
@@ -160,6 +161,8 @@ SPDX-License-Identifier: MIT
 	/** The same while that is of the campaign that is open: it is bound a moment longer. */
 	const changing = $derived(content && members);
 	const memberRows = $derived(changing?.rowsForScreen());
+	/** The members for what is said over the rows, which goes by the same ones. */
+	const membersNow = $derived(changing?.membersNow() ?? roster?.members?.data);
 	/** Whether a sheet lies over the screen. */
 	const isCovered = $derived(changing?.isCovering() ?? false);
 	const done = $derived(changing?.done());
@@ -234,13 +237,7 @@ SPDX-License-Identifier: MIT
 				onback={onbacktolist}
 				{isCovered}
 			>
-				<OneCampaign
-					{campaign}
-					members={roster?.members?.data}
-					{user}
-					rows={memberRows}
-					beside={false}
-				/>
+				<OneCampaign {campaign} members={membersNow} {user} rows={memberRows} beside={false} />
 				{#if !isRead}{@render unread()}{/if}
 			</ScreenFrame>
 		{/key}
@@ -257,13 +254,7 @@ SPDX-License-Identifier: MIT
 			{#if isBeside}
 				<ListAndPane bind:this={beside} list={rows} opened={campaign}>
 					{#if campaign}
-						<OneCampaign
-							{campaign}
-							members={roster?.members?.data}
-							{user}
-							rows={memberRows}
-							beside
-						/>
+						<OneCampaign {campaign} members={membersNow} {user} rows={memberRows} beside />
 						{#if !isRead}{@render unread()}{/if}
 					{/if}
 				</ListAndPane>

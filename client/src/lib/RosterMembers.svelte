@@ -294,6 +294,11 @@ SPDX-License-Identifier: MIT
 		return members;
 	}
 
+	/** The members as the rows have them: as they were read last, but for what the server said of one since. */
+	export function membersNow(): readonly Member[] {
+		return choosing.members;
+	}
+
 	/** Whether a sheet lies over the screen. */
 	export function isCovering(): boolean {
 		return (adding.inSheet ?? correcting.inSheet) !== undefined;
