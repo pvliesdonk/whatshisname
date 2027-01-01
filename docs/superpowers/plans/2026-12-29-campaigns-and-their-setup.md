@@ -1716,13 +1716,24 @@ Branch `feat/734-archive-list`, on section 38d's. Refs #734.
 
 A text button Archive at the left of the foot of the list's sheet, and a question in place of the sheet's content before it is done, as for a member (canvas: `SetupList`, `SetupListArchive`, `SetupLast`).
 
-- **What becomes of its entities is said before it is done.** The canvas has "What is in it stays, and opens from a mention. Nothing can be added to Places until someone brings it back." That a mention opens one is section 39's, later in the same stack: say so in the pull request.
-- **The question stands as the canvas draws it,** without a pause, a guard, a timer or another layout of ours (#874). Where its drawing leaves the place of Archive in the sheet's foot free, as Remove moved away from Save (#640), keep it so; where it does not, accept that and say so in the pull request. `CampaignScreen.svelte` has the guard against double taps already.
-- **The last list in use says why it cannot be,** before the user tries: "This is the last list in use, so it cannot be archived.", with Archive dimmed.
-- **What is typed in the sheet and not saved:** the question says what becomes of it. It is never lost without a word, and is behind the pencil again once the list is back.
+- **The files:** `setup-lists.svelte.ts` (`archive`, what the sheet shows of it, and `archiveInSheet`; `returning` and `returnsWait` of section 38d are `switching` and `switchesWait`, now that they hold for both ways), `view/ListSheet.svelte`, `SetupListSheets.svelte` and `SetupLists.svelte`.
+- **What becomes of its entities is said before it is done,** in the canvas's words: "What is in it stays, and opens from a mention. Nothing can be added to Places until someone brings it back." That a mention opens one is section 39's, later in the same stack.
+- **The question stands as the canvas draws it,** without a pause, a guard, a timer or another layout of ours (#874). Nothing comes under the finger: on one line the question's Archive stands where Save was, and the place of the first Archive is free. At 320 px with the text at 200%, where the buttons stand under each other, words of the question lie there.
+- **The last list in use says why it cannot be archived,** before the user tries: "This is the last list in use, so it cannot be archived.", with Archive dimmed. The server's refusal says the same, when the lists were changed since.
+- **What is typed in the sheet and not saved** is not sent along, and is behind the pencil again once the list is back. The question says so (the words are a Proposal): "What you changed here is not saved. It is in this sheet again once the list is back."
+- **The sheet closes at the server's answer,** and does not wait for the read after it (Proposal). A try that failed leads back to the sheet, which says why, as for a member. On a narrow phone with large text that is under the foot, and the name is in sight, as in a member's sheet.
 - **What waits for what,** as in 38d, now with both ways.
-- **Its row goes:** focus goes somewhere sensible and what was done is said. The main screen follows without a reload, also when the archived list was the chosen tab.
-- **The browser tests, the quality floor and the documents** as in 38d.
+- **Focus** goes back to the pencil as the sheet closes, and to the screen with the read, which takes the pencil away. Nothing new does that.
+- **The main screen** follows without a reload, also when the archived list was the chosen tab: the first list is chosen then.
+- **Tests:** `archiving-list.svelte.test.ts`, `setup-archiving-list.spec.ts`, the question's foot in `safe-areas.spec.ts`, and in `quality-floor.spec.ts` the sheet of the last list, the question, one under way, one that failed and the setup after it. `correctList` in `e2e/campaign.ts` archives a list too.
+
+What later sections need to know of it:
+
+| Section | What it finds |
+|---|---|
+| 39 | The question says already that what is in the list opens from a mention. Until section 39 that is not so, so this section does not reach `main` without it |
+| 39 | An entity whose panel is open, and whose list is archived on the setup, is in none of the lists in use after the read |
+| 39 | `client/e2e/campaign.ts` has `correctList` and `giveLists` for an archived list in a browser test, and `putListAway` in `tests/support/campaign.ts` archives one in the layout's tests |
 
 ### 39. feat(client): open an entity of an archived list
 

@@ -217,8 +217,8 @@ export async function answerListCorrection(
 }
 
 /**
- * Answers a correction of one of these lists, a move of one or bringing one back, and this page's reads of the lists
- * from then on, as when it did so. Gives the lists as they are then, for the next one.
+ * Answers a correction of one of these lists, a move of one, archiving one or bringing one back, and this page's
+ * reads of the lists from then on, as when it did so. Gives the lists as they are then, for the next one.
  */
 export async function correctList(
 	page: Page,
@@ -228,18 +228,18 @@ export async function correctList(
 	const { name, has_checkbox, place, archived } = route.request().postDataJSON() as Partial<
 		Schemas['List']
 	>;
-	if (archived) throw new Error('this does not archive a list');
 	const id = new URL(route.request().url()).pathname.split('/').at(-1);
 	const list = before.find((each) => each.id === id);
 	if (!list) throw new Error('that list was not given');
-	// One that is brought back comes after those in use, which are given before the archived ones.
-	const lastInUse = before.filter((each) => !each.archived).length + 1;
+	// One that is brought back comes after the others in use, which are given before the archived ones,
+	// and one that is archived is the first of those.
+	const afterUsed = before.filter((each) => each !== list && !each.archived).length + 1;
 	const data = {
 		...list,
 		name: name ?? list.name,
 		has_checkbox: has_checkbox ?? list.has_checkbox,
 		archived: archived ?? list.archived,
-		place: place ?? (archived === false ? lastInUse : before.indexOf(list) + 1)
+		place: place ?? (archived === undefined ? before.indexOf(list) + 1 : afterUsed)
 	};
 	const after = before.filter((each) => each !== list).toSpliced(data.place - 1, 0, data);
 	await giveLists(page, after);

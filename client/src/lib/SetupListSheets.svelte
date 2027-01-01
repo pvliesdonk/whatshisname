@@ -10,8 +10,8 @@ SPDX-License-Identifier: MIT
 
 	/**
 	 * The sheets of the lists on Campaign setup: the one that adds a list, and the one that corrects
-	 * one, with both versions over it once there is something to choose. They stand beside the screen
-	 * and not in it, as its other sheets do, so apart from SetupLists.svelte.
+	 * one and archives it, with both versions over it once there is something to choose. They stand
+	 * beside the screen and not in it, as its other sheets do, so apart from SetupLists.svelte.
 	 */
 	let {
 		lists,
@@ -40,9 +40,22 @@ SPDX-License-Identifier: MIT
 	/** Leaves the sheet that corrects a list. */
 	function leaveCorrecting(): void {
 		const list = correcting.inSheet?.list;
+		lists.forgetWhyNotArchived();
 		correcting.leave();
 		oncorrectclosed(list);
 	}
+
+	/** Saves what the sheet that corrects a list holds. */
+	function saveCorrection(): void {
+		lists.forgetWhyNotArchived();
+		void seeThrough(correcting.save());
+	}
+
+	// Its list is archived by now, also when a read found that only later. The campaign may not have
+	// been read after it yet, and the sheet may hold something typed.
+	$effect(() => {
+		if (lists.saidInSheet?.isDone) lists.correctSheet?.close();
+	});
 </script>
 
 {#if adding.inSheet}
@@ -71,7 +84,9 @@ SPDX-License-Identifier: MIT
 		unsaved={correcting.inSheet.typed}
 		nameTaken={correcting.nameTaken}
 		notSaved={correcting.whyNot}
-		onsave={() => void seeThrough(correcting.save())}
+		archive={lists.archive}
+		onarchive={() => void seeThrough(lists.archiveInSheet())}
+		onsave={saveCorrection}
 		oncancel={() => {
 			correcting.discard();
 		}}

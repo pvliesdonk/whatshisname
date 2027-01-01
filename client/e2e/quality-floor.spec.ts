@@ -338,6 +338,22 @@ async function bringOneBack(page: Page): Promise<Locator> {
 	return page.getByRole('listitem').filter({ hasText: 'Old rumours' });
 }
 
+/** Asks in the sheet of a list, with another name typed, whether to archive that list, and gives the question. */
+async function askToArchiveList(page: Page): Promise<Locator> {
+	const sheet = await correctListSheet(page);
+	await sheet.getByRole('button', { name: m.list_archive() }).click();
+	const question = page.getByRole('dialog', { name: m.list_archive_question({ name: 'Ships' }) });
+	await expect(question).toContainText(m.list_archive_typed());
+	return question;
+}
+
+/** Answers that with Archive. What becomes of it is told to the page before. */
+async function archiveList(page: Page): Promise<Locator> {
+	const question = await askToArchiveList(page);
+	await question.getByRole('button', { name: m.list_archive() }).click();
+	return question;
+}
+
 /** Asks on the campaign's setup whether to archive it, and gives the question. */
 async function askToArchive(page: Page): Promise<Locator> {
 	await openSetup(page);
@@ -545,6 +561,53 @@ const SETUPS: State[] = [
 		name: 'the sheet that corrects a list, one with a long name',
 		reach: async (page) => {
 			await openListSheet(page, 'Wolfeschlegelsteinhausenbergerdorff'.repeat(3));
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet of the last list in use, which cannot be archived',
+		reach: async (page) => {
+			await giveLists(page, [listNamed('Ships'), { ...listNamed('Places'), archived: true }]);
+			await openSetup(page);
+			await page.getByRole('button', { name: m.list_edit({ name: 'Ships' }) }).click();
+			await expect(page.getByText(m.list_last_in_use())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the question whether to archive a list, with a correction of it that is not saved',
+		reach: async (page) => {
+			await askToArchiveList(page);
+			await atRest(page);
+		}
+	},
+	{
+		name: 'that question while the list is being archived',
+		reach: async (page) => {
+			await leaveListCorrectionUnanswered(page);
+			const question = await archiveList(page);
+			await expect(question.getByText(m.sheet_saving())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet of a list that could not be archived',
+		reach: async (page) => {
+			await answerListCorrection(page, (route) => route.abort('connectionrefused'));
+			await archiveList(page);
+			const sheet = page.getByRole('dialog', { name: m.list_edit_heading() });
+			await expect(sheet.getByRole('alert')).toContainText(m.server_unreachable());
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the setup with a list just archived',
+		reach: async (page) => {
+			const before = [listNamed('Ships', true), listNamed('Places')];
+			await answerListCorrection(page, (route) => correctList(page, route, before));
+			await archiveList(page);
+			const name = m.list_bring_back_name({ name: 'Ships' });
+			await expect(page.getByRole('button', { name })).toBeVisible();
 			await atRest(page);
 		}
 	},

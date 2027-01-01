@@ -306,7 +306,7 @@ test(
 );
 
 test(
-	"the end of a campaign's setup, its sheets and the question to archive it keep clear of the home indicator",
+	"the end of a campaign's setup, its sheets and the questions before archiving keep clear of the home indicator",
 	{ tag: '@large' },
 	async ({ page, browserName }) => {
 		// Skipped in WebKit, which has no DevTools protocol in Playwright: see CHROMIUM_ONLY.
@@ -350,6 +350,14 @@ test(
 			await page.keyboard.press('Escape');
 			await expect(page.getByRole('dialog')).toHaveCount(0);
 		}
+
+		await page.getByRole('button', { name: m.list_edit({ name: list.name }) }).click();
+		await page.getByRole('button', { name: m.list_archive(), exact: true }).click();
+		const question = page.getByRole('dialog', {
+			name: m.list_archive_question({ name: list.name })
+		});
+		await scrollDown(question);
+		await isClear(question.getByRole('button', { name: m.list_archive(), exact: true }));
 	}
 );
 

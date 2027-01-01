@@ -57,7 +57,7 @@ SPDX-License-Identifier: MIT
 	let sheet: { close: () => void; takeFocus: () => void } | undefined = $state();
 	/** Archives the campaign and brings it back. */
 	const archiving = reads.archiving(lastDone);
-	/** The sheets of the lists, and what moves a list and brings one back. */
+	/** The sheets of the lists, and what moves a list, archives one and brings one back. */
 	const lists = new SetupListsState(
 		api,
 		untrack(() => kept),
