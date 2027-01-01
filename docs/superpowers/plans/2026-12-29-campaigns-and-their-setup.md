@@ -1224,6 +1224,8 @@ What later sections need to know of it:
 
 Branch `feat/734-archive-campaign`, on section 33d's. Refs #734.
 
+Done: [#858](https://github.com/pvliesdonk/whatshisname/pull/858).
+
 What Campaign setup does once a campaign is to be archived, without a screen: the call, and `ArchiveCampaign` (`src/lib/archive-campaign.svelte.ts`), which was `BringBack` and does both ways.
 
 - **One for both**, so that archiving and bringing back wait for each other and a double tap sends one request: `archive()`, `bringBack()`, one `saving`, and why the last try failed for each (`whyNotArchived`, `whyNotBroughtBack`).
@@ -1243,13 +1245,13 @@ Branch `feat/734-archive-on-setup`, on section 34a's. Refs #734.
 The line and the button on Campaign setup, asked once more. The campaign stays open afterwards, as section 25 shows it.
 
 - **The drawings** are `Setup`, `TabletSetup` and `SetupArchive`. Under the row with the name: a line of 1 px (`outline-variant`), "An archived campaign can be read, and not changed, until someone brings it back." (14 on 20 px, `on-surface-variant`) and 12 px below that the outlined button "Archive this campaign", 44 px high, with 16 px around the whole. The lists that the drawings have above it are sections 36 to 38's.
-- **The question** is a sheet, "Archive Ember Coast?", with "Everyone in the roster can still read it. Nothing in it can be changed, by anyone, until someone brings it back.", Cancel and a filled Archive. Its first sentence is not true of everyone: a member without a user reads nothing, nor does an archived one. Use words that are, and mark them (Proposal).
-- **The files** by estimate: `SetupPage.svelte`, the sheet as a new view, `CampaignScreen.svelte` and `screen-correction.svelte.ts` or `correct-campaign.svelte.ts` for the waiting. `MemberSheet.svelte` has the markup of such a question.
-- **One `ArchiveCampaign` for the screen.** `CampaignScreen.svelte` makes its own for Bring back. Setup has to use the same one, or the two do not wait for each other: the screen can take it as a prop or give it out. The roster stays as it is.
+- **The question** is a sheet, "Archive Ember Coast?", with "Everyone in the roster can still read it. Nothing in it can be changed, by anyone, until someone brings it back.", Cancel and a filled Archive. Its first sentence is not true of everyone: a member without a user reads nothing, nor does an archived one. Built with "Everyone who is part of the campaign can still read it." (Proposal). The second sentence holds for an admin too: the server takes nothing but bringing it back.
+- **The files:** `SetupPage.svelte`, `view/ArchiveCampaignSheet.svelte` (new), `CampaignScreen.svelte`, `screen-reads.ts`, whose `archiving` makes the `ArchiveCampaign`, and `correct-campaign.svelte.ts`, whose `saving` says whether a save is under way.
+- **One `ArchiveCampaign` for the screen.** `CampaignScreen.svelte` makes its own for Bring back. Setup has to use the same one, or the two do not wait for each other: `CampaignScreen` takes it as the optional prop `archiving`. The roster gives none and stays as it is.
 - **Everything that changes something asks `content.campaign.archived`:** the pencil, the line and the button are gone from an archived campaign, and there again once it is brought back. `whyNotArchived` goes in the question, beside its buttons.
-- **Saving the name or the number and archiving wait for each other**, as `RosterPage.svelte` does for a member. A save can outlast its sheet, since Back closes that: ask the kept correction whether it is saving, not `inSheet`. #851 stays as it is.
-- **The question goes** when a read finds the campaign archived by someone else. `ArchiveCampaign.archive` then sends nothing by itself, but the sheet has to close.
-- **Focus** goes into the question, to the button after Cancel, and to the screen after archiving, since the button is gone. `CampaignScreen.takeFocus` does nothing while `isCovered`: the question counts there, and one `tick` has to pass after it closed.
+- **Saving the name or the number and archiving wait for each other**, as `RosterPage.svelte` does for a member. A save can outlast its sheet, since Back closes that: ask the kept corrections whether one is saving, not `inSheet`. Then "Saving…" stands under the button, and so does why archiving failed when Back closed the question (agent's calls). The pencil waits for the archiving alone, so that the sheet can be opened again during its own save, as before. #851 stays as it is.
+- **The question goes** when a read finds the campaign archived by someone else. `ArchiveCampaign.archive` then sends nothing by itself, but the sheet has to close. It does not come back by itself, and it goes too when another user is logged in, since the screen is then made anew.
+- **Focus** goes into the question, on Cancel, to the button after Cancel, and to the screen after archiving, since the button is gone. `CampaignScreen.takeFocus` does nothing while `isCovered`: the question counts there, and one `tick` has to pass after it closed.
 - **A screen reader** hears the archived line, which is in a live region.
 - **Text that is typed and not saved** stays, on this screen and elsewhere in the campaign: the layout's tests type a name and a text in a panel, archive, bring back and find both.
 - **The last campaign in use**, archived at its own address, stays open. The bar's menu and the sheet with the campaigns go by `reader.campaigns`, which `showArchived` changes at once: test both in the layout.
@@ -1261,9 +1263,10 @@ What later sections need to know of it:
 | Section | What it finds |
 |---|---|
 | 35 and 39 | Nothing of these two |
-| 36 to 38 | A save of a list and archiving the campaign have to wait for each other as the name's does. A list's refusal `campaign-archived` has the screen read again by itself (`ScreenReads`) |
-| 38 | `ArchiveCampaign` is the pattern for a list's Archive and Bring back: one try at a time for both ways, `look()` after each read, and the server's position kept for the next try |
-| 41 | `ArchiveCampaign` goes by a `CampaignContent`: `campaign`, `user`, `campaignsPosition` and `archivedPosition`. An admin's screen has none, so its page object gives it those four or the class narrows what it asks for. `archiveOrBringBack` works for an admin as it is, and the numbers in its answer are null for one who is not part of the campaign: read again, and do not put that answer in place |
+| 36 to 38 | The lists go between the row with the name and `.archive` in `SetupPage.svelte`. A save of a list and archiving the campaign have to wait for each other as the name's does: add it to `saving` there, which the button and the words under it go by, and have it wait for `archiving.saving` as the pencil does. Whatever says that it saves is asked while a value is derived, and `KeptCampaigns.in` makes what it is asked for: ask for it once before that, as the constructor of `CorrectCampaignState` does, or the screen does not follow it. What changes something goes from an archived campaign, and a sheet over the screen counts in `isCovered`. A list's refusal `campaign-archived` has the screen read again by itself (`ScreenReads`) |
+| 38 | `ArchiveCampaign` is the pattern for a list's Archive and Bring back: one try at a time for both ways, `look()` after each read, and the server's position kept for the next try. `ArchiveCampaignSheet.svelte` is the pattern for its question |
+| 36 to 39 and 41 | `correctCampaign` in `client/e2e/campaign.ts` answers `archived` both ways, and `doubleTap` is in `client/e2e/double-tap.ts` |
+| 41 | `ArchiveCampaignSheet.svelte` asks for a name, whether it saves and why it failed, and nothing of the open campaign. Its "Everyone who is part of the campaign can still read it." holds there too. `ArchiveCampaign` goes by a `CampaignContent`: `campaign`, `user`, `campaignsPosition` and `archivedPosition`. An admin's screen has none, so its page object gives it those four or the class narrows what it asks for. `archiveOrBringBack` works for an admin as it is, and the numbers in its answer are null for one who is not part of the campaign: read again, and do not put that answer in place |
 
 ### 35. fix(client): draw the line under every list's tab
 

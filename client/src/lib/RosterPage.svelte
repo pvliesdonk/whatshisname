@@ -298,7 +298,6 @@ SPDX-License-Identifier: MIT
 	bind:this={frame}
 	title={m.roster()}
 	{reader}
-	campaign={own}
 	{content}
 	{kept}
 	{onback}

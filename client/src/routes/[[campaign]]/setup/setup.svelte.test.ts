@@ -4,8 +4,9 @@
 // @vitest-environment jsdom
 
 // A campaign's setup at its address: what it says, that it follows a read, where it is not, when it
-// has a pencil, and Bring back. Correcting the name: correcting-campaign.svelte.test.ts, and the
-// number of the first session: correcting-first-session.svelte.test.ts. What its
+// has a pencil and the button that archives the campaign, and Bring back. Correcting the name:
+// correcting-campaign.svelte.test.ts, the number of the first session:
+// correcting-first-session.svelte.test.ts, and archiving: archiving-campaign.svelte.test.ts. What its
 // route and frame share with the roster's, as when it goes, a Bring back that fails and what becomes
 // of what was typed, ../roster/roster.svelte.test.ts checks there; moving between the screens in a
 // browser: client/e2e/setup.spec.ts.
@@ -70,7 +71,7 @@ describe("a campaign's setup", { tags: ['medium'] }, () => {
 	beforeEach(setUp);
 	afterEach(tearDown);
 
-	it('has the name, with a pencil, and the number of the first session', async () => {
+	it('has the name, with a pencil, the number of the first session, and what archives the campaign', async () => {
 		openAt(inSaltRoad(), SETUP, afterTwoSessions());
 
 		const shown = within(await setupScreen());
@@ -79,10 +80,10 @@ describe("a campaign's setup", { tags: ['medium'] }, () => {
 		expect(shown.getAllByText('The Salt Road')).toHaveLength(1);
 		expect(shown.getByText(m.campaign_first_session({ number: 1 }))).toBeTruthy();
 		expect(shown.getAllByRole('heading')).toHaveLength(1);
-		expect(shown.getAllByRole('button').map((each) => each.getAttribute('aria-label'))).toEqual([
-			m.screen_back(),
-			m.campaign_edit()
-		]);
+		const buttons = [m.screen_back(), m.campaign_edit(), m.campaign_archive()];
+		expect(shown.getAllByRole('button')).toEqual(
+			buttons.map((name) => shown.getByRole('button', { name }))
+		);
 		expect(document.title).toBe('Campaign setup · Whatshisname');
 	});
 

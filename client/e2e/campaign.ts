@@ -405,12 +405,28 @@ export async function giveSetup(
 	return { position, data: campaign };
 }
 
-/** Has `answer` decide what becomes of this page's corrections of a campaign, of which bringing it back is one, so that none reaches the server. */
+/** Has `answer` decide what becomes of this page's corrections of a campaign, of which archiving it and bringing it back are two, so that none reaches the server. One that `answer` leaves unanswered still can: `leaveCampaignCorrectionUnanswered` is for a change that the server would take. */
 export async function answerCampaignCorrection(
 	page: Page,
 	answer: (route: Route) => unknown
 ): Promise<void> {
 	await page.route('**/api/campaigns/*', answer);
+}
+
+/**
+ * Leaves this page's corrections of a campaign, archiving one too, without an answer. To be called
+ * before the page is opened. They never leave the page: WebKit sends what a route still holds as its
+ * page closes, and the campaign that every test shares would then be renamed or archived.
+ */
+export async function leaveCampaignCorrectionUnanswered(page: Page): Promise<void> {
+	await page.addInitScript(() => {
+		const send = window.fetch.bind(window);
+		window.fetch = (input, init) => {
+			const { method, url } = input instanceof Request ? input : new Request(input, init);
+			const isCorrection = method === 'PATCH' && /\/api\/campaigns\/[^/]+$/.test(url);
+			return isCorrection ? new Promise<Response>(() => undefined) : send(input, init);
+		};
+	});
 }
 
 /** Answers a try to bring the campaign back, and this page's reads from then on, as when it was archived until now. */
@@ -426,17 +442,21 @@ export async function bringBack(page: Page, route: Route): Promise<void> {
 	await route.fulfill({ json: answer });
 }
 
-/** Answers a correction of the campaign's name, the number of its first session or both, and this page's reads from then on, as when `setup` was given to `giveSetup` before. */
+/**
+ * Answers a correction of the campaign's name, the number of its first session or both, archiving it
+ * or bringing it back, and this page's reads from then on, as when `setup` was given to `giveSetup` before.
+ */
 export async function correctCampaign(
 	page: Page,
 	route: Route,
 	setup: GivenSetup = {}
 ): Promise<void> {
-	const { name, first_session_number } = route.request().postDataJSON() as GivenSetup;
+	const { name, first_session_number, archived } = route.request().postDataJSON() as GivenSetup;
 	const json: Schemas['Answer_CorrectedCampaign_'] = await giveSetup(page, {
 		...setup,
 		...(name === undefined ? {} : { name }),
-		...(first_session_number === undefined ? {} : { first_session_number })
+		...(first_session_number === undefined ? {} : { first_session_number }),
+		...(archived === undefined ? {} : { archived })
 	});
 	await route.fulfill({ json });
 }

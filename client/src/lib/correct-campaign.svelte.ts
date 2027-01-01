@@ -45,6 +45,21 @@ export class CorrectCampaignState extends ScreenCorrection<CorrectingCampaign> {
 		super(lastDone, page);
 		this.#api = api;
 		this.#kept = kept;
+		// What a campaign's typed corrections are in is made as it is first asked for. Made while `saving`
+		// is derived, nothing in it would be followed there.
+		kept.in(page.content.campaign.id);
+	}
+
+	/**
+	 * Whether a save of this user's is under way, also one that outlasts its sheet, or the screen that
+	 * began it. Asked of all that is typed, since a sheet that opens can start with a new correction.
+	 */
+	get saving(): boolean {
+		const { campaign, user } = this.page.content;
+		return this.#kept
+			.in(campaign.id)
+			.setup.waitingOf(user.id)
+			.some(({ text }) => text.saving);
 	}
 
 	/** Open the sheet on the campaign's name and number, or on what was typed there and not saved. */
