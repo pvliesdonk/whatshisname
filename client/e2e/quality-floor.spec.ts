@@ -1900,6 +1900,17 @@ async function giveMoved(page: Page, list: string): Promise<void> {
 /** What moving an entity to another list shows, on a phone and on a tablet. */
 const MOVES: State[] = [
 	{
+		name: "an entity's panel whose list is archived",
+		reach: async (page) => {
+			await openEntity(page);
+			const [first] = (await servedCampaign(page.request)).lists;
+			await giveLists(page, [listNamed('Places'), { ...first, place: 2, archived: true }]);
+			await returnToPage(page);
+			await expect(page.getByText(m.panel_list_archived({ list: first.name }))).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
 		name: 'the menu under More',
 		reach: async (page) => {
 			await openEntity(page);

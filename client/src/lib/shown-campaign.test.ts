@@ -21,6 +21,7 @@ if (!inn || !well) throw new Error('the campaign has no such entities');
 const read = (position: string) =>
 	({
 		lists: { position, data: lists },
+		archivedLists: [],
 		entities: { position, data: entities }
 	}) as unknown as CampaignContent;
 const answer = (entity: Entity, position: string) => ({
@@ -87,11 +88,13 @@ describe('what is looked up in it', { tags: ['small'] }, () => {
 		expect(titleNow(undefined, then)).toBe('The Old Inn');
 	});
 
-	it('is whether an entity has a panel: it is there, in a list that is shown', () => {
-		const shown = { ...read('first'), lists: { position: 'first', data: lists.slice(0, 1) } };
+	it('is whether an entity has a panel: it is there, in a list in use or an archived one', () => {
+		const inNone = { ...read('first'), lists: { position: 'first', data: lists.slice(0, 1) } };
+		const inArchived = { ...inNone, archivedLists: lists.slice(1) };
 
 		expect(hasPanel(read('first'), 'inn')).toBe(true);
-		expect(hasPanel(shown, 'inn')).toBe(false);
+		expect(hasPanel(inArchived, 'inn')).toBe(true);
+		expect(hasPanel(inNone, 'inn')).toBe(false);
 		expect(hasPanel(read('first'), 'gone')).toBe(false);
 		expect(hasPanel(undefined, 'inn')).toBe(false);
 	});

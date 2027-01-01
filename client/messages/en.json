@@ -296,6 +296,8 @@
 	"text_added": "Added to the journal of “{title}”, in Session {number}.",
 	"text_added_was_there": "Added to the journal of “{title}”, in Session {number}, which had already been started.",
 	"panel_back": "Back to {list}",
+	"panel_list_archived": "{list} is archived, so the main screen does not show it.",
+	"panel_move": "Move",
 	"panel_edit": "Edit title and summary",
 	"panel_more": "More",
 	"move_heading": "Move to another list",

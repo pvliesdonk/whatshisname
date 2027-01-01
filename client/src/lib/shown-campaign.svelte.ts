@@ -30,10 +30,14 @@ export function titleNow(
 	return shown?.entities.data.find((entity) => entity.id === id)?.title ?? title;
 }
 
-/** Whether an entity has a panel: it is there, in a list that is shown. */
-export function hasPanel(shown: ListsAndEntities | undefined, entity: string): boolean {
-	const found = shown?.entities.data.find(({ id }) => id === entity);
-	return shown?.lists.data.some(({ id }) => id === found?.list_id) ?? false;
+/** Whether an entity has a panel: it is there, in a list of the campaign's, archived or not. */
+export function hasPanel(
+	shown: Pick<CampaignContent, 'lists' | 'archivedLists' | 'entities'> | undefined,
+	entity: string
+): boolean {
+	if (!shown) return false;
+	const found = shown.entities.data.find(({ id }) => id === entity);
+	return [...shown.lists.data, ...shown.archivedLists].some(({ id }) => id === found?.list_id);
 }
 
 /** Why a correction or a move is refused that says that what the page shows is out of date. */

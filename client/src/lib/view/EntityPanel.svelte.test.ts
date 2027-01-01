@@ -236,6 +236,25 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 		expect(screen.getByRole('button', { name: m.panel_more() })).toBeTruthy();
 	});
 
+	it('says that its list is archived, with Move and a Back that names no list, also once it is archived while it shows', async () => {
+		const onmove = vi.fn();
+		const { rerender } = render(EntityPanel, { ...given, onmove });
+		const says = m.panel_list_archived({ list: 'People & things' });
+		expect(screen.queryByText(says)).toBeNull();
+		expect(screen.queryByRole('button', { name: m.panel_move() })).toBeNull();
+
+		await rerender({ isListArchived: true });
+
+		expect(screen.getByText(says).closest('[aria-live]')?.getAttribute('aria-live')).toBe('polite');
+		expect(screen.getByRole('button', { name: m.screen_back() })).toBeTruthy();
+		await fireEvent.click(screen.getByRole('button', { name: m.panel_move() }));
+		expect(onmove).toHaveBeenCalledOnce();
+
+		await rerender({ onmove: undefined });
+		expect(screen.getByText(says)).toBeTruthy();
+		expect(screen.queryByRole('button', { name: m.panel_move() })).toBeNull();
+	});
+
 	it('goes back to its list when Back is chosen', async () => {
 		const onback = vi.fn();
 		panel({ onback });

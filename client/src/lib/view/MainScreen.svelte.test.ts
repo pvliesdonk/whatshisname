@@ -296,6 +296,22 @@ describe('the main screen', { tags: ['medium'] }, () => {
 		expect(screen.getByRole('radio', { name: 'Quests' })).toHaveProperty('checked', true);
 	});
 
+	it('brings the list of the entity in view into view once that list is shown, whatever tab was chosen', async () => {
+		const [quests, places] = lists;
+		if (!quests || !places) throw new Error('there are no such lists');
+		const { rerender } = render(MainScreen, {
+			href,
+			lists: [quests, { ...places, id: 'loot', name: 'Loot' }],
+			entities,
+			current: 'inn'
+		});
+		await fireEvent.click(screen.getByRole('radio', { name: 'Loot' }));
+
+		await rerender({ lists: [quests, places] });
+
+		expect(screen.getByRole('radio', { name: 'Places' })).toHaveProperty('checked', true);
+	});
+
 	describe('keeps the chosen tab in sight', () => {
 		/** Shows the screen with its tabs laid out, as far as it asks, and gives what they are asked to scroll to. */
 		function laidOut() {

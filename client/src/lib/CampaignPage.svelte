@@ -27,7 +27,13 @@ SPDX-License-Identifier: MIT
 	import { dateOn } from '#lib/view/dates.ts';
 	import { entryView } from '#lib/view/entry.ts';
 	import { setMentionSource } from '#lib/view/mention-offer.svelte.ts';
-	import { createApi, type Entity, type EntityWithJournal, type User } from '#lib/api/client.ts';
+	import {
+		createApi,
+		type Entity,
+		type EntityWithJournal,
+		type List,
+		type User
+	} from '#lib/api/client.ts';
 	import { AddSheetState } from '#lib/add-sheet.svelte.ts';
 	import { AfterAdding } from '#lib/after-adding.ts';
 	import { versionsOfCorrection, versionsOfEntity, versionsOfText } from '#lib/both-versions.ts';
@@ -750,6 +756,12 @@ SPDX-License-Identifier: MIT
 		else mainElement?.focus({ preventScroll: true });
 	}
 
+	/** Gives focus to the row of the entity whose panel was left, or to the lists when it has none in view, as in an archived list. */
+	function leavePanel(entity: string): void {
+		mainScreen?.focusRow(entity);
+		if (document.activeElement === document.body) focusWhatShows();
+	}
+
 	let sheet: { close: () => void } | undefined = $state();
 
 	// Another user does not see what this one did.
@@ -906,10 +918,11 @@ SPDX-License-Identifier: MIT
 
 <MainAndPanel
 	lists={content?.lists.data ?? []}
+	archivedLists={content?.archivedLists ?? []}
 	entities={content?.entities.data ?? []}
 	opened={named}
 	home={addressOf()}
-	onleft={(entity: string) => mainScreen?.focusRow(entity)}
+	onleft={leavePanel}
 >
 	{#snippet top()}
 		<TopBar
@@ -947,9 +960,8 @@ SPDX-License-Identifier: MIT
 				{:else if (content ?? noneInUse) && (named !== undefined || place.isElsewhere) && !shown && !reader.failed}
 					<!-- Another user can have added it a moment ago, so not before a read has
 					     looked. After one that failed, the line above everything says what may
-					     be missing. Also of an entity in an archived list, which no screen shows.
-					     Of a campaign the user is not part of the words are the same whether there
-					     is one or not. -->
+					     be missing. Of a campaign the user is not part of the words are the same
+					     whether there is one or not. -->
 					<p class="notice">
 						{#if reader.reading}{m.campaign_reading()}
 						{:else if place.isNamed}{m.entity_not_there()}
@@ -1000,7 +1012,7 @@ SPDX-License-Identifier: MIT
 	{/snippet}
 
 	{#snippet panel(
-		{ entity, listName }: { entity: Entity; listName: string },
+		{ entity, list }: { entity: Entity; list: List },
 		beside: boolean,
 		onback: () => void
 	)}
@@ -1010,7 +1022,8 @@ SPDX-License-Identifier: MIT
 			{entries}
 			{aboutJournal}
 			href={addressOf}
-			{listName}
+			listName={list.name}
+			isListArchived={list.archived}
 			entities={content?.entities.data ?? []}
 			{...bar}
 			{...!isArchived && { onedit: openCorrection, onmove: openMove }}
