@@ -1992,7 +1992,7 @@ What later sections need to know of it:
 
 ### 41d. feat(client): rename any campaign as an admin
 
-Branch `feat/735-rename-any`. Refs #735.
+Branch `feat/735-rename-any`. Refs #735. Done: [#903](https://github.com/pvliesdonk/whatshisname/pull/903).
 
 "Edit the name" and its sheet, which has the name alone: the number of the first session is never sent (section 20).
 
