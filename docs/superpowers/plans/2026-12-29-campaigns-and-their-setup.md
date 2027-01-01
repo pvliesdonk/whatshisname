@@ -1993,7 +1993,7 @@ What later sections need to know of it:
 
 ### 41i. feat(client): bring any campaign back as an admin
 
-Branch `feat/735-bring-any-back`. Refs #735.
+Branch `feat/735-bring-any-back`. Refs #735. Done: [#904](https://github.com/pvliesdonk/whatshisname/pull/904).
 
 Bring back in the line that says that a campaign is archived, the one thing an archived campaign offers here. Split off from section 41, since it is right by itself: in an archived campaign nothing else can be changed, so nothing has to wait for it. The rest of the archiving, with what does wait, is sections 41j and 41.
 
