@@ -138,7 +138,11 @@ describe('every campaign of the notebook', { tags: ['medium'] }, () => {
 			],
 			[['Winter at Karst', '6 members']]
 		]);
-		expect(screen.getByRole('list', { name: m.campaigns_archived() })).toBeTruthy();
+		const lists = [m.all_campaigns(), m.campaigns_archived()].map((name) =>
+			screen.getByRole('list', { name })
+		);
+		// By the attribute: a ul has the role by itself here (docs/design/reference/lists-without-markers.md).
+		expect(lists.map((list) => list.getAttribute('role'))).toEqual(['list', 'list']);
 		expect(document.title).toBe('All campaigns · Whatshisname');
 	});
 

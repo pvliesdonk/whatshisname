@@ -39,14 +39,16 @@ SPDX-License-Identifier: MIT
 		<p class="type-body-large">{m.all_campaigns_none_about()}</p>
 	</section>
 {:else}
+	<!-- The lists have their role written out, since VoiceOver is given no list for one without markers
+	     (docs/design/reference/lists-without-markers.md). -->
 	<div class="column">
 		<p class="about type-body-medium">{m.all_campaigns_about()}</p>
 		{#if inUse.length > 0}
-			<ul aria-label={m.all_campaigns()}>{@render rows(inUse)}</ul>
+			<ul role="list" aria-label={m.all_campaigns()}>{@render rows(inUse)}</ul>
 		{/if}
 		{#if archived.length > 0}
 			<h2 id={archivedId} class="archived type-title-small">{m.campaigns_archived()}</h2>
-			<ul aria-labelledby={archivedId}>{@render rows(archived)}</ul>
+			<ul role="list" aria-labelledby={archivedId}>{@render rows(archived)}</ul>
 		{/if}
 	</div>
 {/if}

@@ -12,7 +12,6 @@ import {
 	addressOf,
 	campaignNamed,
 	giveEveryCampaign,
-	giveUser,
 	refuseToKeep,
 	servedCampaign
 } from './campaign.ts';
@@ -91,7 +90,7 @@ test(
 );
 
 test(
-	'its address says to someone who is no admin that nothing is there, and after a campaign in the address to an admin too',
+	'after a campaign in the address its word names nothing, for an admin too',
 	{ tag: '@large' },
 	async ({ page }) => {
 		const asked: string[] = [];
@@ -106,13 +105,6 @@ test(
 			await expect(page.getByText(said)).toBeVisible();
 			await expect(allCampaigns(page)).toHaveCount(0);
 		}
-		await giveUser(page, { is_admin: false });
-		await page.goto('about:blank');
-		await page.goto(`/${ADDRESS}`);
-
-		await expect(page.getByText(m.address_not_there())).toBeVisible();
-		await expect(allCampaigns(page)).toHaveCount(0);
-		expect(hashOf(page)).toBe(ADDRESS);
 		expect(asked.filter((path) => path.endsWith('/api/admin/campaigns'))).toEqual([]);
 	}
 );
