@@ -15,6 +15,8 @@ import { asSent } from '#lib/new-mentions.ts';
 export type VersionInfo = components['schemas']['VersionInfo'];
 export type User = components['schemas']['User'];
 export type Campaign = components['schemas']['Campaign'];
+/** A campaign as the answer to its correction has it: with null for its numbers to an admin who is not part of it. */
+export type CorrectedCampaign = components['schemas']['CorrectedCampaign'];
 export type List = components['schemas']['List'];
 export type Entity = components['schemas']['Entity'];
 export type EntityWithJournal = components['schemas']['EntityWithJournal'];
@@ -46,6 +48,14 @@ export type EntityToAdd = Omit<components['schemas']['EntityToAdd'], 'first_entr
 /** A member to add to a campaign, by the name the campaign has for them, with the id of their user, in its place the username that they are to wait for, or neither. */
 export type MemberToAdd = Readonly<
 	Pick<components['schemas']['MemberToAdd'], 'request_id' | 'name' | 'user_id' | 'waits_for'>
+>;
+/** What can be corrected of a campaign beside whether it is archived: its name, and the number of its first session. */
+export type CampaignFields = Readonly<
+	Pick<components['schemas']['RefusedCampaignFields'], 'name' | 'first_session_number'>
+>;
+/** The fields to correct of a campaign, and the position of the read that the user started from. */
+export type CampaignToCorrect = Readonly<
+	Pick<components['schemas']['CampaignToCorrect'], 'based_on' | 'name' | 'first_session_number'>
 >;
 /** What can be corrected of a member: their name, and whether they are archived. */
 export type MemberFields = Readonly<
@@ -185,6 +195,14 @@ export type CorrectEntryFailure =
 	| { reason: 'saved-before'; position: string; saved: EntityWithJournal }
 	| { reason: 'saved-and-removed' }
 	| { reason: 'changed-since'; position: string; now: EntryFields };
+
+/**
+ * Why a campaign was not corrected: a failure any call can have, or some of the fields were
+ * changed after `based_on`: those are in `now`, as they were at `position`, and nothing of the
+ * correction is saved (docs/design/errors.md, changed-since).
+ */
+export type CorrectCampaignFailure =
+	Failure | { reason: 'changed-since'; position: string; now: CampaignFields };
 
 /**
  * Why a campaign was not brought back: a failure any call can have, or it was brought back
@@ -889,6 +907,46 @@ export function stopWaiting(
 	return answerOf(patchMember(api, campaign, member, correction), refusalToLink);
 }
 
+/** Sends a correction of a campaign, whatever it is of, and waits no longer than a save may take. */
+function patchCampaign(
+	api: Api,
+	campaign: string,
+	correction: components['schemas']['CampaignToCorrect']
+) {
+	return api.PATCH('/api/campaigns/{campaign_id}', {
+		params: { path: { campaign_id: campaign } },
+		body: correction,
+		signal: AbortSignal.timeout(SAVE_TIMEOUT)
+	});
+}
+
+/** The refusal that correcting a campaign has beside those of any call. */
+function refusalToCorrectCampaign(
+	error: unknown
+): Exclude<CorrectCampaignFailure, Failure> | undefined {
+	return isProblem<components['schemas']['ChangedSince_RefusedCampaignFields_']>(
+		error,
+		CHANGED_SINCE
+	)
+		? { reason: 'changed-since', position: error.position, now: error.data }
+		: undefined;
+}
+
+/**
+ * Ask the server to correct a campaign's name, the number of its first session or both
+ * (docs/design/api.md, Correcting a campaign). The number of every other session moves with
+ * that one. The same correction can be sent again after any failure, as one of an entity can.
+ * The answer's campaign is not the page's: its numbers are null for an admin who is not part of
+ * it, to whom one with a number in it is refused as for a campaign that is not there.
+ */
+export function correctCampaign(
+	api: Api,
+	campaign: string,
+	correction: CampaignToCorrect
+): Promise<Answer<Read<CorrectedCampaign>, CorrectCampaignFailure>> {
+	return answerOf(patchCampaign(api, campaign, correction), refusalToCorrectCampaign);
+}
+
 /** The refusal that bringing a campaign back has beside those of any call. */
 function refusalToBringBack(error: unknown): Exclude<BringBackFailure, Failure> | undefined {
 	return isProblem(error, CHANGED_SINCE) ? { reason: 'changed-since' } : undefined;
@@ -906,13 +964,9 @@ export function bringCampaignBack(
 	api: Api,
 	campaign: string,
 	basedOn: string
-): Promise<Answer<Read<components['schemas']['CorrectedCampaign']>, BringBackFailure>> {
+): Promise<Answer<Read<CorrectedCampaign>, BringBackFailure>> {
 	return answerOf(
-		api.PATCH('/api/campaigns/{campaign_id}', {
-			params: { path: { campaign_id: campaign } },
-			body: { based_on: basedOn, archived: false },
-			signal: AbortSignal.timeout(SAVE_TIMEOUT)
-		}),
+		patchCampaign(api, campaign, { based_on: basedOn, archived: false }),
 		refusalToBringBack
 	);
 }

@@ -3,13 +3,20 @@
 
 // What is typed and not saved, kept in the browser until the server has it: the
 // texts for entities' journals, what the sheet holds that adds an entity, the
-// corrections of entities' titles and summaries, of entries and of members' names, and
-// the member that is being added. What a browser keeps, when, and how it refuses:
-// docs/design/reference/kept-text.md. What is kept, for how long, and who can read it:
+// corrections of entities' titles and summaries, of entries, of members' names and of the
+// campaign itself, and the member that is being added. What a browser keeps, when, and how
+// it refuses: docs/design/reference/kept-text.md. What is kept, for how long, and who can read it:
 // docs/design/threat-model.md, Assets, On the phone.
 
 import { SvelteMap } from 'svelte/reactivity';
 import type { EntityToAdd, TextToAdd } from '#lib/api/client.ts';
+import {
+	CAMPAIGN_FIELDS,
+	UnsavedCampaignCorrection,
+	firstNumberIn,
+	numberAsSent,
+	type CampaignCorrectionAsTyped
+} from '#lib/campaign-correction.svelte.ts';
 import {
 	ENTITY_FIELDS,
 	UnsavedCorrection,
@@ -55,7 +62,7 @@ interface Kind<Typed, Text extends Unsaved<Typed>, Where extends TypedBy> {
 	 * them. It is this kind's alone: `refresh` removes whatever else it finds under it.
 	 */
 	readonly prefix: string;
-	/** Which ids of its place a key has after the user's, in this order. */
+	/** Which ids of its place a key has after the user's, in this order; none for what each user has once. */
 	readonly ids: readonly (keyof Where)[];
 	/** What else of its place is kept, beside the text: what to name it by. */
 	readonly names: readonly (keyof Where)[];
@@ -68,7 +75,7 @@ interface Kind<Typed, Text extends Unsaved<Typed>, Where extends TypedBy> {
 }
 
 /** Each kind, as the keys name it. */
-const KINDS = ['text', 'sheet', 'correction', 'entry', 'member', 'rename'] as const;
+const KINDS = ['text', 'sheet', 'correction', 'entry', 'member', 'rename', 'setup'] as const;
 
 /**
  * What the keys of a kind start with, in a campaign. Without one, as they did until 30 December
@@ -363,7 +370,8 @@ class KeptByPlace<Typed, Text extends Unsaved<Typed>, Where extends TypedBy = Pl
 		const keys = this.#try((storage) =>
 			Array.from({ length: storage.length }, (_, at) => storage.key(at) ?? '')
 		);
-		return (keys ?? []).filter((key) => key.startsWith(start));
+		// With the dot after it, a key that ends with the user's id is found too, and no other user's is.
+		return (keys ?? []).filter((key) => `${key}.`.startsWith(start));
 	}
 
 	#keyOf(place: Where): string {
@@ -582,15 +590,46 @@ export class KeptMemberCorrections extends KeptByPlace<
 	}
 }
 
+/** The place of a correction of a campaign, which is the one it is kept in. */
+export interface CampaignPlace extends TypedBy {
+	/** The campaign's name as it was when the correction was typed. */
+	readonly title: string;
+}
+
+/** Keeps the correction of the campaign itself that a user types, its name and the number of its first session: one for each user. */
+export class KeptCampaignCorrections extends KeptByPlace<
+	CampaignCorrectionAsTyped,
+	UnsavedCampaignCorrection,
+	CampaignPlace
+> {
+	/**
+	 * @param storage - Gives the browser's storage, which may refuse.
+	 * @param campaign - The id of the campaign they correct; none for what names no campaign.
+	 */
+	constructor(storage: () => Storage, campaign?: string) {
+		super(
+			{
+				prefix: prefixOf('setup', campaign),
+				ids: [],
+				names: ['title'],
+				isKept: isKeptCampaignCorrection,
+				open: (keeper, kept) => new UnsavedCampaignCorrection(keeper, kept),
+				toSave: (correction) => correction
+			},
+			storage
+		);
+	}
+}
+
 /** Where a user typed something that is not saved: in the panel of an entity, in the sheet that corrects that entity or an entry in its journal, or in the one that adds one. */
 export type TypedIn =
 	| { readonly entity: string; readonly corrects: boolean; readonly entry?: string }
 	| { readonly sheet: UnsavedEntity };
 
 /**
- * Where a user typed last, of all that is not saved except what is typed of members, as far as this
- * page knows; `undefined` with nothing to go on with. A sheet turned to an entity without a text for
- * it is nothing.
+ * Where a user typed last, of all that is not saved except what is typed of members and of the
+ * campaign itself, as far as this page knows; `undefined` with nothing to go on with. A sheet turned
+ * to an entity without a text for it is nothing.
  */
 export function lastTyped(
 	user: string,
@@ -744,6 +783,31 @@ const MEMBER_RULES: FieldRules<(typeof MEMBER_FIELDS)[number]> = {
 
 function isKeptMemberCorrection(value: unknown): value is Kept<MemberCorrectionAsTyped> {
 	return areKeptFields(value, MEMBER_RULES);
+}
+
+/** A campaign's name can be any text, as a member's can, and so can what is typed as a number. */
+const CAMPAIGN_RULES: FieldRules<(typeof CAMPAIGN_FIELDS)[number]> = {
+	names: CAMPAIGN_FIELDS,
+	isField: isText
+};
+
+/** Whether a text is a number as it is sent, and as the server gives it. */
+const isNumberAsSent = (text: string) =>
+	firstNumberIn(text) !== undefined && numberAsSent(text) === text;
+
+function isKeptCampaignCorrection(value: unknown): value is Kept<CampaignCorrectionAsTyped> {
+	if (!areKeptFields(value, CAMPAIGN_RULES)) return false;
+	const { words, start, sent = [], changed } = value;
+	const numbers = [...sent, changed?.now].flatMap((each) => each?.first_session_number ?? []);
+	return (
+		// The server gives an admin who is not part of the campaign no number.
+		(start.first_session_number === '' || isNumberAsSent(start.first_session_number)) &&
+		numbers.every(isNumberAsSent) &&
+		// The same number typed another way corrects nothing.
+		(sent.length > 0 ||
+			words.name !== start.name ||
+			numberAsSent(words.first_session_number) !== start.first_session_number)
+	);
 }
 
 /** Whether a value is a correction of these fields, by a title to name it by. */

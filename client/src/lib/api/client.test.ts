@@ -37,6 +37,7 @@ import {
 	addMember,
 	addText,
 	bringCampaignBack,
+	correctCampaign,
 	correctEntity,
 	correctEntry,
 	correctMember,
@@ -1190,5 +1191,46 @@ describe('bringCampaignBack', { tags: ['small'] }, () => {
 		['the user was put out', noSuchCampaign, { reason: 'status', status: 404 }]
 	])('says when %s', async (_, response, failure) => {
 		expect(await bringBack(answering(response).fetch)).toEqual({ ok: false, ...failure });
+	});
+});
+
+describe('correctCampaign', { tags: ['small'] }, () => {
+	const toCorrect = { based_on: 'p', name: ' The Salt Way', first_session_number: 0 };
+	const correct = (fetch: (request: Request) => Promise<Response>) =>
+		correctCampaign(createApi({ baseUrl: BASE, fetch }), 'salt-road', toCorrect);
+
+	it('patches the fields as they are, and gives the campaign as it is then', async () => {
+		const body = { position: 'q', data: { id: 'salt-road', name: ' The Salt Way' } };
+		const server = answering(() => Response.json(body));
+
+		expect(await correct(server.fetch)).toEqual({ ok: true, value: body });
+
+		const [request] = server.requests;
+		expect([request?.method, request?.url]).toEqual([
+			'PATCH',
+			'http://api.test/api/campaigns/salt-road'
+		]);
+		expect(await request?.json()).toEqual(toCorrect);
+	});
+
+	it.each([
+		[
+			'someone changed a field meanwhile',
+			() => changedSince('q', { first_session_number: 4 }),
+			{ reason: 'changed-since', position: 'q', now: { first_session_number: 4 } }
+		],
+		['the campaign is archived', campaignArchived, { reason: 'campaign-archived' }],
+		['the user was put out', noSuchCampaign, { reason: 'status', status: 404 }]
+	])('says when %s', async (_, response, failure) => {
+		expect(await correct(answering(response).fetch)).toEqual({ ok: false, ...failure });
+	});
+
+	it('waits no longer than a save may take', async () => {
+		const timeout = vi.spyOn(AbortSignal, 'timeout');
+
+		await correct(answering(() => Response.json({ position: 'q', data: {} })).fetch);
+
+		expect(timeout).toHaveBeenCalledExactlyOnceWith(SAVE_TIMEOUT);
+		timeout.mockRestore();
 	});
 });
