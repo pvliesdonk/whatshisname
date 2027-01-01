@@ -15,6 +15,7 @@ import {
 	usernameWaitedFor,
 	listNameTaken,
 	noSuchList,
+	noSuchPlace,
 	noSuchMention,
 	noSuchSession,
 	notLoggedIn,
@@ -46,6 +47,7 @@ import {
 	correctMember,
 	createApi,
 	linkMember,
+	moveList,
 	stopWaiting,
 	unlinkMember,
 	waitForUsername,
@@ -754,6 +756,70 @@ describe('correctList', { tags: ['small'] }, () => {
 		const timeout = vi.spyOn(AbortSignal, 'timeout');
 
 		await correct(answering(() => Response.json({ position: 'q', data: omens })).fetch);
+
+		expect(timeout).toHaveBeenCalledExactlyOnceWith(SAVE_TIMEOUT);
+		timeout.mockRestore();
+	});
+});
+
+describe('moveList', { tags: ['small'] }, () => {
+	const move = (response: () => Response) => {
+		const server = answering(response);
+		const api = createApi({ baseUrl: BASE, fetch: server.fetch });
+		const toMove = { based_on: 'p', place: 2 };
+		return { ...server, answer: moveList(api, 'salt-road', 'omens', toMove) };
+	};
+	const omens = { id: 'omens', name: 'Omens', place: 2, has_checkbox: false, archived: false };
+
+	it('patches the place alone, and gives the list as it is then', async () => {
+		const body = { position: 'q', data: omens };
+		const { answer, requests } = move(() => Response.json(body));
+
+		expect(await answer).toEqual({ ok: true, value: body });
+
+		const [request] = requests;
+		expect([request?.method, request?.url]).toEqual([
+			'PATCH',
+			'http://api.test/api/campaigns/salt-road/lists/omens'
+		]);
+		expect(await request?.json()).toEqual({ based_on: 'p', place: 2 });
+	});
+
+	/** A request that the server does not take, for this reason of its own. */
+	const invalid = (place: string[]) => () =>
+		Response.json(
+			{
+				type: 'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#invalid-request',
+				title: "The request does not fit the API's description",
+				status: 422,
+				errors: [{ place, kind: 'value_error' }]
+			},
+			{ status: 422 }
+		);
+
+	it.each([
+		['the campaign has no such list', noSuchList, { reason: 'no-such-list' }],
+		[
+			'someone moved it meanwhile',
+			() => changedSince('q', { place: 3 }),
+			{ reason: 'changed-since' }
+		],
+		['it cannot have the place', noSuchPlace, { reason: 'no-such-place' }],
+		[
+			'the server does not take the position',
+			invalid(['body', 'based_on']),
+			{ reason: 'status', status: 422 }
+		],
+		['the campaign is archived', campaignArchived, { reason: 'campaign-archived' }],
+		['the user was put out', noSuchCampaign, { reason: 'status', status: 404 }]
+	])('says when %s', async (_, response, failure) => {
+		expect(await move(response).answer).toEqual({ ok: false, ...failure });
+	});
+
+	it('waits no longer than a save may take', async () => {
+		const timeout = vi.spyOn(AbortSignal, 'timeout');
+
+		await move(() => Response.json({ position: 'q', data: omens })).answer;
 
 		expect(timeout).toHaveBeenCalledExactlyOnceWith(SAVE_TIMEOUT);
 		timeout.mockRestore();

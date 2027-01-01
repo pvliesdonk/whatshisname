@@ -93,6 +93,20 @@ describe('what was done last', { tags: ['small'] }, () => {
 		}
 	});
 
+	it('says what became of the list that was moved, until another is or the user goes on', () => {
+		const { done } = doneIn();
+		const said = { list: 'quests', words: 'Quests is 2 of 3 now.', place: '2 of 3' };
+
+		done.sayOfMovedList(said);
+		expect(done.ofMovedList).toBe(said);
+		done.sayOfMovedList(undefined);
+		expect(done.ofMovedList).toBeUndefined();
+
+		done.sayOfMovedList(said);
+		done.forget();
+		expect(done.ofMovedList).toBeUndefined();
+	});
+
 	it('says of a move the list in the panel of the entity, and its title as well elsewhere', () => {
 		const { done, page } = doneIn();
 

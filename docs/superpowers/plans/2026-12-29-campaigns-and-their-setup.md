@@ -1,11 +1,11 @@
 # Campaigns and their setup: plan
 
-Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues in 80 pull requests, two of them fixes: that of #763 (#845), which section 33 begins with, and that of #860 (section 35a). Sections 1 to 22b were one stack, merged into the integration branch on 30 December 2026; from section 23 on each issue has a stack of its own (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
+Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues in 81 pull requests, two of them fixes: that of #763 (#845), which section 33 begins with, and that of #860 (section 35a). Sections 1 to 22b were one stack, merged into the integration branch on 30 December 2026; from section 23 on each issue has a stack of its own (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
 
 - **The integration branch** is `integration/campaigns-and-their-setup` ([how](../../contribute/integration-branches.md)). It is the base of section 1 and of the first section of each later stack; every other section's base is the branch of the section above it on this page.
-- **The stacks from section 23 on:** 23 to 26 ([#732](https://github.com/pvliesdonk/whatshisname/issues/732), with 24a, 25a and 25b, and with 23b for [#635](https://github.com/pvliesdonk/whatshisname/issues/635)), 27 to 32 ([#733](https://github.com/pvliesdonk/whatshisname/issues/733), with 28a, 28b, 29a, 30a, 30b, 30c, 31a, 31e, 31b, 31c, 31d, 32a, 32b and 32c), the fix of [#763](https://github.com/pvliesdonk/whatshisname/issues/763), a pull request by itself, 33 to 39 ([#734](https://github.com/pvliesdonk/whatshisname/issues/734), with 33a, 33b, 33c and 33e before 33, 33f and 33d after it, 34a before 34, 35a after 35, 36a and 36b before 36 and 36c, 36e and 36d after it, and 37a before 37), 40 to 42 ([#735](https://github.com/pvliesdonk/whatshisname/issues/735)), and 43 and 44 ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)). The agent merges each into the integration branch once every pull request in it is settled, and the next starts from there.
+- **The stacks from section 23 on:** 23 to 26 ([#732](https://github.com/pvliesdonk/whatshisname/issues/732), with 24a, 25a and 25b, and with 23b for [#635](https://github.com/pvliesdonk/whatshisname/issues/635)), 27 to 32 ([#733](https://github.com/pvliesdonk/whatshisname/issues/733), with 28a, 28b, 29a, 30a, 30b, 30c, 31a, 31e, 31b, 31c, 31d, 32a, 32b and 32c), the fix of [#763](https://github.com/pvliesdonk/whatshisname/issues/763), a pull request by itself, 33 to 39 ([#734](https://github.com/pvliesdonk/whatshisname/issues/734), with 33a, 33b, 33c and 33e before 33, 33f and 33d after it, 34a before 34, 35a after 35, 36a and 36b before 36 and 36c, 36e and 36d after it, and 37a and 37b before 37), 40 to 42 ([#735](https://github.com/pvliesdonk/whatshisname/issues/735)), and 43 and 44 ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)). The agent merges each into the integration branch once every pull request in it is settled, and the next starts from there.
 - **The order** follows GitHub's issue dependencies, with one more that they do not have: the choice of a campaign (#732) stands on archiving one (#728), whose Bring back it shows.
-- **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it: section 16 became 16a and 16b, section 23 became 21b, 23 and 23b, the first of them before section 22, which needs to know the open campaign, section 22 became 22 and 22b, section 24 became 24a and 24, section 25 became 25a, 25 and 25b, section 28 became 28a, 28b and 28, section 29 became 29a and 29, section 30 became 30a, 30b, 30c and 30, section 31 became 31a, 31e, 31, 31b, 31c and 31d, of which 31e, split off last, comes before 31, section 32 became 32a, 32b, 32c and 32, section 33 became 33a, 33b, 33c, 33e, 33, 33f and 33d, of which 33e comes before 33 and 33f, split off last, before 33d, section 34 became 34a and 34, section 36 became 36a, 36b, 36, 36c, 36e and 36d, of which 36e, split off last, comes before 36d, and section 37 became 37a and 37. The numbers after them stayed.
+- **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it: section 16 became 16a and 16b, section 23 became 21b, 23 and 23b, the first of them before section 22, which needs to know the open campaign, section 22 became 22 and 22b, section 24 became 24a and 24, section 25 became 25a, 25 and 25b, section 28 became 28a, 28b and 28, section 29 became 29a and 29, section 30 became 30a, 30b, 30c and 30, section 31 became 31a, 31e, 31, 31b, 31c and 31d, of which 31e, split off last, comes before 31, section 32 became 32a, 32b, 32c and 32, section 33 became 33a, 33b, 33c, 33e, 33, 33f and 33d, of which 33e comes before 33 and 33f, split off last, before 33d, section 34 became 34a and 34, section 36 became 36a, 36b, 36, 36c, 36e and 36d, of which 36e, split off last, comes before 36d, and section 37 became 37a, 37b and 37. The numbers after them stayed.
 - **One subagent builds each pull request** and answers its hosted review. The next one starts once the one below is self-reviewed and pushed, and is pushed once that one is settled.
 - **A section is marked done in the pull request above it,** the last of a stack in the first of the next stack. The builder adds "For later sections" where it settled something a later one needs.
 - **Every section ends with the same task**: run the gates and the `self-reviewing` skill, against the pull request's base, as `AGENTS.md`, "Hard PR Acceptance Gates", says (gate 7 for the browser tests), fix or justify every finding, wait until the pull request below is settled, push, open the pull request as a draft on its base, add it to its stack from the second one on (`gh stack link --base integration/campaigns-and-their-setup`), and take it through the `shipping-prs` skill, steps 5 and 6, until it is settled.
@@ -1503,6 +1503,8 @@ What sections 37 to 39 need to know of these parts:
 
 Branch `refactor/734-setup-lists`, on section 36d's. Refs #734.
 
+Done: [#871](https://github.com/pvliesdonk/whatshisname/pull/871).
+
 The campaign's lists and their sheets leave `SetupPage.svelte`, before sections 37 and 38 add to them, and nothing changes for a user. The tests of the setup that were there stay as they are, which is what shows that. Split off from section 37, since a refactoring is a pull request of its own.
 
 - **The files:**
@@ -1526,11 +1528,68 @@ What later sections need to know of it:
 | 38 | "Archived lists" goes in `SetupLists.svelte`, apart from those in use. Archive in the sheet is `SetupListSheets.svelte`'s. A list archived from its own sheet has no pencil any more once it closed, and the focus goes to the screen: `oncorrectclosed` in `SetupPage.svelte` decides that |
 | 39 | Nothing: it is about the campaign's page |
 
+### 37b. feat(client): send the move of a list
+
+Branch `feat/734-send-move`, on section 37a's. Refs #734.
+
+What Campaign setup does once a list is to be moved, without a screen: the call, `MoveList` (`src/lib/move-list.svelte.ts`), and what the open campaign and `LastDone` keep of it. Split off from section 37, as 34a was from 34: with the buttons it was nine source files.
+
+- **A call of its own,** `moveList`, and not `place` in `correctList`, as section 36c expected: a move answers other refusals (no such place), its `changed-since` needs no values, and nothing typed is kept for it. Both send through one helper.
+- **A move is one place up or down from where the user sees the list,** counted in the lists on the screen, so also after a move whose read failed.
+- **One move at a time.** `saving` has the id of the list that is moved. A tap meanwhile does nothing (Proposal): it is not kept for later. The rows have changed places once the answer is there, so the same spot on the screen is another list's button by then.
+- **The new place shows and is said as soon as the server answers,** and the campaign is read after that, since others can have moved the lists around it. What is said: "“Quests” is 2 of 6 now.", and in short "2 of 6" (Proposal).
+- **The next move starts from the server's last word,** in `placesPosition` of `CampaignContent` until the next read, as `archivedPosition` is for archiving. It is apart from the position of the lists, from which a correction of a name starts: with a later one there, a name that someone else changed meanwhile would be overwritten without a word. So a move and a kept correction of a name do not spoil each other.
+- **One case is left:** when no read succeeds after a move, the next one starts from that answer, and what someone else moved between the read and that answer is on no screen yet. The list then goes to the place that is said, among lists that can be others than the user sees, until a read succeeds.
+- **What others did,** with words that are Proposals:
+
+| What the move meets | What is said once the campaign was read again |
+|---|---|
+| The list has another place (`changed-since`), or there are fewer lists now (a 422 for `place`) | "The lists were changed meanwhile. “Quests” is 3 of 6 now." |
+| It is at the place that was asked for already | "“Quests” is 2 of 6 now.": no failure |
+| Only other lists have moved | The same: the move is saved |
+| The list was archived, which can be a `changed-since`, a 422 or a 200 with an archived list | "“Quests” is no longer in use." |
+| The campaign was archived | The reason for a save that is refused, until the screen itself says that it is archived |
+| No answer, or a server that cannot save | The usual reason, or where the list is when the read finds that the move did arrive |
+| Someone else logged in, or the login ended | The usual words for those, until a read succeeds. Nothing is sent for another user |
+
+- **When that read fails too,** only what the answer said is said: "The lists were changed meanwhile." Until it has ended nothing is said of such a refusal, and then also to a user who went on (Proposal): they have not been told that their list was not moved. A next move that begins during that read leaves it unsaid, since what is said is of the last move; holding `saving` until the read ends would hold every save of the setup for as long as a read takes, which has no limit.
+- **The words go** when the user goes on, when a later read finds the list elsewhere, under another name or among more or fewer lists, and when a next move starts. `look()`, called after each read, does the second.
+- **For the tests:** `serving` moves a list as the server does, with the places of all lists. `putList` and `putListAway` are someone else's move and archiving, and `noSuchPlace` the 422.
+
+What later sections need to know of it:
+
+| Section | What it finds |
+|---|---|
+| 37 | `new MoveList(api, lastDone, page)` with `content`, `show` (`reader.showPlace`) and `read`, as `ScreenReads.archiving` makes an `ArchiveCampaign`; `move(<list>, -1)` is up and `1` down. `look()` after each read. It goes by nothing else that saves: what waits for what is the screen's. `move` settles once the read after it has ended, and `saving` is empty from the answer on |
+| 37 | `lastDone.ofMovedList` has the `list` it is about, the `words`, and `place` only when the place is all there is to say: that one can stand in the row, the words without it are why it was not moved, or what else happened. `list` can be one that has no row any more. `CampaignScreen.svelte` does not show it |
+| 37 | `move` forgets what `LastDone` said, so "Added “Ships”." goes as a list is moved |
+| 38 | `MoveList` is a pattern for a save from a row, without a sheet. Archiving a list or bringing one back changes the places of others, so read the campaign after it: that takes away `placesPosition` and `look()` corrects the words. `patchList` in `api/client.ts` sends any correction of a list |
+| 38 | In the tests `putListAway` archives a list on the server. `serving` does not take `archived` from the client yet, nor bring a list back |
+| 39 | Nothing |
+
 ### 37. feat(client): move a list
 
-Branch `feat/734-move-list`, on section 37a's. Refs #734.
+Branch `feat/734-move-list`, on section 37b's. Refs #734.
 
-Two buttons, no dragging. The first has no way up and the last none down. Focus stays on the button of the list that moved, and the new place is announced.
+Two buttons in each row of the setup's lists, up and down, no dragging. The new place shows and is announced.
+
+- **The files:** `screen-reads.ts` (`moving(lastDone)`, as `archiving`), `setup-lists.svelte.ts`, `SetupLists.svelte`, `view/Lists.svelte` and `SetupPage.svelte`, and `CampaignScreen.svelte` or `view/double-tap.ts` only if the pause below needs it there.
+- **The buttons** come before the pencil, in the order up, down, pencil, for the eye and for the keyboard, each at least 44 px. Each names the list and the way: "Move Quests up", "Move Quests down". Icons `arrow-upward` and `arrow-downward`, in the pencil's colour. An archived campaign shows none.
+- **The first has no way up and the last none down;** a single list has neither. As on the canvas those buttons are there and dimmed, to 38%, on the icon alone, so that the focus ring stays whole. They are `aria-disabled` and not `disabled`: a button that is `disabled` loses the focus as soon as its list reaches the end.
+- **Focus stays on the button that was tapped,** also when a read puts the rows in another order. WebKit gives a tapped button no focus by itself, so the tap does. `keepFocus` in `SetupPage.svelte` then holds it. The row that moved scrolls into sight, no further than needed.
+- **Several taps in a row: each waits for the one before** (Proposal). After a move the button under the finger is the neighbour's, and a second tap would move that list back. So all arrows are dimmed and do nothing while a move is under way and for 500 ms after the order of the rows changed, by an answer or a read; that is `LONGEST_PAUSE` of `view/double-tap.ts`, within which the screen drops a second tap at the same spot anyway. Every tap that does nothing falls on a dimmed button. The pencils stay as they are. To move a list far, the user taps, waits and taps again.
+- **What waits for what:** a move, archiving the campaign, an addition and a correction of a list wait for each other, one at a time. A move counts in `saving` of `SetupListsState`, for which archiving waits; `waits` is true while the campaign is being archived or a list is being moved, so no sheet opens and no sheet's save starts; and the arrows wait while an addition or a correction is saved. A move ends what was said of archiving. It goes through `seeThrough`, since it can outlast the screen. The constructor of `SetupListsState` has five parameters: give it archiving and moving as one.
+- **What is said:** the row's second line has the place, "With a checkbox · 2 of 6", and "Saving…" during the move, so no row grows. Why a list was not moved is a line of its own in its row. One polite live region under the rows has the full words, for a screen reader also when the focus did not move, and is seen only when the list has no row any more. Not in the line of `CampaignScreen.svelte` above the page, which would shift the rows from under the finger. Announced once: the row's own words are in no live region.
+- **At 320 px and text at 200%** the three buttons go on a line of their own, together, below the name; at the usual size they stay beside it, with a long name breaking in the 168 px that are left. The browser test "a pencil leaves a list's name most of a narrow phone" changes with it.
+- **Without a reload** the main screen's tabs, the sheet that adds an entity, the one that moves one and the offer after an `@` have the new order, and the tab that was chosen stays chosen: test it in the layout, with a name typed in the list's sheet before the move that is saved after it.
+- **The browser tests,** in both engines: `correctList` in `e2e/campaign.ts` learns `place`. Answer the write in the page and never on the server, since the tests share one database. The states of `quality-floor.spec.ts` get the first, a middle and the last row, a move under way and one that failed; `safe-areas.spec.ts` the buttons.
+- **The documents:** `look.md` (Campaign setup, and a part of its own for moving a list), `architecture.md` ("Through the API alone", `MoveList` and `LastDone`, which no screen uses yet, `SetupListsState`), `api.md` (what the client uses), `README.md`. The threat model has nothing of it: nothing is stored.
+
+What sections 38 and 39 need to know is what section 37b says of them, and:
+
+| Section | What it finds |
+|---|---|
+| 38 | An Archive or Bring back of a list waits for a move and a move for it: add it to `saving` and `waits` of `SetupListsState`. A list that is archived takes its row with it, and `keepFocus` gives the focus to the screen |
 
 ### 38. feat(client): archive a list
 

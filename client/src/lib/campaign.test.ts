@@ -153,6 +153,44 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 		expect(reader.open.content).toBeUndefined();
 	});
 
+	it('takes note of a list that was moved, apart from the position that a corrected name starts from', async () => {
+		const names = ['Quests', 'Places', 'Loot'];
+		const lists = names.map((name, at) => ({
+			id: name.toLowerCase(),
+			name,
+			place: at + 1,
+			has_checkbox: false,
+			archived: false
+		}));
+		const reader = readerOf(serving({ ...saltRoad(), lists }));
+		const places = () => reader.open.content?.lists.data.map(({ name, place }) => [place, name]);
+		// Before anything was read there is nothing to move.
+		reader.showPlace('salt-road', 'loot', { place: 1, position: 'q' });
+		await reader.read();
+		const position = reader.open.content?.lists.position;
+		const asRead = [
+			[1, 'Quests'],
+			[2, 'Places'],
+			[3, 'Loot']
+		];
+
+		reader.showPlace('low-tide', 'loot', { place: 1, position: 'q' });
+		reader.showPlace('salt-road', 'ships', { place: 1, position: 'q' });
+		expect(places()).toEqual(asRead);
+		expect(reader.open.content?.placesPosition).toBeUndefined();
+		reader.showPlace('salt-road', 'loot', { place: 1, position: 'q' });
+
+		expect(places()).toEqual([
+			[1, 'Loot'],
+			[2, 'Quests'],
+			[3, 'Places']
+		]);
+		expect(reader.open.content).toMatchObject({ placesPosition: 'q', lists: { position } });
+		await reader.read();
+		expect(places()).toEqual(asRead);
+		expect(reader.open.content?.placesPosition).toBeUndefined();
+	});
+
 	it('gives the user', async () => {
 		const notebook = saltRoad();
 		const reader = readerOf(serving(notebook));

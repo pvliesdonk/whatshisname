@@ -61,6 +61,10 @@ export type ListFields = Readonly<
 export type ListToCorrect = Readonly<
 	Pick<components['schemas']['ListToCorrect'], 'based_on' | 'name' | 'has_checkbox'>
 >;
+/** The place that a list is to have, counted from 1 among the lists in use, and the position of the read in which the user saw where it was. */
+export type ListToMove = Readonly<
+	Required<Pick<components['schemas']['ListToCorrect'], 'based_on' | 'place'>>
+>;
 /** What can be corrected of a campaign beside whether it is archived: its name, and the number of its first session. */
 export type CampaignFields = Readonly<
 	Pick<components['schemas']['RefusedCampaignFields'], 'name' | 'first_session_number'>
@@ -274,6 +278,14 @@ export type CorrectListFailure =
 	| { reason: 'no-such-list' }
 	| { reason: 'list-name-taken'; list: List }
 	| { reason: 'changed-since'; position: string; now: ListFields };
+
+/**
+ * Why a list was not moved: a failure any call can have, the campaign does not have the list, it
+ * got another place since `based_on`, also when it is back by now, or no list in use can have the
+ * place, or this one is archived (docs/design/api.md, Correcting a list). Nothing was moved after any refusal.
+ */
+export type MoveListFailure =
+	Failure | { reason: 'no-such-list' } | { reason: 'changed-since' } | { reason: 'no-such-place' };
 
 /**
  * A member who was added, as they are now, and whether an earlier try had added them already: then
@@ -873,6 +885,20 @@ function refusalToCorrectList(error: unknown): Exclude<CorrectListFailure, Failu
 	return undefined;
 }
 
+/** Sends a correction of a list, whatever it is of, and waits no longer than a save may take. */
+function patchList(
+	api: Api,
+	campaign: string,
+	list: string,
+	correction: components['schemas']['ListToCorrect']
+) {
+	return api.PATCH('/api/campaigns/{campaign_id}/lists/{list_id}', {
+		params: { path: { campaign_id: campaign, list_id: list } },
+		body: correction,
+		signal: AbortSignal.timeout(SAVE_TIMEOUT)
+	});
+}
+
 /**
  * Ask the server to correct a list's name, whether it has a checkbox, or both (docs/design/api.md,
  * Correcting a list). The same correction can be sent again after any failure, as one of an entity can.
@@ -883,14 +909,36 @@ export function correctList(
 	list: string,
 	correction: ListToCorrect
 ): Promise<Answer<Read<List>, CorrectListFailure>> {
-	return answerOf(
-		api.PATCH('/api/campaigns/{campaign_id}/lists/{list_id}', {
-			params: { path: { campaign_id: campaign, list_id: list } },
-			body: correction,
-			signal: AbortSignal.timeout(SAVE_TIMEOUT)
-		}),
-		refusalToCorrectList
-	);
+	return answerOf(patchList(api, campaign, list, correction), refusalToCorrectList);
+}
+
+const INVALID_REQUEST: components['schemas']['InvalidRequest']['type'] =
+	'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#invalid-request';
+
+/** Whether a refusal says that the list cannot have the place that was sent. */
+const isAboutPlace = (error: unknown): boolean =>
+	isProblem<components['schemas']['InvalidRequest']>(error, INVALID_REQUEST) &&
+	error.errors.some(({ place }) => place.join() === 'body,place');
+
+/** The refusals that moving a list has beside those of any call. */
+function refusalToMoveList(error: unknown): Exclude<MoveListFailure, Failure> | undefined {
+	if (notThere(error) === NO_SUCH_LIST) return { reason: 'no-such-list' };
+	if (isProblem(error, CHANGED_SINCE)) return { reason: 'changed-since' };
+	return isAboutPlace(error) ? { reason: 'no-such-place' } : undefined;
+}
+
+/**
+ * Ask the server to move a list to another place among the lists in use (docs/design/api.md,
+ * Correcting a list). The same move can be sent again after any failure: a list that has the place
+ * already is not moved, nor refused, also one that was archived since and keeps that place.
+ */
+export function moveList(
+	api: Api,
+	campaign: string,
+	list: string,
+	move: ListToMove
+): Promise<Answer<Read<List>, MoveListFailure>> {
+	return answerOf(patchList(api, campaign, list, move), refusalToMoveList);
 }
 
 /** The `detail` of the 404 for such a member, as for an entity. */
