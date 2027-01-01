@@ -1904,7 +1904,7 @@ What sections 41b and 41c need to know of the component:
 
 ### 41b. feat(client): show an admin one campaign
 
-Branch `feat/735-one-campaign`. Refs #735.
+Branch `feat/735-one-campaign`. Refs #735. Done: [#896](https://github.com/pvliesdonk/whatshisname/pull/896).
 
 A row leads to `#/campaigns/<campaign>`: its name, "You are not part of this campaign." where that holds, and its roster to read, with "Archived members" apart. An archived one says so. Nothing there opens it. It takes the list's place at every width: beside the list on a tablet is section 41f, split off since this one is over five files of source without it, and is right on a tablet by itself. What is left is still over the limits, by what one way from a row to what it leads to needs: the address, two reads, the screen and the way back.
 
