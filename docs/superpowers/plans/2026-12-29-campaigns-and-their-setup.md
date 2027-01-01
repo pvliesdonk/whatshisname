@@ -1882,25 +1882,15 @@ The states behind the roster's sheets and rows take a whole `CampaignContent`, w
 
 Branch `refactor/735-roster-component`. Refs #735. Done: [#894](https://github.com/pvliesdonk/whatshisname/pull/894).
 
-The rows with their sheets, and what opens, closes and saves these, move out of `RosterPage.svelte` into `RosterMembers.svelte`, which gets a `RosterContent`, so that section 41c can show it on the admin's screen. Nothing changes for a user.
+The rows with their sheets, and what opens, closes and saves these, move out of `RosterPage.svelte` into `RosterMembers.svelte`, which gets a `RosterContent`, so that section 41c can show it on the admin's screen. Nothing changes for a user. Section 41h changed how it stands to its screen, and has the table for 41c.
 
 - **What stays in `RosterPage.svelte`:** `CampaignScreen.svelte`, the line about the roster, the `ScreenReads`, the `LastDone`, and what happens when the user leaves the campaign (`startLeaving`, `leaveCampaign`), which the component is given.
-- **The sheets stand after the screen's `main`,** as section 37a has it, and the rows inside it. Section 37a made two components and a state of that. Here one component does: it takes the screen around the rows as a snippet, renders that with the rows in it, and has the sheets after it. The focus, the effects and the sheets are moved as they stood, where a state between two components would have them written anew.
+- **The sheets stand after the screen's `main`,** as section 37a has it, and the rows inside it. Section 37a made two components and a state of that. Here one component does: it took the screen around the rows as a snippet, until section 41h. The focus, the effects and the sheets are moved as they stood, where a state between two components would have them written anew.
 - **What holds by order alone,** checked by a log of the running code before and after the move, over opening, reading again, each sheet, and going with two sheets open:
-  - `CampaignScreen.svelte` calls `onread` in an effect, which runs before those of the component (`recognise`, `show`, the focus after the picker), since it is rendered within it. That is as it was.
+  - `CampaignScreen.svelte` calls `onread` in an effect, which runs before those of the component (`recognise`, `show`, the focus after the picker). That is as it was.
   - After a read `lookAgain` has archiving look first, then the user's line, then both sheets, and lets go of the user's line only when the sheet that corrects went. It is moved as it was.
   - As the screen goes, `choosing.leave()` and `adding.user.leave()` now come before `reads.end()`, where they came after it. That is the one thing that changed in the log, and it makes no difference: neither asks whether the screen is gone, and the three run in one go, before anything that waits can go on.
 - **Tests:** those of the roster stay as they are. None of them held that a sheet stands outside `main`, which `sheets-beside.svelte.test.ts` now does for each of the four.
-
-What sections 41b and 41c need to know of the component:
-
-| It takes | What that is |
-|---|---|
-| `content` | A `RosterContent`: always of the same campaign and for the same user, so each of these needs a component of its own (`{#key}`), and it is there only once the roster was read |
-| `kept`, `reads`, `lastDone` | The same ones for as long as it is there. Of `ScreenReads` it uses `api`, `isGone`, `read`, `readAgain` and `seeThrough`, and of `LastDone` `forget`, `sayMemberAdded` and `sayMemberArchived`. `isGone` is asked each time and is no state, so it has to stay a getter on `reads` |
-| `frame` | `takeFocus` and `isFocusFree` of the screen, once that is there. `ScreenFrame.svelte` has both, as `CampaignScreen.svelte` does |
-| `startLeaving`, `leaveCampaign` | Called before the server is asked to archive or unlink the user's own member, and once it did |
-| `screen` | A snippet that gets three things: the rows, to render in the screen's `main`; whether a sheet lies over the screen, for `isCovered`; and what to call as the screen opens and after each read, `onread`, from an effect within the snippet and untracked, as `CampaignScreen.svelte` does |
 
 ### 41b. feat(client): show an admin one campaign
 
@@ -1952,9 +1942,8 @@ What later sections need to know of it:
 
 | Section | What it finds |
 |---|---|
-| 41c, 41d, 41 | A campaign shows in two places of `AllCampaignsPage.svelte`: in a `ScreenFrame.svelte` of its own on a phone, and in the pane of `ListAndPane.svelte` from 840 px. Only one is there, and crossing 840 px makes the other anew. So the states of a sheet, and what is typed, belong in the page's script or in a component around both, or a turned tablet loses them |
+| 41c, 41d, 41 | A campaign shows in two places of `AllCampaignsPage.svelte`: in a `ScreenFrame.svelte` of its own on a phone, and in the pane of `ListAndPane.svelte` from 840 px. Only one is there, and crossing 840 px makes the other anew. So the states of a sheet, and what is typed, belong in the page's script or in a component after both, as that of section 41h, or a turned tablet loses them |
 | 41c, 41d, 41 | A sheet goes after the `ScreenFrame` at each width, never in the pane. `isCovered` at both frames keeps the focus from `main`; the pane takes the focus as it opens and does not know of a sheet yet, so it needs the same before a sheet can be open while a window widens |
-| 41c | The roster's sheets ask the screen around them for the focus (`frame`). Beside the list that is the screen's `takeFocus`, which gives the pane the focus first. The pane has no `isFocusFree` yet: with the focus on the pane no control has it |
 | 41c | The headings in `view/OneCampaign.svelte` are of level 3 in the pane and 2 on a phone, by `beside`. That of `RosterMembers.svelte`, "Archived", has to follow. The pane is 16 px in around its content, so a row of `view/Roster.svelte` stands 32 px in, and a pencil ends at 20 px, as drawn |
 | 41d | "Edit the name" is in the bar on a phone only. From 840 px it stands beside the name in the pane, whose heading is in `ListAndPane.svelte`: the bar there is that of All campaigns |
 | 41 | "Archive this campaign" goes under the roster at each width, in `view/OneCampaign.svelte`; its question is a sheet. The archived line has rounded corners in the pane, which `view/ArchivedLine.svelte` has to get there |
@@ -1971,20 +1960,41 @@ Once the server has archived or unlinked the user's own member, `ArchiveMember` 
 - **The difference is in the screen's own `leave`,** and neither state asks where it is or whether the user is an admin. A `leave` that takes nothing is one that leaves, so the roster's screen and its tests stay as they are.
 - **A try whose answer was lost** does not call `leave`, as before: the read after it finds what became of it, and the states then say that it was done by themselves.
 
-What later sections need to know of it:
-
-| Section | What it finds |
-|---|---|
-| 41h, 41c | `RosterMembers.svelte`, and whatever 41h makes of its script, calls `leaveCampaign` without what `leave` is given, in two places, and the type of that prop has none. 41c has both pass it on: TypeScript does not object to a function that drops it, so a test of each of the two on the admin's screen has to |
-| 41c | What is passed on reads with the screen's own `read`, so a `leaveCampaign` there needs no more than `reader.leave(id)` and then that |
+What section 41c needs to know of it is in the table of section 41h.
 
 ### 41h. refactor(client): let a roster's sheets stand without its screen in them
 
 Branch `refactor/735-roster-apart`. Refs #735.
 
-`RosterMembers.svelte` renders the whole screen around its rows, and it is there for one campaign, once its roster was read. Beside the list on a tablet that is the list too: choosing another row would make the list anew, which then forgets where it was scrolled to, and so would the first read of a roster, on a phone as well, where Back loses the focus that it had. So the rows get a place of their own, in the pane or in `main`, with the sheets after the screen (Proposal): a state that holds what the component's script has now, one component for the rows and one for the sheets, as `setup-lists.svelte.ts`, `SetupLists.svelte` and `SetupListSheets.svelte` are for the lists. Nothing changes for a user, and the tests of the roster stay as they are.
+`RosterMembers.svelte` rendered the whole screen around its rows, and it is there for one campaign, once its roster was read. This section was to divide it into a state, one component for the rows and one for the sheets, as `setup-lists.svelte.ts`, `SetupLists.svelte` and `SetupListSheets.svelte` are for the lists. A trial on the admin's screen, in Chromium and WebKit, showed that it needs a smaller change: the component stands after the screen, with its sheets, and gives the screen its rows as a snippet, to render in `main` or in the pane. Nothing changes for a user, and the tests of the roster stay as they are.
 
-- **What holds by order alone** is under section 41e. That section kept one component so as not to write the effects and the focus anew. The log of the running code that it speaks of is the check here too.
+- **What was tried,** at 1280 px with the list scrolled and two rows chosen after each other, and on a phone with the focus on Back while the roster is read for the first time:
+
+| The component | The list | Back | A sheet that is open as the browser goes back to another campaign |
+|---|---|---|---|
+| Around the screen, one for each campaign, as it was | Made anew, at its top | Loses the focus, to `main` | Goes |
+| Around the screen, always the same one, with no members before the first read | Stays, where it was scrolled to | Keeps it | Stays open over the other campaign |
+| After the screen, one for each campaign | Stays, where it was scrolled to | Keeps it | Goes |
+
+- **The third is what this section does.** A sheet that is open there also stays, with what is typed and the focus, as the window crosses 840 px. The first two were tried in Chromium alone.
+- **What holds by order alone** is under section 41e, and the log of the running code was compared again, now over every test of the roster, going with two sheets open and with both versions open. What is called, sent, said and given the focus is the same and in the same order, but for one thing: the screen is there first, and its rows come right after it, once the component has given them, so `main` takes the focus just before they are in it. A browser shows no frame between the two: frame by frame the page was the same before and after, in both engines.
+- **As the component opens** it calls `lookAgain` by itself, since the screen's first `onread` comes before it is there.
+
+What section 41c needs to know of the component, in place of what earlier sections said of it:
+
+| What | How it is |
+|---|---|
+| Where it stands | After the `ScreenFrame.svelte` of either width, once, outside what the width chooses: so a sheet outlasts a window that crosses 840 px |
+| How long it is there | For one campaign and one user, so in a `{#key}` by the campaign's id, and only once the roster was read |
+| `content` | A `RosterContent` |
+| `kept`, `reads`, `lastDone` | The same ones for as long as it is there. Of `ScreenReads` it uses `api`, `isGone`, `read`, `readAgain` and `seeThrough`, and of `LastDone` `forget`, `sayMemberAdded` and `sayMemberArchived`. `isGone` is asked each time and is no state, so it has to stay a getter on `reads` |
+| `frame` | `takeFocus` and `isFocusFree` of the screen, once that is there. Beside the list `takeFocus` is that of `AllCampaignsPage.svelte`, which gives the pane the focus first. The pane has no `isFocusFree` yet: with the focus on the pane no control has it |
+| `startLeaving`, `leaveCampaign` | Called before the server is asked to archive or unlink the user's own member, and once it did. `ArchiveMember` and `LinkMember` give `leave` what they do after anyone else's member (section 41g). The component calls `leaveCampaign` without it, in two places, and the type of that prop has none. 41c has both pass it on: TypeScript does not object to a function that drops it, so a test of each of the two on the admin's screen has to. What is passed on reads with the screen's own `read`, so a `leaveCampaign` there needs no more than `reader.leave(id)` and then that |
+| `rowsForScreen()` | Gives the rows with "Add a member" and the archived ones, for the screen to render: `{@render rows?.()}`, with `rows` derived from it, since nothing is there until the component is |
+| `isCovering()` | Whether a sheet lies over the screen: for `isCovered` of both frames, and for the pane, which takes the focus as it opens |
+| `lookAgain()` | To be called after each read, of the list too, which has the name and whether the campaign is archived. From an effect that runs before the component's own, and untracked, as `CampaignScreen.svelte` calls `onread`: one in a component that stands before this one, since an effect in the script of the page that has them both runs after theirs |
+| The heading | "Archived", of level 2. In the drawing it is "Archived members", and in the pane of level 3 |
+| What it does not say | What `view/OneCampaign.svelte` says beside the rows: that the campaign is archived, "You are not part of this campaign.", "Roster", and "No members: nobody can open it" in the place of the members in use, for whom the component shows an empty list |
 
 ### 41c. feat(client): change any campaign's roster as an admin
 
