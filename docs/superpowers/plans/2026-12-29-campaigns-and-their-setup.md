@@ -1795,7 +1795,7 @@ What later sections need to know of it:
 
 ### 40c. refactor(client): share what a screen outside a campaign needs
 
-Branch `refactor/735-screen-frame`. Refs #735.
+Branch `refactor/735-screen-frame`. Refs #735. Done: [#889](https://github.com/pvliesdonk/whatshisname/pull/889).
 
 `CampaignScreen.svelte` needs a campaign that was read. What a screen has without one moves to a component of its own, which `CampaignScreen.svelte` then uses: the document's title, `main` with its bar, the focus as it opens and when a control goes, the scrolling and the safe areas. Nothing changes for a user, and the tests of the roster and the setup stay as they are.
 
