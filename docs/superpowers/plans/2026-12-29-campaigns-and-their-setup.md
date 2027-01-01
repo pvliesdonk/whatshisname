@@ -1759,7 +1759,7 @@ These were three sections, 40 to 42. What the sections above have "For section 4
 
 ### 40a. chore: name an admin in the developer's run
 
-Branch `chore/735-developer-admin`. Refs #735.
+Branch `chore/735-developer-admin`. Refs #735. Done: [#886](https://github.com/pvliesdonk/whatshisname/pull/886).
 
 `scripts/developer_server.py` hands the server its admins, as the `whatshisname` command does from `WHATSHISNAME_ADMINS`: the user called `dev` and no other. Nothing in the client changes.
 
