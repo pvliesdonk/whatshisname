@@ -310,6 +310,7 @@ test(
 		// So low that the setup scrolls.
 		await page.setViewportSize({ width: 412, height: 300 });
 		await page.goto(`/${await addressOf(page, 'setup')}`);
+		const [list] = (await servedCampaign(page.request)).lists;
 		const archive = page.getByRole('button', { name: m.campaign_archive(), exact: true });
 		await expect(archive).toBeVisible();
 		await withSafeAreas(page, PORTRAIT);
@@ -339,8 +340,8 @@ test(
 		await isClear(page.getByRole('button', { name: m.campaign_archive_confirm(), exact: true }));
 		await page.getByRole('button', { name: m.sheet_cancel() }).click();
 
-		for (const name of [m.campaign_edit(), m.list_add()]) {
-			await page.getByRole('button', { name }).click();
+		for (const name of [m.campaign_edit(), m.list_edit({ name: list.name }), m.list_add()]) {
+			await page.getByRole('button', { name, exact: true }).click();
 			await isClear(page.getByRole('button', { name: m.sheet_cancel() }));
 			await page.keyboard.press('Escape');
 			await expect(page.getByRole('dialog')).toHaveCount(0);

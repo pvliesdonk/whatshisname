@@ -8,6 +8,7 @@ SPDX-License-Identifier: MIT
 	import { onDestroy, tick, untrack } from 'svelte';
 	import CampaignScreen from '#lib/CampaignScreen.svelte';
 	import ChooseVersion from '#lib/ChooseVersion.svelte';
+	import type { List } from '#lib/api/client.ts';
 	import { AddListState } from '#lib/add-list.svelte.ts';
 	import ArchiveCampaignSheet from '#lib/view/ArchiveCampaignSheet.svelte';
 	import CampaignSheet from '#lib/view/CampaignSheet.svelte';
@@ -16,15 +17,17 @@ SPDX-License-Identifier: MIT
 	import { firstSessionOf, lineUnderNumber } from '#lib/campaign-numbers.ts';
 	import type { ScreenProps, ScreenSheetPage } from '#lib/campaign-screens.ts';
 	import { CorrectCampaignState } from '#lib/correct-campaign.svelte.ts';
+	import { CorrectListState } from '#lib/correct-list.svelte.ts';
 	import { LastDone } from '#lib/last-done.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { ScreenReads } from '#lib/screen-reads.ts';
 
 	/**
 	 * A campaign's setup: its name and the number of its first session, as last read, with a pencil
-	 * for the sheet that corrects these two, its lists in use, a button for the sheet that adds one, and
-	 * a button that archives the campaign once the user was asked once more (docs/design/look.md,
-	 * Campaign setup). An archived campaign's has the line that says so, and neither pencil nor buttons.
+	 * for the sheet that corrects these two, its lists in use, each with a pencil for the sheet that
+	 * corrects it, a button for the sheet that adds one, and a button that archives the campaign once
+	 * the user was asked once more (docs/design/look.md, Campaign setup). An archived campaign's has
+	 * the line that says so, and neither pencils nor buttons.
 	 */
 	let { reader, campaign: given, content, kept, onback }: ScreenProps = $props();
 
@@ -63,32 +66,64 @@ SPDX-License-Identifier: MIT
 		sheetPage(() => addSheet)
 	);
 	let addSheet: { close: () => void } | undefined = $state();
+	/** The sheet that corrects a list. */
+	const correctingList = new CorrectListState(
+		api,
+		untrack(() => kept),
+		lastDone,
+		sheetPage(() => listSheet)
+	);
+	let listSheet: { close: () => void; takeFocus: () => void } | undefined = $state();
 	/** Archives the campaign and brings it back. */
 	const archiving = reads.archiving(lastDone);
 	/** Whether the question whether to archive the campaign was put, and not left yet. */
 	let asked = $state(false);
 	const isAsking = $derived(asked && !content.campaign.archived);
 	/** Whether the campaign is being archived, which waits for the others, or its name, its number or a list saved, which wait for that. */
-	const saving = $derived(archiving.saving || correcting.saving || adding.saving);
+	const saving = $derived(
+		archiving.saving || correcting.saving || adding.saving || correctingList.saving
+	);
+	/** Whether a sheet that saves something lies over the screen, which then says itself what becomes of that. */
+	const isTyping = $derived(
+		(correcting.inSheet ?? adding.inSheet ?? correctingList.inSheet) !== undefined
+	);
 
 	/** What the screen has in common with the campaign's other screens, which can take the focus. */
-	let frame: { takeFocus: () => void } | undefined = $state();
+	let frame: { takeFocus: () => void; isFocusFree: () => boolean } | undefined = $state();
 	const takeFocus = () => frame?.takeFocus();
 	/** The row with the pencil, while that is there. */
 	let row: HTMLElement | undefined = $state();
+	/** The rows of the lists. */
+	let rows: { focusPencilOf: (list: string) => boolean } | undefined = $state();
 	/** What the button that adds a list stands in, while it is there. */
 	let add: HTMLElement | undefined = $state();
 	/** What the button that archives the campaign stands in, while it is there. */
 	let archive: HTMLElement | undefined = $state();
 
-	/** After each read: a sheet with nothing corrected or typed in it goes once the campaign is archived, and so does the question. */
+	/** After each read: a sheet with nothing corrected or typed in it goes once the campaign is archived, or its list is, and the question goes with the first. */
 	function lookAgain(): void {
-		const [correctingWent, addingWent] = [correcting.look(), adding.look()];
+		const sheetWent = [correcting.look(), adding.look(), correctingList.look()].some(Boolean);
 		const questionWent = asked && !isAsking;
 		// It does not come back by itself once the campaign is in use again.
 		if (questionWent) asked = false;
-		if (correctingWent || addingWent || questionWent) void tick().then(takeFocus);
+		if (sheetWent || questionWent) void tick().then(takeFocus);
 	}
+
+	/** Has the focus stay where it is while the rows are put in another order, which can take it, or go to the screen when what had it goes. */
+	async function keepFocus(): Promise<void> {
+		const held = document.activeElement;
+		if (!(held instanceof HTMLElement) || held === document.body) return;
+		await tick();
+		// Without scrolling: the user may have scrolled on since they chose it.
+		if (frame?.isFocusFree()) held.focus({ preventScroll: true });
+		takeFocus();
+	}
+	let shown: readonly List[] | undefined;
+	$effect.pre(() => {
+		const { data } = content.lists;
+		if (shown !== data) void keepFocus();
+		shown = data;
+	});
 
 	/** Opens the sheet that corrects the name and the number, unless the campaign is being archived. */
 	function correct(): void {
@@ -102,6 +137,13 @@ SPDX-License-Identifier: MIT
 		if (archiving.saving) return;
 		archiving.forget();
 		adding.open();
+	}
+
+	/** Opens the sheet that corrects a list, unless the campaign is being archived. */
+	function correctList(list: List): void {
+		if (archiving.saving) return;
+		archiving.forget();
+		correctingList.open(list);
 	}
 
 	/** Asks whether to archive the campaign, unless something of it is being saved. */
@@ -137,6 +179,14 @@ SPDX-License-Identifier: MIT
 		adding.closed();
 		void giveFocusBack(() => add);
 	}
+
+	/** Leaves the sheet that corrects a list, and gives focus to the pencil of that list, or to the screen once it has none. */
+	async function leaveList(): Promise<void> {
+		const list = correctingList.inSheet?.list;
+		correctingList.leave();
+		await tick();
+		if (list === undefined || !rows?.focusPencilOf(list)) takeFocus();
+	}
 </script>
 
 <CampaignScreen
@@ -150,7 +200,7 @@ SPDX-License-Identifier: MIT
 	{reads}
 	{lastDone}
 	{archiving}
-	isCovered={isAsking || (correcting.inSheet ?? adding.inSheet) !== undefined}
+	isCovered={isAsking || isTyping}
 	onread={lookAgain}
 >
 	<div class="row" bind:this={row}>
@@ -172,7 +222,13 @@ SPDX-License-Identifier: MIT
 		{/if}
 	</div>
 	<h2 id={listsId} class="type-title-small">{m.campaign_lists()}</h2>
-	<Lists lists={content.lists.data} labelledby={listsId} />
+	<Lists
+		bind:this={rows}
+		lists={content.lists.data}
+		labelledby={listsId}
+		onedit={content.campaign.archived ? undefined : correctList}
+		waits={archiving.saving}
+	/>
 	{#if !content.campaign.archived}
 		<div class="add" bind:this={add}>
 			<Button
@@ -198,7 +254,7 @@ SPDX-License-Identifier: MIT
 			<!-- What a sheet says while it is open: a phone's Back can close one during a save. Kept while
 			     it is empty, so that what it says is announced. -->
 			<div class="said type-body-medium" aria-live="polite">
-				{#if !isAsking && !correcting.inSheet && !adding.inSheet}
+				{#if !isAsking && !isTyping}
 					{#if saving}
 						<p>{m.sheet_saving()}</p>
 					{:else if archiving.whyNotArchived}
@@ -241,6 +297,23 @@ SPDX-License-Identifier: MIT
 	/>
 {/if}
 
+{#if correctingList.inSheet}
+	<ListSheet
+		bind:this={listSheet}
+		heading={m.list_edit_heading()}
+		action={m.correct_save()}
+		ready={correctingList.isReady}
+		unsaved={correctingList.inSheet.typed}
+		nameTaken={correctingList.nameTaken}
+		notSaved={correctingList.whyNot}
+		onsave={() => void seeThrough(correctingList.save())}
+		oncancel={() => {
+			correctingList.discard();
+		}}
+		onclose={() => void leaveList()}
+	/>
+{/if}
+
 {#if isAsking}
 	<ArchiveCampaignSheet
 		name={content.campaign.name}
@@ -252,6 +325,7 @@ SPDX-License-Identifier: MIT
 {/if}
 
 <ChooseVersion {correcting} {seeThrough} takeFocus={() => sheet?.takeFocus()} />
+<ChooseVersion correcting={correctingList} {seeThrough} takeFocus={() => listSheet?.takeFocus()} />
 
 <style>
 	.row {

@@ -20,6 +20,7 @@ import {
 	answerCorrection,
 	answerEntryCorrection,
 	answerList,
+	answerListCorrection,
 	answerMember,
 	answerMemberCorrection,
 	answerStart,
@@ -38,6 +39,7 @@ import {
 	giveUsers,
 	latestSession,
 	leaveCampaignCorrectionUnanswered,
+	leaveListCorrectionUnanswered,
 	leaveListUnanswered,
 	listNamed,
 	longAgo,
@@ -292,6 +294,31 @@ async function saveList(page: Page, name?: string): Promise<Locator> {
 	return sheet;
 }
 
+/** Opens the sheet that corrects a list on the campaign's setup, of two lists of which that one has a checkbox. */
+async function openListSheet(page: Page, list = 'Ships'): Promise<Locator> {
+	await giveLists(page, [listNamed(list, true), listNamed('Places')]);
+	await openSetup(page);
+	await page.getByRole('button', { name: m.list_edit({ name: list }) }).click();
+	const sheet = page.getByRole('dialog', { name: m.list_edit_heading() });
+	await expect(sheet.getByRole('switch', { name: m.list_checkbox() })).toBeChecked();
+	return sheet;
+}
+
+/** Types another name for that list and takes its checkbox away. */
+async function correctListSheet(page: Page, name = 'Boats'): Promise<Locator> {
+	const sheet = await openListSheet(page);
+	await sheet.getByRole('textbox', { name: m.list_name() }).fill(name);
+	await sheet.getByRole('switch', { name: m.list_checkbox() }).click();
+	return sheet;
+}
+
+/** Saves that. What becomes of it is told to the page before. */
+async function saveListCorrection(page: Page, name?: string): Promise<Locator> {
+	const sheet = await correctListSheet(page, name);
+	await sheet.getByRole('button', { name: m.correct_save() }).click();
+	return sheet;
+}
+
 /** Asks on the campaign's setup whether to archive it, and gives the question. */
 async function askToArchive(page: Page): Promise<Locator> {
 	await openSetup(page);
@@ -417,9 +444,71 @@ const SETUPS: State[] = [
 	{
 		name: 'the setup with a list just added',
 		reach: async (page) => {
-			await answerList(page, (route) => addList(page, route, []));
+			const before = [listNamed('Quests', true), listNamed('Places')];
+			await giveLists(page, before);
+			await answerList(page, (route) => addList(page, route, before));
 			await saveList(page);
 			await expect(page.getByText(m.list_added({ name: 'Ships' }))).toBeVisible();
+			// Its row comes with the read after it.
+			await expect(
+				page.getByRole('button', { name: m.list_edit({ name: 'Ships' }) })
+			).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet that corrects a list, one with a long name',
+		reach: async (page) => {
+			await openListSheet(page, 'Wolfeschlegelsteinhausenbergerdorff'.repeat(3));
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet with a correction of a list that is being saved',
+		reach: async (page) => {
+			await leaveListCorrectionUnanswered(page);
+			const sheet = await saveListCorrection(page);
+			await expect(sheet.getByText(m.sheet_saving())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet with a correction of a list that was not saved and that the browser does not keep',
+		reach: async (page) => {
+			await refuseToKeep(page);
+			await answerListCorrection(page, (route) => route.abort('connectionrefused'));
+			const sheet = await saveListCorrection(page);
+			await expect(sheet.getByRole('button', { name: m.sheet_retry() })).toBeVisible();
+			await expect(sheet.getByText(m.text_not_kept())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet that corrects a list to a name that another list has',
+		reach: async (page) => {
+			await answerListCorrection(page, (route) => refuseNameOf(route, listNamed('Places')));
+			const sheet = await saveListCorrection(page, 'Places');
+			await expect(sheet.getByRole('alert')).toContainText('Places');
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet with a correction of a list that is no longer in use',
+		reach: async (page) => {
+			const sheet = await correctListSheet(page);
+			await giveLists(page, [listNamed('Places')]);
+			await returnToPage(page);
+			await expect(sheet.getByRole('alert')).toContainText(m.not_saved_list_gone());
+			await atRest(page);
+		}
+	},
+	{
+		name: "both versions of a list's name to choose from, beside a checkbox that is saved either way",
+		reach: async (page) => {
+			await answerListCorrection(page, (route) => refuseAsChanged(route, { name: 'Barges' }));
+			await saveListCorrection(page);
+			const both = page.getByRole('dialog', { name: m.versions_name_heading() });
+			await expect(both.getByText(m.versions_checkbox_besides())).toBeVisible();
 			await atRest(page);
 		}
 	},

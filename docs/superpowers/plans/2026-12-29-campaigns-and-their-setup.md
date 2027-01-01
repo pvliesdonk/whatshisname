@@ -1440,6 +1440,8 @@ What later sections need to know of it:
 
 Branch `refactor/734-choose-version`, on section 36c's. Refs #734.
 
+Done: [#869](https://github.com/pvliesdonk/whatshisname/pull/869).
+
 What the roster and Campaign setup each do around a sheet that corrects a name stands once, before section 36d brings a third such sheet, and nothing changes for a user. The tests of both screens stay as they are, which is what shows that; `ChooseVersion.svelte.test.ts` adds what none of them held, that a choice that went by itself does not open again unasked. Split off from section 36d, since a refactoring is a pull request of its own.
 
 - **The files:**
@@ -1472,9 +1474,15 @@ The pencil in each row, "Edit Quests", and the sheet of section 36 with the head
 - **The pencil is found by itself,** and not as the first button in its row: section 37 puts two before it.
 - **`list-name-taken`** at the name, as in section 36.
 - **Saving and archiving the campaign wait for each other** here too, and the pencil goes from an archived campaign.
-- **Without a reload** a new name is on the tab, in the sheets and in the offer after an `@`, and the checkbox where the main screen goes by it.
+- **Without a reload** a new name is on the tab, in the sheets and in the offer after an `@`. Nothing on the main screen goes by the checkbox yet: marking an entity as done is not built.
 - **Focus** goes back to the pencil of the same list, also when a read moved its row.
 - **The documents:** those of section 36, and `README.md` where it says that a list is corrected through the API alone.
+
+What was settled in building it:
+
+- **Save waits while the list is out of use,** and nothing is sent. The setup shows no archived list, so a user could see neither what became of the correction nor that a list in use has the name. The sheet says "Not saved. This list is no longer in use.", keeps what is typed, and Save works again once a read finds the list. A sheet with nothing corrected goes. A save that is sent before the read found it is taken by the server, and the row goes without a word.
+- **The checkbox is never chosen about.** Beside a name that is, the sheet with both versions says that it is saved either way; changed twice during a save, the sheet says that it was changed, and the next Save goes through.
+- **A read that moves a row** leaves the focus on what had it, for every button in a row, and gives it to the screen when that went.
 
 What sections 37 to 39 need to know of these parts:
 
@@ -1482,7 +1490,13 @@ What sections 37 to 39 need to know of these parts:
 |---|---|
 | 37 and 38 | Its base is 36d's branch. An addition puts the new list last of those in use and moves the archived ones on, so a move or an Archive that was asked for from an older read can meet `changed-since`, or another place than was shown. Each of their saves counts in `saving` on the setup too |
 | 38 | Bringing a list back can be refused with `list-name-taken`, as an addition is: `listNameTaken` in `client/tests/support/problems.ts` gives that answer. A list that waits to be added keeps its refusal on the screen while its name is the same, also when the other list was archived since: saving again is safe and works then |
-| 39 | Nothing |
+| 37 | At 200% text on a window 320 px wide a button in a row is 88 px wide, and with the pencil alone the name has 192 px. Two more in the same line leave it 16, so they have to go on a line of their own there |
+| 37 and 38 | `Lists.svelte` gets `onedit` and `waits`, and a button of a row goes with neither in an archived campaign. `focusPencilOf` finds the pencil as the button with `aria-haspopup="dialog"`, so a button that moves a list has none. `keepFocus` in `SetupPage.svelte` keeps the focus on any button of a row that a read moves, without scrolling to it, but not on one that is disabled by then: the first list has no way up |
+| 38 | Archive goes at the left of the foot of `ListSheet.svelte` (`start` of `SheetEntry.svelte`), for a list that is corrected alone. `CorrectListState` finds that its list went in `content.lists`: once the user archived it from its own sheet, a sheet with nothing corrected closes by itself at the read, and one with something corrected says that it is not saved, so say there what becomes of that before it is archived. When a list is brought back, what was typed for it is behind its pencil again |
+| 38 | `not_saved_list_gone` does not say where the list is. Once "Archived lists" is there it can |
+| 37 and 38 | `correctingList.saving` counts in `saving`. `answerListCorrection` in `e2e/campaign.ts` gets every change of a list, and `correctList` there answers one of the name and the checkbox alone; `leaveListCorrectionUnanswered` holds any |
+| 37 and 38 | `SetupPage.svelte` has grown by the third sheet. Take the lists with their sheets out of it first, as section 36e says |
+| 39 | What is typed to correct an archived list is kept, and no screen shows it |
 
 ### 37. feat(client): move a list
 
