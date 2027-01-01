@@ -19,6 +19,7 @@ import {
 	noSuchPlace,
 	noSuchMention,
 	noSuchSession,
+	notAnAdmin,
 	notLoggedIn,
 	savedAndRemoved,
 	savedBefore,
@@ -58,6 +59,7 @@ import {
 	readCurrentUser,
 	readEntities,
 	readEntity,
+	readEveryCampaign,
 	readLists,
 	readMembers,
 	readSessions,
@@ -202,6 +204,49 @@ describe('the reads of a campaign', { tags: ['small'] }, () => {
 				value: { position: POSITIONS.entity, data: { ...notebook.entities[0], journal } }
 			}
 		]);
+	});
+});
+
+describe('readEveryCampaign', { tags: ['small'] }, () => {
+	const readingFrom = (fetch: (request: Request) => Promise<Response>) =>
+		readEveryCampaign(createApi({ baseUrl: BASE, fetch }));
+
+	it('asks the address that only an admin may ask, and gives every campaign in the order given', async () => {
+		const body = {
+			position: 'p',
+			data: [
+				{ id: 'salt-road', name: 'The Salt Road', archived: false, members: 2, linked_members: 1 },
+				{ id: 'low-tide', name: 'Low Tide', archived: true, members: 0, linked_members: 0 }
+			]
+		};
+		const server = answering(() => Response.json(body));
+
+		const answer = await readingFrom(server.fetch);
+
+		expect(server.requests.map((request) => [request.method, request.url])).toEqual([
+			['GET', 'http://api.test/api/admin/campaigns']
+		]);
+		expect(answer).toEqual({ ok: true, value: body });
+	});
+
+	it.each([
+		['the server, since the user is no admin', notAnAdmin, { reason: 'not-an-admin' }],
+		[
+			'something in front of it',
+			() => new Response('', { status: 403 }),
+			{ reason: 'status', status: 403 }
+		]
+	])('tells a 403 of %s', async (_, response, failure) => {
+		expect(await readingFrom(answering(response).fetch)).toEqual({ ok: false, ...failure });
+	});
+
+	it('waits no longer than a save may take', async () => {
+		const timeout = vi.spyOn(AbortSignal, 'timeout');
+
+		await readingFrom(answering(notAnAdmin).fetch);
+
+		expect(timeout).toHaveBeenCalledExactlyOnceWith(SAVE_TIMEOUT);
+		timeout.mockRestore();
 	});
 });
 

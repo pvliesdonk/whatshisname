@@ -174,6 +174,16 @@ export function campaignArchived(): Response {
 	return Response.json(problem, { status: problem.status });
 }
 
+/** What the server answers to what only an admin may ask, from a user who is not one. */
+export function notAnAdmin(): Response {
+	const problem: components['schemas']['NotAnAdmin'] = {
+		type: 'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#not-an-admin',
+		title: 'Only an admin may do this',
+		status: 403
+	};
+	return Response.json(problem, { status: problem.status });
+}
+
 function notThere(detail: string): Response {
 	const problem: components['schemas']['PlainProblem'] = {
 		type: 'about:blank',

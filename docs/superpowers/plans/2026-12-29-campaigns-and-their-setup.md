@@ -1772,12 +1772,26 @@ Branch `chore/735-developer-admin`. Refs #735. Done: [#886](https://github.com/p
 
 Branch `feat/735-read-every-campaign`. Refs #735.
 
-What the screen reads, without the screen: two files of source and their tests.
+What the screen reads, without the screen: three files of source, `client.ts`, `every-campaign.svelte.ts` and `campaign.svelte.ts`, and their tests.
 
-- **The call,** `readEveryCampaign` in `client.ts`: `GET /api/admin/campaigns`, whose `CampaignForAdmin` has `id`, `name`, `archived`, `members` and `linked_members`. That is all the canvas needs, so the server does not change.
-- **What holds it,** a state of its own beside `campaign.svelte.ts`: what was last read, why the last read failed, and whether one is under way. Of reads that overlap only the last one counts, and a read that fails leaves what there is.
+- **The call,** `readEveryCampaign` in `client.ts`: `GET /api/admin/campaigns`, whose `CampaignForAdmin` has `id`, `name`, `archived`, `members` and `linked_members`. That is all the canvas needs, so the server does not change. It gives up after 30 seconds without an answer, as a write does (Proposal; the other reads do not), since nothing else ends a read that is never answered.
+- **What holds it,** `EveryCampaign`, a state of its own beside `campaign.svelte.ts`: what was last read, why the last read failed, and whether one is under way. Of reads that overlap only the last one counts, and a read that fails leaves what there is.
 - **A 403** (`not-an-admin`) means that the user is an admin no more, or that someone else logged in in another tab. What was read goes at once, and whoever made the state is told, so that the screen has the campaigns read again, which says who the user is.
 - **The user as last read:** `CampaignReader` keeps the id of whom its last read found. It keeps the whole user (Proposal), which stays when another campaign is opened: without that, the way from an archived campaign to All campaigns would show a campaign's page for a moment, since an address that names no campaign opens one that is in use.
+
+What later sections need to know of it:
+
+| Section | What it finds |
+|---|---|
+| 40c | Nothing |
+| 40 | `new EveryCampaign(api, onNotAnAdmin)` is for one user. The screen makes it, under a key of the id of `reader.user`, and not the layout: the list does not say for whom it was read |
+| 40 | `onNotAnAdmin` has the `CampaignReader` read, and never the list itself, which would ask without end. `reader.user` then says who the user is |
+| 40 | When the page is shown again both are read: the list alone does not say that another admin logged in |
+| 40 | `reader.user` is another object after each read, so a key or a comparison goes by its `id`. It stays after the login ended or the user logged out, when `login` says so |
+| 40 | The `api` is one with `onLoginEnded`, as for the other reads. When to read, and not once the login ended, is the screen's |
+| 40 | `failure` stays while the next read is under way, which `reading` tells. After a 403 there is no list, and the `failure` is `not-an-admin` |
+| 40 | `serving` in `tests/support/campaign.ts` has no `/api/admin/campaigns` yet; `notAnAdmin()` in `problems.ts` is the refusal |
+| 41, 41d | `campaigns.position` is what `based_on` starts from |
 
 ### 40c. refactor(client): share what a screen outside a campaign needs
 

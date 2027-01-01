@@ -213,6 +213,8 @@ export class CampaignReader {
 	open: OpenCampaign = $state.raw(new OpenCampaign(true));
 	/** Every campaign of the user's, as the last read that did not fail found them, but for one archived, brought back or left since. */
 	campaigns: readonly Campaign[] = $state.raw([]);
+	/** The user whom the last read that did not fail found, in a campaign or in none; nobody before that. They stay while another campaign is opened and is still to be read. */
+	user: User | undefined = $state.raw();
 	/** Why the last read failed; none while one is under way or after one that did not. */
 	failure: Failure | undefined = $state.raw();
 	/** Whether the last read to end failed, which stays so while the next one is under way. */
@@ -229,8 +231,6 @@ export class CampaignReader {
 	readonly #api: Api;
 	readonly #address: () => Address;
 	readonly #last: LastCampaign;
-	/** The id of the user whom the last read that did not fail found, in a campaign or in none. */
-	#user: string | undefined = $state.raw();
 	/** How many reads were asked for: the number of the latest. */
 	#asked = 0;
 
@@ -247,7 +247,7 @@ export class CampaignReader {
 
 	/** The campaign that an address leads to, as far as the user's campaigns are known: the one that a read of it opens. */
 	#campaignAt(address: Address): Campaign | undefined {
-		const last = this.#user === undefined ? undefined : this.#last.of(this.#user);
+		const last = this.user === undefined ? undefined : this.#last.of(this.user.id);
 		return placeAt(address, this.campaigns, last).campaign;
 	}
 
@@ -273,12 +273,12 @@ export class CampaignReader {
 	 */
 	startLeaving(id: string): void {
 		if (!this.#asksToLeave(id))
-			this.#leaving = [...this.#leaving, { campaign: id, user: this.#user }];
+			this.#leaving = [...this.#leaving, { campaign: id, user: this.user?.id }];
 	}
 
 	/** Whether the user who is logged in, as last read, asked to leave a campaign. */
 	#asksToLeave(id: string): boolean {
-		return this.#leaving.some(({ campaign, user }) => campaign === id && user === this.#user);
+		return this.#leaving.some(({ campaign, user }) => campaign === id && user === this.user?.id);
 	}
 
 	/**
@@ -357,7 +357,7 @@ export class CampaignReader {
 		this.open.take(found);
 		const known = found.content ?? found.noneInUse;
 		this.campaigns = known?.campaigns ?? [];
-		this.#user = (known?.user ?? found.outsider)?.id;
+		this.user = known?.user ?? found.outsider;
 		if (found.content) this.#last.opened(found.content.user.id, found.content.campaign.id);
 	}
 }
