@@ -1,11 +1,11 @@
 # Campaigns and their setup: plan
 
-Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues in 85 pull requests, two of them fixes: that of #763 (#845), which section 33 begins with, and that of #860 (section 35a). Sections 1 to 22b were one stack, merged into the integration branch on 30 December 2026; from section 23 on each issue has a stack of its own (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
+Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues in 94 pull requests, two of them fixes: that of #763 (#845), which section 33 begins with, and that of #860 (section 35a). Sections 1 to 22b were one stack, merged into the integration branch on 30 December 2026; from section 23 on each issue has a stack of its own (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
 
 - **The integration branch** is `integration/campaigns-and-their-setup` ([how](../../contribute/integration-branches.md)). It is the base of section 1 and of the first section of each later stack; every other section's base is the branch of the section above it on this page.
-- **The stacks from section 23 on:** 23 to 26 ([#732](https://github.com/pvliesdonk/whatshisname/issues/732), with 24a, 25a and 25b, and with 23b for [#635](https://github.com/pvliesdonk/whatshisname/issues/635)), 27 to 32 ([#733](https://github.com/pvliesdonk/whatshisname/issues/733), with 28a, 28b, 29a, 30a, 30b, 30c, 31a, 31e, 31b, 31c, 31d, 32a, 32b and 32c), the fix of [#763](https://github.com/pvliesdonk/whatshisname/issues/763), a pull request by itself, 33 to 39 ([#734](https://github.com/pvliesdonk/whatshisname/issues/734), with 33a, 33b, 33c and 33e before 33, 33f and 33d after it, 34a before 34, 35a after 35, 36a and 36b before 36 and 36c, 36e and 36d after it, 37a and 37b before 37, and 38a, 38b, 38c and 38d before 38), 40 to 42 ([#735](https://github.com/pvliesdonk/whatshisname/issues/735)), and 43 and 44 ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)). The agent merges each into the integration branch once every pull request in it is settled, and the next starts from there.
+- **The stacks from section 23 on:** 23 to 26 ([#732](https://github.com/pvliesdonk/whatshisname/issues/732), with 24a, 25a and 25b, and with 23b for [#635](https://github.com/pvliesdonk/whatshisname/issues/635)), 27 to 32 ([#733](https://github.com/pvliesdonk/whatshisname/issues/733), with 28a, 28b, 29a, 30a, 30b, 30c, 31a, 31e, 31b, 31c, 31d, 32a, 32b and 32c), the fix of [#763](https://github.com/pvliesdonk/whatshisname/issues/763), a pull request by itself, 33 to 39 ([#734](https://github.com/pvliesdonk/whatshisname/issues/734), with 33a, 33b, 33c and 33e before 33, 33f and 33d after it, 34a before 34, 35a after 35, 36a and 36b before 36 and 36c, 36e and 36d after it, 37a and 37b before 37, and 38a, 38b, 38c and 38d before 38), 40 to 42 ([#735](https://github.com/pvliesdonk/whatshisname/issues/735), with 40a, 40b and 40c before 40, 41a, 41b, 41c and 41d before 41, and 42a and 42b before 42), and 43 and 44 ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)). The agent merges each into the integration branch once every pull request in it is settled, and the next starts from there.
 - **The order** follows GitHub's issue dependencies, with one more that they do not have: the choice of a campaign (#732) stands on archiving one (#728), whose Bring back it shows.
-- **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it: section 16 became 16a and 16b, section 23 became 21b, 23 and 23b, the first of them before section 22, which needs to know the open campaign, section 22 became 22 and 22b, section 24 became 24a and 24, section 25 became 25a, 25 and 25b, section 28 became 28a, 28b and 28, section 29 became 29a and 29, section 30 became 30a, 30b, 30c and 30, section 31 became 31a, 31e, 31, 31b, 31c and 31d, of which 31e, split off last, comes before 31, section 32 became 32a, 32b, 32c and 32, section 33 became 33a, 33b, 33c, 33e, 33, 33f and 33d, of which 33e comes before 33 and 33f, split off last, before 33d, section 34 became 34a and 34, section 36 became 36a, 36b, 36, 36c, 36e and 36d, of which 36e, split off last, comes before 36d, section 37 became 37a, 37b and 37, and section 38 became 38a, 38b, 38c, 38d and 38. The numbers after them stayed.
+- **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it: section 16 became 16a and 16b, section 23 became 21b, 23 and 23b, the first of them before section 22, which needs to know the open campaign, section 22 became 22 and 22b, section 24 became 24a and 24, section 25 became 25a, 25 and 25b, section 28 became 28a, 28b and 28, section 29 became 29a and 29, section 30 became 30a, 30b, 30c and 30, section 31 became 31a, 31e, 31, 31b, 31c and 31d, of which 31e, split off last, comes before 31, section 32 became 32a, 32b, 32c and 32, section 33 became 33a, 33b, 33c, 33e, 33, 33f and 33d, of which 33e comes before 33 and 33f, split off last, before 33d, section 34 became 34a and 34, section 36 became 36a, 36b, 36, 36c, 36e and 36d, of which 36e, split off last, comes before 36d, section 37 became 37a, 37b and 37, section 38 became 38a, 38b, 38c, 38d and 38, section 40 became 40a, 40b, 40c and 40, section 41 became 41a, 41b, 41c, 41d and 41, and section 42 became 42a, 42b and 42. The numbers after them stayed.
 - **One subagent builds each pull request** and answers its hosted review. The next one starts once the one below is self-reviewed and pushed, and is pushed once that one is settled.
 - **A section is marked done in the pull request above it,** the last of a stack in the first of the next stack. The builder adds "For later sections" where it settled something a later one needs.
 - **Every section ends with the same task**: run the gates and the `self-reviewing` skill, against the pull request's base, as `AGENTS.md`, "Hard PR Acceptance Gates", says (gate 7 for the browser tests), fix or justify every finding, wait until the pull request below is settled, push, open the pull request as a draft on its base, add it to its stack from the second one on (`gh stack link --base integration/campaigns-and-their-setup`), and take it through the `shipping-prs` skill, steps 5 and 6, until it is settled.
@@ -151,7 +151,7 @@ Branch `feat/743-own-username`. Refs #743. Done: [#755](https://github.com/pvlie
 - **For sections 7 and 8:** `login.md` (Telling the client; The user behind a login), `api.md` (the bullet about the subject), `architecture.md` ("The notebook holds little of a campaign yet") and the threat model (Who is in the group) say that only the user themselves gets `preferred_username`, and nobody the claim `name`. Correct them there.
 - **For section 7:** `storage.md`, The names of a user, says who writes `user_claims` and not who reads it: add `/api/me` and this list.
 - **For section 8:** `login.md` (Who is an admin) and T28 say that no route is the admin's yet.
-- **For section 27:** `notebook_has_admin` is true once a user whom the setting names has logged in, so with a mistyped name the page goes on showing the identifier. It stays true for an admin whom the login service no longer lets in. The developer's run never has an admin: a browser test of that case answers `/api/me` itself, as `withLongSubject` in `client/e2e/page.spec.ts` does. `preferred_username` can have spaces around it.
+- **For section 27:** `notebook_has_admin` is true once a user whom the setting names has logged in, so with a mistyped name the page goes on showing the identifier. It stays true for an admin whom the login service no longer lets in. The developer's run had no admin until section 40a; a browser test that needs a notebook without one says so with `giveUser` in `client/e2e/campaign.ts`. `preferred_username` can have spaces around it.
 - **For every later section:** a new field of `User` breaks `tests/api/test_login_database.py` and has to be added to the users in 16 client test files.
 
 ### 7. feat(api): list the users a member can link
@@ -1755,23 +1755,113 @@ What later sections need to know of it: nothing for 40 to 42, the admin's screen
 
 ## The admin's screen (#735)
 
+These were three sections, 40 to 42. What the sections above have "For section 40" is for 40a to 40, and so on.
+
+### 40a. chore: name an admin in the developer's run
+
+Branch `chore/735-developer-admin`. Refs #735.
+
+`scripts/developer_server.py` hands the server its admins, as the `whatshisname` command does from `WHATSHISNAME_ADMINS`: the user called `dev` and no other. Nothing in the client changes.
+
+- **By name and without an option** (Proposal), as the roster file beside the script makes `dev` the one member. So each kind of user can be looked at: `make serve-api` is an admin who is part of the campaign, `make serve-api DEV_USER=zoë` someone who is neither, beside an admin once `dev` has run in the same folder, and before that in a notebook without one. An admin who is part of no campaign is `dev` after archiving themselves on the roster.
+- **The browser tests' user is an admin** from here on, since they run as `dev`. Those that read the identifier on the page of a user who is part of no campaign need a notebook without an admin, and now say so.
+- **For section 40, the tests:** `giveUser(page, { is_admin: false })` in `client/e2e/campaign.ts` makes the page's user no admin. Only the page is told: the server goes on answering what an admin may read. What it refuses anyone else has its tests in `tests/api/`.
+- **For section 43:** the script makes the campaign through the API as an admin, so a new folder that is first started under another name has nobody to make it.
+
+### 40b. feat(client): read every campaign for an admin
+
+Branch `feat/735-read-every-campaign`. Refs #735.
+
+What the screen reads, without the screen: two files of source and their tests.
+
+- **The call,** `readEveryCampaign` in `client.ts`: `GET /api/admin/campaigns`, whose `CampaignForAdmin` has `id`, `name`, `archived`, `members` and `linked_members`. That is all the canvas needs, so the server does not change.
+- **What holds it,** a state of its own beside `campaign.svelte.ts`: what was last read, why the last read failed, and whether one is under way. Of reads that overlap only the last one counts, and a read that fails leaves what there is.
+- **A 403** (`not-an-admin`) means that the user is an admin no more, or that someone else logged in in another tab. What was read goes at once, and whoever made the state is told, so that the screen has the campaigns read again, which says who the user is.
+- **The user as last read:** `CampaignReader` keeps the id of whom its last read found. It keeps the whole user (Proposal), which stays when another campaign is opened: without that, the way from an archived campaign to All campaigns would show a campaign's page for a moment, since an address that names no campaign opens one that is in use.
+
+### 40c. refactor(client): share what a screen outside a campaign needs
+
+Branch `refactor/735-screen-frame`. Refs #735.
+
+`CampaignScreen.svelte` needs a campaign that was read. What a screen has without one moves to a component of its own, which `CampaignScreen.svelte` then uses: the document's title, `main` with its bar, the focus as it opens and when a control goes, the scrolling and the safe areas. Nothing changes for a user, and the tests of the roster and the setup stay as they are.
+
+- **The guard against double taps stays in `CampaignScreen.svelte`** ([#874](https://github.com/pvliesdonk/whatshisname/issues/874)): a list with no more than Back needs none.
+- **The links in the menu:** `CampaignLinks.svelte` becomes a component that shows the links it is given and a divider, so that the menu can have it twice.
+
 ### 40. feat(client): show an admin every campaign
 
 Branch `feat/735-every-campaign`. Refs #735.
 
-All campaigns in the menu and on the page of a user who is part of none, for an admin only; at its address anyone else sees what an unknown address shows. Each with its number of members, the archived ones apart, and "nobody can open it" where that is so. The empty notebook's text too. The developer's run names no admin today: it does from here on, or nobody can open this screen while it is built.
+All campaigns in the menu and on the page of a user who is part of none, for an admin only; at its address anyone else sees what an unknown address shows. Each with its number of members, the archived ones apart, and "nobody can open it" where that is so. The empty notebook's text too. Nothing of what a group wrote is read for it or shown, and nothing opens a campaign.
 
-### 41. feat(client): change any campaign as an admin
+- **The drawings** are `Admin`, `AdminNone`, `AdminEmpty`, `CampMenu`, the list in `TabletAdmin`, and their dark ones.
+- **The route** is `[[campaign]]/campaigns`, under the layout that holds what is typed: outside it, a look at this screen would lose a text in a browser that keeps nothing. With a campaign in front of it (`#/<campaign>/campaigns`) it shows what it does today.
+- **Who sees it** goes by `is_admin` of the user as last read (section 40b), and not by the `me` that the layout asked once. For anyone else, and while nobody is known, the route shows `CampaignRoute.svelte` with `{ campaign: 'campaigns' }`, as it does today. A test holds that this is the same as at another word that names nothing.
+- **The menu** has All campaigns between two dividers, under Campaign setup, and as its first line while no campaign shows.
+- **On the page of a user who is part of no campaign** an admin reads, under a line across, "You are an admin of this notebook. You can make a campaign, or add yourself to one.", with All campaigns under it. Someone who is no admin reads there what they do today, also in a notebook without a campaign: it does not say which of the two it is.
+- **The rows** have no arrow and lead nowhere until section 41b. "Make a campaign" comes with section 42, here and in the empty notebook.
+- **The words:** "5 members", "1 member, no user linked: nobody can open it". With no member in use at all (Proposal): "No members: nobody can open it".
+- **The empty notebook** says "This notebook has no campaign yet" and "Make the first one and give it its first member. That can be you." The second promises what section 42 builds, as the line for an admin above promises what 41c and 42 build. An admin can do both through the API by then, and none of it reaches `main` before the whole does. The builder keeps the sentences or brings each with its button, and says which.
+- **On a tablet** the list stands at the start, 412 px wide with its rows in 12 px, as drawn, so that section 41b puts the campaign beside it without moving it. The drawing leaves out the line "Every campaign of this notebook. You read what a group writes only in a campaign you are part of." there.
+- **Back** is `history.back()` when the user came by the menu or that button, and otherwise goes to `#/` in this entry's place, as the other screens do.
+- **A read** as the screen opens and when the page is shown again, not once the login ended. The words for a read that fails are this screen's own: the ones there are say "the campaign" and "what others wrote".
+- **Archiving yourself** asks with "You then no longer see Ember Coast.", which is not true of an admin once there is this screen (section 31b, "For section 40"). The question needs other words for them.
+- **For the documents:** these say that an admin has no screen, or works through the API alone: `README.md` (the introduction; The first campaign; `WHATSHISNAME_ADMINS`), `architecture.md` (the introduction and the table of files), `look.md` (Top bar; Part of no campaign), `api.md` (What only an admin may do), `ontology.md` (Member, Open) and `threat-model.md` (T28). `address.ts` names the words that are routes in its introduction.
+
+### 41a. refactor(client): give the roster's members and sheets a component of their own
+
+Branch `refactor/735-roster-members`. Refs #735.
+
+`RosterPage.svelte` and the states behind its sheets (`add-member`, `correct-member`, `archive-member`, `choose-user`, `link-member`, `user-to-add`, `correct-sheet`, `last-done`) take a whole `CampaignContent`, which an admin outside the campaign cannot read. They use its `campaign` (`id`, `name`, `archived`), `members` and `user` alone. They take a type with just those, and the rows with their sheets move out of `RosterPage.svelte` into a component that gets them. Nothing changes for a user.
+
+- **The type may be one pull request and the component another** when the diff says so.
+
+### 41b. feat(client): show an admin one campaign
 
 Branch `feat/735-one-campaign`. Refs #735.
 
-One campaign, beside the list on a tablet: section 28's roster with its sheets, "Edit the name", archive and bring back. "You are not part of this campaign." where that holds, and nothing that opens it. An admin who adds themselves finds it in the choice at once.
+A row leads to `#/campaigns/<campaign>`: its name, "You are not part of this campaign." where that holds, and its roster to read, with "Archived members" apart. Beside the list on a tablet, in its place on a phone. An archived one says so. Nothing there opens it.
+
+- **The route** becomes `[[campaign]]/campaigns/[[shown]]`. SvelteKit's own sorting, tried on the ids, puts it before `[[campaign]]/[[entity]]`, and gives `#/campaigns/y` `{ shown: 'y' }`. It takes `#/x/campaigns/y` too, which no route has today: that one has to go on showing the page for an address without a route.
+- **Its name and whether it is archived** come from the list of section 40b, and the members from `readMembers`, since `GET` of the campaign is a 404 for an admin outside it. A campaign that is not in the list is an address that names nothing.
+
+### 41c. feat(client): change any campaign's roster as an admin
+
+Branch `feat/735-any-roster`. Refs #735.
+
+Section 41a's component on that screen, with its sheets. An admin who adds themselves finds the campaign in the choice at once, and one who archives or unlinks themselves stays where they are: "You then no longer see Ember Coast." is not true there (section 40).
+
+- **What is typed** is kept by the campaign's id, as on the roster's own screen, so a name that is typed on the one is there on the other.
+
+### 41d. feat(client): rename any campaign as an admin
+
+Branch `feat/735-rename-any`. Refs #735.
+
+"Edit the name" and its sheet, which has the name alone: the number of the first session is never sent (section 20).
+
+### 41. feat(client): archive any campaign as an admin
+
+Branch `feat/735-archive-any`. Refs #735.
+
+"Archive this campaign" with its question, and Bring back, the one thing an archived campaign offers here. `based_on` is the position of the list of every campaign.
+
+### 42a. feat(client): send a campaign to make
+
+Branch `feat/735-send-campaign`. Refs #735.
+
+`makeCampaign` in `client.ts`, with its refusals, and the state of the sheet: the two names, the first member's user or username, the `request_id`, and what becomes of a try. Whether what is typed is kept in the browser is this section's to settle: everything that is kept so far is kept by its campaign, and this has none yet.
+
+### 42b. feat(client): find any user of the notebook
+
+Branch `feat/735-any-user`. Refs #735.
+
+`UsersToLink` asks for the users of one campaign. For a campaign that is still to be made the list is that of `GET /api/admin/users`, which has every user, so an exact username needs no request of its own.
 
 ### 42. feat(client): make a campaign
 
 Branch `feat/735-make-campaign`. Closes #735.
 
-The sheet with the campaign's name and its first member, whose user comes from every user or is waited for. Make is possible once all three are there.
+The button on the list and in the empty notebook, and the sheet with the campaign's name and its first member, whose user comes from every user or is waited for (`AdminMake`). Make is possible once all three are there.
 
 ## The end of the roster file (#488)
 
@@ -1781,7 +1871,7 @@ Branch `feat/488-no-first-campaign`. Refs #488.
 
 `storage/temporary_roster.py`, `make_first_campaign`, both settings and what reads them go, with `scripts/developer_roster.toml` and what `compose.yaml`, the README, the storage and login pages and the threat model (T20) say of them. Nothing is built for a setting that is left over.
 
-- **A developer's run and the browser tests** name an admin and make their campaign and its first member through the API, at the start of the run (Proposal), since every browser test shares one database.
+- **A developer's run and the browser tests** have an admin since section 40a, the user called `dev`, and make their campaign and its first member through the API, at the start of the run (Proposal), since every browser test shares one database.
 - **`make image-check`** looks for a campaign's name in the backup: it looks for something else that the first start wrote.
 - **The tests' own campaigns** come from section 17's function. If the tests alone pass the size limit, they move in a pull request before this one.
 

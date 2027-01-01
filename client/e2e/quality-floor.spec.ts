@@ -37,6 +37,7 @@ import {
 	giveNoCampaign,
 	giveSessions,
 	giveSetup,
+	giveUser,
 	giveUsers,
 	latestSession,
 	leaveCampaignCorrectionUnanswered,
@@ -1342,10 +1343,11 @@ async function startRefused(page: Page, latest: Session | null): Promise<void> {
 	await atRest(page);
 }
 
-/** Opens the page as a user who is part of no campaign, who has just copied their identifier. */
+/** Opens the page as a user who is part of no campaign, in a notebook without an admin, who has just copied their identifier. */
 async function copyInNoCampaign(page: Page): Promise<void> {
 	await allowCopying(page);
 	await giveNoCampaign(page);
+	await giveUser(page, { is_admin: false, notebook_has_admin: false });
 	await page.goto('/');
 	await page.getByRole('button', { name: m.not_in_roster_copy_label() }).click();
 	await expect(page.getByText(m.not_in_roster_copied())).toBeVisible();

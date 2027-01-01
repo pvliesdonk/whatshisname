@@ -25,6 +25,7 @@ import {
 	giveMatches,
 	giveNoCampaign,
 	giveSessions,
+	giveUser,
 	haveSession,
 	latestSession,
 	loseFirstAnswer,
@@ -33,7 +34,6 @@ import {
 	refuseToKeep,
 	returnToPage,
 	servedCampaign,
-	servedUser,
 	TESTS_USER
 } from './campaign.ts';
 import { allowCopying } from './clipboard.ts';
@@ -3112,12 +3112,17 @@ const LONG_SUBJECT = 'Zq7-'.repeat(64).slice(0, 255);
 /** A long username without a place to break; nothing says how long one may be. */
 const LONG_USERNAME = 'anna'.repeat(64);
 
-/** Has the login service know the page's user by `LONG_SUBJECT` and call them `LONG_USERNAME`. */
+/**
+ * Has the login service know the page's user by `LONG_SUBJECT` and call them `LONG_USERNAME`, in a
+ * notebook without an admin, which shows them both.
+ */
 async function withLongNames(page: Page): Promise<void> {
-	const user = await servedUser(page.request);
-	await page.route('**/api/me', (route) =>
-		route.fulfill({ json: { ...user, subject: LONG_SUBJECT, preferred_username: LONG_USERNAME } })
-	);
+	await giveUser(page, {
+		subject: LONG_SUBJECT,
+		preferred_username: LONG_USERNAME,
+		is_admin: false,
+		notebook_has_admin: false
+	});
 }
 
 test(

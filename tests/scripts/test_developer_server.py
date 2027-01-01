@@ -3,7 +3,7 @@
 """Tests of the script that starts the server for a developer."""
 
 from contextlib import closing
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 import httpx2
@@ -44,13 +44,13 @@ def data_folder(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     return folder
 
 
-async def _who_asks(app: FastAPI) -> dict[str, str]:
+async def _who_asks(app: FastAPI) -> dict[str, Any]:
     """What an application the script made says of whoever asks."""
     transport = httpx2.ASGITransport(app=app)
     # The script closed the database when it stopped serving; the request opens it again.
     with closing(app.state.database):
         async with httpx2.AsyncClient(transport=transport, base_url="http://test") as client:
-            answer: dict[str, str] = (await client.get("/api/me")).json()
+            answer: dict[str, Any] = (await client.get("/api/me")).json()
     return answer
 
 
@@ -166,6 +166,18 @@ async def test_every_request_is_from_the_fixed_name(argv: list[str], name: str) 
     apps: list[FastAPI] = []
     main(argv, run=lambda app, **_kwargs: apps.append(app))
     assert (await _who_asks(apps[0]))["name"] == name
+
+
+@pytest.mark.anyio
+async def test_the_developer_is_an_admin_and_another_name_is_not() -> None:
+    apps: list[FastAPI] = []
+    answers: list[tuple[bool, bool]] = []
+    for name in ["zoë", "dev", "zoë"]:
+        main(["--name", name], run=lambda app, **_kwargs: apps.append(app))
+        answer = await _who_asks(apps[-1])
+        answers.append((answer["is_admin"], answer["notebook_has_admin"]))
+    # The notebook has no admin until dev is in its database.
+    assert answers == [(False, False), (True, True), (False, True)]
 
 
 @pytest.mark.anyio
