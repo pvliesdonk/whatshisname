@@ -77,6 +77,8 @@ async function openWith(names: readonly string[] = ALL) {
 
 const isAt = (name: string, place: number, count = 4) =>
 	m.list_moved({ name, where: m.list_place({ place, count }) });
+const isArchived = (name: string) =>
+	m.list_archived({ name, heading: m.campaign_lists_archived() });
 const lost = () => Promise.reject(new TypeError('connection lost'));
 const outOfOrder = () => new Response(null, { status: 503 });
 /** Moves as asked, and fails every read of the campaign. Who is logged in is still told. */
@@ -269,18 +271,21 @@ describe('a move that meets what others did', { tags: ['small'] }, () => {
 		['has another place by that', 'Quests', 'down'],
 		['was the last and keeps its place', 'Omens', 'up'],
 		['has the place it was to get by that', 'Loot', 'down']
-	])('says that the list is not in use when it was archived and %s', async (_, name, way) => {
-		const page = await openWith();
-		putListAway(page.notebook, idOf(name));
+	])(
+		'says that the list is archived, and where it is, when it was archived and %s',
+		async (_, name, way) => {
+			const page = await openWith();
+			putListAway(page.notebook, idOf(name));
 
-		await page[way](name);
+			await page[way](name);
 
-		expect(page.sent).toHaveLength(1);
-		expect(page.says()).toBe(m.list_gone({ name }));
-		expect(page.placeSaid()).toBeUndefined();
-	});
+			expect(page.sent).toHaveLength(1);
+			expect(page.says()).toBe(isArchived(name));
+			expect(page.placeSaid()).toBeUndefined();
+		}
+	);
 
-	it('says that the list is not in use by the answer alone while the campaign cannot be read', async () => {
+	it('says that the list is not in use by the answer alone, and where it is once the campaign is read', async () => {
 		const page = await openWith();
 		putListAway(page.notebook, 'loot');
 		page.net.instead = readsFail;
@@ -289,6 +294,45 @@ describe('a move that meets what others did', { tags: ['small'] }, () => {
 
 		expect(page.order()).toEqual(ALL);
 		expect(page.says()).toBe(m.list_gone({ name: 'Loot' }));
+		page.net.instead = () => undefined;
+		await page.reader.read();
+		page.moving.look();
+		expect(page.says()).toBe(isArchived('Loot'));
+	});
+
+	it('says where the list is once the campaign is read, when it is in use again by then', async () => {
+		const page = await openWith();
+		const { lists } = page.notebook;
+		putListAway(page.notebook, 'loot');
+		page.net.instead = readsFail;
+		await page.down('Loot');
+		page.notebook.lists = lists;
+		page.net.instead = () => undefined;
+
+		await page.reader.read();
+		page.moving.look();
+
+		expect(page.says()).toBe(`${m.list_moved_meanwhile()} ${isAt('Loot', 3)}`);
+	});
+
+	it('says only that the list is not in use when the campaign does not have it at all', async () => {
+		const page = await openWith();
+		page.notebook.lists = page.notebook.lists.filter(({ id }) => id !== 'loot');
+
+		await page.down('Loot');
+
+		expect(page.order()).toEqual(['Quests', 'Places', 'Omens']);
+		expect(page.says()).toBe(m.list_gone({ name: 'Loot' }));
+	});
+
+	it('says by the name it has now that the list is archived', async () => {
+		const page = await openWith();
+		changeList(page.notebook, 'loot', { name: 'Treasure' });
+		putListAway(page.notebook, 'loot');
+
+		await page.down('Loot');
+
+		expect(page.says()).toBe(isArchived('Treasure'));
 	});
 
 	it('says that the campaign was archived until the screen shows that', async () => {
@@ -424,12 +468,12 @@ describe('what a later read makes of a move', { tags: ['small'] }, () => {
 		expect(page.says()).toBeUndefined();
 	});
 
-	it('is that a list is said to be gone until it is in use again', async () => {
+	it('is that a list is said to be archived until it is in use again', async () => {
 		const page = await openWith();
 		const { lists } = page.notebook;
 		putListAway(page.notebook, 'quests');
 		await page.down('Quests');
-		expect(page.says()).toBe(m.list_gone({ name: 'Quests' }));
+		expect(page.says()).toBe(isArchived('Quests'));
 		page.notebook.lists = lists;
 
 		await page.reader.read();

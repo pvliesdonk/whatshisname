@@ -3,7 +3,7 @@
 
 // The sheet that corrects a list's name and whether it has a checkbox, without the screen: what it
 // opens on, what it sends, what it says of what a list's correction can be refused for, and what
-// becomes of it once its list is no longer in use. What holds for every such sheet is in
+// becomes of it once its list was archived. What holds for every such sheet is in
 // correct-member.test.ts, what is sent and kept in kept-list-corrections.test.ts, and the sheet on
 // the screen in src/routes/[[campaign]]/setup/correcting-list.svelte.test.ts.
 
@@ -61,6 +61,7 @@ const listIn = ({ lists }: Notebook, id = 'quests') => lists.find((each) => each
 function putAway(notebook: Notebook, archived = true, id = 'quests'): void {
 	notebook.lists = notebook.lists.map((each) => (each.id === id ? { ...each, archived } : each));
 }
+const isArchived = m.not_saved_list_archived({ heading: m.campaign_lists_archived() });
 const keptToo = (why: string) => `${why} ${m.text_kept()}`;
 
 afterEach(() => {
@@ -255,7 +256,7 @@ describe('a list that someone else changed meanwhile', { tags: ['small'] }, () =
 });
 
 describe('a list that is no longer in use', { tags: ['small'] }, () => {
-	it('says so once it is read, sends nothing, and can be saved once it is in use again', async () => {
+	it('is said to be archived, and where it is, once that is read, sends nothing, and can be saved once it is in use again', async () => {
 		const notebook = saltRoad();
 		const { asked, readAgain, sent, sheet, type } = await sheetOver(notebook);
 		type('Errands');
@@ -263,7 +264,7 @@ describe('a list that is no longer in use', { tags: ['small'] }, () => {
 
 		expect(await readAgain()).toBe(false);
 
-		expect([sheet.whyNot, sheet.isReady]).toEqual([keptToo(m.not_saved_list_gone()), false]);
+		expect([sheet.whyNot, sheet.isReady]).toEqual([keptToo(isArchived), false]);
 		await sheet.save();
 		expect([sent, asked()]).toEqual([[], [0, 0]]);
 		putAway(notebook, false);
@@ -271,6 +272,17 @@ describe('a list that is no longer in use', { tags: ['small'] }, () => {
 		expect([sheet.whyNot, sheet.isReady]).toEqual([undefined, true]);
 		await sheet.save();
 		expect(listIn(notebook)?.name).toBe('Errands');
+	});
+
+	it('is not said to be archived when the campaign does not have it at all', async () => {
+		const notebook = saltRoad();
+		const { readAgain, sheet, type } = await sheetOver(notebook);
+		type('Errands');
+		notebook.lists = notebook.lists.filter(({ id }) => id !== 'quests');
+
+		await readAgain();
+
+		expect(sheet.whyNot).toBe(keptToo(m.not_saved_list_gone()));
 	});
 
 	it('leaves Save as it is while a save that was sent before is under way', async () => {
@@ -293,7 +305,7 @@ describe('a list that is no longer in use', { tags: ['small'] }, () => {
 		held.resolve(undefined);
 		await saving;
 		expect(sent).toHaveLength(1);
-		expect([sheet.isReady, sheet.whyNot]).toEqual([false, keptToo(m.not_saved_list_gone())]);
+		expect([sheet.isReady, sheet.whyNot]).toEqual([false, keptToo(isArchived)]);
 	});
 
 	it('takes the sheet along when nothing is corrected in it', async () => {
@@ -326,7 +338,7 @@ describe('a list that is no longer in use', { tags: ['small'] }, () => {
 		await readAgain();
 
 		expect(sheet.nameTaken).toBeUndefined();
-		expect(sheet.whyNot).toBe(keptToo(m.not_saved_list_gone()));
+		expect(sheet.whyNot).toBe(keptToo(isArchived));
 	});
 
 	it('lets the user choose between both versions, and saves neither', async () => {
@@ -344,7 +356,7 @@ describe('a list that is no longer in use', { tags: ['small'] }, () => {
 		await sheet.goOnWith('mine');
 
 		expect(sent).toHaveLength(1);
-		expect(sheet.whyNot).toBe(keptToo(m.not_saved_list_gone()));
+		expect(sheet.whyNot).toBe(keptToo(isArchived));
 		expect(sheet.inSheet?.typed.name).toBe('Errands');
 	});
 

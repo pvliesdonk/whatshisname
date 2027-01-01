@@ -220,7 +220,7 @@ describe('moving a list on the setup', { tags: ['medium'] }, () => {
 		expect(waits(button)).toBe(true);
 	});
 
-	it('says that a list is no longer in use where its row was, with the focus on the screen', async () => {
+	it('says that a list was archived where its row was, and where it is, with the focus on the screen', async () => {
 		const notebook = withShips();
 		openSetup(notebook);
 		const button = await down('Quests');
@@ -229,7 +229,10 @@ describe('moving a list on the setup', { tags: ['medium'] }, () => {
 		await fireEvent.click(button);
 
 		await showsLists('Places', 'Ships');
-		await says(m.list_gone({ name: 'Quests' }));
+		const heading = m.campaign_lists_archived();
+		await says(m.list_archived({ name: 'Quests', heading }));
+		const archived = screen.getByRole('list', { name: heading });
+		expect(within(archived).getByText('Quests')).toBeTruthy();
 		await vi.waitFor(() => {
 			expect(document.activeElement).toBe(screen.getByRole('main'));
 		});

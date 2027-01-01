@@ -1,11 +1,11 @@
 # Campaigns and their setup: plan
 
-Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues in 86 pull requests, two of them fixes: that of #763 (#845), which section 33 begins with, and that of #860 (section 35a). Sections 1 to 22b were one stack, merged into the integration branch on 30 December 2026; from section 23 on each issue has a stack of its own (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
+Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues in 85 pull requests, two of them fixes: that of #763 (#845), which section 33 begins with, and that of #860 (section 35a). Sections 1 to 22b were one stack, merged into the integration branch on 30 December 2026; from section 23 on each issue has a stack of its own (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
 
 - **The integration branch** is `integration/campaigns-and-their-setup` ([how](../../contribute/integration-branches.md)). It is the base of section 1 and of the first section of each later stack; every other section's base is the branch of the section above it on this page.
-- **The stacks from section 23 on:** 23 to 26 ([#732](https://github.com/pvliesdonk/whatshisname/issues/732), with 24a, 25a and 25b, and with 23b for [#635](https://github.com/pvliesdonk/whatshisname/issues/635)), 27 to 32 ([#733](https://github.com/pvliesdonk/whatshisname/issues/733), with 28a, 28b, 29a, 30a, 30b, 30c, 31a, 31e, 31b, 31c, 31d, 32a, 32b and 32c), the fix of [#763](https://github.com/pvliesdonk/whatshisname/issues/763), a pull request by itself, 33 to 39 ([#734](https://github.com/pvliesdonk/whatshisname/issues/734), with 33a, 33b, 33c and 33e before 33, 33f and 33d after it, 34a before 34, 35a after 35, 36a and 36b before 36 and 36c, 36e and 36d after it, 37a and 37b before 37, and 38a, 38b, 38c, 38d and 38e before 38), 40 to 42 ([#735](https://github.com/pvliesdonk/whatshisname/issues/735)), and 43 and 44 ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)). The agent merges each into the integration branch once every pull request in it is settled, and the next starts from there.
+- **The stacks from section 23 on:** 23 to 26 ([#732](https://github.com/pvliesdonk/whatshisname/issues/732), with 24a, 25a and 25b, and with 23b for [#635](https://github.com/pvliesdonk/whatshisname/issues/635)), 27 to 32 ([#733](https://github.com/pvliesdonk/whatshisname/issues/733), with 28a, 28b, 29a, 30a, 30b, 30c, 31a, 31e, 31b, 31c, 31d, 32a, 32b and 32c), the fix of [#763](https://github.com/pvliesdonk/whatshisname/issues/763), a pull request by itself, 33 to 39 ([#734](https://github.com/pvliesdonk/whatshisname/issues/734), with 33a, 33b, 33c and 33e before 33, 33f and 33d after it, 34a before 34, 35a after 35, 36a and 36b before 36 and 36c, 36e and 36d after it, 37a and 37b before 37, and 38a, 38b, 38c and 38d before 38), 40 to 42 ([#735](https://github.com/pvliesdonk/whatshisname/issues/735)), and 43 and 44 ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)). The agent merges each into the integration branch once every pull request in it is settled, and the next starts from there.
 - **The order** follows GitHub's issue dependencies, with one more that they do not have: the choice of a campaign (#732) stands on archiving one (#728), whose Bring back it shows.
-- **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it: section 16 became 16a and 16b, section 23 became 21b, 23 and 23b, the first of them before section 22, which needs to know the open campaign, section 22 became 22 and 22b, section 24 became 24a and 24, section 25 became 25a, 25 and 25b, section 28 became 28a, 28b and 28, section 29 became 29a and 29, section 30 became 30a, 30b, 30c and 30, section 31 became 31a, 31e, 31, 31b, 31c and 31d, of which 31e, split off last, comes before 31, section 32 became 32a, 32b, 32c and 32, section 33 became 33a, 33b, 33c, 33e, 33, 33f and 33d, of which 33e comes before 33 and 33f, split off last, before 33d, section 34 became 34a and 34, section 36 became 36a, 36b, 36, 36c, 36e and 36d, of which 36e, split off last, comes before 36d, section 37 became 37a, 37b and 37, and section 38 became 38a, 38b, 38c, 38d, 38e and 38. The numbers after them stayed.
+- **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it: section 16 became 16a and 16b, section 23 became 21b, 23 and 23b, the first of them before section 22, which needs to know the open campaign, section 22 became 22 and 22b, section 24 became 24a and 24, section 25 became 25a, 25 and 25b, section 28 became 28a, 28b and 28, section 29 became 29a and 29, section 30 became 30a, 30b, 30c and 30, section 31 became 31a, 31e, 31, 31b, 31c and 31d, of which 31e, split off last, comes before 31, section 32 became 32a, 32b, 32c and 32, section 33 became 33a, 33b, 33c, 33e, 33, 33f and 33d, of which 33e comes before 33 and 33f, split off last, before 33d, section 34 became 34a and 34, section 36 became 36a, 36b, 36, 36c, 36e and 36d, of which 36e, split off last, comes before 36d, section 37 became 37a, 37b and 37, and section 38 became 38a, 38b, 38c, 38d and 38. The numbers after them stayed.
 - **One subagent builds each pull request** and answers its hosted review. The next one starts once the one below is self-reviewed and pushed, and is pushed once that one is settled.
 - **A section is marked done in the pull request above it,** the last of a stack in the first of the next stack. The builder adds "For later sections" where it settled something a later one needs.
 - **Every section ends with the same task**: run the gates and the `self-reviewing` skill, against the pull request's base, as `AGENTS.md`, "Hard PR Acceptance Gates", says (gate 7 for the browser tests), fix or justify every finding, wait until the pull request below is settled, push, open the pull request as a draft on its base, add it to its stack from the second one on (`gh stack link --base integration/campaigns-and-their-setup`), and take it through the `shipping-prs` skill, steps 5 and 6, until it is settled.
@@ -1495,7 +1495,6 @@ What sections 37 to 39 need to know of these parts:
 | 37 | At 200% text on a window 320 px wide a button in a row is 88 px wide, and with the pencil alone the name has 192 px. Two more in the same line leave it 16, so they have to go on a line of their own there |
 | 37 and 38 | `Lists.svelte` gets `onedit` and `waits`, and a button of a row goes with neither in an archived campaign. `focusPencilOf` finds the pencil as the button with `aria-haspopup="dialog"`, so a button that moves a list has none. `keepFocus` in `SetupPage.svelte` keeps the focus on any button of a row that a read moves, without scrolling to it, but not on one that is disabled by then: the first list has no way up |
 | 38 | Archive goes at the left of the foot of `ListSheet.svelte` (`start` of `SheetEntry.svelte`), for a list that is corrected alone. `CorrectListState` finds that its list went in `content.lists`: once the user archived it from its own sheet, a sheet with nothing corrected closes by itself at the read, and one with something corrected says that it is not saved, so say there what becomes of that before it is archived. When a list is brought back, what was typed for it is behind its pencil again |
-| 38 | `not_saved_list_gone` does not say where the list is. Once "Archived lists" is there it can |
 | 37 and 38 | `answerListCorrection` in `e2e/campaign.ts` gets every change of a list, and `correctList` there answers one of the name and the checkbox alone; `leaveListCorrectionUnanswered` holds any |
 | 39 | What is typed to correct an archived list is kept, and no screen shows it |
 
@@ -1604,6 +1603,8 @@ What sections 38 and 39 need to know is what section 37b says of them, and:
 
 Branch `feat/734-archived-lists`, on section 37's. Refs #734.
 
+Done: [#877](https://github.com/pvliesdonk/whatshisname/pull/877).
+
 The archived lists stand apart under those in use, to read alone. Split off from section 38, which was eleven source files or more and four behaviours: seeing the archived lists, saying where a list went, bringing one back and archiving one. The parts come in that order, so that no list can be archived in the app before it can be brought back there.
 
 - **The files:** `campaign.svelte.ts` (`archivedLists`), `SetupLists.svelte` and `view/Lists.svelte`.
@@ -1615,7 +1616,7 @@ What later sections need to know of it:
 
 | Section | What it finds |
 |---|---|
-| 38b, 38c, 38e | `content.archivedLists`, as last read: a list that went is in there, or it is not there at all |
+| 38b, 38c | `content.archivedLists`, as last read: a list that went is in there, or it is not there at all |
 | 38d | The rows have nothing that takes focus yet. `view/Lists.svelte` can take what brings a list back, as `view/Roster.svelte` does for a member. They stand outside `layout` of `SetupLists.svelte`, so a change there starts no pause of the arrows |
 | 38d, 38 | `keepFocus` in `SetupPage.svelte` runs on a change of `content.lists` alone |
 | 39 | `content.archivedLists` has the lists for the panel; no other screen uses it |
@@ -1624,22 +1625,34 @@ What later sections need to know of it:
 
 Branch `feat/734-say-archived`, on section 38a's. Refs #734.
 
-Two lines say that a list "is no longer in use" and not where it is: `not_saved_list_gone`, over a correction that is not saved, and `list_gone`, after a move. Once the campaign was read again and the list is in `archivedLists`, they say that it is archived and, when the screen has it, where it is.
+Two lines said that a list "is no longer in use" and not where it is: `not_saved_list_gone`, over a correction that is not saved, and `list_gone`, after a move. Once the campaign was read again and the list is in `archivedLists`, two others stand in their place: `not_saved_list_archived` and `list_archived`, "“Quests” was archived. It is under “Archived lists” now."
 
-- **Only when it is in there.** Before the read that follows a refusal (`wordsBeforeRead` of `move-list.svelte.ts`) its row still shows, and after a `no-such-list` the list is not there at all (`correct-list.svelte.ts`): there the words stay as they are.
+- **Only when it is in there.** The old words stay where no read tells more: after a move while the read that follows the refusal fails (`wordsBeforeRead` of `move-list.svelte.ts`), after a `no-such-list` in `correct-list.svelte.ts`, and for a list that is in neither. When a later read finds the list, the words follow.
+- **"Was archived"** is true also once the list was brought back and this page does not know it yet; the next read takes the words away. They do not say how to bring it back: no button does that before section 38d.
+- **They name the heading** by the heading's own message (`campaign_lists_archived`), so that the two stay the same.
 - **What is typed for such a list** is in its sheet again once it is back.
-- **The documents:** each place in `docs/design/` with "no longer in use".
 
-### 38c. feat(client): send bringing a list back
+What later sections need to know of it:
 
-Branch `feat/734-send-bring-list-back`, on section 38b's. Refs #734.
+| Section | What it finds |
+|---|---|
+| 38c | `whereItIs` in `move-list.svelte.ts` says of the list moved last where it is, archived too. Archiving a list or bringing one back begins with `lastDone.forget()`, as a move does, so that this does not stand beside what was done |
+| 38d | These words can stay as they are once a row has Bring back |
+| 38 | A sheet still open on a list that went, with something corrected in it, says `not_saved_list_archived` by itself once the campaign was read |
+| 39 | Nothing |
 
-What brings a list back, without a screen, as 37b was for a move: the call, a class for it, and what `LastDone` keeps of it.
+### 38c. feat(client): send whether a list is archived
+
+Branch `feat/734-send-list-archived`, on section 38b's. Refs #734.
+
+What archives a list and brings one back, without a screen, as 37b was for a move: the call, a class for it, and what `LastDone` keeps of it. Archiving was to be a section of its own, 38e: both ways are one call and one class with another value, as in `archive-member.svelte.ts`, and apart the second would rewrite the first. No screen archives a list before section 38, so in the app bringing back still comes first.
 
 - **The simplest that holds:** nothing is shown before the server answered, and no position is kept between the answer and the read. After the answer what was done is said and the campaign is read again, as after an addition. Sent again it is no error: the server answers 200.
-- **One class for both ways,** which 38e gives the other, as `archive-member.svelte.ts` has, so that archiving and bringing back wait for each other. Both go through `patchList` of `api/client.ts`, each with refusals of its own.
+- **One class for both ways,** so that they wait for each other. Both go through `patchList` of `api/client.ts`.
 - **The server checks in this order:** `changed-since`, the last list in use, the name.
-- **What it meets,** each with words that are true once the campaign was read again: another list in use has the name meanwhile (`list-name-taken`; say which, and that renaming that one makes room), someone else brought it back already (no failure), the campaign was archived, no answer, someone else logged in or the login ended.
+- **What either way meets,** each with words that are true once the campaign was read again: someone else did it already (no failure), the campaign was archived, no answer, someone else logged in or the login ended.
+- **Bringing back alone:** another list in use has the name meanwhile (`list-name-taken`; say which, and that renaming that one makes room).
+- **Archiving alone:** it is the last list in use (`last-list-in-use`, which the client does not tell apart yet, and for which `client/tests/support/problems.ts` has no helper). When the read after it finds others in use again, say what is true then.
 - **For the tests:** `serving` refuses `archived` in a correction of a list; teach it. `putListAway` archives one, but records the places alone as its correction. There is no helper yet for someone else who brings a list back.
 
 ### 38d. feat(client): bring an archived list back
@@ -1657,17 +1670,9 @@ A text button "Bring back", 44 px, in each row of the archived lists, as on the 
 - **The browser tests** answer the write in the page: they share one database.
 - **The documents:** besides `look.md`, what says that bringing a list back is through the API alone: `README.md`, `architecture.md`, `ontology.md`, `api.md` (what the client uses) and `errors.md`.
 
-### 38e. feat(client): send the archiving of a list
-
-Branch `feat/734-send-archive-list`, on section 38d's. Refs #734.
-
-The other way of 38c's class, without a screen.
-
-- **What it meets:** it is the last list in use (`last-list-in-use`, which the client does not tell apart yet, and for which `client/tests/support/problems.ts` has no helper), someone else archived it already (no failure), and the rest as in 38c. When the read after `last-list-in-use` finds others in use again, say what is true then.
-
 ### 38. feat(client): archive a list
 
-Branch `feat/734-archive-list`, on section 38e's. Refs #734.
+Branch `feat/734-archive-list`, on section 38d's. Refs #734.
 
 A text button Archive at the left of the foot of the list's sheet, and a question in place of the sheet's content before it is done, as for a member (canvas: `SetupList`, `SetupListArchive`, `SetupLast`).
 
