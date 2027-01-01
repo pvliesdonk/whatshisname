@@ -9,19 +9,23 @@ SPDX-License-Identifier: MIT
 
 	/**
 	 * What a screen beside a campaign's page has around its content, also without a campaign: the
-	 * document's title, and the bar with Back, which scrolls with the content. It takes the focus as
+	 * document's title, and the bar with Back, which scrolls with the content unless that scrolls in parts. It takes the focus as
 	 * it opens, and when its caller asks, as when a line goes with its button (as-lines-go.svelte.ts).
 	 */
 	let {
 		title,
+		opened,
 		campaign,
 		backTo,
 		onback,
 		isCovered,
+		scrollsInParts = false,
 		children
 	}: {
-		/** The screen's heading, which the document's title has too. */
+		/** The screen's heading, which the document's title has too, unless something is open on it. */
 		title: string;
+		/** The name of what is open on the screen beside the rest, if anything is, for the document's title. */
+		opened?: string | undefined;
 		/** The campaign's name, for the bar; without it that has the title alone. */
 		campaign?: string | undefined;
 		/** What Back is called, where it says where it leads. */
@@ -30,6 +34,8 @@ SPDX-License-Identifier: MIT
 		onback: () => void;
 		/** Whether a sheet lies over the screen, which then takes no focus. */
 		isCovered: boolean;
+		/** Whether what is under the bar fills the window and scrolls by itself, in parts, so that the bar stays. */
+		scrollsInParts?: boolean;
 		/** What is under the bar. */
 		children: Snippet;
 	} = $props();
@@ -53,12 +59,12 @@ SPDX-License-Identifier: MIT
 </script>
 
 <svelte:head>
-	<title>{m.screen_page_title({ screen: title, app: m.app_title() })}</title>
+	<title>{m.screen_page_title({ screen: opened ?? title, app: m.app_title() })}</title>
 </svelte:head>
 
 <!-- Takes focus as it opens, so that a screen reader starts at its title and a keyboard at Back;
      it is no control, so it takes no ring. -->
-<main bind:this={main} aria-labelledby={titleId} tabindex="-1">
+<main bind:this={main} class={{ parts: scrollsInParts }} aria-labelledby={titleId} tabindex="-1">
 	<ScreenBar {titleId} {title} {campaign} {backTo} {onback} />
 	{@render children()}
 </main>
@@ -72,6 +78,14 @@ SPDX-License-Identifier: MIT
 		margin-block-start: env(safe-area-inset-top);
 		overflow-y: auto;
 		padding-block-end: calc(1rem + env(safe-area-inset-bottom));
+	}
+
+	/* Clear of the home bar is then up to each part. */
+	.parts {
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+		padding-block-end: 0;
 	}
 
 	main:focus {

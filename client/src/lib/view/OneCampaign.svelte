@@ -9,13 +9,14 @@ SPDX-License-Identifier: MIT
 
 	/**
 	 * What an admin sees of one campaign, under its name: whether it is archived, whether they are
-	 * part of it, and its roster, to read, the archived members apart. On a tablet it stands in a
-	 * column in the middle, as the roster's own screen does.
+	 * part of it, and its roster, to read, the archived members apart. On a tablet it stands
+	 * beside the list of campaigns, and in a narrower window in a column in the middle.
 	 */
 	let {
 		campaign,
 		members,
-		user
+		user,
+		beside
 	}: {
 		/** The campaign, of which it shows whether it is archived. */
 		campaign: Pick<CampaignForAdmin, 'archived'>;
@@ -23,6 +24,8 @@ SPDX-License-Identifier: MIT
 		members: readonly Member[] | undefined;
 		/** The admin's id. */
 		user: string;
+		/** Whether it stands in a pane beside the list, under a name that is a heading of level 2, and not under the page's own. */
+		beside: boolean;
 	} = $props();
 
 	const inUse = $derived(members?.filter(({ archived }) => !archived) ?? []);
@@ -30,25 +33,33 @@ SPDX-License-Identifier: MIT
 	const isPartOfIt = $derived(inUse.some(({ user_id }) => user_id === user));
 </script>
 
-{#if campaign.archived}<p class="archived type-body-medium">{m.campaign_archived()}</p>{/if}
+{#snippet heading(text: string)}
+	<svelte:element this={beside ? 'h3' : 'h2'} class="heading type-title-small">
+		{text}
+	</svelte:element>
+{/snippet}
+
+{#if campaign.archived}
+	<p class={{ 'archived type-body-medium': true, beside }}>{m.campaign_archived()}</p>
+{/if}
 {#if members}
-	<div class="column">
+	<div class={{ column: !beside }}>
 		{#if !isPartOfIt}<p class="type-body-medium">{m.one_campaign_not_part()}</p>{/if}
-		<h2 class="type-title-small">{m.roster()}</h2>
+		{@render heading(m.roster())}
 		{#if inUse.length > 0}
 			<Roster members={inUse} {user} />
 		{:else}
 			<p class="type-body-medium">{m.all_campaigns_no_members()}</p>
 		{/if}
 		{#if archived.length > 0}
-			<h2 class="type-title-small">{m.one_campaign_archived_members()}</h2>
+			{@render heading(m.one_campaign_archived_members())}
 			<Roster members={archived} {user} />
 		{/if}
 	</div>
 {/if}
 
 <style>
-	h2,
+	.heading,
 	p {
 		margin: 0;
 		color: var(--m3c-on-surface-variant);
@@ -58,7 +69,7 @@ SPDX-License-Identifier: MIT
 		padding-inline: 1rem;
 	}
 
-	h2 {
+	.heading {
 		padding: 1.25rem 1rem 0.25rem;
 	}
 
@@ -69,13 +80,19 @@ SPDX-License-Identifier: MIT
 		color: var(--m3c-on-surface);
 	}
 
-	.archived + .column {
+	.archived + div {
 		padding-block-start: 0.5rem;
 	}
 
-	/* As wide as the roster's own screen has it on a tablet. */
+	/* As wide as the roster's own screen has it. */
 	.column {
 		max-width: 40rem;
 		margin-inline: auto;
+	}
+
+	/* In the pane, which has room around it. */
+	.beside {
+		margin-block-start: 0.5rem;
+		border-radius: 1rem;
 	}
 </style>

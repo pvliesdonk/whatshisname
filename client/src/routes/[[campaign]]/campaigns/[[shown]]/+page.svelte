@@ -33,30 +33,55 @@ SPDX-License-Identifier: MIT
 			: { campaign: params.campaign, entity: 'campaigns' }
 	);
 
-	/** Whether the entry before the list's in the history is the place in the notebook that the user came from, and whether that before one campaign's is the list. */
-	let isNotebookBehind = $state(false);
+	/** How many entries back in the history the place in the notebook is that the user came from, where that is known. */
+	let stepsFromNotebook: number | undefined = $state();
+	/** Whether the entry before one campaign's is the list. */
 	let isListBehind = $state(false);
-	let screen: { focusRowOf: (campaign: string) => void } | undefined = $state();
-	/** What this route had in the address before, for a user who comes from here. */
+	let screen:
+		| {
+				focusRowOf: (campaign: string) => void;
+				takeFocus: () => void;
+				isNothing: (id: string) => boolean;
+		  }
+		| undefined = $state();
+	/** What this route had in the address before, for a user who comes from the list or one of its campaigns. At an id that no campaign has the notebook's page shows, so who comes from there does not. */
 	function hereBefore(from: Arrival['from']): { shown?: string | undefined } | undefined {
-		return from?.route.id === page.route.id ? (from.params ?? {}) : undefined;
+		if (from?.route.id !== page.route.id) return undefined;
+		const shown = from.params?.shown;
+		return shown && screen?.isNothing(shown) ? undefined : { shown };
+	}
+	/** Whether a link led to the campaign that was open already, as its row beside it does. That is no step in the history. */
+	function leadsHere({ from, type }: Arrival): boolean {
+		return (
+			type === 'link' && params.shown !== undefined && hereBefore(from)?.shown === params.shown
+		);
+	}
+	/** How many entries back the notebook is after a navigation, given how many it was before. */
+	function stepsAfter(navigation: Arrival, before: number | undefined): number | undefined {
+		if (!hereBefore(navigation.from)) return isStepForward(navigation) ? 1 : undefined;
+		if (before === undefined) return undefined;
+		// What Back puts in an entry's place is no step.
+		const made =
+			navigation.type === 'popstate' ? navigation.delta : Number(navigation.type === 'link');
+		return before + made > 0 ? before + made : undefined;
 	}
 	afterNavigate((navigation) => {
-		const isForward = isStepForward(navigation);
-		const here = hereBefore(navigation.from);
-		if (params.shown !== undefined) {
-			isListBehind = isForward && here !== undefined && !here.shown;
+		if (leadsHere(navigation)) {
+			// SvelteKit took the focus from the row.
+			screen?.takeFocus();
 			return;
 		}
-		if (here?.shown) screen?.focusRowOf(here.shown);
-		// The list goes on knowing what is behind it while one of its campaigns has its place, which
-		// Back leads from. A step forward from there is one from an id that no campaign has.
-		if (!here || (here.shown && isForward)) isNotebookBehind = isForward;
+		const here = hereBefore(navigation.from);
+		stepsFromNotebook = stepsAfter(navigation, stepsFromNotebook);
+		if (params.shown !== undefined)
+			isListBehind = isStepForward(navigation) && here !== undefined && !here.shown;
+		else if (here?.shown) screen?.focusRowOf(here.shown);
 	});
 
-	/** Back in the history when the notebook is behind, and else to the front page in this entry's place, so that Back stays in the notebook. */
+	/** Back in the history to where the user came from, past each campaign that they opened beside the list, and where that is not known to the front page in this entry's place, so that Back stays in the notebook. */
 	function back(): void {
-		if (isNotebookBehind) history.back();
+		if (stepsFromNotebook === 1) history.back();
+		else if (stepsFromNotebook !== undefined) history.go(-stepsFromNotebook);
 		else void goto(resolve('/[[campaign]]/[[entity]]', {}), { replace: true });
 	}
 

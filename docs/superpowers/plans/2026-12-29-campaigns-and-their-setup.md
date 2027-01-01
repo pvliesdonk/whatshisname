@@ -1927,9 +1927,9 @@ What later sections need to know of it:
 | 41c | `view/OneCampaign.svelte` has the two headings and the two lists of `view/Roster.svelte`. `RosterMembers.svelte` takes their place, which has the members, its "Add a member" and its own heading "Archived" for the archived ones, where this screen's drawing says "Archived members". "Roster" stays over it, and "No members: nobody can open it" too |
 | 41c | A `RosterContent` is there to make from `campaign` (the list's), `roster.members` and `reader.user`, once both reads were answered. `AnyRoster.members` has the `position` beside the members, and is a new object after each read. What `ScreenReads` asks for has to come from `read` of this screen, which reads the list and the roster both |
 | 41c | A 404 for the members drops them and has the list read again. After an admin archives or unlinks themselves nothing of that happens: they stay an admin, and "You are not part of this campaign." comes with the next read of the members |
-| 41c, 41d, 41 | A sheet goes after the `ScreenFrame` of the campaign, with `isCovered` at it, which is always false so far. That frame is in a `{#key}` by the campaign's id. The band at the foot is beside the frame and has to be covered with it |
+| 41c, 41d, 41 | A sheet goes after the `ScreenFrame` that shows the campaign, with `isCovered` at it, which is always false so far. On a phone that frame is in a `{#key}` by the campaign's id. The band at the foot is beside the frame and has to be covered with it |
 | 41c, 41d, 41 | A double tap on Back here can hit Back of the list, which is at the same place: that leads further back and loses nothing, so nothing is done about it. What saves needs the guard of `CampaignScreen.svelte` |
-| 41d | "Edit the name" goes in the bar: `ScreenBar.svelte` has no place for a control at its end yet. After the save the list has to be read, which has the name |
+| 41d | "Edit the name" goes in the bar on a phone: `ScreenBar.svelte` has no place for a control at its end yet. After the save the list has to be read, which has the name |
 | 41 | The line that the campaign is archived is a plain one in `view/OneCampaign.svelte`. `view/ArchivedLine.svelte`, with Bring back, takes its place |
 | 42 | A campaign that was just made can be led to at `resolve('/[[campaign]]/campaigns/[[shown]]', { shown: id })`, once the list was read again: until then its id names nothing |
 | 41c to 42 | In the layout's tests `tests/support/every-campaign.ts` opens this screen (`forAdmin`, `openAt`), and `othersMembers` of the test's notebook has the members of the campaigns in `othersCampaigns`. In a browser test `giveOthersMembers(page, 'ember-coast', [...])` answers the read |
@@ -1941,12 +1941,26 @@ Branch `feat/735-campaign-beside-list`. Refs #735.
 From 840 px on a campaign stands beside the list and not in its place, as `TabletAdmin` and its dark one draw it: one bar, "All campaigns" with Back, over both; the list 412 px wide, with the open row on `--m3c-secondary-container`; and the campaign in a pane to its right, 24 px from the list and from the window's right and bottom, with corners of 24 px, on `--m3c-surface-container-low`, its name a heading of the second level. Section 41b's screen stays as it is on a phone.
 
 - **Which row is open** is said to a screen reader too, by `aria-current="page"`, as in a list of entities beside a panel.
-- **To settle:**
-  - Back. From one campaign to another is a step in the history, so the browser's Back leads to the one before it, while Back in the bar leads out of All campaigns. Section 41b's page knows only whether the list is right behind a campaign.
-  - Whether the list stays there as the window gets wider or narrower, as `MainAndPanel.svelte` has the lists under a panel, and what then has the title and the focus.
-  - Where the band at the foot goes, which is under the whole window so far, and which of the two it speaks of.
-  - What the pane says with no campaign chosen: the canvas does not draw that.
-  - The levels of the headings: those in `view/OneCampaign.svelte` are at the second level, where the name of the campaign goes in the pane.
+- **How it is built:** the width chooses in `AllCampaignsPage.svelte`, by a `MediaQuery` as in `MainAndPanel.svelte`, so that only one of the two layouts is there and what was read stays. `view/ListAndPane.svelte` is the new one, with its pane, its focus and its ring as an entity's panel has them. It is six files with changed logic for one behaviour: none of them shows anything right without the others.
+- **Back in the bar** leads out of All campaigns. The route counts how many entries back the notebook is, since each campaign opened from another is a step in the history, and goes back that many at once. Where that is not known, as after a reload, the front page takes this entry's place, as before. The browser's Back goes through the campaigns one by one.
+- **Across 840 px** the same campaign stays open and nothing is read, and the focus is on the campaign. Where a part was scrolled to is not kept, nor the focus on a row of the list while no campaign is open.
+- **The line that a read failed** stays at the foot, under the whole window, and speaks of the list and of the roster that is there. A roster that is not there yet says so in the pane. So both can show, as the line above the lists and the one in a journal can.
+- **With no campaign chosen** the pane says (Proposal) "Choose a campaign in the list to see its roster.", since the owner chose such a line beside a campaign's lists on 21 December 2026 ([the look](../../design/look.md), On a tablet). Without any campaign there is no pane.
+- **The document's title** has the name of the open campaign, while the bar and the one `h1` have "All campaigns".
+
+What later sections need to know of it:
+
+| Section | What it finds |
+|---|---|
+| 41c, 41d, 41 | A campaign shows in two places of `AllCampaignsPage.svelte`: in a `ScreenFrame.svelte` of its own on a phone, and in the pane of `ListAndPane.svelte` from 840 px. Only one is there, and crossing 840 px makes the other anew. So the states of a sheet, and what is typed, belong in the page's script or in a component around both, or a turned tablet loses them |
+| 41c, 41d, 41 | A sheet goes after the `ScreenFrame` at each width, never in the pane. `isCovered` at both frames keeps the focus from `main`; the pane takes the focus as it opens and does not know of a sheet yet, so it needs the same before a sheet can be open while a window widens |
+| 41c | `RosterMembers.svelte` renders the screen around its rows, so beside the list its `screen` snippet has the frame with the list and the pane in it. `frame` is then the screen's `takeFocus`, which gives the pane the focus first. The pane has no `isFocusFree` yet: with the focus on the pane no control has it |
+| 41c | The headings in `view/OneCampaign.svelte` are of level 3 in the pane and 2 on a phone, by `beside`. That of `RosterMembers.svelte`, "Archived", has to follow. The pane is 16 px in around its content, so a row of `view/Roster.svelte` stands 32 px in, and a pencil ends at 20 px, as drawn |
+| 41d | "Edit the name" is in the bar on a phone only. From 840 px it stands beside the name in the pane, whose heading is in `ListAndPane.svelte`: the bar there is that of All campaigns |
+| 41 | "Archive this campaign" goes under the roster at each width, in `view/OneCampaign.svelte`; its question is a sheet. The archived line has rounded corners in the pane, which `view/ArchivedLine.svelte` has to get there |
+| 41c to 42 | The band at the foot is beside the frame at each width, across the window |
+| 42 | "Make a campaign" goes in `view/AllCampaigns.svelte`, at each width. After it, the new campaign opens beside the list by its address, as a row does. Going there by a link is one more step for Back, which the route counts; `goto` without `replace` is not counted, so use `replace` or count it in `stepsAfter` |
+| 41c to 42 | In the layout's tests `mediaQueries({ width: 840 })` shows the tablet's layout, as in `campaign-beside-list.svelte.test.ts`. In a browser test the campaign is a `region` by its name there, and a `main` on a phone |
 
 ### 41c. feat(client): change any campaign's roster as an admin
 
