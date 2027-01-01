@@ -7,14 +7,14 @@ SPDX-License-Identifier: MIT
 	import { Button, Icon } from 'm3-svelte';
 	import { onDestroy, tick, untrack } from 'svelte';
 	import CampaignScreen from '#lib/CampaignScreen.svelte';
+	import ChooseVersion from '#lib/ChooseVersion.svelte';
 	import { AddListState } from '#lib/add-list.svelte.ts';
 	import ArchiveCampaignSheet from '#lib/view/ArchiveCampaignSheet.svelte';
-	import BothTexts from '#lib/view/BothTexts.svelte';
 	import CampaignSheet from '#lib/view/CampaignSheet.svelte';
 	import ListSheet from '#lib/view/ListSheet.svelte';
 	import Lists from '#lib/view/Lists.svelte';
 	import { firstSessionOf, lineUnderNumber } from '#lib/campaign-numbers.ts';
-	import type { ScreenProps } from '#lib/campaign-screens.ts';
+	import type { ScreenProps, ScreenSheetPage } from '#lib/campaign-screens.ts';
 	import { CorrectCampaignState } from '#lib/correct-campaign.svelte.ts';
 	import { LastDone } from '#lib/last-done.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
@@ -39,18 +39,20 @@ SPDX-License-Identifier: MIT
 	const listsId = `${aboutId}-lists`;
 	/** Says that a list was added, or that the campaign is in use again. */
 	const lastDone = new LastDone(() => content);
+	/** What the screen knows and does for a sheet on it, which `opened` gives while it is there. */
+	const sheetPage = (opened: () => { close: () => void } | undefined): ScreenSheetPage => ({
+		get content() {
+			return content;
+		},
+		read,
+		close: () => opened()?.close()
+	});
 	/** The sheet that corrects the campaign's name and the number of its first session. */
 	const correcting = new CorrectCampaignState(
 		api,
 		untrack(() => kept),
 		lastDone,
-		{
-			get content() {
-				return content;
-			},
-			read,
-			close: () => sheet?.close()
-		}
+		sheetPage(() => sheet)
 	);
 	let sheet: { close: () => void; takeFocus: () => void } | undefined = $state();
 	/** The sheet that adds a list. */
@@ -58,13 +60,7 @@ SPDX-License-Identifier: MIT
 		api,
 		untrack(() => kept),
 		lastDone,
-		{
-			get content() {
-				return content;
-			},
-			read,
-			close: () => addSheet?.close()
-		}
+		sheetPage(() => addSheet)
 	);
 	let addSheet: { close: () => void } | undefined = $state();
 	/** Archives the campaign and brings it back. */
@@ -116,43 +112,31 @@ SPDX-License-Identifier: MIT
 		asked = true;
 	}
 
-	/** Gives focus to the button once the question has closed, also where a tap on it gave it none, or else to the screen. A try that is under way goes on. */
-	async function leaveQuestion(): Promise<void> {
+	/** Gives focus to the button in this part of the screen once what it opened has closed, also where a tap on it gave it none, or else to the screen. */
+	async function giveFocusBack(part: () => HTMLElement | undefined): Promise<void> {
+		await tick();
+		part()?.querySelector('button')?.focus();
+		takeFocus();
+	}
+
+	/** Leaves the question. A try that is under way goes on. */
+	function leaveQuestion(): void {
 		asked = false;
 		archiving.forget();
-		await tick();
-		archive?.querySelector('button')?.focus();
-		takeFocus();
+		void giveFocusBack(() => archive);
 	}
 
-	/** Gives focus to the pencil once the sheet has closed, also where a tap on it gave it none, or else to the screen. */
-	async function leaveSheet(): Promise<void> {
+	/** Leaves the sheet that corrects the name and the number. */
+	function leaveSheet(): void {
 		correcting.leave();
-		await tick();
-		row?.querySelector('button')?.focus();
-		takeFocus();
+		void giveFocusBack(() => row);
 	}
 
-	/** Gives focus to the button once the sheet has closed, also where a tap on it gave it none, or else to the screen. */
-	async function leaveAdding(): Promise<void> {
+	/** Leaves the sheet that adds a list. */
+	function leaveAdding(): void {
 		adding.closed();
-		await tick();
-		add?.querySelector('button')?.focus();
-		takeFocus();
+		void giveFocusBack(() => add);
 	}
-
-	// Once there is nothing to choose any more, as when another tab chose, both versions do not
-	// open by themselves for a next time, and focus goes to the name if nothing has it.
-	const isChoosing = $derived(correcting.versions !== undefined);
-	$effect(() => {
-		if (!isChoosing) return undefined;
-		return () => {
-			void tick().then(() => {
-				correcting.stopChoosing();
-				if (document.activeElement === document.body) sheet?.takeFocus();
-			});
-		};
-	});
 </script>
 
 <CampaignScreen
@@ -236,7 +220,7 @@ SPDX-License-Identifier: MIT
 		oncancel={() => {
 			correcting.discard();
 		}}
-		onclose={() => void leaveSheet()}
+		onclose={leaveSheet}
 	/>
 {/if}
 
@@ -253,7 +237,7 @@ SPDX-License-Identifier: MIT
 		oncancel={() => {
 			adding.discard();
 		}}
-		onclose={() => void leaveAdding()}
+		onclose={leaveAdding}
 	/>
 {/if}
 
@@ -263,22 +247,11 @@ SPDX-License-Identifier: MIT
 		saving={archiving.saving}
 		whyNot={archiving.whyNotArchived}
 		onarchive={() => void seeThrough(archiving.archive())}
-		onclose={() => void leaveQuestion()}
+		onclose={leaveQuestion}
 	/>
 {/if}
 
-{#if correcting.versions}
-	<!-- A name and a number mention nothing. -->
-	<BothTexts
-		{...correcting.versions}
-		entities={[]}
-		onadd={() => void seeThrough(correcting.goOnWith('mine'))}
-		onleave={() => void seeThrough(correcting.goOnWith('theirs'))}
-		onclose={() => {
-			correcting.stopChoosing();
-		}}
-	/>
-{/if}
+<ChooseVersion {correcting} {seeThrough} takeFocus={() => sheet?.takeFocus()} />
 
 <style>
 	.row {
