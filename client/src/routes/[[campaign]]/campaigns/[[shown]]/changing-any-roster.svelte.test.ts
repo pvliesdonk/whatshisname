@@ -81,11 +81,11 @@ async function comesOutIn(
 ): Promise<void> {
 	await settled();
 	await stepTo({ params: {}, route: PAGE });
-	const shown =
-		campaign === undefined
-			? screen.findByRole('region', { name: m.in_no_campaign() })
-			: screen.findByRole('heading', { name: campaign, level: 1 });
-	expect(await shown).toBeTruthy();
+	if (campaign === undefined) {
+		expect(await screen.findByRole('region', { name: m.in_no_campaign() })).toBeTruthy();
+		return;
+	}
+	expect(await screen.findByRole('heading', { name: campaign, level: 1 })).toBeTruthy();
 }
 
 describe('changing the roster of any campaign', { tags: ['medium'] }, () => {
@@ -145,9 +145,9 @@ describe('changing the roster of any campaign', { tags: ['medium'] }, () => {
 
 		expect(await screen.findByText(m.campaign_archived())).toBeTruthy();
 		expect(screen.queryByRole('button', { name: m.member_add() })).toBeNull();
-		expect(screen.queryByRole('button', { name: m.member_bring_back_name({ name: 'Koen' }) })).toBe(
-			null
-		);
+		expect(
+			screen.queryByRole('button', { name: m.member_bring_back_name({ name: 'Koen' }) })
+		).toBeNull();
 	});
 
 	it('takes a sheet with nothing typed in it away once a read finds the campaign archived', async () => {
