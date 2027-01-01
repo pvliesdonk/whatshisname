@@ -25,7 +25,7 @@ const NARROW = { width: 320, height: 640 };
 const LISTS = [listNamed('Quests', true), listNamed('Places')];
 const main = (page: Page) => page.getByRole('main', { name: m.campaign_setup() });
 const rows = (page: Page) =>
-	main(page).getByRole('list', { name: m.campaign_lists() }).getByRole('listitem');
+	main(page).getByRole('list', { name: m.campaign_lists(), exact: true }).getByRole('listitem');
 const add = (page: Page) => page.getByRole('button', { name: m.list_add(), exact: true });
 const sheet = (page: Page) => page.getByRole('dialog', { name: m.list_add(), exact: true });
 const name = (page: Page) => sheet(page).getByRole('textbox', { name: m.list_name() });

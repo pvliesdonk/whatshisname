@@ -38,7 +38,7 @@ const TABLET = { where: 'on a tablet', size: { width: 1280, height: 800 }, fontS
 
 const main = (page: Page) => page.getByRole('main', { name: m.campaign_setup() });
 const rows = (page: Page) =>
-	main(page).getByRole('list', { name: m.campaign_lists() }).getByRole('listitem');
+	main(page).getByRole('list', { name: m.campaign_lists(), exact: true }).getByRole('listitem');
 const rowOf = (page: Page, name: string) => rows(page).filter({ hasText: name });
 const up = (page: Page, name: string) =>
 	page.getByRole('button', { name: m.list_move_up({ name }), exact: true });

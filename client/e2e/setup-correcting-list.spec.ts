@@ -29,7 +29,7 @@ const [QUESTS, PLACES] = [listNamed('Quests', true), listNamed('Places')];
 const LISTS = [QUESTS, PLACES];
 const main = (page: Page) => page.getByRole('main', { name: m.campaign_setup() });
 const rows = (page: Page) =>
-	main(page).getByRole('list', { name: m.campaign_lists() }).getByRole('listitem');
+	main(page).getByRole('list', { name: m.campaign_lists(), exact: true }).getByRole('listitem');
 const pencilOf = (page: Page, name: string) =>
 	page.getByRole('button', { name: m.list_edit({ name }), exact: true });
 const sheet = (page: Page) => page.getByRole('dialog', { name: m.list_edit_heading() });

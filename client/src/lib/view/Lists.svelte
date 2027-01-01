@@ -32,7 +32,8 @@ SPDX-License-Identifier: MIT
 	/**
 	 * A campaign's lists, one in each row: the name, and under it whether the list has a checkbox, and
 	 * what became of its last move (docs/design/look.md, Campaign setup). At its end are two buttons
-	 * that move it when it is given moves, and a pencil when it is given onedit.
+	 * that move it when it is given moves, and a pencil when it is given onedit. An archived list has
+	 * its name alone, in another colour.
 	 */
 	let {
 		lists,
@@ -85,7 +86,8 @@ SPDX-License-Identifier: MIT
 	});
 
 	/** What stands under a list's name, if anything. */
-	function under({ id, has_checkbox }: List): string {
+	function under({ id, has_checkbox, archived }: List): string {
+		if (archived) return '';
 		if (moves?.saving === id) return m.sheet_saving();
 		const place = moves?.said?.list === id ? moves.said.place : undefined;
 		return [has_checkbox ? m.list_with_checkbox() : undefined, place].filter(Boolean).join(' · ');
@@ -131,7 +133,7 @@ SPDX-License-Identifier: MIT
 	{#each lists as list, at (list.id)}
 		{const line = $derived(under(list))}
 		{const why = $derived(notMoved(list))}
-		<li data-list={list.id}>
+		<li data-list={list.id} class={{ archived: list.archived }}>
 			<div class="words">
 				<p class="type-body-large">{list.name}</p>
 				{#if line}<p class="type-body-medium under">{line}</p>{/if}
@@ -209,7 +211,8 @@ SPDX-License-Identifier: MIT
 		margin: 0;
 	}
 
-	.under {
+	.under,
+	.archived {
 		color: var(--m3c-on-surface-variant);
 	}
 </style>

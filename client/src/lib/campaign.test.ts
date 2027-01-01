@@ -72,12 +72,18 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 		expect(reader.failure).toBeUndefined();
 	});
 
-	it('leaves archived lists out', async () => {
-		const reader = readerOf(serving(saltRoad()));
+	it('gives the archived lists apart from those in use, each in the order the server has', async () => {
+		const notebook = saltRoad();
+		const [quests, rumours, places] = notebook.lists;
+		if (!quests || !rumours || !places) throw new Error('the Salt Road has three lists');
+		const songs = { ...rumours, id: 'songs', name: 'Songs', place: 4 };
+		notebook.lists = [quests, places, songs, rumours];
+		const reader = readerOf(serving(notebook));
 
 		await reader.read();
 
-		expect(reader.open.content?.lists.data.map((list) => list.name)).toEqual(['Quests', 'Places']);
+		expect(reader.open.content?.lists.data).toEqual([quests, places]);
+		expect(reader.open.content?.archivedLists).toEqual([songs, rumours]);
 	});
 
 	it('gives every campaign of the user, the archived ones too, and opens the one in use', async () => {

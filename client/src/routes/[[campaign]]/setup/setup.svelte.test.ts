@@ -67,9 +67,9 @@ function openAt(params = inSaltRoad(), route = SETUP, notebook = saltRoad()) {
 }
 
 const setupScreen = () => screen.findByRole('main', { name: m.campaign_setup() });
-/** The names of the lists under their heading, in their order. */
-const listNames = () =>
-	within(screen.getByRole('list', { name: m.campaign_lists() }))
+/** The names of the lists under a heading, in their order: of those in use unless told otherwise. */
+const listNames = (heading = m.campaign_lists()) =>
+	within(screen.getByRole('list', { name: heading }))
 		.getAllByRole('listitem')
 		.map((row) => row.querySelector('p')?.textContent);
 
@@ -77,7 +77,7 @@ describe("a campaign's setup", { tags: ['medium'] }, () => {
 	beforeEach(setUp);
 	afterEach(tearDown);
 
-	it('has the name, with a pencil, the number of the first session, the lists under a heading, each with a pencil, with what adds one, and what archives the campaign', async () => {
+	it('has the name, with a pencil, the number of the first session, the lists in use under a heading, each with a pencil, with what adds one, the archived ones apart, and what archives the campaign', async () => {
 		openAt(inSaltRoad(), SETUP, afterTwoSessions());
 
 		const shown = within(await setupScreen());
@@ -88,8 +88,10 @@ describe("a campaign's setup", { tags: ['medium'] }, () => {
 		const headings = shown.getAllByRole('heading').map((each) => [each.tagName, each.textContent]);
 		expect(headings).toEqual([
 			['H1', m.campaign_setup()],
-			['H2', m.campaign_lists()]
+			['H2', m.campaign_lists()],
+			['H2', m.campaign_lists_archived()]
 		]);
+		expect(listNames(m.campaign_lists_archived())).toEqual(['Rumours']);
 		const buttons = [
 			m.screen_back(),
 			m.campaign_edit(),
@@ -152,7 +154,24 @@ describe("a campaign's setup", { tags: ['medium'] }, () => {
 
 		await screen.findByText('Harbours');
 		expect(listNames()).toEqual(['Rumours', 'Harbours', 'Ships']);
+		expect(listNames(m.campaign_lists_archived())).toEqual(['Quests']);
 		expect(document.activeElement).toBe(pencil);
+	});
+
+	it('has nothing of archived lists once there are none', async () => {
+		const { notebook } = openAt();
+		await setupScreen();
+		const heading = () => screen.queryByText(m.campaign_lists_archived());
+		expect(heading()).toBeTruthy();
+		notebook.lists = notebook.lists.filter(({ archived }) => !archived);
+
+		returnToThePage();
+
+		await vi.waitFor(() => {
+			expect(heading()).toBeNull();
+		});
+		expect(screen.queryByRole('list', { name: m.campaign_lists_archived() })).toBeNull();
+		expect(listNames()).toEqual(['Quests', 'Places']);
 	});
 
 	it("is linked in the menu of the campaign's page, after the roster, once that shows the campaign", async () => {
@@ -223,6 +242,7 @@ describe("an archived campaign's setup", { tags: ['medium'] }, () => {
 		expect(main.getByText('The Salt Road')).toBeTruthy();
 		expect(main.getByText(m.campaign_first_session({ number: 1 }))).toBeTruthy();
 		expect(listNames()).toEqual(['Quests', 'Places']);
+		expect(listNames(m.campaign_lists_archived())).toEqual(['Rumours']);
 		expect(
 			main
 				.getAllByRole('button')
