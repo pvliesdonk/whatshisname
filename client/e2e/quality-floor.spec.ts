@@ -550,12 +550,15 @@ const SETUPS: State[] = [
 		}
 	},
 	{
-		name: 'the sheet with a correction of a list that is no longer in use',
+		name: 'the sheet with a correction of a list that was archived',
 		reach: async (page) => {
 			const sheet = await correctListSheet(page);
-			await giveLists(page, [listNamed('Places')]);
+			const archived = { ...listNamed('Ships', true), archived: true };
+			await giveLists(page, [listNamed('Places'), archived]);
 			await returnToPage(page);
-			await expect(sheet.getByRole('alert')).toContainText(m.not_saved_list_gone());
+			await expect(sheet.getByRole('alert')).toContainText(
+				m.not_saved_list_archived({ heading: m.campaign_lists_archived() })
+			);
 			await atRest(page);
 		}
 	},

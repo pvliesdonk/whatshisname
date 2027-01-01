@@ -3,7 +3,7 @@
 
 // The sheet on Campaign setup in which a list's name, and whether it has a checkbox, are corrected:
 // which list it is of, where what is typed is kept, how it is saved, and what it says once another
-// list has the name, someone else changed the name, or the list is no longer in use. What it has in
+// list has the name, someone else changed the name, or the list was archived. What it has in
 // common with every such sheet is in screen-correction.svelte.ts. How it looks is
 // view/ListSheet.svelte's and view/BothTexts.svelte's, and what is typed in it
 // list-correction.svelte.ts's.
@@ -81,7 +81,9 @@ export class CorrectListState extends ScreenCorrection<CorrectingList> {
 		const typed = this.inSheet?.typed;
 		if (!typed || !this.#isGone || this.page.content.campaign.archived) return super.whyNot;
 		if (typed.isBlank || typed.saving || this.versions) return undefined;
-		const why = m.not_saved_list_gone();
+		const why = this.#isArchived
+			? m.not_saved_list_archived({ heading: m.campaign_lists_archived() })
+			: m.not_saved_list_gone();
 		return typed.kept ? `${why} ${m.text_kept()}` : why;
 	}
 
@@ -117,6 +119,11 @@ export class CorrectListState extends ScreenCorrection<CorrectingList> {
 	get #isGone(): boolean {
 		const list = this.inSheet?.list;
 		return list !== undefined && !this.page.content.lists.data.some(({ id }) => id === list);
+	}
+
+	/** Whether the campaign, as it was last read, has the list among the archived ones. */
+	get #isArchived(): boolean {
+		return this.page.content.archivedLists.some(({ id }) => id === this.inSheet?.list);
 	}
 
 	protected override async send({ list, typed }: CorrectingList): Promise<object | undefined> {

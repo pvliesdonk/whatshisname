@@ -45,9 +45,9 @@ interface Tried {
 	readonly lists: CampaignContent['lists'];
 }
 
-/** What is said of a move, and which part of it says where the list stood: '' when it was gone, and nothing when that is not said. */
+/** What is said of a move, and which part of it says where the list is, when that is said. */
 interface Words extends SaidOfList {
-	readonly at?: string;
+	readonly at?: string | undefined;
 }
 
 /** Where a list stands among those in use as they were last read, counted from 1; none for one that is not there. */
@@ -95,43 +95,33 @@ function wordsFor(tried: Tried, content: CampaignContent): Words | undefined {
 	const isRead = content.lists !== tried.lists;
 	// The screen itself says that the campaign is archived.
 	if (content.campaign.archived && isRead) return undefined;
-	if (now === undefined) return wordsForGone(list);
+	const at = whereItIs(list.id, content);
+	if (at === undefined || now === undefined)
+		return { list: list.id, words: at ?? m.list_gone({ name: list.name }), at };
 	// Also when a try that seemed to fail turns out to have arrived, or someone else moved it there.
-	if (!problem || now === place) {
-		const at = whereItIs(list.id, content);
+	if (!problem || now === place)
 		return { list: list.id, words: at, place: placeWords(content, list.id), at };
-	}
-	return isRead ? wordsAfterRead(list, problem, content) : wordsBeforeRead(list, problem);
+	return isRead ? wordsAfterRead(list, problem, at) : wordsBeforeRead(list, problem);
 }
 
-const wordsForGone = ({ id, name }: Tried['list']): Words => ({
-	list: id,
-	words: m.list_gone({ name }),
-	at: ''
-});
-
-/** Where a list stands, in words with the name it has now: '' for one that is not in use. */
-function whereItIs(list: string, content: CampaignContent): string {
-	const name = content.lists.data.find(({ id }) => id === list)?.name;
-	return name === undefined ? '' : m.list_moved({ name, where: placeWords(content, list) });
+/** Where a list is, in use or archived, in words with the name it has now: none for one that is not there. */
+function whereItIs(list: string, content: CampaignContent): string | undefined {
+	const inUse = content.lists.data.find(({ id }) => id === list);
+	if (inUse) return m.list_moved({ name: inUse.name, where: placeWords(content, list) });
+	const archived = content.archivedLists.find(({ id }) => id === list);
+	return archived && m.list_archived({ name: archived.name, heading: m.campaign_lists_archived() });
 }
 
-/** Why a list was not moved that is still among those in use, now that the screen shows where. */
-function wordsAfterRead(
-	list: Tried['list'],
-	problem: Problem,
-	content: CampaignContent
-): Words | undefined {
-	if (isOfLists(problem)) {
-		const at = whereItIs(list.id, content);
-		return { list: list.id, words: `${m.list_moved_meanwhile()} ${at}`, at };
-	}
+/** Why a list was not moved that is still among those in use, now that the screen shows where: `at`. */
+function wordsAfterRead(list: Tried['list'], problem: Problem, at: string): Words | undefined {
+	if (isOfLists(problem)) return { list: list.id, words: `${m.list_moved_meanwhile()} ${at}`, at };
 	return isOfLogin(problem) ? undefined : wordsForReason(list, whyRefused(problem));
 }
 
 /** Why a list was not moved, by what the server said alone. */
 function wordsBeforeRead(list: Tried['list'], problem: Problem): Words | undefined {
-	if (problem.reason === 'no-such-list') return wordsForGone(list);
+	if (problem.reason === 'no-such-list')
+		return wordsForReason(list, m.list_gone({ name: list.name }));
 	return wordsForReason(list, isOfLists(problem) ? m.list_moved_meanwhile() : whyRefused(problem));
 }
 

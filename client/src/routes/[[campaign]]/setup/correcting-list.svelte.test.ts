@@ -244,11 +244,14 @@ describe('a list that went while it was corrected', { tags: ['medium'] }, () => 
 
 		returnToThePage();
 
-		await says(notSaved(m.not_saved_list_gone()));
+		const heading = m.campaign_lists_archived();
+		await says(notSaved(m.not_saved_list_archived({ heading })));
 		expect(nameField().value).toBe('Errands');
 		expect(button(m.correct_save()).disabled).toBe(true);
 		await showsLists('Places');
 		await closeSheet();
+		const archived = screen.getByRole('list', { name: heading });
+		expect(within(archived).getByText('Quests')).toBeTruthy();
 		await waitForFocus(() => screen.findByRole('main'));
 	});
 
