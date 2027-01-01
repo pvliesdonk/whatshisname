@@ -1770,7 +1770,7 @@ Branch `chore/735-developer-admin`. Refs #735. Done: [#886](https://github.com/p
 
 ### 40b. feat(client): read every campaign for an admin
 
-Branch `feat/735-read-every-campaign`. Refs #735.
+Branch `feat/735-read-every-campaign`. Refs #735. Done: [#887](https://github.com/pvliesdonk/whatshisname/pull/887).
 
 What the screen reads, without the screen: three files of source, `client.ts`, `every-campaign.svelte.ts` and `campaign.svelte.ts`, and their tests.
 
