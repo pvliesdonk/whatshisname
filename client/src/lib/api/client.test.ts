@@ -13,6 +13,7 @@ import {
 	noSuchUser,
 	userHasAMember,
 	usernameWaitedFor,
+	listNameTaken,
 	noSuchList,
 	noSuchMention,
 	noSuchSession,
@@ -34,6 +35,7 @@ import {
 	type EntityToAdd,
 	type User,
 	addEntity,
+	addList,
 	addMember,
 	addText,
 	archiveOrBringBack,
@@ -571,6 +573,65 @@ describe('addEntity', { tags: ['small'] }, () => {
 		clock.abort(new DOMException('signal timed out', 'TimeoutError'));
 
 		expect(await answer).toEqual({ ok: false, reason: 'unreachable' });
+		expect(timeout).toHaveBeenCalledExactlyOnceWith(SAVE_TIMEOUT);
+		timeout.mockRestore();
+	});
+});
+
+describe('addList', { tags: ['small'] }, () => {
+	const toAdd = {
+		request_id: '3f0c9a52-6a0e-4f0f-9d0e-2f1f6f0c5f3e',
+		name: ' Omens',
+		has_checkbox: false
+	};
+	const omens = { id: 'omens', name: 'Omens', place: 4, has_checkbox: true, archived: false };
+	const add = (fetch: (request: Request) => Promise<Response>) =>
+		addList(createApi({ baseUrl: BASE, fetch }), 'salt-road', toAdd);
+
+	it.each([201, 200])(
+		'posts the name as it is with the checkbox, and gives the list of a %i',
+		async (status) => {
+			const value = { position: 'p', data: omens };
+			const server = answering(() => Response.json(value, { status }));
+
+			expect(await add(server.fetch)).toEqual({ ok: true, value });
+
+			const [request] = server.requests;
+			expect([request?.method, request?.url]).toEqual([
+				'POST',
+				'http://api.test/api/campaigns/salt-road/lists'
+			]);
+			expect(await request?.json()).toEqual(toAdd);
+		}
+	);
+
+	it.each([
+		[
+			'another list in use has the name',
+			() => listNameTaken(omens),
+			{ reason: 'list-name-taken', list: omens }
+		],
+		[
+			'an earlier try with other content was saved',
+			() => savedBefore(omens),
+			{ reason: 'saved-before', saved: omens }
+		],
+		[
+			'an earlier try saved something else, or elsewhere',
+			() => savedBefore(null),
+			{ reason: 'saved-elsewhere' }
+		],
+		['the campaign is archived', campaignArchived, { reason: 'campaign-archived' }],
+		['the user was put out', noSuchCampaign, { reason: 'status', status: 404 }]
+	])('says when %s', async (_, response, failure) => {
+		expect(await add(answering(response).fetch)).toEqual({ ok: false, ...failure });
+	});
+
+	it('waits no longer than a save may take', async () => {
+		const timeout = vi.spyOn(AbortSignal, 'timeout');
+
+		await add(answering(() => Response.json({ position: 'p', data: omens })).fetch);
+
 		expect(timeout).toHaveBeenCalledExactlyOnceWith(SAVE_TIMEOUT);
 		timeout.mockRestore();
 	});

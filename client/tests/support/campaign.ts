@@ -4,11 +4,11 @@
 // A server that has a campaign, for tests that read one: a stand-in for the
 // routes under /api/campaigns and for /api/me (docs/design/api.md). It adds every
 // entity, with its first entry, and every text it is asked to; it starts a session, adds a
-// member with a user or without one, corrects an entity, an entry or a member's name, archives a
+// member with a user or without one, adds a list, corrects an entity, an entry or a member's name, archives a
 // member and brings one back, links a user to a member and unlinks one, has a member wait for a
 // username or stop that, corrects a campaign's name and the number of its first session, and
 // archives a campaign or brings it back, or refuses to, as the server does. It makes the entities that any of these texts mentions as new ones. Of the requests that arrive again it knows
-// only a member and a correction with those; `losingFirstAnswer` knows the first one that adds something,
+// only a member, a list and a correction with those; `losingFirstAnswer` knows the first one that adds something,
 // and `losingFirstCorrection` loses the answer to the first correction.
 // It refuses every change in an archived campaign but the one that brings it back.
 // Its answers have the generated types, so one that no longer matches the API's
@@ -18,6 +18,7 @@ import type { components } from '#lib/api/generated/schema.ts';
 import {
 	campaignArchived,
 	changedSince,
+	listNameTaken,
 	memberIsLinked,
 	noSuchCampaign,
 	noSuchEntity,
@@ -73,6 +74,8 @@ export interface Notebook {
 	requests: Record<string, string>;
 	/** By its `request_id`, each member that was added: the id, and what was sent of them. */
 	addedMembers: Record<string, { id: string; sent: string }>;
+	/** By its `request_id`, each list that was added, in the same way. */
+	addedLists: Record<string, { id: string; sent: string }>;
 }
 
 /** The positions of the reads: another one each, as when a change came in between. */
@@ -155,7 +158,8 @@ export function saltRoad(): Notebook {
 		corrections: [],
 		removed: {},
 		requests: {},
-		addedMembers: {}
+		addedMembers: {},
+		addedLists: {}
 	};
 }
 
@@ -954,6 +958,58 @@ async function addMember(request: Request, notebook: Notebook): Promise<Response
 	return answerAdded(member, 201);
 }
 
+/** The answer to a request that added this list, now or, for a repeat, before. */
+function answerAddedList(list: Schemas['List'], status: 200 | 201): Response {
+	const body: Schemas['Answer_List_'] = { position: 'position-18', data: list };
+	return Response.json(body, { status });
+}
+
+/** What a request has of a list to add, unless the server does not take that. */
+async function additionOfList(request: Request): Promise<Schemas['ListToAdd']> {
+	const addition = (await request.json()) as Schemas['ListToAdd'];
+	if (Object.keys(addition).toSorted().join() !== 'has_checkbox,name,request_id')
+		throw new Error('the server takes a list with these three and nothing else');
+	if (!addition.name.trim() || typeof addition.has_checkbox !== 'boolean')
+		throw new Error('the server takes no blank name and nothing but a boolean for the checkbox');
+	return addition;
+}
+
+/** The lists with this one last of those in use, after which the archived ones come. */
+function withListAdded(
+	inUse: readonly Schemas['List'][],
+	added: Schemas['List'],
+	{ lists }: Notebook
+): Schemas['List'][] {
+	const archived = lists.filter((each) => each.archived);
+	const moved = archived.map((each, at) => ({ ...each, place: added.place + 1 + at }));
+	return [...inUse, added, ...moved];
+}
+
+/**
+ * Adds a list, answers a repeat with the list as it is now, or refuses a request that came before
+ * with another name or checkbox, and then a name that another list in use has (docs/design/api.md,
+ * Adding a list).
+ */
+async function addList(request: Request, notebook: Notebook): Promise<Response> {
+	const { request_id, name, has_checkbox } = await additionOfList(request);
+	const sent = JSON.stringify([name, has_checkbox]);
+	const before = notebook.addedLists[request_id];
+	if (before) {
+		const known = notebook.lists.find(({ id }) => id === before.id);
+		return known && before.sent === sent ? answerAddedList(known, 200) : savedBefore(known ?? null);
+	}
+	const comparable = (each: string) => each.trim().toLowerCase();
+	const inUse = notebook.lists.filter(({ archived }) => !archived);
+	const taken = inUse.find((each) => comparable(each.name) === comparable(name));
+	if (taken) return listNameTaken(taken);
+	const id = `added-list-${String(notebook.lists.length)}`;
+	const place = (inUse.at(-1)?.place ?? 0) + 1;
+	const added = { id, name, place, has_checkbox, archived: false };
+	notebook.lists = withListAdded(inUse, added, notebook);
+	notebook.addedLists[request_id] = { id, sent };
+	return answerAddedList(added, 201);
+}
+
 /** What a write is answered with, or `undefined` for an address that takes none. */
 async function write(
 	path: string,
@@ -964,6 +1020,7 @@ async function write(
 	if (about !== undefined) return append(about, request, notebook);
 	if (path.endsWith('/entities')) return add(request, notebook);
 	if (path.endsWith('/members')) return addMember(request, notebook);
+	if (path.endsWith('/lists')) return addList(request, notebook);
 	return path.endsWith('/sessions/start') ? start(request, notebook) : undefined;
 }
 
@@ -1076,7 +1133,7 @@ export function setArchived(notebook: Notebook, archived: boolean): void {
 
 /**
  * A `fetch` answered by a server that holds `notebook`, read at each request. An
- * entity, a text or a member it is asked to add, a correction, or a session to start, goes into
+ * entity, a text, a member or a list it is asked to add, a correction, or a session to start, goes into
  * `notebook`, for the reads after it.
  *
  * @param notebook - What the server holds; a test may change it between requests.
@@ -1120,8 +1177,8 @@ export function losingFirstAnswer(notebook: Notebook): (request: Request) => Pro
 		}
 		const refusal = refusalIn(new URL(request.url).pathname, request, notebook);
 		if (refusal) return refusal;
-		// The server knows the members it added by itself.
-		if (id !== first.id || request.url.endsWith('/members')) return server(request);
+		// The server knows the members and the lists it added by itself.
+		if (id !== first.id || /\/(members|lists)$/.test(request.url)) return server(request);
 		if (sent === first.sent) return Response.json(first.answer);
 		const about = first.answer.data.id;
 		const written = notebook.entities.find((each) => each.id === about);

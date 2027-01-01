@@ -1,11 +1,11 @@
 # Campaigns and their setup: plan
 
-Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues in 74 pull requests, two of them fixes: that of #763 (#845), which section 33 begins with, and that of #860 (section 35a). Sections 1 to 22b were one stack, merged into the integration branch on 30 December 2026; from section 23 on each issue has a stack of its own (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
+Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues in 78 pull requests, two of them fixes: that of #763 (#845), which section 33 begins with, and that of #860 (section 35a). Sections 1 to 22b were one stack, merged into the integration branch on 30 December 2026; from section 23 on each issue has a stack of its own (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
 
 - **The integration branch** is `integration/campaigns-and-their-setup` ([how](../../contribute/integration-branches.md)). It is the base of section 1 and of the first section of each later stack; every other section's base is the branch of the section above it on this page.
-- **The stacks from section 23 on:** 23 to 26 ([#732](https://github.com/pvliesdonk/whatshisname/issues/732), with 24a, 25a and 25b, and with 23b for [#635](https://github.com/pvliesdonk/whatshisname/issues/635)), 27 to 32 ([#733](https://github.com/pvliesdonk/whatshisname/issues/733), with 28a, 28b, 29a, 30a, 30b, 30c, 31a, 31e, 31b, 31c, 31d, 32a, 32b and 32c), the fix of [#763](https://github.com/pvliesdonk/whatshisname/issues/763), a pull request by itself, 33 to 39 ([#734](https://github.com/pvliesdonk/whatshisname/issues/734), with 33a, 33b, 33c and 33e before 33, 33f and 33d after it, 34a before 34, and 35a after 35), 40 to 42 ([#735](https://github.com/pvliesdonk/whatshisname/issues/735)), and 43 and 44 ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)). The agent merges each into the integration branch once every pull request in it is settled, and the next starts from there.
+- **The stacks from section 23 on:** 23 to 26 ([#732](https://github.com/pvliesdonk/whatshisname/issues/732), with 24a, 25a and 25b, and with 23b for [#635](https://github.com/pvliesdonk/whatshisname/issues/635)), 27 to 32 ([#733](https://github.com/pvliesdonk/whatshisname/issues/733), with 28a, 28b, 29a, 30a, 30b, 30c, 31a, 31e, 31b, 31c, 31d, 32a, 32b and 32c), the fix of [#763](https://github.com/pvliesdonk/whatshisname/issues/763), a pull request by itself, 33 to 39 ([#734](https://github.com/pvliesdonk/whatshisname/issues/734), with 33a, 33b, 33c and 33e before 33, 33f and 33d after it, 34a before 34, 35a after 35, and 36a and 36b before 36 and 36c and 36d after it), 40 to 42 ([#735](https://github.com/pvliesdonk/whatshisname/issues/735)), and 43 and 44 ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)). The agent merges each into the integration branch once every pull request in it is settled, and the next starts from there.
 - **The order** follows GitHub's issue dependencies, with one more that they do not have: the choice of a campaign (#732) stands on archiving one (#728), whose Bring back it shows.
-- **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it: section 16 became 16a and 16b, section 23 became 21b, 23 and 23b, the first of them before section 22, which needs to know the open campaign, section 22 became 22 and 22b, section 24 became 24a and 24, section 25 became 25a, 25 and 25b, section 28 became 28a, 28b and 28, section 29 became 29a and 29, section 30 became 30a, 30b, 30c and 30, section 31 became 31a, 31e, 31, 31b, 31c and 31d, of which 31e, split off last, comes before 31, section 32 became 32a, 32b, 32c and 32, section 33 became 33a, 33b, 33c, 33e, 33, 33f and 33d, of which 33e comes before 33 and 33f, split off last, before 33d, and section 34 became 34a and 34. The numbers after them stayed.
+- **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it: section 16 became 16a and 16b, section 23 became 21b, 23 and 23b, the first of them before section 22, which needs to know the open campaign, section 22 became 22 and 22b, section 24 became 24a and 24, section 25 became 25a, 25 and 25b, section 28 became 28a, 28b and 28, section 29 became 29a and 29, section 30 became 30a, 30b, 30c and 30, section 31 became 31a, 31e, 31, 31b, 31c and 31d, of which 31e, split off last, comes before 31, section 32 became 32a, 32b, 32c and 32, section 33 became 33a, 33b, 33c, 33e, 33, 33f and 33d, of which 33e comes before 33 and 33f, split off last, before 33d, section 34 became 34a and 34, and section 36 became 36a, 36b, 36, 36c and 36d. The numbers after them stayed.
 - **One subagent builds each pull request** and answers its hosted review. The next one starts once the one below is self-reviewed and pushed, and is pushed once that one is settled.
 - **A section is marked done in the pull request above it,** the last of a stack in the first of the next stack. The builder adds "For later sections" where it settled something a later one needs.
 - **Every section ends with the same task**: run the gates and the `self-reviewing` skill, against the pull request's base, as `AGENTS.md`, "Hard PR Acceptance Gates", says (gate 7 for the browser tests), fix or justify every finding, wait until the pull request below is settled, push, open the pull request as a draft on its base, add it to its stack from the second one on (`gh stack link --base integration/campaigns-and-their-setup`), and take it through the `shipping-prs` skill, steps 5 and 6, until it is settled.
@@ -1295,6 +1295,8 @@ What later sections need to know of it:
 
 Branch `fix/734-tab-in-sight`, on section 35's. Closes #860. Refs #734.
 
+Done: [#862](https://github.com/pvliesdonk/whatshisname/pull/862).
+
 When the tabs do not fit the window, the tab of the chosen list can be out of sight, with the line under it, and a tap on a tab that was scrolled to throws the tabs back to their start. Five lists on a window 360 px wide are enough. What was measured stands on the issue, and what m3-svelte does in [the reference](../../design/reference/cross-platform-look.md).
 
 - **A tap does not throw the tabs back.** The library's radio buttons all stand at the start of the tabs, and the focus that a tap gives one scrolls there.
@@ -1314,15 +1316,101 @@ What later sections need to know of it:
 | 36 to 38 | Nothing to do for the tabs: `MainScreen.svelte` goes by the ids, the names and the order of the lists it is given. A component test that shows the main screen without `setUp()` puts `FakeResizeObserver` (`client/tests/support/resize.ts`) in place, and one that gives a tab focus needs `scrollIntoView()`, as `standInForDialogs()` has it |
 | 39 | Nothing |
 
+Section 36 is five pull requests, 36a, 36b, 36, 36c and 36d in this order. As one it would show the lists, add one and correct one, over some ten source files. The notes above "for section 36" and "for sections 36 to 38" are for these parts:
+
+| Note | For |
+|---|---|
+| No call in `client.ts` (13, 14, 16b) | 36a for adding, 36c for correcting |
+| Where the lists stand (34) | 36b |
+| `saving` on the setup, `isCovered` (34) | 36, and 36d for the correction |
+| A sheet's second field, a label too long for one line (33d) | 36 |
+| `onceRested` (33d), if words are to follow what is typed | 36 |
+| `giveListsNamed`, `FakeResizeObserver` (35, 35a) | 36 and 36d |
+
+### 36a. feat(client): keep a list to add until the server has it
+
+Branch `feat/734-keep-list`, on section 35a's. Refs #734.
+
+What the sheet of section 36 stands on, without a screen, as section 29a is for section 29: the call that adds a list, and its name and checkbox as they are typed, with their `request_id`, until the server has them.
+
+- **The files:** `addList` in `api/client.ts`, `UnsavedList` in `src/lib/new-list.svelte.ts` (new), and `KeptLists` in `kept-texts.svelte.ts`, which `kept-typed.ts` takes in with the other kinds.
+- **The browser keeps it as an eighth kind** (Proposal), one for each user and campaign, as it keeps a member to add. `lastOf` leaves it out: the campaign does not open on it by itself, and only the sheet's own button brings it back.
+- **The checkbox is off until the user says so** (Proposal). The canvas has no drawing of a sheet that adds a list. Of the five first lists two have a checkbox.
+- **Without a name there is nothing to keep** (Proposal), whatever the checkbox: a checkbox alone says nothing worth bringing back.
+- **`list-name-taken`** has the list that has the name in `problem`. What is typed stays, with its `request_id`: an earlier try by another name can still arrive. It counts as never tried, so the button is Add and not Retry, also in a page loaded later, which does not know why.
+- **The refusal is over once another name is typed,** here or in another tab. Capitals and the spaces around a name make no other name, and another checkbox leaves the refusal too. That comparison only decides how long the words stand: the server judges each name, so the same one can be sent again, as someone can have archived the other list.
+- **An earlier try that arrived** with another name or another checkbox is `saved-before`, and `arrived` has its name, also in a page loaded later. The next save goes with a new `request_id`.
+- **For the tests:** `serving` adds a list, knows a repeat before it looks at the name, as the server does, and refuses; `losingFirstAnswer` loses the first answer. `askingToAddList` and `listNamesIn` are in `client/tests/support/adding-lists.ts`.
+
+### 36b. feat(client): show a campaign's lists on its setup
+
+Branch `feat/734-show-lists`, on section 36a's. Refs #734.
+
+The lists in use on Campaign setup, in their order, without anything that changes them. An archived campaign shows them too.
+
+- **The drawings** are `Setup`, `TabletSetup` and their dark ones. Between the row with the name and `.archive` in `SetupPage.svelte`: the heading "Lists" (500, 14 on 20 px, `on-surface-variant`, 20 px above and 4 px below), and a row of at least 60 px for each list, with its name (16 on 24 px) and below it "With a checkbox" (14 on 20 px, `on-surface-variant`) for a list that has one alone. The buttons that move a list are section 37's, the pencil is 36d's, the tonal "Add a list" is 36's, and "Archived lists" is section 38's: leave them out, and leave no gap in their place.
+- **They are `content.lists`,** as the main screen has them, so a list that someone else added, renamed, moved or archived shows after the next read. It has no archived lists.
+- **What to test:** the order, the second line, an archived campaign, a long name that has to break, and a list that goes with a read. The quality floor for the screen with lists, at 320 px and with large text; `safe-areas.spec.ts` as it scrolls now.
+- **The documents:** `look.md` (Campaign setup), `architecture.md` (`SetupPage.svelte`), and `README.md` where it says what the setup shows.
+
 ### 36. feat(client): add a list
 
-Branch `feat/734-add-list`. Refs #734.
+Branch `feat/734-add-list`, on section 36b's. Refs #734.
 
-The setup screen's lists, and one sheet that adds a list and corrects its name and checkbox. `list-name-taken` is said at the name. The main screen follows without a reload.
+The tonal button "Add a list" under the lists, 44 px high, and the sheet with a name and a checkbox. Section 36a has the call and what is typed. Section 29 and `AddMemberState` (`add-member.svelte.ts`) are the pattern.
+
+- **The drawing** is `SetupList`, which corrects a list. The sheet that adds one has none, so its heading "Add a list" and its button "Add" are proposals. The filled field "Name" has the focus; under it a row "Checkbox", with "What is in this list can be marked as done." and a switch (`role="switch"`). Archive at the left of the foot is section 38's. 36d uses the same sheet, so make it a component that is given its heading and its button.
+- **What is typed** is `kept.in(<campaign>).lists.ofUser(<user>)`. Take it once as the sheet opens, and hold it until the sheet has closed: without a name each call makes another. Esc and a tap beside the sheet keep it, and the button brings it back; Cancel is `discard()`, before which `mayHaveArrived` says whether to have the campaign read again.
+- **`list-name-taken`** is said at the name: it names the list that has it, as that list writes it (`problem.list.name`), which can differ in capitals. `aria-describedby` and `aria-invalid` on the field, and focus goes there. The list may not be on the screen yet: read the campaign again.
+- **An earlier try that arrived** is said as for a member, by `arrived`. **When only the checkbox changed since,** or the name is typed as it was, the list is there already, and adding it once more is refused with that very list: say then that the list is there and is corrected in its own sheet. Before 36d is there nothing can correct it, so 36d may add the last words.
+- **The answer to a repeat** is the list as it is now: someone can have renamed or archived it since. Say "Added" by what was sent or read again first; do not put the answer among the lists.
+- **After a save** the sheet closes, focus goes to the button, a live region says what was added (`last-done.svelte.ts`), and the campaign is read again. If that read fails, the list is saved all the same: say what `BehindLine.svelte` says, and offer no second try.
+- **The switch is held with the name** while it saves: a change of either during the save counts as one more list.
+- **Saving and archiving the campaign wait for each other.** `lists.waitingOf(<user>).some(({ text }) => text.saving)` says whether one saves, also after its sheet closed: add it to `saving` in `SetupPage.svelte`. Ask `KeptCampaigns.in` once before anything derived, as the constructor of `CorrectCampaignState` does. The sheet waits for `archiving.saving`, and counts in `isCovered`.
+- **In an archived campaign** there is no button. A sheet that is open as a read finds it archived says why and stays while something is typed.
+- **The login ended, or is another user's,** each other refusal and a double tap: as in the member's sheet. What waits stays the user's who typed it.
+- **Without a reload** the tabs of the main screen, the sheet that adds an entity, the one that moves one and the offer after an `@` have the new list. Test each in the layout, on one page that goes from the setup to the lists.
+- **A second field** stays clear of the foot with large text: compare #856 and `CampaignSheet.svelte`. The switch is that field here: have the focus ring in sight too.
+- **Browser tests:** the lists of a run are shared, so answer the write in the page. A phone and a tablet, focus and the live region, a failure and Retry, a taken name, a reload with a name typed, a double tap (`e2e/double-tap.ts`), and the quality floor for the sheet, saving, not saved and with a taken name, in both schemes, at 320 px and with text at 200%.
+- **The documents:** `look.md` (Campaign setup, and where it says which typed texts are kept), `api.md` (what the client uses), `errors.md` (list-name-taken: what the client shows), `ontology.md` (List, and what is not built), `architecture.md` ("No screen shows it yet" in `UnsavedList`'s row), `threat-model.md` ("No screen types one yet" in the row of the list, and Today, which lists what the browser keeps), and `README.md` ("Its lists can be changed through the API so far").
+
+### 36c. feat(client): keep a list's correction until the server has it
+
+Branch `feat/734-keep-list-correction`, on section 36's. Refs #734.
+
+What 36d stands on, without a screen: `correctList` in `api/client.ts` for the name and the checkbox, and what is typed to correct a list, kept in the browser until the server has it, as `UnsavedMemberCorrection` is. When it turns out no larger than `member-correction.svelte.ts` with its call, build it with 36d as one pull request, and correct the count on this page.
+
+- **`UnsavedFields`** has every field as text, so the checkbox is a word there, "true" or "false", as the number of the first session is one for the campaign. One key for each list, and a kind of its own in `KINDS`: `list` is taken.
+- **The refusals:** `changed-since` with the fields that someone else changed, `list-name-taken` with the list that has the name, and a 404 for a list that is not there. After `list-name-taken` nothing arrived of that try.
+- **Only what changed is sent,** with `based_on`. An archived list takes any name, and `list-name-taken` comes as it is brought back: that is section 38's.
+- **For the tests:** `serving` learns to correct a list, by what is said of a member there. `serving` keeps the places, for section 37.
+
+### 36d. feat(client): correct a list's name and checkbox
+
+Branch `feat/734-correct-list`, on section 36c's. Refs #734.
+
+The pencil in each row, "Edit Quests", and the sheet of section 36 with the heading "Edit list" and Save.
+
+- **A correction that meets another's** shows both versions, as for a member and for the campaign's name (`ScreenCorrection`, `CorrectMemberState`, `CorrectCampaignState`).
+- **What is typed and not saved** is kept for this user, this campaign and this list, and the pencil of that list brings it back.
+- **The list went meanwhile,** since someone archived it: say so, and keep what is typed readable. `content.lists` has it no more. Bringing it back is section 38's.
+- **`list-name-taken`** at the name, as in section 36.
+- **Saving and archiving the campaign wait for each other** here too, and the pencil goes from an archived campaign.
+- **Without a reload** a new name is on the tab, in the sheets and in the offer after an `@`, and the checkbox where the main screen goes by it.
+- **Focus** goes back to the pencil of the same list, also when a read moved its row.
+- **The documents:** those of section 36, and `README.md` where it says that a list is corrected through the API alone.
+
+What sections 37 to 39 need to know of these parts:
+
+| Section | What it finds |
+|---|---|
+| 37 and 38 | Its base is 36d's branch. An addition puts the new list last of those in use and moves the archived ones on, so a move or an Archive that was asked for from an older read can meet `changed-since`, or another place than was shown. Each of their saves counts in `saving` on the setup too |
+| 38 | Bringing a list back can be refused with `list-name-taken`, as an addition is: `listNameTaken` in `client/tests/support/problems.ts` gives that answer. A list that waits to be added keeps its refusal on the screen while its name is the same, also when the other list was archived since: saving again is safe and works then |
+| 39 | Nothing |
 
 ### 37. feat(client): move a list
 
-Branch `feat/734-move-list`. Refs #734.
+Branch `feat/734-move-list`, on section 36d's. Refs #734.
 
 Two buttons, no dragging. The first has no way up and the last none down. Focus stays on the button of the list that moved, and the new place is announced.
 

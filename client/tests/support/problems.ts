@@ -24,9 +24,13 @@ export const NOT_LOGGED_IN = {
 	body: JSON.stringify(notLoggedInProblem)
 };
 
-/** What the server answers to an entity, a text, a correction or a member whose `request_id` came before with other content, which was about `saved`; null for one in a campaign that the user is not part of. */
+/** What the server answers to an entity, a text, a correction, a member or a list whose `request_id` came before with other content, which was about `saved`; null for one in a campaign that the user is not part of. */
 export function savedBefore(
-	saved: components['schemas']['EntityWithJournal'] | components['schemas']['Member'] | null,
+	saved:
+		| components['schemas']['EntityWithJournal']
+		| components['schemas']['Member']
+		| components['schemas']['List']
+		| null,
 	position = 'a-position'
 ): Response {
 	const problem: Omit<components['schemas']['RequestIdReused_EntityWithJournal_'], 'data'> & {
@@ -120,6 +124,21 @@ export function usernameWaitedFor(
 		status: 409,
 		position,
 		data: member
+	};
+	return Response.json(problem, { status: problem.status });
+}
+
+/** What the server answers to a list whose name another list in use has, with that list. */
+export function listNameTaken(
+	list: components['schemas']['List'],
+	position = 'a-position'
+): Response {
+	const problem: components['schemas']['ListNameTaken'] = {
+		type: 'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#list-name-taken',
+		title: 'Another list in use has that name',
+		status: 409,
+		position,
+		data: list
 	};
 	return Response.json(problem, { status: problem.status });
 }

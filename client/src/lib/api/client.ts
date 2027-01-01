@@ -49,6 +49,10 @@ export type EntityToAdd = Omit<components['schemas']['EntityToAdd'], 'first_entr
 export type MemberToAdd = Readonly<
 	Pick<components['schemas']['MemberToAdd'], 'request_id' | 'name' | 'user_id' | 'waits_for'>
 >;
+/** A list to add to a campaign: its name, and whether its entities have a checkbox. */
+export type ListToAdd = Readonly<
+	Pick<components['schemas']['ListToAdd'], 'request_id' | 'name' | 'has_checkbox'>
+>;
 /** What can be corrected of a campaign beside whether it is archived: its name, and the number of its first session. */
 export type CampaignFields = Readonly<
 	Pick<components['schemas']['RefusedCampaignFields'], 'name' | 'first_session_number'>
@@ -237,6 +241,19 @@ export type UserRefusal =
  */
 export type AddMemberFailure =
 	Failure | UserRefusal | { reason: 'saved-before'; saved: Member } | { reason: 'saved-elsewhere' };
+
+/**
+ * Why a list was not added: a failure any call can have, another list in use has the name, which is
+ * `list`, or an earlier request with this `request_id` and another name or checkbox was saved after
+ * all. It added `saved`, as it is now, or something of a campaign that the user is not part of,
+ * which is all that is said of it (docs/design/errors.md, list-name-taken and request-id-reused).
+ * After a refusal of the name the `request_id` is still free.
+ */
+export type AddListFailure =
+	| Failure
+	| { reason: 'list-name-taken'; list: List }
+	| { reason: 'saved-before'; saved: List }
+	| { reason: 'saved-elsewhere' };
 
 /**
  * A member who was added, as they are now, and whether an earlier try had added them already: then
@@ -673,6 +690,37 @@ export function addMember(
 			...(data && { data: { ...data, wasThere: response.status === 200 } })
 		})),
 		refusalToAddMember
+	);
+}
+
+const LIST_NAME_TAKEN: components['schemas']['ListNameTaken']['type'] =
+	'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#list-name-taken';
+
+/** The refusals that adding a list has beside those of any call. */
+function refusalToAddList(error: unknown): Exclude<AddListFailure, Failure> | undefined {
+	if (isProblem<components['schemas']['ListNameTaken']>(error, LIST_NAME_TAKEN))
+		return { reason: 'list-name-taken', list: error.data };
+	if (!isProblem<components['schemas']['RequestIdReused_List_']>(error, REQUEST_ID_REUSED))
+		return undefined;
+	return error.data ? { reason: 'saved-before', saved: error.data } : { reason: 'saved-elsewhere' };
+}
+
+/**
+ * Ask the server to add a list to a campaign, after those in use (docs/design/api.md, Adding a list).
+ * The same request can be sent again after any failure: it adds the list once, however often it arrives.
+ */
+export function addList(
+	api: Api,
+	campaign: string,
+	list: ListToAdd
+): Promise<Answer<Read<List>, AddListFailure>> {
+	return answerOf(
+		api.POST('/api/campaigns/{campaign_id}/lists', {
+			params: { path: { campaign_id: campaign } },
+			body: list,
+			signal: AbortSignal.timeout(SAVE_TIMEOUT)
+		}),
+		refusalToAddList
 	);
 }
 
