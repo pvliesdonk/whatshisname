@@ -55,8 +55,8 @@ async function giveListsNamed(
 }
 
 /**
- * Opens the notebook on lists of these names, without a session: beside the button of one, large
- * text on a narrow phone leaves the campaign's name one letter a line, and the tabs below the window (#634).
+ * Opens the notebook on lists of these names, without a session: with the button of one, large text
+ * makes the page wider than a narrow phone's window (#634).
  */
 async function openOn(page: Page, names: readonly string[]): Promise<void> {
 	await giveListsNamed(page, names);
@@ -501,7 +501,7 @@ for (const { how, size, fontSize, names } of [
 			await page.setViewportSize(size);
 			await openOn(page, names);
 			await page.addStyleTag({ content: `:root { font-size: ${fontSize}; }` });
-			// In large text that brings the tabs into the window, from under a long name (#634).
+			// The keys go to the tab that has focus.
 			await page.getByRole('radio', { checked: true }).focus();
 			const around = await placesAroundTabs(page);
 
