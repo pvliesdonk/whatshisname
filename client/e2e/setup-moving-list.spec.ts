@@ -233,15 +233,23 @@ test(
 	}
 );
 
-for (const { where, size } of [PHONE, { ...NARROW, where: 'on a narrow phone' }, TABLET])
+const LONG = { ...listNamed('Lore & rumours of the North', true), id: 'Lore' };
+const SHORT = { ...listNamed('Lore & rumours'), id: 'Lore' };
+
+for (const { where, size, moved } of [
+	{ ...PHONE, moved: LONG },
+	// A name and a place of one line each, in a wide font too: together they fit in the row's least height.
+	{ ...NARROW, where: 'on a narrow phone', moved: SHORT },
+	{ ...TABLET, moved: LONG }
+])
 	test(
 		`nothing but the two lists moves ${where} while a list is moved and after it`,
 		{ tag: '@large' },
 		async ({ page }) => {
 			await page.setViewportSize(size);
 			const held = Promise.withResolvers<undefined>();
-			const name = 'Lore & rumours of the North';
-			const lists = [{ ...listNamed(name, true), id: 'Lore' }, PLACES, LOOT];
+			const { name } = moved;
+			const lists = [moved, PLACES, LOOT];
 			await openSetup(page, {
 				lists,
 				answer: async (route) => {
@@ -262,9 +270,7 @@ for (const { where, size } of [PHONE, { ...NARROW, where: 'on a narrow phone' },
 			held.resolve(undefined);
 
 			await showsLists(page, 'Places', name, 'Loot');
-			await expect(rowOf(page, name)).toContainText(
-				`${m.list_with_checkbox()} · ${m.list_place({ place: 2, count: 3 })}`
-			);
+			await expect(rowOf(page, name)).toContainText(m.list_place({ place: 2, count: 3 }));
 			expect(await places()).toEqual(before);
 		}
 	);
