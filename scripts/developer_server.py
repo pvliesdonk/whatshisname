@@ -9,9 +9,11 @@ no option to change that: whoever reaches it is that user
 
 The user is recorded in the database at the start, and a new database gets a
 campaign with a name of the script's own. Its members are those of
-``developer_roster.toml`` beside the script. The database is in a folder
-of its own, ``.data`` in the repository, which git ignores and the script
-makes; remove the folder to start with an empty notebook.
+``developer_roster.toml`` beside the script. The user whose name is ``dev``,
+as it is when none is given, is an admin; a user with another name is not. The
+database is in a folder of its own, ``.data`` in the repository, which git
+ignores and the script makes; remove the folder to start with an empty
+notebook.
 
 Usage: ``python -m scripts.developer_server [--port PORT] [--name NAME]
 [--data-folder FOLDER]``;
@@ -27,6 +29,7 @@ import uvicorn
 from starlette.authentication import AuthCredentials, AuthenticationBackend
 from starlette.middleware.authentication import AuthenticationMiddleware
 
+from whatshisname.api.admins import Admins
 from whatshisname.api.login import OPEN_PATHS, RequireLogin
 from whatshisname.api.login_sessions import LoggedInUser
 from whatshisname.api.serve import DEFAULT_PORT, NotebookSettings, serve
@@ -54,6 +57,12 @@ DEVELOPER_ISSUER: Final = "developer"
 
 A login service's issuer is an ``https`` address, or the package's login does
 not start, so no user it names is ever taken for this one.
+"""
+
+DEVELOPER: Final = "dev"
+"""Who every request is from, unless another name is given.
+
+Only this user is an admin, so that another name shows what everyone else sees.
 """
 
 CAMPAIGN_NAME: Final = "Developer's campaign"
@@ -131,7 +140,7 @@ def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.r
     parser.add_argument(
         "--port", type=int, default=DEFAULT_PORT, help="port to listen on (%(default)s)"
     )
-    parser.add_argument("--name", default="dev", help="who every request is from (%(default)s)")
+    parser.add_argument("--name", default=DEVELOPER, help="who every request is from (%(default)s)")
     parser.add_argument(
         "--data-folder",
         type=Path,
@@ -150,6 +159,7 @@ def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.r
                 data_folder=arguments.data_folder,
                 first_campaign_name=CAMPAIGN_NAME,
                 temporary_roster=read_temporary_roster(ROSTER_FILE, issuer=DEVELOPER_ISSUER),
+                admins=Admins(DEVELOPER_ISSUER, frozenset({DEVELOPER})),
             ),
             host=HOST,
             port=arguments.port,

@@ -17,7 +17,7 @@ import {
 	savedBefore
 } from '../tests/support/problems.ts';
 
-/** The developer's fixed name the tests' servers run with, a member by scripts/developer_roster.toml. */
+/** The developer's fixed name the tests' servers run with: a member by scripts/developer_roster.toml, and an admin. */
 export const TESTS_USER = 'dev';
 
 type Schemas = components['schemas'];
@@ -674,6 +674,12 @@ export async function haveSession(request: APIRequestContext, campaign: string):
 /** Who the server takes this page's user for. */
 export async function servedUser(request: APIRequestContext): Promise<Schemas['User']> {
 	return (await (await request.get('/api/me')).json()) as Schemas['User'];
+}
+
+/** Has the server say these things of this page's user, and the rest as it has them: that they are no admin, for one. */
+export async function giveUser(page: Page, changes: Partial<Schemas['User']>): Promise<void> {
+	const json: Schemas['User'] = { ...(await servedUser(page.request)), ...changes };
+	await page.route('**/api/me', (route) => route.fulfill({ json }));
 }
 
 /**
