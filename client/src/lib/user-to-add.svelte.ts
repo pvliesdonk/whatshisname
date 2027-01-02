@@ -46,6 +46,24 @@ export interface PickingToAdd {
 	readonly users: UsersToLink;
 }
 
+/** What is said of a member to add, and of the first member of a campaign to make, who cannot do without a user or a username. */
+const WORDS = {
+	member: {
+		nobody: m.member_no_user_about,
+		chosen: m.member_user_on_add,
+		waits: m.member_waits_on_add,
+		unknown: m.member_user_unknown_about,
+		lost: m.member_user_lost
+	},
+	firstMember: {
+		nobody: m.first_member_no_user_about,
+		chosen: m.first_member_user_on_make,
+		waits: m.first_member_waits_on_make,
+		unknown: m.first_member_user_unknown_about,
+		lost: m.first_member_user_lost
+	}
+};
+
 /** Whether a user is chosen for a member, or a username to wait for. */
 const hasLink = ({ user, waitsFor }: FirstMember) => (user ?? waitsFor) !== undefined;
 
@@ -80,7 +98,8 @@ export class UserToAdd {
 	/** Whether the user asked for the picker and has not left it. */
 	#isAsked = $state(false);
 	/** Why it is not known who was chosen earlier: the id, and why the server did not say. */
-	#notRead: { readonly id: string; readonly why: string | undefined } | undefined = $state.raw();
+	#notRead: { readonly id: string; readonly failure: ReadEveryUserFailure } | undefined =
+		$state.raw();
 	/** Who was chosen earlier and cannot be found any more. */
 	#lost: ChosenUser | undefined = $state.raw();
 	/** Whether the names of who was chosen earlier came in only just now. */
@@ -137,6 +156,16 @@ export class UserToAdd {
 	/** Whether the member can be added as far as their user goes: not before the user can have seen who that is. */
 	get isReady(): boolean {
 		return this.unknown === undefined && !this.#isJustSeen;
+	}
+
+	/**
+	 * Whether the server answered that the user of this page is no admin, when it was asked for every
+	 * user or who was chosen earlier. Whoever shows the sheet then has it read again who they are.
+	 */
+	get isNoAdmin(): boolean {
+		return [this.#users?.failure, this.#failed?.failure].some(
+			(failure) => failure?.reason === 'not-an-admin'
+		);
 	}
 
 	/** What the sheet has of the user or the username. */
@@ -226,7 +255,7 @@ export class UserToAdd {
 		const answer = await findUser(this.#api, content?.campaign.id, user, given.signal);
 		// Someone else can be chosen by now, here or in another tab.
 		if (given.signal.aborted || this.unknown !== user.id) return;
-		this.#notRead = answer.ok ? undefined : { id: user.id, why: whyRefused(answer) };
+		this.#notRead = answer.ok ? undefined : { id: user.id, failure: answer };
 		if (!answer.ok) return;
 		if (answer.value) this.#see([answer.value]);
 		else {
@@ -247,6 +276,10 @@ export class UserToAdd {
 		if (this.#isAsked && !this.#isInUse) this.close();
 	}
 
+	get #words() {
+		return this.#sheet.content ? WORDS.member : WORDS.firstMember;
+	}
+
 	get #isInUse(): boolean {
 		return !this.#sheet.content?.campaign.archived;
 	}
@@ -264,10 +297,10 @@ export class UserToAdd {
 
 	/** Why the user who was chosen earlier cannot be linked. */
 	get #whyNot(): string | undefined {
-		if (this.#failed) return this.#failed.why;
+		if (this.#failed) return whyRefused(this.#failed.failure);
 		const { typed } = this.#sheet;
 		if (!this.#isInUse || !typed || hasLink(typed) || !this.#lost) return undefined;
-		return m.member_user_lost({ user: shownNameOf(this.#lost) });
+		return this.#words.lost({ user: shownNameOf(this.#lost) });
 	}
 
 	/**
@@ -282,20 +315,20 @@ export class UserToAdd {
 			return {
 				heading: waitsFor,
 				about: undefined,
-				said: m.member_waits_on_add({ username: waitsFor })
+				said: this.#words.waits({ username: waitsFor })
 			};
 		if (!user)
 			return {
 				heading: m.member_no_user(),
-				about: isInUse ? m.member_no_user_about() : undefined,
+				about: isInUse ? this.#words.nobody() : undefined,
 				said: undefined
 			};
 		if (isUserKnown)
-			return { ...wordsForUser(user), said: m.member_user_on_add({ user: shownNameOf(user) }) };
+			return { ...wordsForUser(user), said: this.#words.chosen({ user: shownNameOf(user) }) };
 		return {
 			heading: m.member_user_unknown(),
 			about: isInUse && !this.#failed ? m.users_reading() : undefined,
-			said: isInUse ? m.member_user_unknown_about() : undefined
+			said: isInUse ? this.#words.unknown() : undefined
 		};
 	}
 

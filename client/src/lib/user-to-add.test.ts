@@ -474,7 +474,11 @@ describe('the user of the first member of a campaign to make', { tags: ['small']
 
 	it('is chosen from every user, also one who has a member in a campaign', async () => {
 		const { adding, asked, campaign } = sheetToMake();
-		expect(adding.line).toMatchObject({ heading: m.member_no_user(), canChoose: true });
+		expect(adding.line).toMatchObject({
+			heading: m.member_no_user(),
+			about: m.first_member_no_user_about(),
+			canChoose: true
+		});
 
 		adding.ask();
 		await vi.advanceTimersByTimeAsync(0);
@@ -483,7 +487,10 @@ describe('the user of the first member of a campaign to make', { tags: ['small']
 
 		expect(asked).toEqual(['/api/admin/users']);
 		expect(adding.picking).toBeUndefined();
-		expect(adding.line?.heading).toBe('Zoë');
+		expect(adding.line).toMatchObject({
+			heading: 'Zoë',
+			said: m.first_member_user_on_make({ user: 'Zoë' })
+		});
 		expect([campaign.firstMember.user?.id, campaign.isReady]).toEqual(['user-zoe', true]);
 	});
 
@@ -492,13 +499,17 @@ describe('the user of the first member of a campaign to make', { tags: ['small']
 
 		adding.wait('noor');
 
-		expect(adding.line?.heading).toBe('noor');
+		expect(adding.line).toMatchObject({
+			heading: 'noor',
+			said: m.first_member_waits_on_make({ username: 'noor' })
+		});
 		expect([campaign.firstMember.waitsFor, campaign.isReady]).toEqual(['noor', true]);
 	});
 
 	it('is sent, when only the browser kept them, once the list of every user has them, by its names', async () => {
 		const { adding, asked, campaign } = sheetToMake(FORGED);
 		expect(adding.unknown).toBe(SANNE.id);
+		expect(adding.line?.said).toBe(m.first_member_user_unknown_about());
 		expect(campaign.isReady).toBe(false);
 
 		await adding.recognise();
@@ -515,15 +526,27 @@ describe('the user of the first member of a campaign to make', { tags: ['small']
 
 		expect(asked).toEqual(['/api/admin/users']);
 		expect(campaign.firstMember.user).toBeUndefined();
-		expect(adding.line?.whyNot).toBe(m.member_user_lost({ user: 'Mei-Lin' }));
+		expect(adding.line?.whyNot).toBe(m.first_member_user_lost({ user: 'Mei-Lin' }));
 	});
 
-	it('stays unknown when the user of the page is no admin, which the line says', async () => {
+	it('stays unknown when the user of the page is no admin, which the line says and the screen can ask', async () => {
 		const { adding, campaign } = sheetToMake(SANNE, saltRoad());
+		expect(adding.isNoAdmin).toBe(false);
 
 		await adding.recognise();
 
 		expect(adding.line).toMatchObject({ whyNot: m.only_an_admin(), canTryAgain: true });
+		expect(adding.isNoAdmin).toBe(true);
 		expect(campaign.isReady).toBe(false);
+	});
+
+	it('cannot be looked for by someone who is no admin, which the screen can ask', async () => {
+		const { adding } = sheetToMake(undefined, saltRoad());
+
+		adding.ask();
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(adding.picking?.users.failure?.reason).toBe('not-an-admin');
+		expect(adding.isNoAdmin).toBe(true);
 	});
 });
