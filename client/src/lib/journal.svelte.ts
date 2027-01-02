@@ -20,6 +20,7 @@ import {
 	type SessionOfText,
 	type TextToAdd
 } from '#lib/api/client.ts';
+import type { NumberedSession } from '#lib/campaign.svelte.ts';
 import {
 	madeAmong,
 	madeBy,
@@ -248,8 +249,9 @@ export class UnsavedText {
 	problem: TextProblem | undefined = $state.raw();
 	/** Whether the browser keeps the text as it is now, or refused to; `undefined` without a text or a keeper. */
 	kept: boolean | undefined = $state();
-	/** Where the last text went, until the user goes on typing. */
-	added: { readonly session: number; readonly wasThere: boolean } | undefined = $state.raw();
+	/** Where the last text went, by the number that session had then, until the user goes on typing. */
+	added: { readonly session: NumberedSession; readonly wasThere: boolean } | undefined =
+		$state.raw();
 	/**
 	 * The titles of entities that an earlier try made and that nothing tells from others, until
 	 * the user goes on: their mentions are plain letters now, since another try would make them again.
@@ -528,7 +530,7 @@ export class UnsavedText {
 		if (refusal) this.#fail(refusal, request);
 		if (!answer?.ok) return undefined;
 		const { session, session_started } = answer.value;
-		this.added = { session: session.number, wasThere: 'start' in request && !session_started };
+		this.added = { session, wasThere: 'start' in request && !session_started };
 		this.#confirm(request, answer.value.data.journal);
 		return answer.value;
 	}

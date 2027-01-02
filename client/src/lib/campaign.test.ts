@@ -263,12 +263,12 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 		let notebook = saltRoad();
 		const reader = readerOf((request) => serving(notebook)(request));
 		await reader.read();
-		expect(reader.open.content?.latestSession).toBeUndefined();
+		expect(reader.open.content?.sessions).toEqual([]);
 		notebook = afterTwoSessions();
 
 		await reader.read();
 
-		expect(reader.open.content?.latestSession?.number).toBe(2);
+		expect(reader.open.content?.sessions.map(({ number }) => number)).toEqual([1, 2]);
 	});
 
 	it.each<[string, Notebook['members']]>([

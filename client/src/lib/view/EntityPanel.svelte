@@ -10,6 +10,7 @@ SPDX-License-Identifier: MIT
 	import { Button, Icon, Menu } from 'm3-svelte';
 	import { onMount, tick, type Snippet } from 'svelte';
 	import type { Entity } from '#lib/api/client.ts';
+	import type { NumberedSession } from '#lib/campaign.svelte.ts';
 	import type { UnsavedText } from '#lib/journal.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { Renumbered } from '#lib/session-choice.svelte.ts';
@@ -96,6 +97,8 @@ SPDX-License-Identifier: MIT
 				renumbered?: Renumbered | undefined;
 				/** The latest session and the next one's number, when a new entry asks which it goes into. */
 				asks: { latest: SessionView; next: number } | undefined;
+				/** Gives the number that a session has now. */
+				numberNow?: (session: NumberedSession) => number;
 				/** Called with the session new entries go into once the question is answered. */
 				onanswer: (session: number) => void;
 				/** Called to save what is typed in the bar. */
@@ -108,6 +111,7 @@ SPDX-License-Identifier: MIT
 				session?: undefined;
 				renumbered?: undefined;
 				asks?: undefined;
+				numberNow?: undefined;
 				onanswer?: undefined;
 				onsave?: undefined;
 		  }

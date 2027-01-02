@@ -7,6 +7,7 @@ SPDX-License-Identifier: MIT
 	import { Button, Icon } from 'm3-svelte';
 	import type { UnsavedText } from '#lib/journal.svelte.ts';
 	import type { Entity } from '#lib/api/client.ts';
+	import type { NumberedSession } from '#lib/campaign.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { Renumbered } from '#lib/session-choice.svelte.ts';
 	import MentionLayer from './MentionLayer.svelte';
@@ -43,6 +44,7 @@ SPDX-License-Identifier: MIT
 		session,
 		renumbered,
 		asks,
+		numberNow = ({ number }) => number,
 		onanswer,
 		onsave
 	}: {
@@ -58,6 +60,8 @@ SPDX-License-Identifier: MIT
 		renumbered?: Renumbered | undefined;
 		/** The latest session and the next one's number, when the bar asks which. */
 		asks: { latest: SessionView; next: number } | undefined;
+		/** Gives the number that a session has now; without it that is the one it is known by. */
+		numberNow?: (session: NumberedSession) => number;
 		/** Called with the session new entries go into once the question is answered. */
 		onanswer: (session: number) => void;
 		/** Called to save what is typed. */
@@ -72,8 +76,14 @@ SPDX-License-Identifier: MIT
 
 	const isThere = onceThere();
 
+	/** Where the last text went, to be said until its session has another number: then that is what there is to say of the session. */
+	const added = $derived.by(() => {
+		if (!text.added) return undefined;
+		const { session } = text.added;
+		return numberNow(session) === session.number ? text.added : undefined;
+	});
 	/** Whether the line under the field says what becomes of the text. */
-	const saysOfText = $derived(text.saving || text.added !== undefined);
+	const saysOfText = $derived(text.saving || added !== undefined);
 
 	/** What the field offers for an @ typed in it. */
 	let offer: MentionOffer | undefined = $state.raw();
@@ -184,10 +194,10 @@ SPDX-License-Identifier: MIT
 		<p role="status">
 			{#if text.saving}
 				{m.sheet_saving()}
-			{:else if text.added?.wasThere}
-				{m.bar_added_was_there({ number: text.added.session })}
-			{:else if text.added}
-				{m.bar_added({ number: text.added.session })}
+			{:else if added?.wasThere}
+				{m.bar_added_was_there({ number: added.session.number })}
+			{:else if added}
+				{m.bar_added({ number: added.session.number })}
 			{/if}
 		</p>
 	</div>

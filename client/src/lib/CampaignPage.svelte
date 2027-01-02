@@ -37,7 +37,12 @@ SPDX-License-Identifier: MIT
 	import { AddSheetState } from '#lib/add-sheet.svelte.ts';
 	import { AfterAdding } from '#lib/after-adding.ts';
 	import { versionsOfCorrection, versionsOfEntity, versionsOfText } from '#lib/both-versions.ts';
-	import type { CampaignContent, CampaignReader, OpenCampaign } from '#lib/campaign.svelte.ts';
+	import type {
+		CampaignContent,
+		CampaignReader,
+		NumberedSession,
+		OpenCampaign
+	} from '#lib/campaign.svelte.ts';
 	import { CampaignSessions } from '#lib/campaign-sessions.svelte.ts';
 	import { ArchiveCampaign } from '#lib/archive-campaign.svelte.ts';
 	import { ChoiceState } from '#lib/choice.svelte.ts';
@@ -263,7 +268,10 @@ SPDX-License-Identifier: MIT
 	const noneInUse = $derived(login.loggedOut ? undefined : own.noneInUse);
 
 	/** What the page says was done last, until the user goes on. */
-	const lastDone = new LastDone(() => content);
+	const lastDone = new LastDone(
+		() => content,
+		(session) => sessions.numberNow(session)
+	);
 
 	/** Brings the campaign back from being archived, from any of the lines that say that it is. Nothing here archives it. */
 	const archiving = new ArchiveCampaign(api, lastDone, {
@@ -585,6 +593,7 @@ SPDX-License-Identifier: MIT
 			session: entrySession,
 			renumbered,
 			asks: typed.repeats ? undefined : asks,
+			numberNow: (session: NumberedSession) => sessions.numberNow(session),
 			onanswer: answerSession,
 			onsave: () => void seeThrough(writing.send(typed, entity, campaign))
 		};

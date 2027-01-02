@@ -345,6 +345,35 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 				expect(screen.getByRole('button', { name: m.session_name({ number: 3 }) })).toBeTruthy();
 			});
 
+			it('says it in place of where a text went before, also once it was told', async () => {
+				const notebook = withJournal();
+				open(notebook);
+				await type('Dark by nine.');
+				await press(m.session_add({ number: 2 }));
+				await press(m.bar_send());
+				await vi.waitFor(() => {
+					expect(state()).toBe(m.bar_added({ number: 2 }));
+				});
+				renumber(notebook, 0);
+
+				returnToThePage();
+
+				const told = await screen.findByText(m.bar_renumbered({ before: 2, number: 1 }));
+				expect(state()).toBe('');
+				const sheet = await openAddSheet();
+				await fireEvent.input(sheet.getByRole('textbox', { name: m.sheet_title() }), {
+					target: { value: 'The Old Mill' }
+				});
+				await fireEvent.input(sheet.getByRole('textbox', { name: m.sheet_first_entry() }), {
+					target: { value: 'Empty.' }
+				});
+				await fireEvent.click(sheet.getByRole('button', { name: m.sheet_add() }));
+				await vi.waitFor(() => {
+					expect(told.textContent.trim()).toBe('');
+				});
+				expect(state()).toBe('');
+			});
+
 			it('asks about a session that another user started since, by its new number', async () => {
 				const notebook = withJournal();
 				open(notebook);

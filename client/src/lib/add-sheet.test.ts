@@ -125,7 +125,11 @@ describe('the sheet of ＋', { tags: ['small'] }, () => {
 	describe('as it opens', () => {
 		it('starts a new entity in the list in view, and no longer says what was done last', async () => {
 			const { sheet, lastDone } = await sheetOver(saltRoad());
-			lastDone.sayWroteOn({ title: 'The Bitter Cup', session: 1, wasThere: false });
+			lastDone.sayWroteOn({
+				title: 'The Bitter Cup',
+				session: { id: 'first', number: 1 },
+				wasThere: false
+			});
 
 			sheet.open('places', 'inn');
 
@@ -233,7 +237,11 @@ describe('the sheet of ＋', { tags: ['small'] }, () => {
 			const typed = typeOnInn('Dark by nine.');
 			const text = typed.toSave;
 			page.close.mockImplementation(() => {
-				expect(lastDone.wroteOn).toEqual({ title: 'The Bitter Cup', session: 2, wasThere: false });
+				expect(lastDone.wroteOn).toMatchObject({
+					title: 'The Bitter Cup',
+					session: { number: 2 },
+					wasThere: false
+				});
 				expect(showJournal).not.toHaveBeenCalled();
 			});
 

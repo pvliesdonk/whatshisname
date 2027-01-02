@@ -34,17 +34,17 @@ SPDX-License-Identifier: MIT
 			{m.entity_added({ title: done.added.entity.title, list: done.addedTo })}
 			{#if done.added.entryRemoved}
 				{m.entity_added_entry_removed()}
-			{:else if done.added.session}
+			{:else if done.addedIn !== undefined}
 				{done.added.wasThere
-					? m.entity_added_entry_was_there({ number: done.added.session.number })
-					: m.entity_added_entry({ number: done.added.session.number })}
+					? m.entity_added_entry_was_there({ number: done.addedIn })
+					: m.entity_added_entry({ number: done.addedIn })}
 			{/if}
 		</p>
 	{:else if done.wroteOn}
 		<p class="notice">
 			{done.wroteOn.wasThere
-				? m.text_added_was_there({ title: done.wroteOn.title, number: done.wroteOn.session })
-				: m.text_added({ title: done.wroteOn.title, number: done.wroteOn.session })}
+				? m.text_added_was_there({ title: done.wroteOn.title, number: done.wroteOn.session.number })
+				: m.text_added({ title: done.wroteOn.title, number: done.wroteOn.session.number })}
 		</p>
 	{:else if leftInSheet}
 		<p class="notice">{leftInSheet}</p>

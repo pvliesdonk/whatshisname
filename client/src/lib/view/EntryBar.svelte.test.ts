@@ -73,7 +73,7 @@ describe("the bar that adds to tonight's entry", { tags: ['medium'] }, () => {
 
 			const said = screen.getByText(words);
 			expect(said.getAttribute('aria-live')).toBe('polite');
-			text.added = { session: 13, wasThere: false };
+			text.added = { session: { id: 'tonight', number: 13 }, wasThere: false };
 			flushSync();
 			expect(screen.getByRole('status').textContent.trim()).toBe(m.bar_added({ number: 13 }));
 			expect(screen.getByText(words)).toBe(said);
@@ -183,13 +183,28 @@ describe("the bar that adds to tonight's entry", { tags: ['medium'] }, () => {
 	])('says which session it went into%s, until the user types', async (_, wasThere, words) => {
 		const { text } = saving();
 		text.text = '';
-		text.added = { session: 13, wasThere };
+		text.added = { session: { id: 'tonight', number: 13 }, wasThere };
 		flushSync();
 		expect(screen.getByRole('status').textContent.trim()).toBe(words);
 
 		await fireEvent.input(field(), { target: { value: 'H' } });
 
 		expect(screen.getByRole('status').textContent.trim()).toBe('');
+	});
+
+	it('says no more which session it went into once that has another number', async () => {
+		const text = new UnsavedText();
+		text.added = { session: { id: 'tonight', number: 13 }, wasThere: false };
+		const renumbered = { choice: 'this', before: 13, number: 12 } as const;
+		const props = { text, entities: [], asks: undefined, onanswer: vi.fn(), onsave: vi.fn() };
+		const { rerender } = render(EntryBar, { ...props, session: 13 });
+		expect(screen.getByRole('status').textContent.trim()).toBe(m.bar_added({ number: 13 }));
+
+		await rerender({ ...props, session: 12, renumbered, numberNow: () => 12 });
+
+		expect(screen.getByRole('status').textContent.trim()).toBe('');
+		const said = await screen.findByText(m.bar_renumbered({ before: 13, number: 12 }));
+		expect(said.classList.contains('unseen')).toBe(false);
 	});
 
 	it('says why it was not saved over the text, which can be sent again', () => {

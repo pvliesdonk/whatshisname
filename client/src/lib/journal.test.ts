@@ -166,7 +166,7 @@ describe('a text that is not saved yet', { tags: ['small'] }, () => {
 
 		expect(sent).toMatchObject([{ text: 'Closed.\nAgain. ', session_id: 'third' }]);
 		expect(unsaved.text).toBe('');
-		expect(unsaved.added).toEqual({ session: 3, wasThere: false });
+		expect(unsaved.added).toMatchObject({ session: { number: 3 }, wasThere: false });
 		expect(unsaved.saving).toBe(false);
 	});
 
@@ -178,7 +178,7 @@ describe('a text that is not saved yet', { tags: ['small'] }, () => {
 
 		await save(starting);
 
-		expect(unsaved.added).toEqual({ session: 3, wasThere });
+		expect(unsaved.added).toMatchObject({ session: { number: 3 }, wasThere });
 	});
 
 	it('sends the very same request again after a lost answer, whatever session a new one would name', async () => {
