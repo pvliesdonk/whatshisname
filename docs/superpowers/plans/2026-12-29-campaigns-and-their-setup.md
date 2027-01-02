@@ -1157,7 +1157,6 @@ The pencil, "Edit name and first session", and the sheet behind it, with the nam
 - **The documents** beside those of the tables above: `api.md` (what the client uses), the ontology under Member ("Not built there"), `README.md` (what the app does, and twice under The first campaign), `kept-text.md`, and in `look.md` the states of the quality floor.
 - **For section 33d:** the second field goes in `CampaignSheet.svelte`, whose words `campaign_edit` and `campaign_edit_heading` change with it. `UnsavedCampaignCorrection` holds the number already, and sends it once it differs. The tests' support is there: `openSetup` in `page-roster.ts`, and in `e2e/campaign.ts` `answerCampaignCorrection` and `correctCampaign`, which knows a name alone.
 - **For section 34:** once Archive stands on this screen, saving the name and archiving have to wait for each other, as `RosterPage.svelte` does for a member. After a refusal in an archived campaign the sheet goes on saying that it was archived once it was brought back, as the roster's does ([#851](https://github.com/pvliesdonk/whatshisname/issues/851)); Retry saves.
-- **For section 41:** `CorrectCampaignState` goes by a `CampaignContent`, for the campaign, the user and `campaignsPosition`. An admin who is not part of the campaign has none. `CampaignSheet.svelte` knows only what is typed, so it can be used as it is; the correction's number is empty for such an admin, and is not sent.
 
 ### 33f. feat(client): show both versions of a campaign's first number
 
@@ -1207,7 +1206,6 @@ The second field of that sheet, "Number of the first session", with a line under
 - **The keyboard:** `type="text"` with `inputmode="numeric"`, since `type="number"` gives an empty value for what is no number. Which keyboard each browser then asks the phone for: `docs/design/reference/numeric-keyboard.md`. Nobody has looked at it on a phone yet.
 - **A number that cannot be sent** is refused in the sheet, in words, and Save sends nothing.
 - **After a save** a read of the campaign is enough for the sessions, the rows and the bar. A journal that is open is read by itself, and a panel that Back leads to shows the new numbers. Whoever had answered which session is told by `SessionChoice`, so this screen does not say it.
-- **For section 41:** an admin who is not part of the campaign neither sees nor sends the number: without `numbers` the sheet leaves the field out, its heading is "Name", and no number is sent.
 - **The tests' support:** `giveSetup` in `client/e2e/campaign.ts` gives as many sessions as told, and `correctCampaign` takes the setup that was given before and corrects the name, the number or both in it. No journal follows there: in the layout `serving` moves them all, so what a panel shows is tested there.
 
 What later sections need to know of it:
@@ -1791,7 +1789,7 @@ What later sections need to know of it:
 | 40 | The `api` is one with `onLoginEnded`, as for the other reads. When to read, and not once the login ended, is the screen's |
 | 40 | `failure` stays while the next read is under way, which `reading` tells. After a 403 there is no list, and the `failure` is `not-an-admin` |
 | 40 | `serving` in `tests/support/campaign.ts` has no `/api/admin/campaigns` yet; `notAnAdmin()` in `problems.ts` is the refusal |
-| 41, 41d | `campaigns.position` is what `based_on` starts from |
+| 41 | `campaigns.position` is what `based_on` starts from |
 
 ### 40c. refactor(client): share what a screen outside a campaign needs
 
@@ -1840,7 +1838,7 @@ What later sections need to know of it:
 | 41b | `#/campaigns/<id>` is an address of two parts, so until then it is taken for an entity in a campaign called `campaigns`: nothing is there |
 | 41b | The line that a read failed stands above the rows and moves them as it comes. Once a row leads somewhere, a tap can then land on another one ([#874](https://github.com/pvliesdonk/whatshisname/issues/874)): settle by the layout where that line goes, not by a guard |
 | 41b | The `EveryCampaign` belongs to `AllCampaignsPage.svelte`, one for each admin. A route with `[[shown]]` keeps that component, and so the list, from one campaign to the next |
-| 41d, 41 | `howManyMembers` counts from the list, so a change to a roster, a name or whether a campaign is archived shows once the list was read again |
+| 41 | `howManyMembers` counts from the list, so a change to a roster or whether a campaign is archived shows once the list was read again |
 | 42 | "Make a campaign" goes between the campaigns in use and "Archived", and in the empty notebook under its text, filled, as the canvas draws it |
 
 ### 40. feat(client): lead an admin to every campaign
@@ -1913,10 +1911,9 @@ What later sections need to know of it:
 | Section | What it finds |
 |---|---|
 | 41f | `AllCampaignsPage.svelte` shows the list or the campaign, each in a `ScreenFrame.svelte` of its own, and after either the band. The list's column is 412 px wide from 840 px on already. A row is an `a` in `view/AllCampaigns.svelte`, which has `focusRowOf` |
-| 41d | "Edit the name" goes in the bar on a phone: `ScreenBar.svelte` has no place for a control at its end yet. After the save the list has to be read, which has the name |
 | 41 | The line that the campaign is archived is a plain one in `view/OneCampaign.svelte`. `view/ArchivedLine.svelte`, with Bring back, takes its place |
 | 42 | A campaign that was just made can be led to at `resolve('/[[campaign]]/campaigns/[[shown]]', { shown: id })`, once the list was read again: until then its id names nothing |
-| 41d to 42 | In the layout's tests `tests/support/every-campaign.ts` opens this screen (`forAdmin`, `openAt`), and `othersMembers` of the test's notebook has the members of the campaigns in `othersCampaigns`. In a browser test `giveOthersMembers(page, 'ember-coast', [...])` answers the read |
+| 41 and 42 | In the layout's tests `tests/support/every-campaign.ts` opens this screen (`forAdmin`, `openAt`), and `othersMembers` of the test's notebook has the members of the campaigns in `othersCampaigns`. In a browser test `giveOthersMembers(page, 'ember-coast', [...])` answers the read |
 
 ### 41f. feat(client): show a campaign beside the list on a tablet
 
@@ -1936,10 +1933,9 @@ What later sections need to know of it:
 
 | Section | What it finds |
 |---|---|
-| 41d | "Edit the name" is in the bar on a phone only. From 840 px it stands beside the name in the pane, whose heading is in `ListAndPane.svelte`: the bar there is that of All campaigns |
 | 41 | "Archive this campaign" goes under the roster at each width, in `view/OneCampaign.svelte`; its question is a sheet. The archived line has rounded corners in the pane, which `view/ArchivedLine.svelte` has to get there |
 | 42 | "Make a campaign" goes in `view/AllCampaigns.svelte`, at each width. After it, the new campaign opens beside the list by its address, as a row does. Going there by a link is one more step for Back, which the route counts; `goto` without `replace` is not counted, so use `replace` or count it in `stepsAfter` |
-| 41d to 42 | In the layout's tests `mediaQueries({ width: 840 })` shows the tablet's layout, as in `campaign-beside-list.svelte.test.ts`. In a browser test the campaign is a `region` by its name there, and a `main` on a phone |
+| 41 and 42 | In the layout's tests `mediaQueries({ width: 840 })` shows the tablet's layout, as in `campaign-beside-list.svelte.test.ts`. In a browser test the campaign is a `region` by its name there, and a `main` on a phone |
 
 ### 41g. feat(client): go on with a roster after leaving its campaign
 
@@ -1968,15 +1964,15 @@ Branch `refactor/735-roster-apart`. Refs #735. Done: [#899](https://github.com/p
 - **What holds by order alone** is under section 41e, and the log of the running code was compared again, now over every test of the roster, going with two sheets open and with both versions open. What is called, sent, said and given the focus is the same and in the same order, but for one thing: the screen is there first, and its rows come right after it, once the component has given them, so `main` takes the focus just before they are in it. A browser shows no frame between the two: frame by frame the page was the same before and after, in both engines.
 - **As the component opens** it calls `lookAgain` by itself, since the screen's first `onread` comes before it is there.
 
-What section 41c needed to know of the component is in the docstrings of its props, and in `AnyRosterMembers.svelte`, which has it on the admin's screen.
+What section 41c needed to know of the component is in the docstrings of its props, and in `AnyCampaignChanges.svelte`, which has it on the admin's screen.
 
 ### 41c. feat(client): change any campaign's roster as an admin
 
-Branch `feat/735-any-roster`. Refs #735.
+Branch `feat/735-any-roster`. Refs #735. Done: [#900](https://github.com/pvliesdonk/whatshisname/pull/900).
 
 The roster's rows and sheets on that screen, by `RosterMembers.svelte` (section 41h). An admin who adds themselves finds the campaign in the choice at once, and one who archives or unlinks themselves stays where they are. The questions before those two are true there as they are (section 40).
 
-- **The files:** `AnyRosterMembers.svelte`, new, which gives `RosterMembers.svelte` what this screen does after a change; `AllCampaignsPage.svelte`, which has it after the screen; `RosterMembers.svelte`, which passes on what there is to do after leaving, and takes the words and the level of its heading; `view/OneCampaign.svelte`, which renders the rows it is given; and `view/ListAndPane.svelte`, which says whether the pane has the focus.
+- **The files:** `AnyRosterMembers.svelte`, new (`AnyCampaignChanges.svelte` since section 41d), which gives `RosterMembers.svelte` what this screen does after a change; `AllCampaignsPage.svelte`, which has it after the screen; `RosterMembers.svelte`, which passes on what there is to do after leaving, and takes the words and the level of its heading; `view/OneCampaign.svelte`, which renders the rows it is given; and `view/ListAndPane.svelte`, which says whether the pane has the focus.
 - **The user's own campaigns are part of this section** and not of one after it, since the screen is wrong without them. `leaveCampaign` is `reader.leave`, which takes the campaign from what is open behind the screen at once, also when nothing can be read after that, and then what it is given (section 41g). What is read after a change is the list, the roster, and `reader`: by that an admin who added themselves or brought themselves back finds the campaign, and the screen goes when they are an admin no more.
 - **The pane needs nothing to know of a sheet,** against what section 41f expected: a sheet is a modal dialog, so the browser gives the pane no focus under it. Tried in Chromium and WebKit, with the sheet open as the window crosses 840 px both ways.
 - **What was done last** ("“Joost” is archived.") has no place in the drawing. On the roster's own screen it stands above the line about the roster, where it moves the rows as it comes. Here it stands in the band at the window's foot, above the line that a read failed, and no row moves (Proposal).
@@ -1987,11 +1983,10 @@ What later sections need to know of it:
 
 | Section | What it finds |
 |---|---|
-| 41d, 41 | `AnyRosterMembers.svelte` stands after the screen at each width, outside what the width chooses, in a `{#key}` by the campaign's id, and only once the roster was read. A sheet of the name or the question of archiving belongs after the screen too, or a turned tablet loses it. `isCovered` of both frames asks that component alone: a further sheet has to be added there |
-| 41d, 41 | `readAgain` there reads the list, the roster and the admin's own campaigns, which a new name and an archived campaign need as well: an admin can be part of it. It is in `AnyRosterMembers.svelte`, with the `reads`; what is not about the members needs it from the page |
-| 41d, 41 | The guard against a double tap is there only with that component, so not before the roster was read |
-| 41d, 41 | The campaign has no `position` in `RosterContent`. The list's is at `every.campaigns` in `AllCampaignsPage.svelte` |
-| 41 | `LastDone` is in `AnyRosterMembers.svelte` and is made without a campaign, so it says what was done to a member and never that the campaign is in use again: that it says only when it is given one with lists and entities. The page shows what its `done()` gives in the band at the foot |
+| 41 | `AnyCampaignChanges.svelte`, which was `AnyRosterMembers.svelte` until section 41d, stands after the screen at each width, outside what the width chooses, in a `{#key}` by the campaign's id, and only once the roster was read. The question of archiving belongs there too, or a turned tablet loses it. `isCovered` of both frames asks its `isCovering()`: a further sheet has to be added to that |
+| 41 | `readAgain` there reads the list, the roster and the admin's own campaigns, which an archived campaign needs as well: an admin can be part of it |
+| 41 | The guard against a double tap is there only with that component, so not before the roster was read |
+| 41 | `LastDone` is there and is made without a campaign, so it says what was done to a member and never that the campaign is in use again: that it says only when it is given one with lists and entities. The page shows what its `done()` gives in the band at the foot |
 | 41 | Once a read finds the campaign archived the pencils, "Add a member" and Bring back go by themselves, and a sheet with nothing typed in it with them |
 | 42 | The fake server of the tests moves a campaign between `campaigns` and `othersCampaigns` as the admin leaves or joins it, with its members in `othersMembers`. A campaign that is made goes to the one or the other by who its first member is |
 
@@ -2000,6 +1995,21 @@ What later sections need to know of it:
 Branch `feat/735-rename-any`. Refs #735.
 
 "Edit the name" and its sheet, which has the name alone: the number of the first session is never sent (section 20).
+
+- **The files with changed logic:** `correct-any-name.svelte.ts`, new, a subclass of Campaign setup's `CorrectCampaignState`; that one, which takes a `NamedContent` in place of the whole campaign; `AnyCampaignChanges.svelte`, which was `AnyRosterMembers.svelte` and has the sheet and the pencil beside the members; `AllCampaignsPage.svelte`; and `view/CampaignSheet.svelte`, whose Save waits for a number that it does not show. `view/ScreenBar.svelte`, `view/ScreenFrame.svelte` and `view/ListAndPane.svelte` render a control that they are given. None shows anything right without the others.
+- **What is typed is kept under the key of Campaign setup's correction,** so it is the same text on both. A number typed there has to be saved there, or thrown away with Cancel, before the name can be saved here, and the sheet says so (Proposal). The other ways were to send the name and leave the number, which every state between `UnsavedFields` and the sheet would have to know of, and to drop the number unasked.
+- **What it starts from** is one read: for the admin's own campaign the name, the number and the position of their own read, so that Campaign setup goes on with a number; for any other the name and the position of the list, and no number. The name of one read with the position of another would overwrite, unseen, what someone else changed between the two. While all the admin's own campaigns are archived their numbers are not known here, and none of those can be renamed.
+- **The pencil is there once the roster was read,** with the guard against a double tap, which needed nothing new. So while the roster cannot be read the name cannot be changed.
+
+What later sections need to know of it:
+
+| Section | What it finds |
+|---|---|
+| 41 | `AnyCampaignChanges.svelte` gives the screen a control as a snippet (`nameControl`) and keeps the sheet itself: the button that archives the campaign can go the same way, into `view/OneCampaign.svelte`. Its effect after each read looks at the name's sheet too, which goes with nothing typed in it once the campaign is archived |
+| 41 | `content` there is a `NamedContent`, with `campaignsPosition`, which `ArchiveCampaign` starts from as well. For the admin's own campaign that and the name are of their own read and not of the list, while `archived` is the list's: a `based_on` for archiving is `every.campaigns.position`, of the same read |
+| 41 | Saving the name and archiving have to wait for each other, as on Campaign setup: `correcting.saving` tells of a save, also one that Campaign setup began. The pencil is not dimmed yet |
+| 41 | In the layout's tests the fake server corrects the name and `archived` of a campaign in `othersCampaigns` too, and `SETUP` of `tests/support/every-campaign.ts` goes to a campaign's setup. In a browser test `keepEveryCampaign` takes a new name alone |
+| 42 | `view/ScreenBar.svelte` takes a `control` for its end. Nothing else here is for the sheet that makes a campaign: `NamedContent` is of one that is there |
 
 ### 41. feat(client): archive any campaign as an admin
 

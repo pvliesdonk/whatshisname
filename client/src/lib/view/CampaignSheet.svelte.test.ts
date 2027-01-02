@@ -115,4 +115,17 @@ describe("the number in a campaign's sheet", { tags: ['medium'] }, () => {
 			false
 		);
 	});
+
+	it('is not saved unseen: with another number typed elsewhere the sheet without it cannot be saved', () => {
+		const { unsaved } = open(undefined);
+
+		unsaved.name = 'The Silk Road';
+		unsaved.firstSessionNumber = '5';
+		flushSync();
+
+		expect(unsaved.isComplete).toBe(true);
+		expect(screen.getByRole<HTMLButtonElement>('button', { name: m.correct_save() }).disabled).toBe(
+			true
+		);
+	});
 });

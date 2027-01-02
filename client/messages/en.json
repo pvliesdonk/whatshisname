@@ -36,6 +36,8 @@
 	"all_campaigns_choose": "Choose a campaign in the list to see its roster.",
 	"one_campaign_back": "Back to all campaigns",
 	"one_campaign_not_part": "You are not part of this campaign.",
+	"one_campaign_edit_name": "Edit the name",
+	"one_campaign_number_typed": "On Campaign setup you also typed another number for the first session, which can only be saved there. Cancel throws that away too.",
 	"one_campaign_reading": "Reading the roster…",
 	"one_campaign_not_read": "The roster could not be read.",
 	"one_campaign_archived_members": "Archived members",

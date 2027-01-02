@@ -14,12 +14,15 @@ SPDX-License-Identifier: MIT
 	let {
 		list,
 		opened,
+		control,
 		children
 	}: {
 		/** The campaigns, to choose from. */
 		list: Snippet;
 		/** The campaign that is open, if one is, by its id and with its name, which the pane has as its heading. */
 		opened: { id: string; name: string } | undefined;
+		/** What stands beside its name, if anything. */
+		control: Snippet | undefined;
 		/** What the pane shows of it, under its name. */
 		children: Snippet;
 	} = $props();
@@ -65,7 +68,10 @@ SPDX-License-Identifier: MIT
 				bind:this={pane}
 				{@attach giveFocus}
 			>
-				<h2 id={titleId} class="type-headline-medium">{opened.name}</h2>
+				<div class="name">
+					<h2 id={titleId} class="type-headline-medium">{opened.name}</h2>
+					{@render control?.()}
+				</div>
 				{@render children()}
 			</section>
 		{/key}
@@ -113,9 +119,17 @@ SPDX-License-Identifier: MIT
 		outline-offset: -3px;
 	}
 
+	/* What is beside the name ends where a pencil in a row under it does. */
+	.name {
+		display: flex;
+		align-items: center;
+		padding-inline: 1rem 0.25rem;
+	}
+
 	h2 {
+		flex: 1;
+		min-width: 0;
 		margin: 0;
-		padding-inline: 1rem;
 		overflow-wrap: anywhere;
 	}
 
