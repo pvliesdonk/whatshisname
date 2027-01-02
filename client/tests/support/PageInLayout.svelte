@@ -6,16 +6,18 @@ SPDX-License-Identifier: MIT
 	import type { PageProps } from '../../src/routes/[[campaign]]/[[entity]]/$types';
 	import Layout from '../../src/routes/[[campaign]]/+layout.svelte';
 	import Page from '../../src/routes/[[campaign]]/[[entity]]/+page.svelte';
+	import CampaignsPage from '../../src/routes/[[campaign]]/campaigns/+page.svelte';
 	import RosterPage from '../../src/routes/[[campaign]]/roster/+page.svelte';
 	import SetupPage from '../../src/routes/[[campaign]]/setup/+page.svelte';
 
-	/** The main page in the layout of its route, or the page of the roster or of Campaign setup in its place, with one set of props for all, as SvelteKit gives them. */
+	/** The main page in the layout of its route, or the page of the roster, of Campaign setup or of every campaign in its place, with one set of props for all, as SvelteKit gives them. */
 	let {
 		data,
 		params,
 		isAway = false,
 		isOnRoster = false,
-		isOnSetup = false
+		isOnSetup = false,
+		isOnCampaigns = false
 	}: PageProps & {
 		/** Whether the address is that of another screen under that layout, which takes the page's place. */
 		isAway?: boolean;
@@ -23,6 +25,8 @@ SPDX-License-Identifier: MIT
 		isOnRoster?: boolean;
 		/** Whether the address is that of the campaign's setup. */
 		isOnSetup?: boolean;
+		/** Whether the address is that of every campaign, for an admin. */
+		isOnCampaigns?: boolean;
 	} = $props();
 </script>
 
@@ -31,5 +35,6 @@ SPDX-License-Identifier: MIT
 	{#if isAway}<p>Another screen</p>
 	{:else if isOnRoster}<RosterPage {data} {params} />
 	{:else if isOnSetup}<SetupPage {data} {params} />
+	{:else if isOnCampaigns}<CampaignsPage {data} {params} />
 	{:else}<Page {data} {params} />{/if}
 </Layout>

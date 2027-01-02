@@ -671,6 +671,30 @@ export async function haveSession(request: APIRequestContext, campaign: string):
 	});
 }
 
+/** A campaign as an admin sees it, with five members who can all open it unless told otherwise, for `giveEveryCampaign`. */
+export const campaignNamed = (
+	name: string,
+	more: Partial<Schemas['CampaignForAdmin']> = {}
+): Schemas['CampaignForAdmin'] => ({
+	...{ id: name, name, archived: false, members: 5, linked_members: 5 },
+	...more
+});
+
+/**
+ * Answers this page's read of every campaign of the notebook, which an admin makes, with these:
+ * how many the server has depends on the other tests.
+ */
+export async function giveEveryCampaign(
+	page: Page,
+	campaigns: readonly Schemas['CampaignForAdmin'][]
+): Promise<void> {
+	const json: Schemas['Answer_list_CampaignForAdmin__'] = {
+		position: 'a-position',
+		data: [...campaigns]
+	};
+	await page.route('**/api/admin/campaigns', (route) => route.fulfill({ json }));
+}
+
 /** Who the server takes this page's user for. */
 export async function servedUser(request: APIRequestContext): Promise<Schemas['User']> {
 	return (await (await request.get('/api/me')).json()) as Schemas['User'];
