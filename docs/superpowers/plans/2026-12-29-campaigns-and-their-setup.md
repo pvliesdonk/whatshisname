@@ -2076,7 +2076,7 @@ What later sections need to know of it:
 
 ### 43. feat!: start a notebook without a campaign
 
-Branch `feat/488-no-first-campaign`. Refs #488.
+Branch `feat/488-no-first-campaign`. Refs #488. Done: [#916](https://github.com/pvliesdonk/whatshisname/pull/916).
 
 `storage/temporary_roster.py`, `make_first_campaign`, both settings and what reads them go, with `scripts/developer_roster.toml` and what the documents say of them. Nothing is built for a setting that is left over. A start makes no campaign and changes none, however many there are.
 
