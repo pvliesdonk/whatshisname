@@ -31,8 +31,9 @@ SPDX-License-Identifier: MIT
 	 *
 	 * Sending gives the field focus, so that the keyboard stays, and leaves the
 	 * text to its caller. While it is being saved the user can type on. The line
-	 * under the field says that it saves, and which session it went into, and before
-	 * that when the session the user chose has got another number; what
+	 * under the field says that it saves, and which session it went into until that
+	 * session has another number. Beside that, and out of sight behind it, it says
+	 * when the session the user chose has got another number. What
 	 * went wrong stands above the field, which then still has the text, and there too
 	 * that the browser refuses to keep the text, for as long as it does. The entities that
 	 * an @ can mean stand right above the field.
@@ -76,7 +77,7 @@ SPDX-License-Identifier: MIT
 
 	const isThere = onceThere();
 
-	/** Where the last text went, to be said until its session has another number: then that is what there is to say of the session. */
+	/** Where the last text went, until its session has another number. The line then says the new one, if the user chose that session. */
 	const added = $derived.by(() => {
 		if (!text.added) return undefined;
 		const { session } = text.added;

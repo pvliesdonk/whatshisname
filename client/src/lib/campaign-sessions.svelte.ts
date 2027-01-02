@@ -50,7 +50,10 @@ export interface PageNow {
 	readonly loginEnded: boolean;
 }
 
-/** Tells the campaign's latest session, the number of the next one, and which of them a text saved now goes into. */
+/**
+ * Tells the campaign's latest session, the number of the next one, which of them a text saved now
+ * goes into, and the number that any session has now.
+ */
 export class CampaignSessions {
 	/**
 	 * The moment what the page says of the latest session is true at: at most a

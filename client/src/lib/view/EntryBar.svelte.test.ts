@@ -193,6 +193,7 @@ describe("the bar that adds to tonight's entry", { tags: ['medium'] }, () => {
 	});
 
 	it('says no more which session it went into once that has another number', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 		const text = new UnsavedText();
 		text.added = { session: { id: 'tonight', number: 13 }, wasThere: false };
 		const renumbered = { choice: 'this', before: 13, number: 12 } as const;
@@ -201,9 +202,12 @@ describe("the bar that adds to tonight's entry", { tags: ['medium'] }, () => {
 		expect(screen.getByRole('status').textContent.trim()).toBe(m.bar_added({ number: 13 }));
 
 		await rerender({ ...props, session: 12, renumbered, numberNow: () => 12 });
+		vi.runAllTimers();
+		flushSync();
 
 		expect(screen.getByRole('status').textContent.trim()).toBe('');
-		const said = await screen.findByText(m.bar_renumbered({ before: 13, number: 12 }));
+		const said = screen.getByText(m.bar_renumbered({ before: 13, number: 12 }));
+		// Hidden by its class alone, whose style jsdom does not have: nothing else here tells that it shows.
 		expect(said.classList.contains('unseen')).toBe(false);
 	});
 
