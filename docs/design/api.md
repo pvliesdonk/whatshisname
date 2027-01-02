@@ -263,7 +263,7 @@ Of the list of campaigns:
 Of the list of users:
 
 - **Each user has `id`, `name` and `preferred_username`**, a `UserWithName`: the same as among the users to link, without the `member`, since no campaign is asked about. Whom it leaves out, how it is sorted and what the `position` says of it are the same too (Users to link, above), and so nothing says who is part of a campaign.
-- **It takes no `preferred_username`**: everyone who can be found by one is in the list.
+- **It takes no `preferred_username`**: everyone who can be found by one is in the list. So the client looks for one there, and has the campaign's first member wait for a name that is not in it (`src/lib/users-to-link.svelte.ts`; no screen does yet). Someone who logged in with that name after the list was read is linked at once all the same (Waiting for a user, below).
 - **It says nothing about caches**, as most reads do: nothing in the address says who was looked for.
 
 A route that is the admin's hangs on `admin_router` in `whatshisname.api.admins`, whatever its address, and has the check, `require_admin`, and the description of its refusal without naming either ([#683](https://github.com/pvliesdonk/whatshisname/issues/683)).

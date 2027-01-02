@@ -3,6 +3,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { saltRoad, serving, type Notebook } from '../../tests/support/campaign.ts';
+import { adminsNotebook } from '../../tests/support/making-campaigns.ts';
 import { createApi } from './api/client.ts';
 import { TYPING_PAUSE } from './title-matches.svelte.ts';
 import { UsersToLink } from './users-to-link.svelte.ts';
@@ -305,5 +306,153 @@ describe('the users to link', { tags: ['small'] }, () => {
 		users.stop();
 		await vi.advanceTimersByTimeAsync(TYPING_PAUSE);
 		expect(asked).toEqual([LIST, 'meilin']);
+	});
+});
+
+/** Every user of the notebook, for a campaign that is still to be made, and the addresses that the server was asked. */
+function everyUserOf(
+	notebook: Notebook,
+	answer: () => Promise<Response | undefined> = () => Promise.resolve(undefined)
+) {
+	const asked: string[] = [];
+	const server = serving(notebook);
+	const api = createApi({
+		baseUrl: 'http://api.test',
+		fetch: async (request) => {
+			asked.push(request.url.replace('http://api.test', ''));
+			return (await answer()) ?? server(request);
+		}
+	});
+	const users = new UsersToLink(api, undefined);
+	const names = () => users.found.map(({ name, preferred_username }) => name ?? preferred_username);
+	const type = async (typed: string) => {
+		users.typed = typed;
+		await vi.advanceTimersByTimeAsync(TYPING_PAUSE);
+	};
+	return { users, asked, names, type };
+}
+
+describe('the users for a campaign that is still to be made', { tags: ['small'] }, () => {
+	beforeEach(() => {
+		vi.useFakeTimers();
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it('are every user of the notebook, nobody with a member, also one who has a member in a campaign', async () => {
+		const { users, asked } = everyUserOf(adminsNotebook());
+
+		await users.read();
+
+		expect(users.found.map(({ name, member }) => [name, member])).toEqual([
+			['Mei-Lin', null],
+			['Sanne Vos', null],
+			['Zoë', null]
+		]);
+		expect(asked).toEqual(['/api/admin/users']);
+	});
+
+	it('have whoever has the typed username by the list alone, once typing pauses', async () => {
+		const { users, asked, names, type } = everyUserOf(adminsNotebook());
+		await users.read();
+
+		users.typed = ' MeiLin ';
+		expect([names(), users.answered]).toEqual([['Mei-Lin'], false]);
+		await vi.advanceTimersByTimeAsync(TYPING_PAUSE);
+
+		expect([names(), users.answered, users.unknown]).toEqual([['Mei-Lin'], true, undefined]);
+		await type('meilin');
+		expect(asked).toEqual(['/api/admin/users']);
+	});
+
+	it.each([
+		['is in nobody’s names', 'noor', []],
+		['is a part of a username', 'ann', ['Sanne Vos']],
+		['is a username but for an accent', 'zoë', ['Zoë']]
+	])('have nobody with a username that %s', async (_, typed, found) => {
+		const { users, names, type } = everyUserOf(adminsNotebook());
+		await users.read();
+
+		users.typed = typed;
+		expect(users.unknown).toBeUndefined();
+		await type(`${typed} `);
+
+		expect([users.unknown, names()]).toEqual([typed, found]);
+	});
+
+	it('have all who have one username, to be told apart by their names', async () => {
+		const notebook = adminsNotebook();
+		notebook.otherUsers.push({
+			id: 'user-sanne-2',
+			name: 'Sanne Bos',
+			preferred_username: 'Sanne'
+		});
+		const { users, names, type } = everyUserOf(notebook);
+		await users.read();
+
+		await type('sanne');
+
+		expect([users.unknown, names()]).toEqual([undefined, ['Sanne Bos', 'Sanne Vos']]);
+	});
+
+	it('say nothing of a username before the list is read, and then do', async () => {
+		const late = Promise.withResolvers<undefined>();
+		const { users, type } = everyUserOf(adminsNotebook(), () => late.promise);
+		const read = users.read();
+		await type('noor');
+		expect([users.answered, users.unknown]).toEqual([false, undefined]);
+
+		late.resolve(undefined);
+		await read;
+		await vi.advanceTimersByTimeAsync(0);
+
+		expect(users.unknown).toBe('noor');
+	});
+
+	it('say by a next read who has the username that is typed by then', async () => {
+		const notebook = adminsNotebook();
+		const { users, asked, names, type } = everyUserOf(notebook);
+		await users.read();
+		await type('noor');
+		notebook.otherUsers.push({ id: 'user-noor', name: 'Noor', preferred_username: 'noor' });
+
+		await users.read();
+
+		expect([users.unknown, names()]).toEqual([undefined, ['Noor']]);
+		expect(asked).toEqual(['/api/admin/users', '/api/admin/users']);
+	});
+
+	it('stay when a next read fails, which says why and nothing of a username until one succeeds', async () => {
+		let isDown = false;
+		const { users, names, type } = everyUserOf(adminsNotebook(), () =>
+			isDown ? lost() : Promise.resolve(undefined)
+		);
+		await users.read();
+		isDown = true;
+		await users.read();
+
+		await type('ann');
+
+		expect(users.failure).toMatchObject({ reason: 'unreachable' });
+		expect([users.unknown, names()]).toEqual([undefined, ['Sanne Vos']]);
+		isDown = false;
+		await users.read();
+		expect([users.failure, users.unknown]).toEqual([undefined, 'ann']);
+	});
+
+	it('go once the server says that the user is no admin, and can be asked for again', async () => {
+		const notebook = adminsNotebook();
+		const { users, names } = everyUserOf(notebook);
+		await users.read();
+		notebook.user = { ...notebook.user, is_admin: false };
+
+		await users.read();
+
+		expect(users.failure).toMatchObject({ reason: 'not-an-admin' });
+		expect([users.listed, names()]).toEqual([undefined, []]);
+		notebook.user = { ...notebook.user, is_admin: true };
+		await users.read();
+		expect([users.failure, names()]).toEqual([undefined, ['Mei-Lin', 'Sanne Vos', 'Zoë']]);
 	});
 });
