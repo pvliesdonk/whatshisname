@@ -190,8 +190,8 @@ const TEXT =
 
 /** Text that is wider, or whose lines break in another way. */
 const LETTERS = {
-	'in the font of the machine': '',
-	// As wide as text is in a font such as DejaVu Sans, which a machine need not have (#580).
+	'in the font of the tests': '',
+	// About a fifth wider, more than in any font of reference/phone-typefaces.md: room to spare (#580).
 	'in a wide font': '* { letter-spacing: 0.09em !important }',
 	// Playwright's WebKit is not that of an iPhone, but it knows both properties. This says that
 	// they do the same to a text area and to the layer, not that an iPhone gives the layer both.

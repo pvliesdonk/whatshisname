@@ -18,7 +18,8 @@ SPDX-License-Identifier: MIT
 }
 
 :root {
-	/* The phone's own typeface: no font file ships (design page, section 7). */
+	/* The phone's own typeface: no font file ships (design page, section 7).
+	   Which one that is: docs/design/reference/phone-typefaces.md. */
 	--m3-font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
 	@apply --m3-body-large;
 	background-color: var(--m3c-surface);

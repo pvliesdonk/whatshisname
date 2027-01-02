@@ -494,7 +494,7 @@ for (const [what, give] of Object.entries(ABOVE_FIELD))
 			await giveOldMill(page, LONG_JOURNAL);
 			await give(page);
 			await page.goto('/#/old-mill');
-			// As wide as text is in a font such as DejaVu Sans, which a machine need not have (#580).
+			// Wider than in any font of reference/phone-typefaces.md, on average: room to spare (#580).
 			if (what.includes('wide font'))
 				await page.evaluate(() => {
 					document.documentElement.style.wordSpacing = '0.4em';

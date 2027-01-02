@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 // The theme, as the built page draws it (docs/design/look.md): its ground
-// and its typeface. The quality floor over everything the client shows is
+// and its typeface, and the one that the tests have in its place. The quality floor over everything the client shows is
 // e2e/quality-floor.spec.ts.
 
 import { m } from '#lib/paraglide/messages.js';
@@ -29,3 +29,26 @@ for (const scheme of ['light', 'dark'] as const) {
 		}
 	);
 }
+
+test(
+	'the browser tests draw in Noto Sans, in the weight that is asked for',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.goto('/');
+		await expect(page.getByRole('button', { name: m.menu() })).toBeVisible();
+
+		const [regular, medium] = await page.evaluate(() =>
+			['400', '500'].map((weight) => {
+				const text = document.createElement('span');
+				text.textContent = '1 member, no user linked: nobody can open it';
+				text.style.cssText = `position: fixed; white-space: nowrap; font-size: 14px; font-weight: ${weight}`;
+				document.body.append(text);
+				return text.getBoundingClientRect().width;
+			})
+		);
+
+		// The widths that reference/phone-typefaces.md was written from; no other font there has them.
+		expect(regular).toBeCloseTo(300.25, 1);
+		expect(medium).toBeCloseTo(304.95, 1);
+	}
+);
