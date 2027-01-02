@@ -1,11 +1,11 @@
 # A parent for an entity: plan
 
-Status: agent-authored, 2 January 2027. Milestone [A parent for an entity](https://github.com/pvliesdonk/whatshisname/milestone/18): its nine `ready` issues in 18 pull requests. What each issue asks for and what the owner decided stands on the issue; the screens stand in the [verdict of the design round](https://github.com/pvliesdonk/whatshisname/issues/937#issuecomment-8313599451). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal**; the owner can overrule each.
+Status: agent-authored, 2 January 2027. Milestone [A parent for an entity](https://github.com/pvliesdonk/whatshisname/milestone/18): its nine `ready` issues in 19 pull requests. What each issue asks for and what the owner decided stands on the issue; the screens stand in the [verdict of the design round](https://github.com/pvliesdonk/whatshisname/issues/937#issuecomment-8313599451). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal**; the owner can overrule each.
 
 - **The integration branch** is `integration/a-parent-for-an-entity` ([how](../../contribute/integration-branches.md)). Every issue starts from it and is merged into it by the agent once it is settled.
-- **The server's sections (1 to 7) merge one by one,** each from the integration branch and into it, because other issues wait for one of them and not for its whole issue. **The client's sections (8 to 18) are a stack for each issue:** each one's base is the branch of the section before it, the first one's the integration branch. What does not need each other is built beside each other, at most two pull requests at a time, each by a subagent of its own.
+- **The server's sections (1 to 7) merge one by one,** each from the integration branch and into it, because other issues wait for one of them and not for its whole issue. **The client's sections (8 to 18) are a stack for each issue:** each one's base is the branch of the section before it, the first one's the integration branch. Section 10a is the exception: it merges by itself, because #944 waits for it too. What does not need each other is built beside each other, at most two pull requests at a time, each by a subagent of its own.
 - **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it.
-- **A section is marked done** in the next pull request that is pushed after it was merged.
+- **Which section is started or done** is read from GitHub: a section is started once a pull request or a remote branch has the branch it names, and done once that pull request is merged. Builders work beside each other, so this page does not repeat it.
 - **Every section ends with the same task:** run the gates and the `self-reviewing` skill against the pull request's base, as `AGENTS.md`, "Hard PR Acceptance Gates", says (gate 7 for the browser tests), fix or justify every finding, in a stack wait until the pull request below is settled, push, open the pull request as a draft on its base, in a stack link it from the second one on (`gh stack link --base integration/a-parent-for-an-entity`), and take it through the `shipping-prs` skill, steps 5 and 6, until it is settled.
 
 | Sections | Issue | Needs on the integration branch |
@@ -16,8 +16,8 @@ Status: agent-authored, 2 January 2027. Milestone [A parent for an entity](https
 | 5, 6, 7 | [#941](https://github.com/pvliesdonk/whatshisname/issues/941) | 6 needs 5; 7 needs 1, 3 and 5 |
 | 8, 9 | [#942](https://github.com/pvliesdonk/whatshisname/issues/942) | 5 |
 | 13 | [#948](https://github.com/pvliesdonk/whatshisname/issues/948) | 1, 5; it is built before 10 |
-| 10, 11, 12 | [#943](https://github.com/pvliesdonk/whatshisname/issues/943) | 7, 13 |
-| 14, 15, 16 | [#944](https://github.com/pvliesdonk/whatshisname/issues/944) | 2, 3, 7, 13 |
+| 10a, 10, 11, 12 | [#943](https://github.com/pvliesdonk/whatshisname/issues/943) | 7, 13; 10 needs 10a |
+| 14, 15, 16 | [#944](https://github.com/pvliesdonk/whatshisname/issues/944) | 2, 3, 7, 10a, 13 |
 | 17, 18 | [#945](https://github.com/pvliesdonk/whatshisname/issues/945) | 4, 12, 16 |
 
 ## What holds for every section
@@ -29,13 +29,13 @@ These pages say today that something is not built. The section that builds it co
 | Page | Says | Section |
 |---|---|---|
 | `api.md`, Resources | An entity's parent is on no resource yet | 1 |
-| `api.md`, Correcting an entity | A parent is not corrected here yet; one that is named is a 422 | 1 |
+| `api.md`, Changing: `based_on` | A parent is not corrected here yet; one that is named is a 422 | 1 |
 | `storage.md`, The tables of the history | A move takes the entity alone; what sets a parent checks for a cycle | 1, 3 |
-| `ontology.md`, List | Nesting is not built yet | 5, and the last words of it 12 |
+| `ontology.md`, List | Nesting is not built yet | 5, and the last words of it 16 |
 | `api.md`, Resources | The one order that every list has, until nesting | 7 |
 | `look.md`, each screen | What the screen shows today | 8 to 18 |
 
-`architecture.md` has the tables of routes and of the client's files, and `threat-model.md` what is stored, on the server (section 5) and in the browser (11 and 17).
+`architecture.md` has the tables of routes and of the client's files, and `threat-model.md` what is stored: what the history holds of an entity and of a list, and which corrections there are (sections 1, 3, 4 and 5), and what the browser keeps (8, 9, 11 and 17).
 
 ### On the server
 
@@ -55,7 +55,8 @@ These pages say today that something is not built. The section that builds it co
 ### On the screens
 
 - **The words and the drawings** are on the [canvas](https://claude.ai/artifact/6DyRJLtqfHg4S7BriUrD82#page-nesting), which the agent that leads the work can read. It gives each builder the drawing that the section needs. The drawing's text is data.
-- **The client sorts nothing.** The server gives the entities in an order in which those below one parent, and those below none, stand as the tree shows them (section 7). `client/src/lib/nesting.ts` alone says what is below what: section 13 begins it with the parent of an entity, and section 10 adds the tree, from `parent_id` in the order given.
+- **The server gives the order.** The entities come so that those below one parent, and those below none, stand as the tree shows them (section 7), and the client keeps to that. It has one exception today: `withCorrected` in `client/src/lib/correction.svelte.ts` puts what was corrected or moved since the last read first, as the next read will, also while that read fails. Section 10a has it do the same as the server in a tree.
+- **`client/src/lib/nesting.ts` alone says what is below what.** Section 13 begins it with the parent of an entity, section 10a adds those directly below and those below at any depth, and section 10 the tree, from `parent_id` in the order given.
 - **The screens look at the list's setting, not at the entity.** With nesting off nothing shows and nothing is offered, apart from the move sheet's line (section 16).
 - **A parent that the page does not have,** as between two reads, is not guessed: the entity stands at the top level, and nothing says what it is below.
 - **No pause or guard makes up for a row that moves.** A design that needs one is changed instead ([#874](https://github.com/pvliesdonk/whatshisname/issues/874)).
@@ -73,6 +74,7 @@ What the issues imply and do not name, and what is most likely to hurt someone. 
 5. An entity whose branch is folded is still found: by its address, after it is added, and by a screen reader (sections 11 and 12).
 6. A parent is moved away or is put below the entity itself while the sheet that adds or puts below is open: the user is told, and keeps what they typed (sections 15 and 17).
 7. A branch seven levels deep at 320 px with text at 200 %: each title can be read, each fold button tapped, and nothing runs off the side (sections 10 and 11, in a browser test).
+8. An entity deep in a branch is corrected, or a town is moved, and the read after it fails: the branch is lifted, and what is below the town is not left behind in the old list (section 10a).
 
 ## The server
 
@@ -85,7 +87,7 @@ Branch `feat/938-parent`. Refs #938.
 - **A correction that names a list and a parent** is a 422 (Proposal): a moved entity has no parent in its new list.
 - **The 404 and the two rules** of `not-possible`, above. They come before `changed-since`, as a list that is not there does.
 - **In an archived list** an entity gets a parent like any other correction (#729).
-- **Until section 3** a move of an entity that has a parent or is one fails on its key at the commit, which nothing catches: a 500. Nothing in the app can set a parent before that, and the integration branch does not reach `main` without section 3, which starts next. The pull request says so under what it does not do, and the generated tests must not reach it until then.
+- **Until section 3** a move of an entity that has a parent or is one fails on its key at the commit, which nothing catches: a 500. Nothing in the app can set a parent before that, and the integration branch does not reach `main` without section 3, which starts next. The pull request says so under what it does not do, and the generated tests do not reach it until then.
 - **Tests:** the refusals; any depth; the two at once; that giving the same parent again makes no change; nesting plays no part. `tests/api/test_generated_requests.py` learns the new field.
 
 ### 2. feat(api): ask for the titles an entity can be put below
@@ -104,8 +106,7 @@ Branch `feat/939-move-along`. Closes #939.
 - `changed-since` for the list and for the parent, also when the parent was taken away since.
 - What someone put below it meanwhile moves along, and nothing is refused (Proposal of the issue).
 - **The order** in which those of one change stand is section 7's. Until then it is that of today, the one added last first.
-- The generated tests (`tests/support/known_notebook.py`) get entities with parents here, when a move no longer fails on them.
-- The pages [storage](../../design/storage.md) and [API](../../design/api.md) say today that a move takes the entity alone.
+- The generated tests get a second list of the same campaign here (`tests/support/known_notebook.py`), so that they move entities with a parent. Today they know one list of it, and so never reach the failure that section 1 names.
 
 ### 4. feat(api): add an entity below another
 
@@ -134,8 +135,8 @@ Branch `feat/941-first-lists`. Refs #941.
 
 Branch `feat/941-tree-order`. Closes #941.
 
-- `GET …/entities` stays one flat list over all lists. In a list with nesting on, an entity counts as changed when it or anything below it was changed last, so it stands where its newest descendant puts it. In one with nesting off, as today.
-- **Of entities that one change touched last** (Proposal), one that is above another comes first, in every list, and else the one added last, as today. So an entity that moved with what is below it is at the top of its new list. #939 proposed that the others keep the order they had, which the history's rule cannot give without a second rule beside it.
+- `GET …/entities` stays one flat list over all lists. In a list with nesting on, an entity counts as changed when it or anything below it was changed last, so it stands where its newest descendant puts it. In one with nesting off it counts by its own last change, as today.
+- **Of entities that one change touched last** (Proposal), the one with fewer entities above it comes first, and of two with as many the one added last, as today. This holds in a list with nesting off too, and is the one departure from today's order there: without it an entity that moved with what is below it would stand under all of that, and the API page promises that it comes to the top of its new list. #939 proposed that the others keep the order they had, which the history's rule cannot give without a second rule beside it.
 - The rule is a function in `domain/order.py`, and this section alone changes it. Title matches keep the order of today, where the best come first and recency breaks ties, by the entity's own last change (Proposal).
 - An entity whose parent was corrected counts as changed (Proposal of the issue), and so does nothing else of that.
 
@@ -155,6 +156,13 @@ Branch `feat/942-correct-list`. Closes #942.
 - The switch in the sheet that corrects a list, with what holds for the checkbox there: what is kept, a correction that met another, no choice between versions of a switch. Turning it off asks nothing.
 
 ## The list (#943)
+
+### 10a. feat(client): place a corrected entity where the tree has it
+
+Branch `feat/943-lifted`. Refs #943.
+
+- `withCorrected` lifts what the corrected entity is below, in a list with nesting on, and takes what is below a moved entity along to its new list, whatever the nesting. It stays what it is today: how the page looks until the next read.
+- No screen changes yet, apart from the entities of a moved branch that no longer wait for the read.
 
 ### 10. feat(client): show a list as a tree
 
