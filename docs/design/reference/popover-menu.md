@@ -163,7 +163,7 @@ What the browser does for a small menu opened from a button, written for the top
 
 ## Where this project departs from the subject
 
-Nowhere. The top bar's menu is a `popover="auto"` opened by a `popovertarget` button ([The look](../look.md), Top bar). Its content is a name, a version and one button, not an ARIA menu with `menuitem`s and arrow keys. The menu under More is the same, with one button in it.
+Nowhere. The top bar's menu is a `popover="auto"` opened by a `popovertarget` button ([The look](../look.md), Top bar). Its content is links to other screens, a name, a version and one button, not an ARIA menu with `menuitem`s and arrow keys. The menu under More is the same, with one button in it.
 
 ## Not covered
 

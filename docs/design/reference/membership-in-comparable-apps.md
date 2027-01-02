@@ -95,7 +95,7 @@ judges none of it.
 
 - Covers: the first administrator, server-wide administrators, joining, a member before a first login, roles and ownership, what an outsider sees, the list of users, making and deleting a space, deleting and history, and when a change takes effect.
 - Does not cover: what the published guidance asks ([models of who may do what](access-control-guidance.md)), how a check is enforced in code ([what the login service, FastAPI and Python libraries offer](authorization-mechanisms.md)), the login itself ([Authelia](authelia.md)), or what any product does where its pages are silent.
-- Depended on by: the model of who may do what that research issue [#328](https://github.com/pvliesdonk/whatshisname/issues/328) decides; no code depends on it yet.
+- Depended on by: the model of who may do what that research issue [#328](https://github.com/pvliesdonk/whatshisname/issues/328) decided, which is built ([API](../api.md), Who may read and change a campaign).
 
 A "space" is the unit a group works in: a campaign in Kanka, a World in
 Foundry VTT, a project in LegendKeeper and Vikunja, a group in Mealie and
