@@ -380,6 +380,17 @@ export async function giveUsers(
 	await giveUsersOf(page, await membersWith(page, members), [own, ...USERS, ...others]);
 }
 
+/** Answers this page's read of every user of the notebook with its own, two others, one of them without a name, and then these. */
+export async function giveEveryUser(page: Page, others: readonly GivenUser[] = []): Promise<void> {
+	const { id, name } = await servedUser(page.request);
+	const own = { id, name, preferred_username: TESTS_USER };
+	const json: Schemas['Answer_list_UserWithName__'] = {
+		position: 'a-position',
+		data: [own, ...USERS.slice(-2), ...others]
+	};
+	await page.route('**/api/admin/users', (route) => route.fulfill({ json }));
+}
+
 /** Has `answer` decide what becomes of the members this page adds, so that none reaches the server. */
 export async function answerMember(page: Page, answer: (route: Route) => unknown): Promise<void> {
 	await page.route('**/api/campaigns/*/members', (route) =>
@@ -735,6 +746,44 @@ export async function giveEveryCampaign(
 		data: [...campaigns]
 	};
 	await page.route('**/api/admin/campaigns', (route) => route.fulfill({ json }));
+}
+
+/**
+ * The same, and makes the campaign that this page sends, so that none reaches the server: the
+ * notebook has it from then on, by the id `made-campaign`, with its first member. Gives what was
+ * sent so far. To be called after what answers the read of the page's own campaigns. With
+ * `isReadAgain` false the list can no longer be read once one was made.
+ */
+export async function makeCampaigns(
+	page: Page,
+	campaigns: readonly Schemas['CampaignForAdmin'][],
+	isReadAgain = true
+): Promise<Schemas['CampaignToMake'][]> {
+	const sent: Schemas['CampaignToMake'][] = [];
+	const id = 'made-campaign';
+	await giveEveryCampaign(page, campaigns);
+	await page.route('**/api/campaigns', async (route) => {
+		if (route.request().method() !== 'POST') return route.fallback();
+		const toMake = route.request().postDataJSON() as Schemas['CampaignToMake'];
+		sent.push(toMake);
+		const { name, user_id = null, waits_for = null } = toMake.first_member;
+		await giveOthersMembers(page, id, [{ name, user_id, waits_for }]);
+		if (!isReadAgain)
+			await page.route('**/api/admin/campaigns', (each) => each.fulfill({ status: 503 }));
+		const members = { members: 1, linked_members: user_id === null ? 0 : 1 };
+		if (isReadAgain)
+			await giveEveryCampaign(page, [
+				...campaigns,
+				campaignNamed(id, { ...members, name: toMake.name })
+			]);
+		const numbers = { first_session_number: 1, next_session_number: 1 };
+		const json: Schemas['Answer_Campaign_'] = {
+			position: 'a-position',
+			data: { id, name: toMake.name, archived: false, ...numbers }
+		};
+		return route.fulfill({ status: 201, json });
+	});
+	return sent;
 }
 
 /** What a page corrects of a campaign that its admin is not part of. */

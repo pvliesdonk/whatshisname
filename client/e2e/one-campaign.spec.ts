@@ -215,13 +215,13 @@ for (const { where, width } of [
 			});
 			await page.goto(`/${EMBER}`);
 			await expect(page.getByText(m.one_campaign_reading())).toBeVisible();
-			const back = page.getByRole('main').getByRole('button');
+			const back = page.getByRole('main').getByRole('button').first();
 			await back.focus();
 
 			held.resolve(undefined);
 
 			await expect(page.getByRole('listitem').getByText('Bram')).toBeVisible();
-			await expect(back.first()).toBeFocused();
+			await expect(back).toBeFocused();
 		}
 	);
 

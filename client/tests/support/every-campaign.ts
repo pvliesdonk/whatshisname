@@ -8,7 +8,7 @@ import { cleanup, render } from '@testing-library/svelte';
 import { vi } from 'vitest';
 import type { CampaignForAdmin } from '#lib/api/client.ts';
 import { saltRoad, serving } from './campaign.ts';
-import { arrive, leaveForAddress, state, type Place } from './navigation.ts';
+import { arrive, leaveForAddress, navigation, state, type Place } from './navigation.ts';
 import { answered, zoe } from './page.ts';
 import Page from './PageInLayout.svelte';
 
@@ -42,6 +42,7 @@ export function forAdmin(...others: CampaignForAdmin[]) {
 /**
  * The notebook loaded at an address, that of every campaign unless told otherwise. `instead` gives
  * the answer to a request, by its method and path or by itself, in the server's place; `asked` has all of them.
+ * `goto` leads to one campaign of them all, and anywhere else nowhere: the tests of Back look at what it was asked.
  */
 export function openAt(
 	notebook = forAdmin(),
@@ -78,6 +79,13 @@ export function openAt(
 		});
 		arrive({ from, ...by });
 	};
+	navigation.goto.mockImplementation(async (...[to]: unknown[]) => {
+		const [, campaigns, shown] = String(to).split('/');
+		// SvelteKit's too changes the page only later.
+		await Promise.resolve();
+		if (campaigns === 'campaigns' && shown)
+			await stepTo({ params: { shown }, route: CAMPAIGNS }, { type: 'goto' });
+	});
 	const timesAsked = (name: string) => asked.filter((each) => each === name).length;
 	return { asked, container: page.container, notebook, stepTo, timesAsked };
 }

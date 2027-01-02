@@ -182,7 +182,7 @@ for (const { where, size, inset, top } of [
 	{ where: 'on a tablet', size: { width: 1280, height: 800 }, inset: 12, top: 8 }
 ])
 	test(
-		`the campaigns stand ${where} one under the other at the start, 412 px wide, and the archived ones under their heading`,
+		`the campaigns stand ${where} one under the other at the start, 412 px wide, the button that makes another under them, and then the archived ones under their heading`,
 		{ tag: '@large' },
 		async ({ page }) => {
 			await page.setViewportSize(size);
@@ -205,6 +205,9 @@ for (const { where, size, inset, top } of [
 				expect(await rows.nth(at).boundingBox()).toEqual({ ...row, y });
 				y += row.height;
 			}
+			const button = allCampaigns(page).getByRole('button', { name: m.campaign_make() });
+			expect(await button.boundingBox()).toMatchObject({ x: 16 + inset, y: y + 12, height: 44 });
+			y += 56;
 			const heading = allCampaigns(page).getByRole('heading', { name: m.campaigns_archived() });
 			expect(await heading.boundingBox()).toEqual({ x: 0, y, width: 412, height: 44 });
 			expect(await rows.nth(3).boundingBox()).toEqual({ ...row, y: y + 44 });
@@ -241,7 +244,7 @@ for (const { what, campaigns } of [
 			await page.addStyleTag({ content: ':root { font-size: 200%; }' });
 			const last = campaigns.length
 				? allCampaigns(page).getByRole('listitem').last()
-				: allCampaigns(page).getByText(m.all_campaigns_none_about());
+				: allCampaigns(page).getByRole('button', { name: m.campaign_make() });
 			await expect(last).toBeVisible();
 			await settled(page);
 

@@ -6,20 +6,22 @@ SPDX-License-Identifier: MIT
 	// m3-svelte's state layer, the m3-layer class its own list items take.
 	import 'm3-svelte/etc/layer';
 	import iconOpen from '@ktibow/iconset-material-symbols/chevron-right';
-	import { Icon } from 'm3-svelte';
+	import { Button, Icon } from 'm3-svelte';
 	import type { CampaignForAdmin } from '#lib/api/client.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { howManyMembers } from './how-many-members.ts';
 
 	/**
-	 * The campaigns of the notebook, for an admin: each a link with how many members it has, and the
-	 * archived ones apart. Without any it says what the first one needs. On a tablet one of them can be
-	 * open beside them (ListAndPane.svelte), and its row says so.
+	 * The campaigns of the notebook, for an admin: each a link with how many members it has, the
+	 * archived ones apart, and a button to make another. Without any it says what the first one needs,
+	 * with that button under it. On a tablet one of them can be open beside them (ListAndPane.svelte),
+	 * and its row says so.
 	 */
 	let {
 		campaigns,
 		href,
-		current
+		current,
+		onmake
 	}: {
 		/** Every campaign, in the server's order: as they were made. */
 		campaigns: readonly CampaignForAdmin[];
@@ -27,6 +29,8 @@ SPDX-License-Identifier: MIT
 		href: (campaign: string) => string;
 		/** The id of the campaign that is open beside them, if one is. */
 		current?: string | undefined;
+		/** Called when Make a campaign is chosen. */
+		onmake: () => void;
 	} = $props();
 
 	let column: HTMLElement | undefined = $state();
@@ -35,6 +39,14 @@ SPDX-License-Identifier: MIT
 	export function focusRowOf(campaign: string): void {
 		const rows = [...(column?.querySelectorAll('a') ?? [])];
 		rows.find(({ dataset }) => dataset['campaign'] === campaign)?.focus();
+	}
+
+	/** What the button to make a campaign stands in. */
+	let make: HTMLElement | undefined = $state();
+
+	/** The button to make a campaign. */
+	export function makeButton(): HTMLElement | undefined {
+		return make?.querySelector('button') ?? undefined;
 	}
 
 	const archivedId = $props.id();
@@ -63,10 +75,17 @@ SPDX-License-Identifier: MIT
 	{/each}
 {/snippet}
 
+{#snippet makeOne(variant: 'filled' | 'tonal')}
+	<div class="make" bind:this={make}>
+		<Button {variant} aria-haspopup="dialog" onclick={onmake}>{m.campaign_make()}</Button>
+	</div>
+{/snippet}
+
 {#if campaigns.length === 0}
 	<section>
 		<h2 class="type-title-large">{m.all_campaigns_none()}</h2>
 		<p class="type-body-large">{m.all_campaigns_none_about()}</p>
+		{@render makeOne('filled')}
 	</section>
 {:else}
 	<!-- The lists have their role written out, since VoiceOver is given no list for one without markers
@@ -76,6 +95,7 @@ SPDX-License-Identifier: MIT
 		{#if inUse.length > 0}
 			<ul role="list" aria-label={m.all_campaigns()}>{@render rows(inUse)}</ul>
 		{/if}
+		{@render makeOne('tonal')}
 		{#if archived.length > 0}
 			<h2 id={archivedId} class="archived type-title-small">{m.campaigns_archived()}</h2>
 			<ul role="list" aria-labelledby={archivedId}>{@render rows(archived)}</ul>
@@ -105,6 +125,14 @@ SPDX-License-Identifier: MIT
 
 	.about {
 		padding: 0.5rem 1rem;
+	}
+
+	section .make {
+		padding-block-start: 1.25rem;
+	}
+
+	.column .make {
+		padding: 0.75rem 1rem 0;
 	}
 
 	.archived {
@@ -166,7 +194,8 @@ SPDX-License-Identifier: MIT
 			display: none;
 		}
 
-		.archived {
+		.archived,
+		.column .make {
 			padding-inline: 1.75rem;
 		}
 

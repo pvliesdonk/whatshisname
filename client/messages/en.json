@@ -139,6 +139,8 @@
 	"first_member_waits_on_make": "Once the campaign is made, whoever has the username “{username}” is linked, or else the first who logs in with it.",
 	"first_member_user_unknown_about": "The campaign can be made once it is known who that is.",
 	"first_member_user_lost": "{user}, whom you chose earlier, cannot be found any more. Choose someone else.",
+	"campaign_make": "Make a campaign",
+	"campaign_made": "Made “{name}”.",
 	"make_campaign_heading": "New campaign",
 	"make_campaign_name": "Name of the campaign",
 	"make_campaign_first_member": "Its first member",

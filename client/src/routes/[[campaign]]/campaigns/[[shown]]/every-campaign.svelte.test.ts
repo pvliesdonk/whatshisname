@@ -97,7 +97,9 @@ describe('every campaign of the notebook', { tags: ['medium'] }, () => {
 			'campaigns/ember-coast',
 			'campaigns/winter-at-karst'
 		]);
-		expect(shown.getAllByRole('button').map((each) => each.ariaLabel)).toEqual([m.screen_back()]);
+		expect(
+			shown.getAllByRole('button').map((each) => each.ariaLabel ?? each.textContent.trim())
+		).toEqual([m.screen_back(), m.campaign_make()]);
 	});
 
 	it('has no heading for archived campaigns without any, and no list of the others without those', async () => {
@@ -127,6 +129,7 @@ describe('every campaign of the notebook', { tags: ['medium'] }, () => {
 
 		expect(await screen.findByRole('heading', { name: m.all_campaigns_none() })).toBeTruthy();
 		expect(screen.getByText(m.all_campaigns_none_about())).toBeTruthy();
+		expect(screen.getByRole('button', { name: m.campaign_make() })).toBeTruthy();
 		expect(screen.queryByText(m.all_campaigns_reading())).toBeNull();
 		expect(screen.queryByText(m.all_campaigns_about())).toBeNull();
 	});
