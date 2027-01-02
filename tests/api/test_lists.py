@@ -225,7 +225,7 @@ async def read(writer: httpx2.AsyncClient, lists: str) -> dict[str, Any]:
 
 @pytest.fixture
 def quests(lists: str, read: dict[str, Any]) -> str:
-    """The address of Quests, which has a checkbox."""
+    """The address of Quests, which has a checkbox and nesting."""
     return f"{lists}/{read['data'][0]['id']}"
 
 
@@ -236,7 +236,7 @@ async def test_a_correction_is_answered_with_the_list_as_it_now_is(
     read: dict[str, Any],
     quests: str,
 ) -> None:
-    fields = {"name": " Errands ", "has_checkbox": False, "has_nesting": True}
+    fields = {"name": " Errands ", "has_checkbox": False, "has_nesting": False}
     said = {"based_on": read["position"], **fields}
 
     corrected = await writer.patch(quests, json=said)
@@ -254,10 +254,10 @@ async def test_a_correction_is_answered_with_the_list_as_it_now_is(
 async def test_a_correction_of_what_was_changed_since_is_refused_with_only_that(
     writer: httpx2.AsyncClient, lists: str, read: dict[str, Any], quests: str
 ) -> None:
-    said = {"based_on": read["position"], "has_checkbox": False, "has_nesting": True}
+    said = {"based_on": read["position"], "has_checkbox": False, "has_nesting": False}
     now = (await writer.patch(quests, json=said)).json()
 
-    others = {"name": "Errands", "has_checkbox": True, "has_nesting": False}
+    others = {"name": "Errands", "has_checkbox": True, "has_nesting": True}
     refused = await writer.patch(quests, json={**said, **others})
 
     assert refused.status_code == 409
@@ -267,7 +267,7 @@ async def test_a_correction_of_what_was_changed_since_is_refused_with_only_that(
         "title": "What the correction would overwrite was changed after based_on",
         "status": 409,
         "position": now["position"],
-        "data": {"has_checkbox": False, "has_nesting": True},
+        "data": {"has_checkbox": False, "has_nesting": False},
     }
     assert (await writer.get(lists)).json()["data"][0] == now["data"]
 

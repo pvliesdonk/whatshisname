@@ -116,15 +116,15 @@ def test_a_new_campaign_has_its_name_and_five_lists(
             "name": name,
             "place": place,
             "has_checkbox": has_checkbox,
-            "has_nesting": 0,
+            "has_nesting": has_nesting,
             "archived": 0,
         }
-        for place, name, has_checkbox in [
-            (1, "Quests", 1),
-            (2, "Places", 0),
-            (3, "People & things", 0),
-            (4, "Lore & rumours", 0),
-            (5, "Loot", 1),
+        for place, name, has_checkbox, has_nesting in [
+            (1, "Quests", 1, 1),
+            (2, "Places", 0, 1),
+            (3, "People & things", 0, 0),
+            (4, "Lore & rumours", 0, 0),
+            (5, "Loot", 1, 0),
         ]
     ]
 
