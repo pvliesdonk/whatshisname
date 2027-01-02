@@ -2109,7 +2109,7 @@ What later sections need to know of it:
 
 ### 42d. refactor(client): give a member's user lines of their own
 
-Branch `refactor/735-user-lines`. Refs #735.
+Branch `refactor/735-user-lines`. Refs #735. Done: [#912](https://github.com/pvliesdonk/whatshisname/pull/912).
 
 The heading User, who is chosen with the button beside it, and what is said under it leave `view/MemberSheet.svelte` for a component of their own, `view/UserLines.svelte`, which the sheet that makes a campaign uses too. With them go the focus that is saved when a button goes (the effects of Choose, Nobody, Try again, Unlink and Remove) and their styles. Nothing changes on the page.
 
