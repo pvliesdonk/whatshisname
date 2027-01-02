@@ -57,12 +57,12 @@ SPDX-License-Identifier: MIT
 				aria-label={m.campaign_choose({ name: title })}
 				onclick={onchoose}
 			>
-				<span id={titleId}>{title}</span>
+				<span id={titleId} class="name">{title}</span>
 				<Icon icon={iconExpand} />
 			</button>
 		</h1>
 	{:else}
-		<h1 class="type-title-large">{title}</h1>
+		<h1 class="name type-title-large">{title}</h1>
 	{/if}
 	{#if session}
 		<!-- One button for both, so that focus comes back to it from a sheet that
@@ -112,7 +112,6 @@ SPDX-License-Identifier: MIT
 		flex: 1;
 		min-width: 0;
 		margin: 0;
-		overflow-wrap: anywhere;
 	}
 
 	/* The title stands where it does without a button: its padding goes into the bar's. */
@@ -135,8 +134,16 @@ SPDX-License-Identifier: MIT
 		cursor: pointer;
 	}
 
-	h1 span {
+	/* A long name keeps to one line, so that nothing in the bar moves as it arrives or changes.
+	   The text alone is cut off: on what is around it, that would cut the button's focus ring.
+	   Padding that takes no room keeps tails, accents and overhanging letters whole. */
+	.name {
 		min-width: 0;
+		margin: -0.25rem -0.125rem;
+		padding: 0.25rem 0.125rem;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
 	}
 
 	h1 :global(svg) {
