@@ -105,7 +105,7 @@ def test_the_first_change_holds_the_campaign_and_its_lists_whole(
         "place": 1,
         "has_checkbox": 1,
         "archived": 0,
-        "has_nesting": 0,
+        "has_nesting": 1,
     }
     assert quests.changed == ["name", "place", "has_checkbox", "archived", "has_nesting"]
 

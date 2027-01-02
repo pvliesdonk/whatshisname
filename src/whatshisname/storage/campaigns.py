@@ -39,13 +39,15 @@ CORRECTABLE: Final[tuple[Correctable, ...]] = ("name", "first_session_number", "
 """Each of those fields."""
 
 _FIRST_LISTS: Final = (
-    ("Quests", True),
-    ("Places", False),
-    ("People & things", False),
-    ("Lore & rumours", False),
-    ("Loot", True),
+    ("Quests", True, True),
+    ("Places", False, True),
+    ("People & things", False, False),
+    ("Lore & rumours", False, False),
+    ("Loot", True, False),
 )
-"""The lists a campaign starts with, in their order: the name, and whether it has a checkbox.
+"""The lists a campaign starts with, in their order.
+
+Of each the name, whether it has a checkbox and whether it has nesting.
 
 Written once. From then on they are the campaign's own, and no other code
 knows a list by its name.
@@ -164,7 +166,7 @@ def write_new_campaign(write: Write, campaign_id: UUID, name: str) -> None:
         name: What to call it.
     """
     write.add(CAMPAIGN, {"id": campaign_id, "name": name, "archived": 0, "first_session_number": 1})
-    for place, (list_name, has_checkbox) in enumerate(_FIRST_LISTS, start=1):
+    for place, (list_name, has_checkbox, has_nesting) in enumerate(_FIRST_LISTS, start=1):
         write.add(
             LIST,
             {
@@ -173,7 +175,7 @@ def write_new_campaign(write: Write, campaign_id: UUID, name: str) -> None:
                 "name": list_name,
                 "place": place,
                 "has_checkbox": int(has_checkbox),
-                "has_nesting": 0,
+                "has_nesting": int(has_nesting),
                 "archived": 0,
             },
         )
