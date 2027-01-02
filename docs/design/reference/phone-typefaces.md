@@ -7,6 +7,9 @@ valid_for: "Android 12 to 17; One UI 5.1 to 9.0; iOS 26; Playwright 1.66.x; runn
 generated:
   by: process:researching-references
   at: 2027-01-02T13:30:00+01:00
+verified:
+  - by: process:researching-references
+    at: 2027-01-02T13:32:57+01:00
 stale_after: 2027-07-02T00:00:00+00:00
 status: stable
 sources:
@@ -154,6 +157,10 @@ sources:
     title: "Ionic Framework, core/Dockerfile"
     resource: https://github.com/ionic-team/ionic-framework/blob/8307885cd9d6e8c8062f4fc482adc449f3fadae5/core/Dockerfile
     accessed: 2027-01-02
+  - id: ci-ionic-config
+    title: "Ionic Framework, core/playwright.config.ts"
+    resource: https://github.com/ionic-team/ionic-framework/blob/8307885cd9d6e8c8062f4fc482adc449f3fadae5/core/playwright.config.ts
+    accessed: 2027-01-02
   - id: ci-tldraw
     title: "tldraw, e2e-device.yml"
     resource: https://github.com/tldraw/tldraw/blob/4ef85f2787670b6eaaf5e4f94786dac1bac9bd93/.github/workflows/e2e-device.yml
@@ -202,17 +209,24 @@ A firmware file here was unpacked and published by a third party: the content is
 ### San Francisco, on an iPhone
 
 - "SF Pro is the system font in iOS and iPadOS." [source: hig-tracking]
-- **It is wider than Roboto:** 104.1, each of the eighteen widths between 100.7 and 106.4. At 14 px that is 104.4, at 16 px 102.4, and at 14 px in medium 105.7. [observed: the same page in Safari 26.5 on a simulated iPhone 17 Pro with iOS 26.5, [run 53291010582](https://github.com/pvliesdonk/whatshisname/actions/runs/53291010582), attempt 3, 2027-01-02] No real iPhone was measured.
+- **It is wider than Roboto:** 104.1, each of the eighteen widths between 100.7 and 106.4. At 14 px that is 104.4, at 16 px 102.4, and at 14 px in medium 105.7. [observed: the same page in Safari 26.5 on a simulated iPhone 17 Pro with iOS 26.5, [run 53291010582](https://github.com/pvliesdonk/whatshisname/actions/runs/53291010582), attempt 3, 2027-01-02] No real iPhone was measured. The widths in px, of (1) "1 member, no user linked: nobody can open it", (2) "With a checkbox · 2 of 3", (3) "It is in the journal. You changed your text since, and that is not saved.", (4) "Lore & rumours of the North", (5) "An earlier try did arrive" and (6) "Campaigns":
+
+  | | 1 | 2 | 3 | 4 | 5 | 6 |
+  |---|---|---|---|---|---|---|
+  | 14 px, 400 | 292.16 | 156.17 | 446.19 | 181.36 | 147.03 | 72.34 |
+  | 16 px, 400 | 327.70 | 175.11 | 499.66 | 203.47 | 164.52 | 81.41 |
+  | 14 px, 500 | 298.08 | 158.89 | 456.03 | 185.03 | 150.86 | 74.03 |
+
 - Playwright's WebKit on GitHub's `macos-26` gives the same eighteen widths, so there `system-ui` is San Francisco too. [observed: the same run]
 - Both include Apple's tracking, which sets letters closer together as text grows to 17 pt: 0 at 12 pt, -11 thousandths of an em at 14 pt, -20 at 16 pt. [source: hig-tracking] In Apple's own font file, without it, the texts are 107.3; with it, 104.0. [observed: the texts shaped with HarfBuzz in SF Pro 22.3d1e4, 2027-01-02]
-- **Its licence keeps it out of CI on Linux.** It may be used "solely for creating mock-ups of user interfaces to be used in software products running on" Apple's systems, and "only if you are a registered Apple Developer". It may not be made available "over a network where it could be run or used by multiple computers at the same time". [source: sf-licence] For this page the file was measured once on a developer's machine, at the owner's request, not installed, and deleted. It is not in this repository. A Mac has the typeface already.
+- **Its licence keeps it out of CI on Linux.** It may be used "solely for creating mock-ups of user interfaces to be used in software products running on" Apple's systems, and "only if you are a registered Apple Developer". It may not be made available "over a network where it could be run or used by multiple computers at the same time". [source: sf-licence] The figures without tracking come from one measurement of Apple's file, which is not in this repository. A Mac has the typeface already.
 
 ### What a browser test draws in
 
 - On Linux both engines draw `system-ui` in fontconfig's default sans-serif, so a test gets what the machine has. A rule for the family `system-ui` has no effect; one for `sans-serif` and `sans` has. [observed: two rules that differ, in both engines, 2027-01-02] `fc-match system-ui` asks for a family `system`, because fontconfig reads what follows a hyphen as a size; the question is `fc-match 'system\-ui'`. [observed: `fc-pattern system-ui`]
 - **Chromium on GitHub's runner: DejaVu Sans, by its failures.** The five failures of #580, #625 and #923 come back in DejaVu Sans, at the commits where they turned `main` red, and in neither Noto Sans nor Roboto. [observed: those tests at b801d3d, 44207f3 and 37207957 with fontconfig given one family at a time, 2027-01-02] The image's list of software names no text font, only `fonts-noto-color-emoji`. [source: runner-ubuntu]
 - **WebKit in Playwright's image: WenQuanYi Zen Hei,** a Chinese typeface, also for Roboto, Noto Sans and `sans-serif`, none of which the image has. [observed: `fc-match 'system\-ui'` in `v1.66.1-noble`, and the widths of three texts in WebKit, equal to that family's and to no other installed one's] It comes with `fonts-wqy-zenhei`, one of the packages Playwright installs on Ubuntu. [source: pw-deps]
-- Asked for `system-ui` alone, Playwright's WebKit draws every weight in the regular face. Asked for Roboto by name, or for the client's whole `--m3-font` list with Roboto installed, it takes the medium one, as Chromium does. [observed: one text at 14 px in both weights, 2027-01-02]
+- Without a rule for `sans-serif` ([below](#giving-a-test-the-phones-typeface)), Playwright's WebKit draws `system-ui` in the regular face at every weight. With the rule, or asked for Roboto by name or through the client's list, it takes the medium one, as Chromium does. [observed: one text at 14 px in both weights, 2027-01-02]
 
 ### How wide each is
 
@@ -238,9 +252,9 @@ A firmware file here was unpacked and published by a third party: the content is
 - Roboto is under the SIL Open Font License 1.1 as Google Fonts has it. [source: expo-roboto] Android's own copy comes with the Apache License 2.0. [source: aosp-roboto] Noto Sans and Inter are under the Open Font License too. [observed: `LICENSE_FONT` in `@expo-google-fonts/noto-sans` 0.4.2 and `inter` 0.4.3] Each may be installed on a runner and kept in a repository.
 - `@expo-google-fonts/roboto` 0.4.3 has it as one TTF file per weight. [source: expo-roboto] In Chromium its widths are those of Android's own file. [observed: the six texts]
 - **One file of settings gives it to both browsers.** With `FONTCONFIG_FILE` naming a `fonts.conf` that lists one folder, by a path relative to itself (`<dir prefix="relative">`), and makes its family the preferred `sans-serif`, `system-ui` is Roboto in Chromium on the machine and in WebKit in Playwright's image, where the variable is passed to the container and the file mounted beside `node_modules`. [observed: the widths in both, 2027-01-02] The page under test does not change.
-- **Without that rule for `sans-serif` WebKit's text has no height.** It sets `system-ui` at the right widths on lines 0 px high, which fails some 200 tests for no fault of the client. The client's list escapes it only where Roboto or Noto Sans, which it names, is installed. Chromium does not need the rule. [observed: the height of one line in Roboto, Noto Sans and Inter, with and without the rule, 2027-01-02]
+- **Without that rule for `sans-serif` a text has no height of its own in WebKit.** It sets `system-ui` at the right widths and the line keeps its height, but the box of the text itself, what `getBoundingClientRect()` gives for an inline element, is 0 px high. The page looks normal; the tests that measure a text fail, over 200 of them in a first run in Inter, for no fault of the client. The client's list escapes it only where Roboto or Noto Sans, which it names, is installed. Chromium does not need the rule. [observed: the height of one text and of its line in Roboto, Noto Sans and Inter, with and without the rule, 2027-01-02]
 - An `@font-face` named `system-ui`, put into the page by the test, does nothing for the unquoted keyword that the client uses; only the quoted name takes it. [observed: Chromium 161]
-- All of the browser tests of `main` at 231a2ad0, in one typeface at a time: [observed: three parts side by side for each engine, 2027-01-02]
+- All of the browser tests of `main` at 231a2ad0, in one typeface at a time: [observed: three parts side by side for each engine, Noto Sans and Inter with the rule for `sans-serif`, Roboto without it, 2027-01-02]
 
 | Typeface | Chromium | WebKit |
 |---|---|---|
@@ -248,22 +262,23 @@ A firmware file here was unpacked and published by a third party: the content is
 | Noto Sans | 1624 passed | 1604 passed, 2 failed |
 | Inter | 1623 passed, 1 failed | 1598 passed, 8 failed |
 
-- The six in Roboto are one test in `mention-field.spec.ts` (line 464), of the dashed line under an entity still to be made. In Roboto WebKit draws that line just under the strip that the test compares; with a strip 4 px taller the test sees it on every line. [observed: the strips measured in Roboto, Noto Sans and the image's font]
+- The six in Roboto are one test in `mention-field.spec.ts` (line 464), of the dashed line under an entity still to be made. In Roboto WebKit draws that line just under the strip that the test compares; with a strip 4 px taller the test sees it on every line. [observed: the strips measured in Roboto, Noto Sans and the image's font] With the rule for `sans-serif` they fail the same way. [observed: that test again]
 - The two in Noto Sans fail in Inter too, and pass in Roboto. `top-bar.spec.ts:80` wants a menu's item wholly in sight, and 99.8 % of it is. `roster.spec.ts:872` taps twice on one spot, where after the first tap another user's row lies than the test expects. [observed: the messages of the failed tests] Neither was looked into further.
+- In San Francisco, in the trial on a Mac described below, the six of `mention-field.spec.ts` and `roster.spec.ts:872` fail with the same messages. [observed: [run 53291010582](https://github.com/pvliesdonk/whatshisname/actions/runs/53291010582), attempt 1] So neither comes only from a stand-in.
 - The other seven in Inter are those of #792.
 
 ### How other projects test for Apple's devices
 
 A handful of open-source projects, chosen by hand on 2 January 2027; what each does is read from its workflow file, why is mostly not written there.
 
-- **WebKit on a Mac runner** is what Playwright advises: Linux "is usually the most affordable option, for the closest-to-Safari experience you should run WebKit on mac". [source: pw-browsers] SvelteKit, Lexical, Leaflet, Ariakit and Phanpy run Playwright's WebKit on `macos-latest` and Chromium on Ubuntu; Phanpy tests in WebKit alone. [source: ci-sveltekit] [source: ci-lexical] [source: ci-leaflet] [source: ci-ariakit] [source: ci-phanpy] In one run each, the Mac jobs of SvelteKit, Leaflet and Phanpy waited 2 to 6 seconds for a runner. [observed: the jobs' times in GitHub's API, 2027-01-02]
-- **WebKit on Linux,** as here: Element Web on Ubuntu, on a schedule or when a pull request has a label [source: ci-element], and Ionic in Playwright's image. [source: ci-ionic]
+- **WebKit on a Mac runner** is what Playwright advises: Linux "is usually the most affordable option, for the closest-to-Safari experience you should run WebKit on mac, for example if you do video playback". [source: pw-browsers] SvelteKit, Lexical, Leaflet, Ariakit and Phanpy run Playwright's WebKit on `macos-latest` and Chromium on Ubuntu; Phanpy tests in WebKit alone. [source: ci-sveltekit] [source: ci-lexical] [source: ci-leaflet] [source: ci-ariakit] [source: ci-phanpy] In one run each, the Mac job of Leaflet, Ariakit and Phanpy waited 3 to 6 seconds for a runner. [observed: runs 53258808689, 53295347737 and 53122156554 in GitHub's API]
+- **WebKit on Linux,** as here: Element Web on Ubuntu, on a schedule or when a pull request has a label [source: ci-element], and Ionic in Playwright's image [source: ci-ionic], as "Mobile Safari". [source: ci-ionic-config]
 - **Safari in an iPhone simulator:** tldraw, with Appium on `macos-26`, for what a finger does. It runs on request: "slower and a bit flaky by nature, so it is NOT part of the per-PR checks". [source: ci-tldraw]
-- **Real iPhones, rented:** jQuery on BrowserStack, from iOS 18 to 27, after a push, with an account's key as a secret. [source: ci-jquery]
+- **iPhones on BrowserStack:** jQuery, with iOS 18, 26 and 27, after a push, with an account's key as a secret. [source: ci-jquery]
 - **A font given to the tests:** Ghost installs Microsoft's core fonts on the runner for its editor's tests. [source: ci-ghost]
-- **This client's tests do not pass on a Mac as they stand.** Of 1,218 tests for the iPhone at 231a2ad0, three quarters of the suite, 760 failed on GitHub's `macos-26`. 668 of them are the check of the keyboard focus: there Tab passes over buttons and links. No check of touch targets, field sizes or contrast failed. [observed: a trial run with Playwright's WebKit, [run 53291010582](https://github.com/pvliesdonk/whatshisname/actions/runs/53291010582), attempt 1, 2027-01-02]
+- **This client's tests do not pass on a Mac as they stand.** Of 1,218 tests for the iPhone at 231a2ad0, three quarters of the suite, 760 failed on GitHub's `macos-26`. 668 of them are the check of the keyboard focus: there Tab passes over buttons, links and radio buttons. No check of touch targets, field sizes or contrast failed. [observed: a trial run with Playwright's WebKit, [run 53291010582](https://github.com/pvliesdonk/whatshisname/actions/runs/53291010582), attempt 1, 2027-01-02]
 - GitHub's macOS 26 runner has Safari 27.2 and simulators of iOS 26.2 to 26.5. [source: runner-macos] Standard runners are "free and unlimited on public repositories" [source: gh-runners], with five macOS jobs at a time on the Free, Pro and Team plans. [source: gh-limits]
-- It is slow there too. With one worker, which is what Playwright chose, a quarter of the suite took 29 to 40 minutes. The jobs waited 5 to 10 minutes for a runner, and two of the five were dropped after 15: "The job was not acquired by Runner of type hosted even after multiple attempts". [observed: the same run]
+- In that run a quarter of the suite took 29 to 40 minutes, with one worker, which is what Playwright chose, and with most tests failing. Its jobs waited 5 to 10 minutes for a runner, and two of the five were dropped after 15: "The job was not acquired by Runner of type hosted even after multiple attempts". GitHub adds: "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times." In a second attempt, 46 minutes later, two jobs started within 4 seconds. [observed: the same run, attempts 1 and 2]
 - None of the files read installs San Francisco. [observed: the files above]
 
 ## Where this project departs from the subject
