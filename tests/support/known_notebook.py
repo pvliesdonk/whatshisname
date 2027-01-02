@@ -19,8 +19,8 @@ from whatshisname.api.reads import position_text
 from whatshisname.storage.changes import SentRequest, Write, record_change
 from whatshisname.storage.entities import EntityCorrection, correct_entity
 from whatshisname.storage.reading import Position, read_position
-from whatshisname.storage.tables import CAMPAIGN, CHANGE, ENTITY, ENTRY, LIST, MEMBER, SESSION
-from whatshisname.storage.users import find_or_add_user
+from whatshisname.storage.tables import CAMPAIGN, CHANGE, ENTITY, ENTRY, LIST, MEMBER, SESSION, USER
+from whatshisname.storage.users import UserClaims, find_or_add_user, keep_claims
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -43,6 +43,12 @@ CAMPAIGN_ID: Final = _known(1, 1)
 OTHER_CAMPAIGN_ID: Final = _known(1, 2)
 """A campaign, with a list, that Alice has no member in."""
 
+CAMPAIGN_IDS_TO_CORRECT: Final = tuple(_known(1, number) for number in range(3, 23))
+"""More campaigns that Alice has a member in, with nothing else in them.
+
+Many, as of the entries: once one is archived, only bringing it back is let through.
+"""
+
 LIST_ID: Final = _known(2, 1)
 """A list of ``CAMPAIGN_ID``."""
 
@@ -50,6 +56,12 @@ OTHER_LIST_ID: Final = _known(2, 2)
 """A list of ``OTHER_CAMPAIGN_ID``."""
 
 _REMOVED_LIST_ID: Final = _known(2, 3)
+
+LIST_IDS_TO_CORRECT: Final = (LIST_ID, *(_known(2, number) for number in range(4, 23)))
+"""The lists of ``CAMPAIGN_ID``, all in use, in their order.
+
+Many, as of the entries: moving, archiving or bringing back one changes the place of others too.
+"""
 
 ENTITY_IDS: Final = tuple(_known(3, number) for number in range(1, 61))
 """Entities of ``CAMPAIGN_ID``: enough for a second page of its history."""
@@ -70,9 +82,25 @@ SESSION_ID: Final = _known(6, 1)
 USED_REQUEST_ID: Final = _known(4, 1)
 """The ``request_id`` Alice added the first of them with."""
 
+MEMBER_IDS: Final = tuple(_known(5, number) for number in range(2, 22))
+"""The members of ``CAMPAIGN_ID`` without a user, of whom the first is archived.
+
+Many, as of the entries. Alice's own member is not among them: whoever archives
+that one gets nothing but 404s from then on.
+"""
+
+USER_IDS: Final = tuple(_known(8, number) for number in range(1, 21))
+"""Users without a member, to link to one: as many, since each can have one there.
+
+Alice is not among them, so no request that links one says anything of her member.
+"""
+
+PREFERRED_USERNAMES: Final = ("alice", *(f"bram{number}" for number in range(1, len(USER_IDS) + 1)))
+"""The ``preferred_username`` of Alice, who has a member, and of each of ``USER_IDS``, in order."""
+
 _GENERATION: Final = bytes(range(16))
 
-_LATEST: Final = 79
+_LATEST: Final = 101
 """The number of the last change ``fill`` makes."""
 
 
@@ -108,7 +136,11 @@ def fill(database: Database, path: Path) -> UUID:
         connection.execute("UPDATE generation SET value = ?", (_GENERATION,))
     alice = find_or_add_user(database, issuer=ISSUER, subject="alice")
     guest = find_or_add_user(database, issuer=ISSUER, subject="guest")
+    _add_users(database)
+    for user_id, preferred_username in zip((alice, *USER_IDS), PREFERRED_USERNAMES, strict=True):
+        keep_claims(database, user_id, UserClaims(preferred_username.title(), preferred_username))
     _add_campaigns(database, alice)
+    _add_campaigns_to_correct(database, alice)
     _add_entities(database, alice)
     _correct_one(database, alice)
     _add_sessions(database, alice)
@@ -117,6 +149,13 @@ def fill(database: Database, path: Path) -> UUID:
     latest = rows(database, CHANGE)[-1]["number"]
     assert latest == _LATEST, "fill makes another number of changes than _LATEST says"
     return alice
+
+
+def _add_users(database: Database) -> None:
+    # Not by a login, which gives each an identifier of its own.
+    with record_change(database, user_id=None, campaign_id=None) as write:
+        for user_id in USER_IDS:
+            write.add(USER, {"id": user_id, "issuer": ISSUER, "subject": str(user_id)})
 
 
 def _add_campaigns(database: Database, alice: UUID) -> None:
@@ -132,12 +171,16 @@ def _add_campaigns(database: Database, alice: UUID) -> None:
                 },
             )
             _add_list(write, campaign_id, list_id)
+            if campaign_id == CAMPAIGN_ID:
+                for place, another in enumerate(LIST_IDS_TO_CORRECT[1:], start=2):
+                    _add_list(write, campaign_id, another, place=place)
     with record_change(database, user_id=None, campaign_id=CAMPAIGN_ID) as write:
-        for number, (name, user_id) in enumerate((("Alice", alice), ("Bram", None)), start=1):
+        members = ((_known(5, 1), "Alice", alice), *((each, "Bram", None) for each in MEMBER_IDS))
+        for member_id, name, user_id in members:
             write.add(
                 MEMBER,
                 {
-                    "id": _known(5, number),
+                    "id": member_id,
                     "campaign_id": CAMPAIGN_ID,
                     "name": name,
                     "user_id": user_id,
@@ -145,17 +188,27 @@ def _add_campaigns(database: Database, alice: UUID) -> None:
                 },
             )
     with record_change(database, user_id=None, campaign_id=CAMPAIGN_ID) as write:
-        _add_list(write, CAMPAIGN_ID, _REMOVED_LIST_ID)
+        _add_list(write, CAMPAIGN_ID, _REMOVED_LIST_ID, place=len(LIST_IDS_TO_CORRECT) + 1)
 
 
-def _add_list(write: Write, campaign_id: UUID, list_id: UUID) -> None:
+def _add_campaigns_to_correct(database: Database, alice: UUID) -> None:
+    for campaign_id in CAMPAIGN_IDS_TO_CORRECT:
+        with record_change(database, user_id=None, campaign_id=campaign_id) as write:
+            campaign = {"id": campaign_id, "name": "The Salt Sea", "first_session_number": 1}
+            write.add(CAMPAIGN, {**campaign, "archived": 0})
+            # The kind of another member's identifier, and a number none of those has.
+            member = {"id": _known(5, 100 + (campaign_id.int & 0xFF)), "campaign_id": campaign_id}
+            write.add(MEMBER, {**member, "name": "Alice", "user_id": alice, "archived": 0})
+
+
+def _add_list(write: Write, campaign_id: UUID, list_id: UUID, *, place: int = 1) -> None:
     write.add(
         LIST,
         {
             "id": list_id,
             "campaign_id": campaign_id,
-            "name": "Quests",
-            "place": list_id.int & 0xFF,
+            "name": "Quests" if place == 1 else f"List {place}",
+            "place": place,
             "has_checkbox": 1,
             "archived": 0,
         },
@@ -233,7 +286,9 @@ def _change_some(database: Database, guest: UUID) -> None:
     """Change one of each kind, the entity as a user without a member."""
     changed: tuple[tuple[UUID | None, Table, dict[str, object]], ...] = (
         (None, CAMPAIGN, {"id": CAMPAIGN_ID, "archived": 1}),
-        (None, MEMBER, {"id": _known(5, 2), "archived": 1}),
+        # Back in use, or every request that changes something in it would be refused.
+        (None, CAMPAIGN, {"id": CAMPAIGN_ID, "archived": 0}),
+        (None, MEMBER, {"id": MEMBER_IDS[0], "archived": 1}),
         (None, SESSION, {"id": SESSION_ID, "title": "The road north"}),
         (None, ENTRY, {"id": ENTRY_IDS[0], "text": "He asked for Aldric."}),
         (guest, ENTITY, {"id": CORRECTED_ENTITY_ID, "parent_id": ENTITY_IDS[0], "deleted": 1}),

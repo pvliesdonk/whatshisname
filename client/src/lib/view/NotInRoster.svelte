@@ -4,18 +4,24 @@ SPDX-License-Identifier: MIT
 -->
 <script lang="ts">
 	import { Button } from 'm3-svelte';
+	import type { User } from '#lib/api/client.ts';
 	import { m } from '#lib/paraglide/messages.js';
 
 	/**
-	 * Tells a user who is part of no campaign that they are not, in place of the
-	 * lists, with the identifier that whoever runs the notebook needs to add them
-	 * (docs/design/look.md, Part of no campaign).
+	 * Tells a user who is part of no campaign that they are not and whom to ask, in
+	 * place of the lists, with the username by which others find them. While the
+	 * notebook has no admin it also shows their identifier, which the operator needs
+	 * to name one. An admin reads what they can do themselves, with the way to every
+	 * campaign (docs/design/look.md, Part of no campaign).
 	 */
 	let {
-		subject
+		user,
+		allCampaigns
 	}: {
-		/** What the login service knows the user by, which the roster file takes. */
-		subject: string;
+		/** Who is logged in, as the last read of the campaigns found them. */
+		user: User;
+		/** The address of every campaign of the notebook, from resolve(), for an admin alone. */
+		allCampaigns?: string | undefined;
 	} = $props();
 
 	const headingId = $props.id();
@@ -28,7 +34,7 @@ SPDX-License-Identifier: MIT
 	async function copy(): Promise<void> {
 		said = undefined;
 		try {
-			await navigator.clipboard.writeText(subject);
+			await navigator.clipboard.writeText(user.subject);
 			said = { text: m.not_in_roster_copied() };
 		} catch {
 			said = { text: m.not_in_roster_not_copied() };
@@ -37,19 +43,38 @@ SPDX-License-Identifier: MIT
 </script>
 
 <section aria-labelledby={headingId}>
-	<h2 id={headingId} class="type-title-medium">{m.in_no_campaign()}</h2>
-	<p class="type-body-medium">{m.in_no_campaign_what_to_do()}</p>
-	<div class="identifier">
-		<code>{subject}</code>
-		<Button variant="text" aria-label={m.not_in_roster_copy_label()} onclick={copy}>
-			{m.not_in_roster_copy()}
-		</Button>
-	</div>
-	<!-- Kept while it is empty, so that what it says is announced; a new element
-	     for each Copy, so that the same words are announced again. -->
-	<p class="type-body-medium" aria-live="polite">
-		{#key said}<span>{said?.text}</span>{/key}
-	</p>
+	<h2 id={headingId} class="type-title-large">{m.in_no_campaign()}</h2>
+	<p class="type-body-large">{m.in_no_campaign_what_to_do()}</p>
+	{#if user.preferred_username !== null}
+		<dl>
+			<dt class="type-body-medium">{m.in_no_campaign_username()}</dt>
+			<dd class="type-title-large">{user.preferred_username}</dd>
+		</dl>
+	{/if}
+	{#if allCampaigns !== undefined}
+		<div class="apart">
+			<p class="type-body-large">{m.in_no_campaign_admin()}</p>
+			<div class="to-all">
+				<Button variant="tonal" href={allCampaigns}>{m.all_campaigns()}</Button>
+			</div>
+		</div>
+	{/if}
+	{#if !user.notebook_has_admin}
+		<div class="apart">
+			<p class="type-body-large">{m.in_no_campaign_no_admin()}</p>
+			<div class="identifier">
+				<code>{user.subject}</code>
+				<Button variant="text" aria-label={m.not_in_roster_copy_label()} onclick={copy}>
+					{m.not_in_roster_copy()}
+				</Button>
+			</div>
+			<!-- Kept while it is empty, so that what it says is announced; a new element
+			     for each Copy, so that the same words are announced again. -->
+			<p class="type-body-medium" aria-live="polite">
+				{#key said}<span>{said?.text}</span>{/key}
+			</p>
+		</div>
+	{/if}
 </section>
 
 <style>
@@ -57,11 +82,13 @@ SPDX-License-Identifier: MIT
 	section {
 		box-sizing: border-box;
 		flex: none;
-		padding: 1rem 1rem calc(1.5rem + env(safe-area-inset-bottom));
+		padding: 1.5rem 1rem calc(1.5rem + env(safe-area-inset-bottom));
 	}
 
 	h2,
-	p {
+	p,
+	dl,
+	dd {
 		margin: 0;
 	}
 
@@ -69,8 +96,29 @@ SPDX-License-Identifier: MIT
 		margin-block-end: 0.5rem;
 	}
 
-	p {
+	p,
+	dt {
 		color: var(--m3c-on-surface-variant);
+	}
+
+	dl {
+		margin-block-start: 1rem;
+	}
+
+	dd {
+		overflow-wrap: anywhere;
+	}
+
+	/* What is for an admin, or for the operator, under a line across. */
+	.apart {
+		margin-block-start: 1.5rem;
+		border-block-start: 1px solid var(--m3c-outline-variant);
+		padding-block-start: 1.5rem;
+	}
+
+	.to-all {
+		display: flex;
+		margin-block-start: 1rem;
 	}
 
 	.identifier {
@@ -88,7 +136,7 @@ SPDX-License-Identifier: MIT
 	code {
 		flex: 1;
 		min-width: 0;
-		font-size: 0.8125rem;
+		font-size: 0.875rem;
 		line-height: 1.25rem;
 		white-space: normal;
 		overflow-wrap: anywhere;

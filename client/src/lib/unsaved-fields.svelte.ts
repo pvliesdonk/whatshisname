@@ -4,13 +4,19 @@
 // What holds for every correction that a user types and that is not saved yet, whatever
 // the fields: a lost answer, a refusal for what someone else changed meanwhile, and
 // another tab. What differs between them is with each: `correction.svelte.ts` for an
-// entity's title and summary, `entry-correction.svelte.ts` for an entry's text.
+// entity's title and summary, `entry-correction.svelte.ts` for an entry's text,
+// `member-correction.svelte.ts` for a member's name, `campaign-correction.svelte.ts` for a
+// campaign's name and the number of its first session, and `list-correction.svelte.ts` for a
+// list's name and whether it has a checkbox.
 
 import type {
 	Answer,
 	Api,
+	CorrectCampaignFailure,
 	CorrectEntityFailure,
 	CorrectEntryFailure,
+	CorrectListFailure,
+	CorrectMemberFailure,
 	EntityWithJournal,
 	Read
 } from '#lib/api/client.ts';
@@ -46,20 +52,31 @@ export interface FieldsChoice<Name extends string> {
 }
 
 /** Every reason why the server may not save a correction. */
-type Reason = (CorrectEntityFailure | CorrectEntryFailure)['reason'];
+type Reason = (
+	| CorrectCampaignFailure
+	| CorrectEntityFailure
+	| CorrectEntryFailure
+	| CorrectListFailure
+	| CorrectMemberFailure
+)['reason'];
 
-/** That the campaign does not have (any more) what is to be corrected, an entity that the text mentions, or the list of one to add with it. */
-type Gone = 'no-such-entity' | 'no-such-entry' | 'no-such-list' | 'no-such-mention';
+/** That the campaign does not have (any more) what is to be corrected, an entity that the text mentions, or the list of one to add with it. For a list, what is to be corrected is the list. */
+type Gone =
+	'no-such-entity' | 'no-such-entry' | 'no-such-list' | 'no-such-member' | 'no-such-mention';
+
+/** That another list has the name, which is `list`: only a list's correction is refused so. */
+type NameTaken = Extract<CorrectListFailure, { reason: 'list-name-taken' }>;
 
 /** Why a correction that was sent is not saved, but for a field that was changed meanwhile. */
-type SentProblem<Missing extends Gone> =
+type SentProblem<Missing extends Gone, Taken extends NameTaken = never> =
+	| Taken
 	| Exclude<CorrectEntityFailure, { reason: Gone | 'changed-since' }>
 	// One for each reason, so that a check of the reason leaves the others.
 	| { [Each in Missing]: { readonly reason: Each } }[Missing];
 
 /** Why a correction is not saved, but for a field that was changed meanwhile, which is in `changed`. */
-type FieldsProblem<Missing extends Gone> =
-	SentProblem<Missing> | { readonly reason: 'another-user' };
+type FieldsProblem<Missing extends Gone, Taken extends NameTaken = never> =
+	SentProblem<Missing, Taken> | { readonly reason: 'another-user' };
 
 /** That a field was changed meanwhile, as the server refuses it. */
 type ChangedSince<Name extends string> = {
@@ -68,24 +85,36 @@ type ChangedSince<Name extends string> = {
 	readonly isKnown?: boolean | undefined;
 } & ChangedMeanwhile<Name>;
 
-/** What the server answers to a correction. */
-export type SentAnswer<Name extends string, Missing extends Gone> = Answer<
-	Read<EntityWithJournal>,
-	SentProblem<Missing> | ChangedSince<Name>
->;
+/** What the server answers to a correction: with `Corrected`, what it corrected or what that is in. */
+export type SentAnswer<
+	Name extends string,
+	Missing extends Gone,
+	Corrected = EntityWithJournal,
+	Taken extends NameTaken = never
+> = Answer<Read<Corrected>, SentProblem<Missing, Taken> | ChangedSince<Name>>;
 
 /** What became of a save: also that nothing was sent, as it is not the user's who is logged in. */
-type FieldsAnswer<Name extends string, Missing extends Gone> = Answer<
-	Read<EntityWithJournal>,
-	FieldsProblem<Missing> | ChangedSince<Name>
->;
+type FieldsAnswer<
+	Name extends string,
+	Missing extends Gone,
+	Corrected,
+	Taken extends NameTaken
+> = Answer<Read<Corrected>, FieldsProblem<Missing, Taken> | ChangedSince<Name>>;
 
 /** How the correction of one thing is sent, and read back from the answer. */
-interface FieldsRequest<Name extends string, Missing extends Gone> {
+interface FieldsRequest<
+	Name extends string,
+	Missing extends Gone,
+	Corrected,
+	Taken extends NameTaken
+> {
 	/** Sends these fields, based on the read with this position. */
-	readonly correct: (position: string, fields: Fields<Name>) => Promise<SentAnswer<Name, Missing>>;
+	readonly correct: (
+		position: string,
+		fields: Fields<Name>
+	) => Promise<SentAnswer<Name, Missing, Corrected, Taken>>;
 	/** Every field as an answer has it. */
-	readonly wordsIn: (entity: EntityWithJournal) => Words<Name>;
+	readonly wordsIn: (corrected: Corrected) => Words<Name>;
 	/**
 	 * What to keep of the request that sends these fields, before it goes, by the position in
 	 * the refusal that it goes on from, if any. Without it nothing is added with a correction.
@@ -133,11 +162,14 @@ export interface FieldsKeeper<Name extends string> {
 
 /** After these the server has said that it saved nothing, so that nothing of that try can still show up. */
 const SAVED_NOTHING: ReadonlySet<Reason> = new Set<Reason>([
+	'campaign-archived',
 	'changed-since',
+	'list-name-taken',
 	'login-ended',
 	'no-such-entity',
 	'no-such-entry',
 	'no-such-list',
+	'no-such-member',
 	'no-such-mention'
 ]);
 
@@ -164,11 +196,16 @@ function hasFields(fields: object): boolean {
  * kind of thing has a class of its own, which gives the fields their names, says what can
  * be saved and sends it.
  */
-export abstract class UnsavedFields<Name extends string, Missing extends Gone> {
+export abstract class UnsavedFields<
+	Name extends string,
+	Missing extends Gone,
+	Corrected = EntityWithJournal,
+	Taken extends NameTaken = never
+> {
 	/** Whether a save is under way. */
 	saving: boolean = $state(false);
 	/** Why the last save saved nothing, unless that is in `changed`; none before one, while one is under way and after one that did. */
-	problem: FieldsProblem<Missing> | undefined = $state.raw();
+	problem: FieldsProblem<Missing, Taken> | undefined = $state.raw();
 	/** Whether the browser keeps it as it is now, or refused to; `undefined` with nothing corrected or without a keeper. */
 	kept: boolean | undefined = $state();
 
@@ -225,12 +262,22 @@ export abstract class UnsavedFields<Name extends string, Missing extends Gone> {
 	 * that is as it was then, once a try with another value may have arrived.
 	 */
 	get #fields(): Fields<Name> {
+		const words = this.#wordsFrom((name) => this.asSent(name, this.#words[name]));
 		return this.#fieldsWhere(
-			this.#words,
+			words,
 			(name) =>
-				this.#words[name] !== this.#start[name] ||
-				this.#sent.some((each) => each[name] !== undefined)
+				words[name] !== this.#start[name] || this.#sent.some((each) => each[name] !== undefined)
 		);
+	}
+
+	/** Whether a save sends this field. */
+	protected corrects(name: Name): boolean {
+		return this.#fields[name] !== undefined;
+	}
+
+	/** What a save sends for what is typed in a field: the same for two texts that mean the same, as "05" and "5" do for a number. */
+	protected asSent(_name: Name, text: string): string {
+		return text;
 	}
 
 	/** Whether there is nothing to save. What cannot be saved, as an emptied title, is something too. */
@@ -246,7 +293,7 @@ export abstract class UnsavedFields<Name extends string, Missing extends Gone> {
 		return this.#sent.length > 0;
 	}
 
-	/** Whether a save was tried and no answer said what became of it, also in an earlier page. */
+	/** Whether a save was tried and no answer said what became of it, also in an earlier page. Not once the server refused the name, by which nothing arrived, though another tab that was open on it meanwhile can still say so. */
 	get tried(): boolean {
 		return this.#tried;
 	}
@@ -297,6 +344,11 @@ export abstract class UnsavedFields<Name extends string, Missing extends Gone> {
 		return true;
 	}
 
+	/** Whether `problem` says nothing any more of what is typed now. */
+	protected isProblemOver(): boolean {
+		return false;
+	}
+
 	/** Whether a next save tries the same again, as the same user. */
 	get retries(): boolean {
 		if (!this.#tried || this.saving) return false;
@@ -323,6 +375,7 @@ export abstract class UnsavedFields<Name extends string, Missing extends Gone> {
 		const own = goesOn ? this.adding : undefined;
 		this.adding = adding ? withTextsOf(adding, own) : own;
 		this.#typedAt = typedAt;
+		this.#endProblem();
 		this.kept = true;
 	}
 
@@ -353,8 +406,13 @@ export abstract class UnsavedFields<Name extends string, Missing extends Gone> {
 		this.problem = undefined;
 	}
 
+	#endProblem(): void {
+		if (this.isProblemOver()) this.problem = undefined;
+	}
+
 	#keep(): void {
 		if (this.isBlank) this.#settle();
+		this.#endProblem();
 		this.kept = this.#keeper?.keep({
 			words: this.#words,
 			start: this.#start,
@@ -376,8 +434,8 @@ export abstract class UnsavedFields<Name extends string, Missing extends Gone> {
 	 */
 	protected async saveAs(
 		api: Api,
-		request: FieldsRequest<Name, Missing>
-	): Promise<Read<EntityWithJournal> | undefined> {
+		request: FieldsRequest<Name, Missing, Corrected, Taken>
+	): Promise<Read<Corrected> | undefined> {
 		if (this.saving || !this.#canGo()) return undefined;
 		this.saving = true;
 		this.problem = undefined;
@@ -404,9 +462,9 @@ export abstract class UnsavedFields<Name extends string, Missing extends Gone> {
 	/** Sends it, unless it cannot go as the user's who typed it, or is not what is typed any more. */
 	async #send(
 		api: Api,
-		request: FieldsRequest<Name, Missing>,
+		request: FieldsRequest<Name, Missing, Corrected, Taken>,
 		words: Words<Name>
-	): Promise<FieldsAnswer<Name, Missing> | undefined> {
+	): Promise<FieldsAnswer<Name, Missing, Corrected, Taken> | undefined> {
 		const refused = this.#keeper && (await notTheirs(api, this.#keeper.user));
 		// Nothing went, so nothing counts as sent.
 		if (refused) return refused;
@@ -429,9 +487,9 @@ export abstract class UnsavedFields<Name extends string, Missing extends Gone> {
 	 * go once another tab has saved this correction and begun another.
 	 */
 	async #replacingKnown(
-		request: FieldsRequest<Name, Missing>,
+		request: FieldsRequest<Name, Missing, Corrected, Taken>,
 		fields: Fields<Name>
-	): Promise<SentAnswer<Name, Missing>> {
+	): Promise<SentAnswer<Name, Missing, Corrected, Taken>> {
 		const { position } = this.#start;
 		const answer = await this.#go(request, fields);
 		if (answer.ok || !('now' in answer)) return answer;
@@ -448,10 +506,10 @@ export abstract class UnsavedFields<Name extends string, Missing extends Gone> {
 	 * @param refusedAt - The position in the refusal that this goes on from.
 	 */
 	#go(
-		request: FieldsRequest<Name, Missing>,
+		request: FieldsRequest<Name, Missing, Corrected, Taken>,
 		fields: Fields<Name>,
 		refusedAt?: string
-	): Promise<SentAnswer<Name, Missing>> {
+	): Promise<SentAnswer<Name, Missing, Corrected, Taken>> {
 		if (request.toAdd) this.adding = request.toAdd(fields, refusedAt);
 		this.#keep();
 		return request.correct(refusedAt ?? this.#start.position, fields);
@@ -487,9 +545,9 @@ export abstract class UnsavedFields<Name extends string, Missing extends Gone> {
 	}
 
 	#settleWith(
-		answer: FieldsAnswer<Name, Missing>,
+		answer: FieldsAnswer<Name, Missing, Corrected, Taken>,
 		words: Words<Name>,
-		wordsIn: FieldsRequest<Name, Missing>['wordsIn']
+		wordsIn: FieldsRequest<Name, Missing, Corrected, Taken>['wordsIn']
 	): void {
 		if (answer.ok)
 			this.#confirm({ position: answer.value.position, ...wordsIn(answer.value.data) }, words);
@@ -497,7 +555,7 @@ export abstract class UnsavedFields<Name extends string, Missing extends Gone> {
 		else if (!this.isBlank) this.#fail(answer);
 	}
 
-	#fail(failure: FieldsProblem<Missing> | ChangedSince<Name>): void {
+	#fail(failure: FieldsProblem<Missing, Taken> | ChangedSince<Name>): void {
 		if ('now' in failure) {
 			const news = this.#news(failure.now);
 			const now = hasFields(news) ? news : failure.now;
@@ -507,7 +565,11 @@ export abstract class UnsavedFields<Name extends string, Missing extends Gone> {
 			this.#sent = this.#sent
 				.map((each) => this.#fieldsWhere(each, (name) => now[name] === undefined))
 				.filter(hasFields);
-		} else this.problem = failure;
+		} else {
+			this.problem = failure;
+			// The same again is no repeat of one that may have arrived: it is a name to change.
+			if (failure.reason === 'list-name-taken') this.#tried = false;
+		}
 		this.#keep();
 	}
 

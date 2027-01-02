@@ -20,6 +20,7 @@ describe('what is said of a call that failed', { tags: ['small'] }, () => {
 			m.server_error({ status: 503 })
 		],
 		['that its answer could not be read', { reason: 'unreadable' }, m.server_unreadable()],
+		['that the campaign was archived', { reason: 'campaign-archived' }, m.not_saved_archived()],
 		['nothing of an ended login, which the layout says', { reason: 'login-ended' }, undefined]
 	])('is %s', (_, failure, words) => {
 		expect(whyFailed(failure)).toBe(words);
@@ -30,6 +31,7 @@ describe('what is said of anything that is not saved', { tags: ['small'] }, () =
 	it.each([
 		['the login has ended', { reason: 'login-ended' }, m.login_ended()],
 		['someone else is logged in', { reason: 'another-user' }, m.not_saved_another_user()],
+		['the user is no admin', { reason: 'not-an-admin' }, m.only_an_admin()],
 		['the entity is gone', { reason: 'no-such-entity' }, m.not_saved_no_entity()],
 		['that list is gone', { reason: 'no-such-list' }, m.not_saved_no_list()],
 		['it mentions what is not there', { reason: 'no-such-mention' }, m.not_saved_no_mention()],

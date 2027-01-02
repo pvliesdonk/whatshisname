@@ -30,10 +30,12 @@ from schemathesis.python.asgi import ASGIClient
 from tests.fakes.oidc_provider import CLIENT_ID, CLIENT_SECRET, ISSUER
 from tests.support import known_notebook as known
 from tests.support.login import AS_DEVELOPER, NOTEBOOK_URL
+from whatshisname.api.admins import NO_ADMINS, Admins
 from whatshisname.api.app import CLIENT_DIR_VARIABLE, create_app
 from whatshisname.api.forgery import REQUEST_HEADER
 from whatshisname.api.login_sessions import DEFAULT_ABSOLUTE, DEFAULT_IDLE, LOGIN_SESSION_COOKIE
 from whatshisname.api.oidc import OidcLogin
+from whatshisname.api.schemas import NotAnAdmin
 from whatshisname.storage.login_sessions import LoginSessions
 
 if TYPE_CHECKING:
@@ -49,7 +51,7 @@ type _Case = schemathesis.Case[Any]
 
 _LOG: Final = logging.getLogger(__name__)
 
-_CONFIG: Final = {
+_CONFIG: Final[dict[str, Any]] = {
     # Each operation derives its own from it, so the order of the tests does not matter.
     "seed": 22,
     "base-url": "http://testserver",
@@ -60,17 +62,23 @@ _CONFIG: Final = {
     # A value that comes more often is drawn more often.
     "dictionaries": {
         "campaigns": {"values": [str(known.CAMPAIGN_ID)] * 9 + [str(known.OTHER_CAMPAIGN_ID)]},
+        "campaigns_to_correct": {"values": [str(each) for each in known.CAMPAIGN_IDS_TO_CORRECT]},
         "lists": {"values": [str(known.LIST_ID)] * 9 + [str(known.OTHER_LIST_ID)]},
+        "lists_to_correct": {"values": [str(each) for each in known.LIST_IDS_TO_CORRECT]},
+        "places": {"values": list(range(1, len(known.LIST_IDS_TO_CORRECT) + 1))},
         "entities": {
             "values": [str(known.CORRECTED_ENTITY_ID)] * 15
             + [str(entity_id) for entity_id in known.ENTITY_IDS]
         },
         "entries": {"values": [str(entry_id) for entry_id in known.ENTRY_IDS]},
+        "members": {"values": [str(member_id) for member_id in known.MEMBER_IDS]},
+        "users": {"values": [str(user_id) for user_id in known.USER_IDS]},
         "used_request_ids": {"values": [str(known.USED_REQUEST_ID)]},
         "positions": {
             "values": [known.POSITION] * 4 + [known.EARLIER_POSITION, known.FOREIGN_POSITION]
         },
         "sessions": {"values": [str(known.SESSION_ID)]},
+        "preferred_usernames": {"values": list(known.PREFERRED_USERNAMES)},
         "typed": {"values": ["hood", "aldric"]},
         "cursors": {
             "values": [
@@ -85,7 +93,18 @@ _CONFIG: Final = {
         "path.campaign_id": {"dictionary": "campaigns", "probability": 0.9},
         "path.entity_id": {"dictionary": "entities", "probability": 0.9},
         "path.entry_id": {"dictionary": "entries", "probability": 0.9},
+        "path.member_id": {"dictionary": "members", "probability": 0.9},
         "body.list_id": {"dictionary": "lists", "probability": 0.9},
+        # Half of them, so that null, which unlinks, comes too.
+        "body.user_id": {"dictionary": "users", "probability": 0.5},
+        # Else a made-up name, which nobody has: the member waits for it.
+        "body.waits_for": {"dictionary": "preferred_usernames", "probability": 0.3},
+        # As of a member who is added.
+        "body.first_member.user_id": {"dictionary": "users", "probability": 0.5},
+        "body.first_member.waits_for": {
+            "dictionary": "preferred_usernames",
+            "probability": 0.3,
+        },
         "body.request_id": {"dictionary": "used_request_ids", "probability": 0.05},
         "body.based_on": {"dictionary": "positions", "probability": 0.9},
         "body.follows": {"dictionary": "sessions", "probability": 0.5},
@@ -97,29 +116,58 @@ _CONFIG: Final = {
         "query.cursor": {"dictionary": "cursors", "probability": 0.9},
         # Most made-up texts match no title, and an answer without one shows no entity.
         "query.typed": {"dictionary": "typed", "probability": 0.5},
+        # As of a title: nobody has a made-up name, and an empty list shows no user.
+        "query.preferred_username": {"dictionary": "preferred_usernames", "probability": 0.5},
     },
 }
+
+_PARAMETERS_OF_ITS_OWN: Final = {
+    # Many campaigns, since a correction that is saved can archive one.
+    "correct_campaign": {
+        "path.campaign_id": {"dictionary": "campaigns_to_correct", "probability": 0.9}
+    },
+    "correct_list": {
+        "path.list_id": {"dictionary": "lists_to_correct", "probability": 0.9},
+        # Now and then a place no list ever has, for its 422.
+        "body.place": {"dictionary": "places", "probability": 0.9},
+    },
+}
+"""What the ``parameters`` of ``_CONFIG`` are for one operation only, by its id.
+
+Not in its ``operations``: with an entry there, ``include`` below leaves out nothing.
+"""
 
 _LEAST_SHARE_OF_SUCCESSES: Final = 0.05
 """Below this the identifiers an operation needs are not known, or it never works.
 
-The lowest is correcting an entry, at one in eleven.
+The lowest is correcting an entry, at one in eleven: a saved one makes the read it is based
+on too old for the next one of the same entry.
 """
 
 
-def _query_names(case: _Case) -> set[str]:
+def _query(case: _Case) -> dict[str, Any]:
     """The query parameters a request has, of which a made-up one may have none."""
-    return set(case.query) if isinstance(case.query, dict) else set()
+    return case.query if isinstance(case.query, dict) else {}
+
+
+def _query_names(case: _Case) -> set[str]:
+    """The names of those."""
+    return set(_query(case))
 
 
 _BLANK_TO_ONE_OF_THE_TWO: Final = {
     "title": "\u0085\ufeff",
-    # The server also takes these four for blank here (whatshisname.domain.entries).
+    # The server also takes the last four for blank in these: it asks str.strip. Of a
+    # name only when it is a list's, and this does not know whose it is.
+    "name": "\u0085\ufeff\u001c\u001d\u001e\u001f",
+    "preferred_username": "\u0085\ufeff\u001c\u001d\u001e\u001f",
+    "waits_for": "\u0085\ufeff\u001c\u001d\u001e\u001f",
     "text": "\u0085\ufeff\u001c\u001d\u001e\u001f",
 }
-"""The characters that are a space to only one of the description and the server, by the field.
+"""The characters that are a space to only one of the description and the server, by the
+field or the query parameter.
 
-Neither field is blank (\\S). JSON Schema's regular expressions are JavaScript's,
+None of them is blank (\\S). JSON Schema's regular expressions are JavaScript's,
 where U+FEFF is a space and U+0085 is none; in the server's it is the other way round.
 """
 
@@ -141,14 +189,16 @@ def _is_judged_by_the_description(_context: object, case: _Case) -> bool:
         return False
     return not any(
         _is_blank_to_one_of_the_two(body.get(field), unsure)
-        for body in (*_bodies(case), *new_entities)
+        for body in (*_bodies(case), *new_entities, _query(case))
         for field, unsure in _BLANK_TO_ONE_OF_THE_TWO.items()
     )
 
 
 def _bodies(case: _Case) -> list[dict[str, Any]]:
-    """What can have a text: the body, and an entity's first entry inside it."""
-    bodies = [case.body, case.body.get("first_entry")] if isinstance(case.body, dict) else []
+    """What can have a text or a name: the body, and a first entry or a first member inside it."""
+    if not isinstance(case.body, dict):
+        return []
+    bodies = [case.body, case.body.get("first_entry"), case.body.get("first_member")]
     return [body for body in bodies if isinstance(body, dict)]
 
 
@@ -194,11 +244,13 @@ def _operations() -> dict[str, Any]:
     run first would get those requests.
     """
     description = create_app(AS_DEVELOPER).openapi()
-    config = SchemathesisConfig.from_dict(_CONFIG)
     found = {}
     for operations in description["paths"].values():
         for operation in operations.values():
             name = operation["operationId"]
+            its_own = _PARAMETERS_OF_ITS_OWN.get(name, {})
+            parameters = {**_CONFIG["parameters"], **its_own}
+            config = SchemathesisConfig.from_dict({**_CONFIG, "parameters": parameters})
             one = schemathesis.openapi.from_dict(description, config=config)
             one.hooks.hook("filter_case")(_is_judged_by_the_description)
             one.hooks.hook("map_case")(_mention_the_new_entities)
@@ -206,16 +258,19 @@ def _operations() -> dict[str, Any]:
     return found
 
 
-def _is_no_text(body: object) -> bool:
-    """Whether a body cannot be read as JSON because its bytes are not text at all."""
+def _python_cannot_read(body: object) -> bool:
+    """Whether a body cannot be read for another reason than not being JSON.
+
+    Its bytes are not text at all, or it has a number of more digits than Python reads.
+    """
     if not isinstance(body, bytes):
         return False
     try:
         json.loads(body)
-    except UnicodeDecodeError:
-        return True
-    except ValueError:
+    except json.JSONDecodeError:
         return False
+    except ValueError:
+        return True
     return False
 
 
@@ -232,7 +287,7 @@ def _lists_its_status(
         # Another method than the operation's, which only a made-up request has.
         405: case.method.upper() != case.operation.method.upper(),
         # FastAPI's own (docs/design/errors.md), and only for this.
-        400: _is_no_text(response.request.body),
+        400: _python_cannot_read(response.request.body),
         # not_a_server_error says so, with the traceback.
         500: True,
     }
@@ -249,6 +304,11 @@ def _checks_that_do_not_know(case: _Case, status: int) -> list[CheckFunction]:
         # The position is unknown, which the description cannot tell of a text. It is
         # also refused before another mistake in the request is looked at.
         return [positive_data_acceptance, negative_data_rejection]
+    corrects_list = case.operation.definition.raw["operationId"] == "correct_list"
+    if status == 422 and corrects_list and isinstance(case.body, dict) and "place" in case.body:
+        # How many lists are in use is not in the description, nor whether this one is:
+        # earlier requests archive some.
+        return [positive_data_acceptance]
     return []
 
 
@@ -260,11 +320,23 @@ def _check_successes(statuses: Counter[int]) -> None:
         raise AssertionError(message)
 
 
-class _Alice:
-    """Sends requests to the known notebook, as its page does while Alice is logged in."""
+def _is_the_admins(operation: dict[str, Any]) -> bool:
+    """Whether an operation, as the description has it, refuses whoever is no admin."""
+    return NotAnAdmin.__name__ in json.dumps(operation["responses"].get("403", {}))
 
-    def __init__(self, app: ASGIClient, login_sessions: LoginSessions, user_id: UUID) -> None:
+
+class _Alice:
+    """Sends requests to the known notebook, as its page does while Alice is logged in.
+
+    She is an admin for the operations that are the admin's, which would answer her
+    with nothing but the 403 otherwise, and for no other.
+    """
+
+    def __init__(
+        self, app: ASGIClient, admins_app: ASGIClient, login_sessions: LoginSessions, user_id: UUID
+    ) -> None:
         self._app = app
+        self._admins_app = admins_app
         self._login_sessions = login_sessions
         self._user_id = user_id
         self._session_id = ""
@@ -277,7 +349,9 @@ class _Alice:
         if self._login_sessions.find(self._session_id) is None:
             self._session_id = self._login_sessions.begin(user_id=self._user_id, name="Alice")
         self.last_one_fitted = False
-        response = case.call(session=self._app, cookies={LOGIN_SESSION_COOKIE: self._session_id})
+        its_admins = _is_the_admins(case.operation.definition.raw)
+        app = self._admins_app if its_admins else self._app
+        response = case.call(session=app, cookies={LOGIN_SESSION_COOKIE: self._session_id})
         self.statuses[response.status_code] += 1
         case.validate_response(
             response,
@@ -301,9 +375,12 @@ def alice(
         issuer=ISSUER, client_id=CLIENT_ID, client_secret=CLIENT_SECRET, public_url=NOTEBOOK_URL
     )
     # With an exception as the 500 a client gets, a failure shows the request that led to it.
-    app = ASGIClient(cast("ASGIApp", create_app(login, database)), raise_app_exceptions=False)
+    app, admins_app = (
+        ASGIClient(cast("ASGIApp", create_app(login, database, admins)), raise_app_exceptions=False)
+        for admins in (NO_ADMINS, Admins(ISSUER, frozenset({"alice"})))
+    )
     login_sessions = LoginSessions(database, idle=DEFAULT_IDLE, absolute=DEFAULT_ABSOLUTE)
-    asking = _Alice(app, login_sessions, user_id)
+    asking = _Alice(app, admins_app, login_sessions, user_id)
     yield asking
     _LOG.info("%s: %s", request.node.name, dict(sorted(asking.statuses.items())))
     # After an answer that does not fit, the requests stop early.
@@ -341,6 +418,23 @@ def test_a_status_the_operation_does_not_list_is_found() -> None:
     case.validate_response(response)
     with pytest.raises(FailureGroup, match="answered 418, and lists only 200, default"):
         case.validate_response(response, additional_checks=[_lists_its_status])
+
+
+@pytest.mark.small
+def test_the_operations_that_are_the_admins_are_told_by_their_refusal() -> None:
+    app = create_app(AS_DEVELOPER)
+
+    @app.post("/api/planted", responses={403: {"model": NotAnAdmin}})
+    async def planted() -> None: ...
+
+    paths = app.openapi()["paths"]
+
+    assert _is_the_admins(paths["/api/admin/users"]["get"])
+    # Its 403 is the forged request's too.
+    assert _is_the_admins(paths["/api/planted"]["post"])
+    # One that is refused as forged only, and a read that is never refused.
+    assert not _is_the_admins(paths["/api/campaigns/{campaign_id}/members"]["post"])
+    assert not _is_the_admins(paths["/api/campaigns/{campaign_id}/users"]["get"])
 
 
 @pytest.mark.small

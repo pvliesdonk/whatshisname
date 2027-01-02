@@ -8,6 +8,7 @@ from typing import Annotated, Any, Final, Literal, Self
 from uuid import UUID
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     BeforeValidator,
     ConfigDict,
@@ -38,14 +39,18 @@ class User(BaseModel):
     ``id`` is the user's own identifier, never a member's: a member who is
     linked to this user has it as their ``user_id``. ``name`` is what the login
     calls the user. ``subject`` is what the login service knows them by, and
-    is given to that user only. ``is_admin`` says whether the operator named
-    them as an admin.
+    is given to that user only. ``preferred_username`` is the claim of that
+    name at their last login, null when there is none. ``is_admin`` says
+    whether the operator named them as an admin, and ``notebook_has_admin``
+    whether any user is one: someone named who has not logged in yet is not.
     """
 
     id: UUID
     name: str
     subject: str
+    preferred_username: str | None
     is_admin: bool
+    notebook_has_admin: bool
 
 
 class VersionInfo(BaseModel):
@@ -88,6 +93,35 @@ class Campaign(BaseModel):
     next_session_number: int
 
 
+class CorrectedCampaign(BaseModel):
+    """A campaign once it is corrected, as ``Campaign`` has it to whoever is part of it.
+
+    ``first_session_number`` and ``next_session_number`` are null for an admin
+    who is not, and for nobody else.
+    """
+
+    id: UUID
+    name: str
+    archived: bool
+    first_session_number: int | None
+    next_session_number: int | None
+
+
+class CampaignForAdmin(BaseModel):
+    """What an admin sees of a campaign, whether they are part of it or not.
+
+    ``members`` is how many members it has that are not archived, and
+    ``linked_members`` how many of those have a user: when it is 0, nobody can
+    open the campaign.
+    """
+
+    id: UUID
+    name: str
+    archived: bool
+    members: int
+    linked_members: int
+
+
 class List(BaseModel):
     """A list of a campaign's. The lists come in the order of their ``place``."""
 
@@ -101,13 +135,42 @@ class List(BaseModel):
 class Member(BaseModel):
     """A member of a campaign's, one of the group.
 
-    ``user_id`` is the user they log in as, null for a member who never does.
+    ``user_id`` is the user they log in as, null for a member without one.
+    ``waits_for`` is the ``preferred_username`` that a member without a user
+    waits for, null when they wait for none.
     """
 
     id: UUID
     name: str
     user_id: UUID | None
+    waits_for: str | None
     archived: bool
+
+
+class UserWithName(BaseModel):
+    """A user as a person can tell them from others.
+
+    ``name`` and ``preferred_username`` are the claims of those names at the
+    user's last login, exactly as the login service gave them, each null when
+    it gave none; one of the two is there.
+    """
+
+    id: UUID
+    name: str | None
+    preferred_username: str | None
+
+
+class UserToLink(UserWithName):
+    """A user whom a member of the campaign can be linked to.
+
+    ``name`` and ``preferred_username`` are the claims of those names at the
+    user's last login, exactly as the login service gave them, each null when
+    it gave none; one of the two is there. ``member`` is the member the user
+    has in this campaign, archived or not, and null when they have none: a
+    user with one cannot be linked to another.
+    """
+
+    member: Member | None
 
 
 class Entity(BaseModel):
@@ -126,10 +189,10 @@ class Entity(BaseModel):
 
 
 class Writer(BaseModel):
-    """A user who wrote an entry.
+    """A user who wrote an entry, as one of the members they had in the campaign.
 
-    ``name`` is what their member in the campaign is called now, null when
-    they have none there.
+    ``name`` is what the member they had as they wrote is called now, null when
+    they had none.
     """
 
     user_id: UUID
@@ -152,8 +215,8 @@ class Entry(BaseModel):
     ``session_number`` is the present number of the session. ``text`` is as it
     is stored, and ``mentioned_entities`` has each entity that it mentions
     once, in the order in which they first come. ``written_by`` has each user
-    who added to the entry or corrected it once, in the order in which they
-    first did.
+    who added to the entry or corrected it, in the order in which they first
+    did: once, or once for each member they had as they did.
     """
 
     id: UUID
@@ -238,10 +301,15 @@ class ListValue(BaseModel):
 
 
 class MemberValue(BaseModel):
-    """What was recorded of a member; ``user_id`` is null for one who never logs in."""
+    """What was recorded of a member.
+
+    ``user_id`` is null for one without a user, and ``waits_for`` for one who
+    waited for no ``preferred_username``.
+    """
 
     name: str
     user_id: UUID | None
+    waits_for: str | None
     archived: bool
 
 
@@ -331,8 +399,9 @@ out, which a later change would make untrue.
 class MadeBy(BaseModel):
     """The user who made a change.
 
-    ``name`` is what their member in the campaign is called now, null when
-    they have none there. It is the one part of a change that can differ later.
+    ``name`` is what the member they had in the campaign just before the change
+    is called now, null when they had none there. It is the one part of a change
+    that can differ later.
     """
 
     user_id: UUID
@@ -359,6 +428,59 @@ server's is an unknown position, and no mistake in the request."""
 
 Title = Annotated[str, Field(pattern=r"\S")]
 """An entity's title as a user gives it: not blank, and otherwise anything."""
+
+MemberName = Annotated[str, Field(pattern=r"\S")]
+"""A member's name as a user gives it: not blank, and otherwise anything, as a title."""
+
+CampaignName = Annotated[str, Field(pattern=r"\S")]
+"""A campaign's name as a user gives it: not blank, and otherwise anything, as a title."""
+
+
+def _not_blank(name: str) -> str:
+    """Refuse a name of only the control characters U+001C to U+001F.
+
+    The pattern lets those through, and names are compared without them.
+    """
+    if not name.strip():
+        message = "a blank name"
+        raise ValueError(message)
+    return name
+
+
+ListName = Annotated[str, Field(pattern=r"\S"), AfterValidator(_not_blank)]
+"""A list's name as a user gives it: not blank, and otherwise anything."""
+
+HIGHEST_FIRST_SESSION_NUMBER: Final = 1_000_000
+"""What a user can number a campaign's first session with at most.
+
+More than any group needs, and so low that the number of no later session can
+come near 2**53, above which a client in JavaScript reads another number than
+was sent. SQLite holds none of 2**63 or more.
+"""
+
+
+def _written_as_a_number(value: object) -> object:
+    """Refuse what Pydantic would take for a number without its being one in JSON.
+
+    Not with ``strict``, which also refuses 7.0: JSON Schema counts that as an integer.
+    """
+    if isinstance(value, bool | str):
+        message = "not a number"
+        raise ValueError(message)  # noqa: TRY004 - Pydantic catches no TypeError
+    return value
+
+
+FirstSessionNumber = Annotated[
+    int, Field(ge=0, le=HIGHEST_FIRST_SESSION_NUMBER), BeforeValidator(_written_as_a_number)
+]
+"""The number of a campaign's first session as a user gives it: 0 or more."""
+
+ListPlace = Annotated[int, Field(ge=1), BeforeValidator(_written_as_a_number)]
+"""A list's place among those in use as a user gives it, from 1 to as many as there then are."""
+
+
+PreferredUsername = Annotated[str, Field(pattern=r"\S"), AfterValidator(_not_blank)]
+"""A ``preferred_username`` as a user types it, to find someone or to wait for them: not blank."""
 
 Summary = Annotated[str, Field(pattern=r"^[^\r\n]*$")]
 """An entity's summary as a user gives it: one line, or empty for none."""
@@ -397,8 +519,8 @@ class Addition(RequestBody):
     """A request that adds something, once however often it arrives."""
 
     request_id: UUID = Field(
-        description="A random UUID the client makes for the text it has not saved yet, "
-        "and keeps with it, also when the text is edited, until a save is confirmed"
+        description="A random UUID the client makes for what it has not saved yet, "
+        "and keeps with it, also when that is edited, until a save is confirmed"
     )
 
 
@@ -422,6 +544,139 @@ class EntityToCorrect(Correction):
         description="One of the campaign's lists, which the entity moves to",
         json_schema_extra=_without_default,
     )
+
+
+class MemberToCorrect(Correction):
+    """What to correct about a member: at least one of the fields beside ``based_on``.
+
+    ``user_id`` links the member to that user, who is part of the campaign as
+    long as the member is not archived, and null unlinks the user they have,
+    who is out of it from their next request on. ``waits_for`` links them to
+    the user with that ``preferred_username``, or has them wait for it when
+    nobody has it yet, and null has them wait for nobody. At most one of these
+    two is not null. ``name`` and ``archived`` cannot be null.
+    ``archived`` true puts the member's user, if they have one, out of the
+    campaign from their next request on, and false brings the member back.
+    """
+
+    # Something beside based_on. With an anyOf the client's generated type is ``unknown``.
+    model_config = ConfigDict(
+        json_schema_extra={
+            "minProperties": 2,
+            "not": {
+                "required": ["user_id", "waits_for"],
+                "properties": {"user_id": {"type": "string"}, "waits_for": {"type": "string"}},
+            },
+        }
+    )
+
+    # The defaults are never read: only what was sent is corrected.
+    name: MemberName = Field(default="", json_schema_extra=_without_default)
+    user_id: UUID | None = Field(
+        default=None,
+        description="The notebook's own identifier of the user, or null for none",
+        json_schema_extra=_without_default,
+    )
+    waits_for: PreferredUsername | None = Field(
+        default=None,
+        description="The claim preferred_username of the user, who need not have logged in "
+        "yet, or null for none. Capitals and the spaces around it make no difference",
+        json_schema_extra=_without_default,
+    )
+    # Strict, since Pydantic would also take a text or a number for one.
+    archived: bool = Field(default=False, strict=True, json_schema_extra=_without_default)
+
+    @model_validator(mode="after")
+    def _has_something_to_correct(self) -> Self:
+        """Refuse a correction that names no field."""
+        if self.model_fields_set <= {"based_on"}:
+            message = "none of name, user_id, waits_for and archived"
+            raise ValueError(message)
+        return self
+
+    @model_validator(mode="after")
+    def _has_at_most_one_user(self) -> Self:
+        """Refuse a correction that names a user in two ways."""
+        if self.user_id is not None and self.waits_for is not None:
+            message = "both user_id and waits_for"
+            raise ValueError(message)
+        return self
+
+
+class CampaignToCorrect(Correction):
+    """What to correct about a campaign: at least one of the fields beside ``based_on``.
+
+    ``first_session_number`` is the number of the campaign's first session,
+    from which every other session's number is counted. ``archived`` true has
+    every later change in the campaign refused, and false, with no other field
+    beside it, brings the campaign back. None of the three can be null.
+    """
+
+    # Something beside based_on, as for a member.
+    model_config = ConfigDict(json_schema_extra={"minProperties": 2})
+
+    # The defaults are never read: only what was sent is corrected.
+    name: CampaignName = Field(default="", json_schema_extra=_without_default)
+    first_session_number: FirstSessionNumber = Field(default=0, json_schema_extra=_without_default)
+    # Strict, as a member's.
+    archived: bool = Field(default=False, strict=True, json_schema_extra=_without_default)
+
+    @model_validator(mode="after")
+    def _has_something_to_correct(self) -> Self:
+        """Refuse a correction that names no field."""
+        if self.model_fields_set <= {"based_on"}:
+            message = "none of name, first_session_number and archived"
+            raise ValueError(message)
+        return self
+
+
+class ListToCorrect(Correction):
+    """What to correct about a list: at least one of the fields beside ``based_on``.
+
+    No other list in use has the same ``name``, whatever its capitals and the
+    spaces around it; an archived list can have any. ``place`` is one of those
+    of the lists in use, from 1 to as many as there are with this one, and the
+    lists between move along; an archived list cannot be given another than it
+    has.
+    ``has_checkbox`` false changes nothing about the entities in the list.
+    ``archived`` true puts the list after those in use, so it goes without a
+    ``place``, and false brings it back, at ``place`` or else last of those in
+    use. None of the four can be null.
+    """
+
+    # Something beside based_on, as for a member.
+    model_config = ConfigDict(
+        json_schema_extra={
+            "minProperties": 2,
+            "not": {
+                "required": ["archived", "place"],
+                "properties": {"archived": {"const": True}},
+            },
+        }
+    )
+
+    # The defaults are never read: only what was sent is corrected.
+    name: ListName = Field(default="", json_schema_extra=_without_default)
+    place: ListPlace = Field(default=1, json_schema_extra=_without_default)
+    # Strict, as whether a member is archived.
+    has_checkbox: bool = Field(default=False, strict=True, json_schema_extra=_without_default)
+    archived: bool = Field(default=False, strict=True, json_schema_extra=_without_default)
+
+    @model_validator(mode="after")
+    def _has_something_to_correct(self) -> Self:
+        """Refuse a correction that names no field."""
+        if self.model_fields_set <= {"based_on"}:
+            message = "none of name, place, has_checkbox and archived"
+            raise ValueError(message)
+        return self
+
+    @model_validator(mode="after")
+    def _has_no_place_when_archived(self) -> Self:
+        """Refuse a correction that archives the list and gives it a place."""
+        if self.archived and "place" in self.model_fields_set:
+            message = "a place for a list to archive"
+            raise ValueError(message)
+        return self
 
 
 class SessionToStart(RequestBody):
@@ -547,6 +802,98 @@ class TextToAdd(Addition, TextForSession):
     """
 
 
+class MemberToAdd(Addition):
+    """A member to add to the campaign's roster, with their user or without one.
+
+    ``name`` holds more than spaces. Another member may have the same name.
+    At most one of ``user_id`` and ``waits_for`` says who their user is.
+    """
+
+    model_config = ConfigDict(json_schema_extra={"not": {"required": ["user_id", "waits_for"]}})
+
+    name: MemberName
+    # The default is never read: only a user that was sent is.
+    user_id: UUID = Field(
+        default=UUID(int=0),
+        description="The notebook's own identifier of the user to link them to, who is then "
+        "part of the campaign. Left out for a member without a user",
+        json_schema_extra=_without_default,
+    )
+    waits_for: PreferredUsername = Field(
+        default="",
+        description="In place of user_id, the claim preferred_username of that user. When "
+        "nobody has it yet, the member waits for it. Capitals and the spaces around it make "
+        "no difference",
+        json_schema_extra=_without_default,
+    )
+
+    @model_validator(mode="after")
+    def _has_at_most_one_user(self) -> Self:
+        """Refuse a member whose user is named in two ways."""
+        if {"user_id", "waits_for"} <= self.model_fields_set:
+            message = "both user_id and waits_for"
+            raise ValueError(message)
+        return self
+
+
+class FirstMember(RequestBody):
+    """The first member of a campaign to make, with who their user is.
+
+    ``name`` holds more than spaces. Exactly one of ``user_id`` and
+    ``waits_for`` is there, so that somebody can get into the campaign.
+    """
+
+    # The name and one of the other two. With a oneOf the client's generated type is ``unknown``.
+    model_config = ConfigDict(json_schema_extra={"minProperties": 2, "maxProperties": 2})
+
+    name: MemberName
+    # The defaults are never read: only what was sent is.
+    user_id: UUID = Field(
+        default=UUID(int=0),
+        description="The notebook's own identifier of the user to link them to, who is then "
+        "part of the campaign",
+        json_schema_extra=_without_default,
+    )
+    waits_for: PreferredUsername = Field(
+        default="",
+        description="In place of user_id, the claim preferred_username of that user. When "
+        "nobody has it yet, the member waits for it. Capitals and the spaces around it make "
+        "no difference",
+        json_schema_extra=_without_default,
+    )
+
+    @model_validator(mode="after")
+    def _has_exactly_one_user(self) -> Self:
+        """Refuse a member whose user is named in two ways, or in none."""
+        if len({"user_id", "waits_for"} & self.model_fields_set) != 1:
+            message = "not exactly one of user_id and waits_for"
+            raise ValueError(message)
+        return self
+
+
+class CampaignToMake(Addition):
+    """A campaign to make, with its first member.
+
+    ``name`` holds more than spaces. Another campaign may have the same name.
+    """
+
+    name: CampaignName
+    first_member: FirstMember
+
+
+class ListToAdd(Addition):
+    """A list to add to the campaign's, after those in use.
+
+    ``name`` holds more than spaces. No other list in use has the same name,
+    whatever its capitals and the spaces around it. With ``has_checkbox`` its
+    entities can be done.
+    """
+
+    name: ListName
+    # Strict, as whether a member is archived.
+    has_checkbox: bool = Field(strict=True)
+
+
 class EntityToAdd(Addition):
     """An entity to add to a list of the campaign's, with a first entry or without one.
 
@@ -613,8 +960,9 @@ class RequestIdReused[Data](Problem):
     """A write whose ``request_id`` the user sent before with another request, which was saved.
 
     ``data`` is what that one added or wrote about, as it is now, and
-    ``position`` up to which change that is true. It is null when that is in a
-    campaign the user is not part of.
+    ``position`` up to which change that is true. It is null when that is of
+    another kind than this request adds or writes about, or in a campaign the
+    user is not part of.
     """
 
     type: Literal[
@@ -633,6 +981,41 @@ class RefusedEntityFields(BaseModel):
     title: str = Field(default="", json_schema_extra=_without_default)
     summary: str = Field(default="", json_schema_extra=_without_default)
     list_id: UUID = Field(default=UUID(int=0), json_schema_extra=_without_default)
+
+
+class RefusedMemberFields(BaseModel):
+    """The fields of a member that a correction was refused for, each as it is now.
+
+    A field that is left out was not refused.
+    """
+
+    name: str = Field(default="", json_schema_extra=_without_default)
+    user_id: UUID | None = Field(default=None, json_schema_extra=_without_default)
+    waits_for: str | None = Field(default=None, json_schema_extra=_without_default)
+    archived: bool = Field(default=False, json_schema_extra=_without_default)
+
+
+class RefusedCampaignFields(BaseModel):
+    """The fields of a campaign that a correction was refused for, each as it is now.
+
+    A field that is left out was not refused.
+    """
+
+    name: str = Field(default="", json_schema_extra=_without_default)
+    first_session_number: int = Field(default=0, json_schema_extra=_without_default)
+    archived: bool = Field(default=False, json_schema_extra=_without_default)
+
+
+class RefusedListFields(BaseModel):
+    """The fields of a list that a correction was refused for, each as it is now.
+
+    A field that is left out was not refused.
+    """
+
+    name: str = Field(default="", json_schema_extra=_without_default)
+    place: int = Field(default=0, json_schema_extra=_without_default)
+    has_checkbox: bool = Field(default=False, json_schema_extra=_without_default)
+    archived: bool = Field(default=False, json_schema_extra=_without_default)
 
 
 class RefusedEntryFields(BaseModel):
@@ -659,6 +1042,98 @@ class ChangedSince[Fields](Problem):
     ]
     position: str
     data: Fields
+
+
+class NoSuchUser(Problem):
+    """A link of a member to a user the notebook does not have. Nothing is saved."""
+
+    type: Literal[
+        "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#no-such-user"
+    ]
+
+
+class UserHasAMember(Problem):
+    """A link of a member to a user who has one in the campaign. Nothing is saved.
+
+    ``data`` is the member the user has, archived or not, and ``position`` up
+    to which change that is true.
+    """
+
+    type: Literal[
+        "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#user-has-a-member"
+    ]
+    position: str
+    data: Member
+
+
+class MemberIsLinked(Problem):
+    """A link or a wait of a member who is linked to another user, to unlink first.
+
+    Nothing is saved.
+    """
+
+    type: Literal[
+        "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#member-is-linked"
+    ]
+
+
+class UsernameWaitedFor(Problem):
+    """A wait for a name that another member of the campaign waits for. Nothing is saved.
+
+    ``data`` is the member who waits, archived or not, and ``position`` up to
+    which change that is true.
+    """
+
+    type: Literal[
+        "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#username-waited-for"
+    ]
+    position: str
+    data: Member
+
+
+class CampaignArchived(Problem):
+    """A change in an archived campaign, other than bringing it back. Nothing is saved."""
+
+    type: Literal[
+        "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#campaign-archived"
+    ]
+
+
+class ListNameTaken(Problem):
+    """A name for a list that another list in use in the campaign has. Nothing is saved.
+
+    ``data`` is the list that has it, and ``position`` up to which change that
+    is true. Its name can differ from the one sent in capitals and in the
+    spaces around it.
+    """
+
+    type: Literal[
+        "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#list-name-taken"
+    ]
+    position: str
+    data: List
+
+
+class ListArchived(Problem):
+    """An entity to add to an archived list or to move into one. Nothing is saved.
+
+    ``data`` is that list, and ``position`` up to which change that is true. Of
+    several such lists in one request it is the first that the server came to.
+    """
+
+    type: Literal[
+        "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#list-archived"
+    ]
+    position: str
+    data: List
+
+
+class LastListInUse(Problem):
+    """Archiving the one list in use, of which a campaign keeps at least one. Nothing is saved."""
+
+    type: Literal[
+        "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#last-list-in-use"
+    ]
 
 
 class SavedAndRemoved(Problem):

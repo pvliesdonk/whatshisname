@@ -18,18 +18,26 @@ from starlette.status import (
 
 from whatshisname import __version__
 from whatshisname.api.admins import NO_ADMINS, admin_router
-from whatshisname.api.campaigns import campaign_router, campaigns_router
+from whatshisname.api.campaigns import (
+    campaign_router,
+    campaigns_router,
+    every_campaign_router,
+    member_or_admin_router,
+)
 from whatshisname.api.changes import changes_router
 from whatshisname.api.client_files import CLIENT_DIR_VARIABLE, ClientCacheControl, client_router
 from whatshisname.api.entities import entities_router
 from whatshisname.api.entries import entries_router
 from whatshisname.api.forgery import SAFE_METHODS, RefuseForgedRequests
+from whatshisname.api.lists import lists_router
 from whatshisname.api.login import (
     API_DESCRIPTION_PATH,
     API_DOCS_PATH,
     OPEN_PATHS,
     STILL_LOGGED_IN,
 )
+from whatshisname.api.members import members_router
+from whatshisname.api.new_campaigns import new_campaigns_router
 from whatshisname.api.parameters import RefuseUnknownParameters
 from whatshisname.api.problems import (
     answer_errors_as_problems,
@@ -41,8 +49,9 @@ from whatshisname.api.reads import DatabaseDep
 from whatshisname.api.schemas import Health, User, VersionInfo
 from whatshisname.api.sessions import sessions_router
 from whatshisname.api.title_matches import title_matches_router
+from whatshisname.api.users import every_user_router, users_router
 from whatshisname.storage.reading import read_notebook
-from whatshisname.storage.users import find_identity
+from whatshisname.storage.users import find_identities, find_identity, find_preferred_username
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Callable
@@ -61,11 +70,17 @@ NO_LOGOUT: Final = "This login has no logout"
 __all__ = ["CLIENT_DIR_VARIABLE", "create_app"]
 
 # Once, and not for each application: an included router stays included.
+campaign_router.include_router(lists_router)
 campaign_router.include_router(entities_router)
 campaign_router.include_router(entries_router)
 campaign_router.include_router(changes_router)
 campaign_router.include_router(title_matches_router)
 campaign_router.include_router(sessions_router)
+member_or_admin_router.include_router(members_router)
+member_or_admin_router.include_router(users_router)
+admin_router.include_router(every_user_router)
+admin_router.include_router(every_campaign_router)
+admin_router.include_router(new_campaigns_router)
 
 
 class _Application(FastAPI):
@@ -77,6 +92,7 @@ class _Application(FastAPI):
             super().openapi(),
             open_paths=OPEN_PATHS,
             safe_methods=SAFE_METHODS,
+            campaign_path=f"{_API_PATH}{campaign_router.prefix}",
         )
 
 
@@ -196,16 +212,21 @@ def _api_router(end_login_session: EndLoginSession) -> APIRouter:
 
     @router.get("/me")
     def read_current_user(request: Request, response: Response, database: DatabaseDep) -> User:
-        """Tell the user asking who they are and whether they are an admin, and nobody else."""
+        """Tell the user asking who they are, whether they are an admin, and whether any user is."""
         response.headers["cache-control"] = "no-store"
         user_id = request.user.user_id
+        admins = request.app.state.admins
         with read_notebook(database) as reading:
             identity = find_identity(reading.connection, user_id)
+            preferred_username = find_preferred_username(reading.connection, user_id)
+            may_be_admins = find_identities(reading.connection, admins.subjects)
         return User(
             id=user_id,
             name=request.user.display_name,
             subject=identity.subject,
-            is_admin=request.app.state.admins.include(identity),
+            preferred_username=preferred_username,
+            is_admin=admins.include(identity),
+            notebook_has_admin=any(admins.include(each) for each in may_be_admins),
         )
 
     @router.get("/version")
@@ -232,6 +253,7 @@ def _api_router(end_login_session: EndLoginSession) -> APIRouter:
 
     router.include_router(campaigns_router)
     router.include_router(campaign_router)
+    router.include_router(member_or_admin_router)
     router.include_router(admin_router)
     return router
 

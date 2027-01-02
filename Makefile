@@ -180,10 +180,13 @@ pr-title: ## Check that PR_TITLE is a Conventional Commit subject (CI runs it on
 
 .PHONY: sign-off
 # The commits a sign-off check reads: by default, those on this branch and
-# not on main, as for the secret scan. CI passes the pull request's range.
-SIGN_OFF_RANGE ?= $(shell git rev-parse --verify -q origin/main >/dev/null && echo origin/main || echo main)..HEAD
-sign-off: ## Check that every commit in SIGN_OFF_RANGE is signed off by its author (CI runs it on pull requests)
-	uv run python -m scripts.check_sign_off "$(SIGN_OFF_RANGE)"
+# not on main, as for the secret scan. CI passes the pull request's range,
+# which holds commits of main when the pull request merges main into an
+# integration branch: those were checked before they got there (#805).
+SIGN_OFF_MAIN = $(shell git rev-parse --verify -q origin/main >/dev/null && echo origin/main || echo main)
+SIGN_OFF_RANGE ?= $(SIGN_OFF_MAIN)..HEAD
+sign-off: ## Check that every commit in SIGN_OFF_RANGE that main lacks is signed off by its author (CI runs it on pull requests)
+	uv run python -m scripts.check_sign_off "$(SIGN_OFF_RANGE)" --not-on "$(SIGN_OFF_MAIN)"
 
 .PHONY: merge-method
 merge-method: ## Check that each merge commit in BEFORE..AFTER came from an integration branch (CI runs it on a push to main; needs gh and REPO=owner/name)
@@ -297,9 +300,8 @@ image-check: export WHATSHISNAME_OIDC_ISSUER := https://login.example.invalid
 image-check: export WHATSHISNAME_OIDC_CLIENT_ID := image-check
 image-check: export WHATSHISNAME_OIDC_CLIENT_SECRET := image-check-not-a-secret
 image-check: export WHATSHISNAME_PUBLIC_URL := https://notebook.example.invalid
-image-check: export WHATSHISNAME_FIRST_CAMPAIGN_NAME := Image check
 image-check: export WHATSHISNAME_IMAGE = $(or $(IMAGE),whatshisname:local)
-image-check: ## Start the compose example on IMAGE (default: build it), check its SQLite, that it serves the API, sends a page opening to log in, serves its build past the login, makes its campaign and keeps its database from one start to the next, backs it up while it runs, puts the backup back only when it is stopped, and does not start without its login or its data folder, and stop it (needs Docker)
+image-check: ## Start the compose example on IMAGE (default: build it), check its SQLite, that it serves the API, sends a page opening to log in, serves its build past the login and keeps its database from one start to the next, backs it up while it runs, puts the backup back only when it is stopped, and does not start without its login or its data folder, and stop it (needs Docker)
 	@# compose waits for the image's health check. The example publishes no
 	@# port, so the page is asked for from inside the container, as a
 	@# browser navigation: without a login it must be a 303 to log in, and
@@ -309,9 +311,11 @@ image-check: ## Start the compose example on IMAGE (default: build it), check it
 	@# printed. Mode 0777 is for this check only: giving the folder to user
 	@# 10001, as the README asks of an operator, takes root. The first start
 	@# makes the database, the second opens the same file, which its inode number
-	@# shows. The backup is made in the running container and opened there; the
-	@# check makes the folder of backups itself, so that what it leaves can be
-	@# removed without root. Putting it back runs as the README says, in a
+	@# shows. The backup is made in the running container and opened there: its
+	@# row of `generation` must be the one the server works on, with random bytes
+	@# of this database and the marker that the start set. The check makes the
+	@# folder of backups itself, so that what it leaves can be removed without
+	@# root. Putting it back runs as the README says, in a
 	@# container of its own, which must notice the server in the other one; then
 	@# the server starts on what was put back. Then what must be refused: by Docker, a folder that is not there;
 	@# by the image, a forgotten one and a missing login; timeout, from the
@@ -329,8 +333,8 @@ image-check: ## Start the compose example on IMAGE (default: build it), check it
 	mkdir -m 0777 "$$folder/backups"; \
 	backup=$$(docker compose exec -T notebook whatshisname backup); \
 	echo "image-check: the backup is $$backup"; \
-	docker compose exec -T notebook python -c 'import sqlite3, sys; assert sqlite3.connect(sys.argv[1]).execute("SELECT name FROM campaign").fetchall() == [(sys.argv[2],)]' "$$backup" "$$WHATSHISNAME_FIRST_CAMPAIGN_NAME" \
-		|| fail 'the backup does not hold the campaign of the first start'; \
+	docker compose exec -T notebook python -c 'import sqlite3, sys; copy, used = (sqlite3.connect(path).execute("SELECT value, server_running FROM generation").fetchall() for path in sys.argv[1:]); assert copy == used == [(used[0][0], 1)], (copy, used)' "$$backup" /data/notebook.db \
+		|| fail 'the backup does not hold what the first start wrote'; \
 	first=$$(ls -i "$$folder/notebook.db"); \
 	docker compose down; \
 	[ "$$(echo $$(ls -A "$$folder"))" = 'backups notebook.db' ] || fail 'the stop did not leave the one database file and its backups'; \

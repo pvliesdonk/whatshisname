@@ -2,13 +2,21 @@
 // SPDX-License-Identifier: MIT
 
 // What is typed and not saved, kept in the browser until the server has it: the
-// texts for entities' journals, what the sheet holds that adds an entity, and the
-// corrections of entities' titles and summaries and of entries. What a browser keeps,
-// when, and how it refuses: docs/design/reference/kept-text.md. What is kept, for how
-// long, and who can read it: docs/design/threat-model.md, Assets, On the phone.
+// texts for entities' journals, what the sheet holds that adds an entity, the
+// corrections of entities' titles and summaries, of entries, of members' names, of lists and of
+// the campaign itself, the member and the list that are being added, and the campaign that is being
+// made. What a browser keeps, when, and how it refuses: docs/design/reference/kept-text.md. What is kept, for how long, and
+// who can read it: docs/design/threat-model.md, Assets, On the phone.
 
 import { SvelteMap } from 'svelte/reactivity';
 import type { EntityToAdd, TextToAdd } from '#lib/api/client.ts';
+import {
+	CAMPAIGN_FIELDS,
+	UnsavedCampaignCorrection,
+	firstNumberIn,
+	numberAsSent,
+	type CampaignCorrectionAsTyped
+} from '#lib/campaign-correction.svelte.ts';
 import {
 	ENTITY_FIELDS,
 	UnsavedCorrection,
@@ -21,11 +29,25 @@ import {
 } from '#lib/entry-correction.svelte.ts';
 import { UnsavedText, type TextAsTyped } from '#lib/journal.svelte.ts';
 import {
+	LIST_FIELDS,
+	UnsavedListCorrection,
+	isCheckboxWord,
+	type ListCorrectionAsTyped
+} from '#lib/list-correction.svelte.ts';
+import {
+	MEMBER_FIELDS,
+	UnsavedMemberCorrection,
+	type MemberCorrectionAsTyped
+} from '#lib/member-correction.svelte.ts';
+import {
 	UnsavedEntity,
 	type EntityAsTyped,
 	type EntityContent,
 	type EntityKeeper
 } from '#lib/new-entity.svelte.ts';
+import { UnsavedCampaign, type CampaignAsTyped } from '#lib/new-campaign.svelte.ts';
+import { UnsavedList, type ListAsTyped } from '#lib/new-list.svelte.ts';
+import { UnsavedMember, type ChosenUser, type MemberAsTyped } from '#lib/new-member.svelte.ts';
 import type { FieldsAsTyped } from '#lib/unsaved-fields.svelte.ts';
 
 /** What is kept under one key, so that no crash can part it, by a title to name it by. */
@@ -42,13 +64,13 @@ interface Unsaved<Typed> {
 }
 
 /** What differs between the kinds of text that are kept. */
-interface Kind<Typed, Text extends Unsaved<Typed>, Where extends Place> {
+interface Kind<Typed, Text extends Unsaved<Typed>, Where extends TypedBy> {
 	/**
 	 * What each key starts with; the user's id and the `ids` follow, with dots between
 	 * them. It is this kind's alone: `refresh` removes whatever else it finds under it.
 	 */
 	readonly prefix: string;
-	/** Which ids of its place a key has after the user's, in this order. */
+	/** Which ids of its place a key has after the user's, in this order; none for what each user has once. */
 	readonly ids: readonly (keyof Where)[];
 	/** What else of its place is kept, beside the text: what to name it by. */
 	readonly names: readonly (keyof Where)[];
@@ -60,6 +82,35 @@ interface Kind<Typed, Text extends Unsaved<Typed>, Where extends Place> {
 	readonly toSave: (text: Text) => { problem: { readonly reason: string } | undefined };
 }
 
+/** Each kind, as the keys name it. */
+const KINDS = [
+	'text',
+	'sheet',
+	'correction',
+	'entry',
+	'member',
+	'rename',
+	'setup',
+	'list',
+	'list-correction'
+] as const;
+
+/**
+ * What the keys of a kind start with, in a campaign. Without one, as they did until 30 December
+ * 2026, when nothing that was kept named its campaign (#732). None of the first start as one of
+ * the second does: a tab that still runs a build of before removes what it does not know there.
+ */
+function prefixOf(kind: (typeof KINDS)[number], campaign: string | undefined): string {
+	return campaign === undefined ? `whatshisname.${kind}.` : `whatshisname.${campaign}.${kind}.`;
+}
+
+/** The id of the campaign in a key for something that a user typed; none for any other key. */
+export function campaignIn(key: string, user: string): string | undefined {
+	const [app, campaign, kind, whose] = key.split('.');
+	const isTyped = app === 'whatshisname' && KINDS.some((each) => each === kind);
+	return isTyped && whose === user ? campaign : undefined;
+}
+
 /** What each text gets to keep itself with. */
 interface Keeper<Typed> extends Omit<EntityKeeper, 'keep' | 'news' | 'peek'> {
 	keep: (typed: Typed) => boolean | undefined;
@@ -67,10 +118,14 @@ interface Keeper<Typed> extends Omit<EntityKeeper, 'keep' | 'news' | 'peek'> {
 	peek: () => Typed | undefined;
 }
 
-/** The place of a text: whose it is, and which entity it is about. */
-interface Place {
+/** The place of anything that is typed: whose it is. */
+interface TypedBy {
 	/** The id of the user who typed it. */
 	readonly user: string;
+}
+
+/** The place of a text: whose it is, and which entity it is about. */
+interface Place extends TypedBy {
 	/** The id of the entity. */
 	readonly entity: string;
 	/** The entity's title as it was when the text was typed. */
@@ -86,7 +141,7 @@ export interface EntryPlace extends Place {
 }
 
 /** A text that is not saved, and what it is about. */
-type Waiting<Text, Where extends Place = Place> = Where & { readonly text: Text };
+export type Waiting<Text, Where extends TypedBy = Place> = Where & { readonly text: Text };
 
 /** What a key and its value have of the place of a text that is about an entity and no more. */
 const ABOUT_ENTITY = { ids: ['entity'], names: ['title'] } as const;
@@ -100,7 +155,7 @@ const ABOUT_ENTITY = { ids: ['entity'], names: ['title'] } as const;
  * but not under the hands of someone who types: while the page has the focus, a field
  * with text in it changes only by a save of its own, or by an answer given there about it.
  */
-class KeptByPlace<Typed, Text extends Unsaved<Typed>, Where extends Place = Place> {
+class KeptByPlace<Typed, Text extends Unsaved<Typed>, Where extends TypedBy = Place> {
 	readonly #kind: Kind<Typed, Text, Where>;
 	readonly #storage: () => Storage;
 	/** By key, the text of each place that was opened, an empty one too. Nothing on the screen follows it, and `of` fills it while a value is derived. */
@@ -146,6 +201,32 @@ class KeptByPlace<Typed, Text extends Unsaved<Typed>, Where extends Place = Plac
 		this.#texts.delete(key);
 		this.#forget(key);
 		this.#takeUp(key);
+	}
+
+	/**
+	 * Move what a user typed to the same place among others of its kind, as those of a campaign.
+	 * It stays where something is typed in that place already, or the browser has no room.
+	 *
+	 * @param into - The others.
+	 * @param user - The id of the user.
+	 * @param belongs - Whether it goes there.
+	 */
+	moveTo(
+		into: KeptByPlace<Typed, Text, Where>,
+		user: string,
+		belongs: (waiting: Waiting<Text, Where>) => boolean
+	): void {
+		for (const waiting of this.waitingOf(user).filter(belongs)) {
+			const from = this.#keyOf(waiting);
+			const to = into.#keyOf(waiting);
+			const value = this.#item(from);
+			if (value === null || into.#waiting.has(to) || into.#item(to) !== null) continue;
+			if (!into.#write(to, value)) continue;
+			this.#remove(from);
+			this.#texts.delete(from);
+			this.#forget(from);
+			into.#takeUp(to);
+		}
 	}
 
 	/**
@@ -256,11 +337,17 @@ class KeptByPlace<Typed, Text extends Unsaved<Typed>, Where extends Place = Plac
 		}
 		this.#wait(key, waiting);
 		const value = JSON.stringify({ ...this.#partOf(waiting, this.#kind.names), ...typed });
+		const took = this.#write(key, value);
+		if (took) this.#known.set(key, value);
+		return took;
+	}
+
+	/** Gives whether the browser took it. */
+	#write(key: string, value: string): boolean {
 		const took = this.#try((storage) => {
 			storage.setItem(key, value);
 			return true;
 		});
-		if (took) this.#known.set(key, value);
 		return took ?? false;
 	}
 
@@ -301,7 +388,8 @@ class KeptByPlace<Typed, Text extends Unsaved<Typed>, Where extends Place = Plac
 		const keys = this.#try((storage) =>
 			Array.from({ length: storage.length }, (_, at) => storage.key(at) ?? '')
 		);
-		return (keys ?? []).filter((key) => key.startsWith(start));
+		// With the dot after it, a key that ends with the user's id is found too, and no other user's is.
+		return (keys ?? []).filter((key) => `${key}.`.startsWith(start));
 	}
 
 	#keyOf(place: Where): string {
@@ -361,11 +449,14 @@ class KeptByPlace<Typed, Text extends Unsaved<Typed>, Where extends Place = Plac
 
 /** Keeps the texts a user types in the panels, one for each entity. */
 export class KeptTexts extends KeptByPlace<TextAsTyped, UnsavedText> {
-	/** @param storage - Gives the browser's storage, which may refuse. */
-	constructor(storage: () => Storage) {
+	/**
+	 * @param storage - Gives the browser's storage, which may refuse.
+	 * @param campaign - The id of the campaign they are typed in; none for what names no campaign.
+	 */
+	constructor(storage: () => Storage, campaign?: string) {
 		super(
 			{
-				prefix: 'whatshisname.text.',
+				prefix: prefixOf('text', campaign),
 				...ABOUT_ENTITY,
 				isKept: isKeptText,
 				open: (keeper, kept) => new UnsavedText(keeper, kept),
@@ -376,16 +467,19 @@ export class KeptTexts extends KeptByPlace<TextAsTyped, UnsavedText> {
 	}
 }
 
-/** Where a user types an entity that is not there yet, so without an id: there is one sheet. */
+/** Where a user types what is not there yet, an entity, a member, a list or a campaign, so without an id: there is one sheet for each. */
 const inSheet = (user: string): Place => ({ user, entity: 'new', title: '' });
 
 /** Keeps what a user types in the sheet that adds an entity, turned into writing on another one or not: one for each user. */
 export class KeptSheets extends KeptByPlace<EntityAsTyped, UnsavedEntity> {
-	/** @param storage - Gives the browser's storage, which may refuse. */
-	constructor(storage: () => Storage) {
+	/**
+	 * @param storage - Gives the browser's storage, which may refuse.
+	 * @param campaign - The id of the campaign they are typed in; none for what names no campaign.
+	 */
+	constructor(storage: () => Storage, campaign?: string) {
 		super(
 			{
-				prefix: 'whatshisname.sheet.',
+				prefix: prefixOf('sheet', campaign),
 				...ABOUT_ENTITY,
 				isKept: isKeptSheet,
 				open: (keeper, kept) => new UnsavedEntity(kept?.list ?? '', keeper, kept),
@@ -413,11 +507,14 @@ export class KeptSheets extends KeptByPlace<EntityAsTyped, UnsavedEntity> {
 
 /** Keeps the corrections a user types, one for each entity. */
 export class KeptCorrections extends KeptByPlace<CorrectionAsTyped, UnsavedCorrection> {
-	/** @param storage - Gives the browser's storage, which may refuse. */
-	constructor(storage: () => Storage) {
+	/**
+	 * @param storage - Gives the browser's storage, which may refuse.
+	 * @param campaign - The id of the campaign they are typed in; none for what names no campaign.
+	 */
+	constructor(storage: () => Storage, campaign?: string) {
 		super(
 			{
-				prefix: 'whatshisname.correction.',
+				prefix: prefixOf('correction', campaign),
 				...ABOUT_ENTITY,
 				isKept: isKeptCorrection,
 				open: (keeper, kept) => new UnsavedCorrection(keeper, kept),
@@ -434,16 +531,191 @@ export class KeptEntryCorrections extends KeptByPlace<
 	UnsavedEntryCorrection,
 	EntryPlace
 > {
-	/** @param storage - Gives the browser's storage, which may refuse. */
-	constructor(storage: () => Storage) {
+	/**
+	 * @param storage - Gives the browser's storage, which may refuse.
+	 * @param campaign - The id of the campaign they are typed in; none for what names no campaign.
+	 */
+	constructor(storage: () => Storage, campaign?: string) {
 		super(
 			{
-				// Not under that of the corrections of entities, which would remove these.
-				prefix: 'whatshisname.entry.',
+				prefix: prefixOf('entry', campaign),
 				ids: ['entity', 'entry'],
 				names: ['title', 'session'],
 				isKept: isKeptEntryCorrection,
 				open: (keeper, kept) => new UnsavedEntryCorrection(keeper, kept),
+				toSave: (correction) => correction
+			},
+			storage
+		);
+	}
+}
+
+/** Keeps the member that a user types and has not added: one for each user. */
+export class KeptMembers extends KeptByPlace<MemberAsTyped, UnsavedMember> {
+	/**
+	 * @param storage - Gives the browser's storage, which may refuse.
+	 * @param campaign - The id of the campaign they are added to; none for what names no campaign.
+	 */
+	constructor(storage: () => Storage, campaign?: string) {
+		super(
+			{
+				prefix: prefixOf('member', campaign),
+				...ABOUT_ENTITY,
+				isKept: isKeptMember,
+				open: (keeper, kept) => new UnsavedMember(keeper, kept),
+				toSave: (member) => member
+			},
+			storage
+		);
+	}
+
+	/** The member that a user types; a new one each time while nothing is typed. */
+	ofUser(user: string): UnsavedMember {
+		return this.of(inSheet(user));
+	}
+}
+
+/** Keeps the list that a user types and has not added: one for each user. */
+export class KeptLists extends KeptByPlace<ListAsTyped, UnsavedList> {
+	/**
+	 * @param storage - Gives the browser's storage, which may refuse.
+	 * @param campaign - The id of the campaign it is added to; none for what names no campaign.
+	 */
+	constructor(storage: () => Storage, campaign?: string) {
+		super(
+			{
+				prefix: prefixOf('list', campaign),
+				...ABOUT_ENTITY,
+				isKept: isKeptList,
+				open: (keeper, kept) => new UnsavedList(keeper, kept),
+				toSave: (list) => list
+			},
+			storage
+		);
+	}
+
+	/** The list that a user types; a new one each time while nothing is typed. */
+	ofUser(user: string): UnsavedList {
+		return this.of(inSheet(user));
+	}
+}
+
+/**
+ * Keeps the campaign that a user types and has not made: one for each user, and in no campaign's
+ * place, since it is none yet.
+ */
+export class KeptCampaignsToMake extends KeptByPlace<CampaignAsTyped, UnsavedCampaign> {
+	/** @param storage - Gives the browser's storage, which may refuse. */
+	constructor(storage: () => Storage) {
+		super(
+			{
+				// None of `KINDS`, which a key has after its campaign.
+				prefix: 'whatshisname.campaign.',
+				...ABOUT_ENTITY,
+				isKept: isKeptCampaign,
+				open: (keeper, kept) => new UnsavedCampaign(keeper, kept),
+				toSave: (campaign) => campaign
+			},
+			storage
+		);
+	}
+
+	/** The campaign that a user types; a new one each time while nothing is typed. */
+	ofUser(user: string): UnsavedCampaign {
+		return this.of(inSheet(user));
+	}
+}
+
+/** The place of a correction of a member's name. */
+export interface MemberPlace extends TypedBy {
+	/** The id of the member. */
+	readonly member: string;
+	/** The member's name as it was when the correction was typed. */
+	readonly title: string;
+}
+
+/** Keeps the corrections of members' names a user types, one for each member. */
+export class KeptMemberCorrections extends KeptByPlace<
+	MemberCorrectionAsTyped,
+	UnsavedMemberCorrection,
+	MemberPlace
+> {
+	/**
+	 * @param storage - Gives the browser's storage, which may refuse.
+	 * @param campaign - The id of the campaign they are typed in; none for what names no campaign.
+	 */
+	constructor(storage: () => Storage, campaign?: string) {
+		super(
+			{
+				prefix: prefixOf('rename', campaign),
+				ids: ['member'],
+				names: ['title'],
+				isKept: isKeptMemberCorrection,
+				open: (keeper, kept) => new UnsavedMemberCorrection(keeper, kept),
+				toSave: (correction) => correction
+			},
+			storage
+		);
+	}
+}
+
+/** The place of a correction of a list. */
+export interface ListPlace extends TypedBy {
+	/** The id of the list. */
+	readonly list: string;
+	/** The list's name as it was when the correction was typed. */
+	readonly title: string;
+}
+
+/** Keeps the corrections of lists a user types, the name and whether there is a checkbox: one for each list. */
+export class KeptListCorrections extends KeptByPlace<
+	ListCorrectionAsTyped,
+	UnsavedListCorrection,
+	ListPlace
+> {
+	/**
+	 * @param storage - Gives the browser's storage, which may refuse.
+	 * @param campaign - The id of the campaign they are typed in; none for what names no campaign.
+	 */
+	constructor(storage: () => Storage, campaign?: string) {
+		super(
+			{
+				prefix: prefixOf('list-correction', campaign),
+				ids: ['list'],
+				names: ['title'],
+				isKept: isKeptListCorrection,
+				open: (keeper, kept) => new UnsavedListCorrection(keeper, kept),
+				toSave: (correction) => correction
+			},
+			storage
+		);
+	}
+}
+
+/** The place of a correction of a campaign, which is the one it is kept in. */
+export interface CampaignPlace extends TypedBy {
+	/** The campaign's name as it was when the correction was typed. */
+	readonly title: string;
+}
+
+/** Keeps the correction of the campaign itself that a user types, its name and the number of its first session: one for each user. */
+export class KeptCampaignCorrections extends KeptByPlace<
+	CampaignCorrectionAsTyped,
+	UnsavedCampaignCorrection,
+	CampaignPlace
+> {
+	/**
+	 * @param storage - Gives the browser's storage, which may refuse.
+	 * @param campaign - The id of the campaign they correct; none for what names no campaign.
+	 */
+	constructor(storage: () => Storage, campaign?: string) {
+		super(
+			{
+				prefix: prefixOf('setup', campaign),
+				ids: [],
+				names: ['title'],
+				isKept: isKeptCampaignCorrection,
+				open: (keeper, kept) => new UnsavedCampaignCorrection(keeper, kept),
 				toSave: (correction) => correction
 			},
 			storage
@@ -457,8 +729,9 @@ export type TypedIn =
 	| { readonly sheet: UnsavedEntity };
 
 /**
- * Where a user typed last, of all that is not saved, as far as this page knows; `undefined`
- * with nothing to go on with. A sheet turned to an entity without a text for it is nothing.
+ * Where a user typed last, of all that is not saved except what is typed of members, of lists, of the
+ * campaign itself and of a campaign to make, as far as this page knows; `undefined` with nothing to
+ * go on with. A sheet turned to an entity without a text for it is nothing.
  */
 export function lastTyped(
 	user: string,
@@ -495,7 +768,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null;
 }
 
-/** Whether a value has a request's own value and a moment, as whatever is kept has. */
+/** Whether a value has a request's own value and a moment, as each text and each new entity that is kept has. */
 function isRequested({ requestId, typedAt }: Record<string, unknown>): boolean {
 	return isRequestId(requestId) && Number.isSafeInteger(typedAt);
 }
@@ -538,6 +811,64 @@ function isKeptSheet(value: unknown): value is EntityAsTyped {
 	);
 }
 
+function isKeptMember(value: unknown): value is Kept<MemberAsTyped> {
+	return (
+		isRecord(value) &&
+		isText(value['title']) &&
+		isText(value['name']) &&
+		(isFilled(value['name']) || hasLink(value)) &&
+		isLinkOrNone(value) &&
+		isRequestId(value['requestId']) &&
+		[value['tried'], value['sent']].every((flag) => isAbsentOr(flag, isFlag)) &&
+		isAbsentOr(value['arrived'], isText)
+	);
+}
+
+function isKeptList(value: unknown): value is Kept<ListAsTyped> {
+	return (
+		isRecord(value) &&
+		isText(value['title']) &&
+		isFilled(value['name']) &&
+		isFlag(value['hasCheckbox']) &&
+		isRequestId(value['requestId']) &&
+		[value['tried'], value['sent']].every((flag) => isAbsentOr(flag, isFlag)) &&
+		isAbsentOr(value['arrived'], isText)
+	);
+}
+
+function isKeptCampaign(value: unknown): value is Kept<CampaignAsTyped> {
+	if (!isRecord(value) || !isRecord(value['firstMember'])) return false;
+	const { title, name, firstMember, requestId, tried, sent, arrived } = value;
+	return (
+		[title, name, firstMember['name']].every(isText) &&
+		([name, firstMember['name']].some(isFilled) || hasLink(firstMember)) &&
+		isLinkOrNone(firstMember) &&
+		isRequestId(requestId) &&
+		[tried, sent].every((flag) => isAbsentOr(flag, isFlag)) &&
+		(arrived === null || isAbsentOr(arrived, isText))
+	);
+}
+
+/** Whether what is kept of a member to add has a user, a username or neither: never both, which the server refuses. */
+function isLinkOrNone({ user, waitsFor }: Record<string, unknown>): boolean {
+	if (user !== undefined && waitsFor !== undefined) return false;
+	return isAbsentOr(user, isChosenUser) && isAbsentOr(waitsFor, isUsername);
+}
+
+/** Whether a member to add has a user, or a username to wait for. */
+const hasLink = ({ user, waitsFor }: Record<string, unknown>) =>
+	user !== undefined || waitsFor !== undefined;
+
+/** Whether a value is a username as one is kept to wait for: without spaces around it, which would not show. */
+const isUsername = (value: unknown) => isText(value) && isFilled(value) && value === value.trim();
+
+/** Whether a value is a user, with a name or a username to show them by. */
+function isChosenUser(value: unknown): value is ChosenUser {
+	if (!isRecord(value) || !isFilled(value['id'])) return false;
+	const names = [value['name'], value['preferred_username']];
+	return names.every((name) => name === null || isText(name)) && names.some(isFilled);
+}
+
 /** Which fields a correction has, and what is right for each. */
 interface FieldRules<Name extends string> {
 	readonly names: readonly Name[];
@@ -568,6 +899,51 @@ function isKeptEntryCorrection(value: unknown): value is Kept<EntryCorrectionAsT
 	// A campaign can give its first session any whole number (docs/design/ontology.md, Session).
 	return (
 		Number.isSafeInteger(value.session) && typed.every(({ text }) => text === '' || isFilled(text))
+	);
+}
+
+/** A member's name can be any text, as an entity's title can. */
+const MEMBER_RULES: FieldRules<(typeof MEMBER_FIELDS)[number]> = {
+	names: MEMBER_FIELDS,
+	isField: isText
+};
+
+function isKeptMemberCorrection(value: unknown): value is Kept<MemberCorrectionAsTyped> {
+	return areKeptFields(value, MEMBER_RULES);
+}
+
+/** A list's name can be any text, as a member's can; whether it has a checkbox is one of two words. */
+const LIST_RULES: FieldRules<(typeof LIST_FIELDS)[number]> = {
+	names: LIST_FIELDS,
+	isField: (value, name) => (name === 'has_checkbox' ? isCheckboxWord(value) : isText(value))
+};
+
+function isKeptListCorrection(value: unknown): value is Kept<ListCorrectionAsTyped> {
+	return areKeptFields(value, LIST_RULES);
+}
+
+/** A campaign's name can be any text, as a member's can, and so can what is typed as a number. */
+const CAMPAIGN_RULES: FieldRules<(typeof CAMPAIGN_FIELDS)[number]> = {
+	names: CAMPAIGN_FIELDS,
+	isField: isText
+};
+
+/** Whether a text is a number as it is sent, and as the server gives it. */
+const isNumberAsSent = (text: string) =>
+	firstNumberIn(text) !== undefined && numberAsSent(text) === text;
+
+function isKeptCampaignCorrection(value: unknown): value is Kept<CampaignCorrectionAsTyped> {
+	if (!areKeptFields(value, CAMPAIGN_RULES)) return false;
+	const { words, start, sent = [], changed } = value;
+	const numbers = [...sent, changed?.now].flatMap((each) => each?.first_session_number ?? []);
+	return (
+		// The server gives an admin who is not part of the campaign no number.
+		(start.first_session_number === '' || isNumberAsSent(start.first_session_number)) &&
+		numbers.every(isNumberAsSent) &&
+		// The same number typed another way corrects nothing.
+		(sent.length > 0 ||
+			words.name !== start.name ||
+			numberAsSent(words.first_session_number) !== start.first_session_number)
 	);
 }
 

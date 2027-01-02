@@ -27,6 +27,7 @@ from starlette.status import (
 
 from whatshisname.api.client_files import is_api_path
 from whatshisname.api.schemas import (
+    CampaignArchived,
     ForgedRequest,
     InvalidRequest,
     Mistake,
@@ -92,6 +93,46 @@ SESSION_MOVED_ON: Final = (
     "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#session-moved-on"
 )
 """The type of a start after which the campaign has moved on. It never changes."""
+
+NO_SUCH_USER: Final = (
+    "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#no-such-user"
+)
+"""The type of a link to a user there is not. It never changes."""
+
+USER_HAS_A_MEMBER: Final = (
+    "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#user-has-a-member"
+)
+"""The type of a link to a user who has a member in the campaign. It never changes."""
+
+MEMBER_IS_LINKED: Final = (
+    "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#member-is-linked"
+)
+"""The type of a link or a wait of a member who is linked to another user. It never changes."""
+
+USERNAME_WAITED_FOR: Final = (
+    "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#username-waited-for"
+)
+"""The type of a wait for a name another member waits for. It never changes."""
+
+CAMPAIGN_ARCHIVED: Final = (
+    "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#campaign-archived"
+)
+"""The type of a change in an archived campaign. It never changes."""
+
+LIST_NAME_TAKEN: Final = (
+    "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#list-name-taken"
+)
+"""The type of a name for a list that another list in use has. It never changes."""
+
+LIST_ARCHIVED: Final = (
+    "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#list-archived"
+)
+"""The type of an entity for an archived list. It never changes."""
+
+LAST_LIST_IN_USE: Final = (
+    "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#last-list-in-use"
+)
+"""The type of archiving the one list in use. It never changes."""
 
 _SCHEMA_REF: Final = "#/components/schemas/"
 _FASTAPI_ERROR_SCHEMAS: Final = ("HTTPValidationError", "ValidationError")
@@ -222,6 +263,7 @@ def describe_problems(
     *,
     open_paths: frozenset[str],
     safe_methods: frozenset[str],
+    campaign_path: str,
 ) -> dict[str, Any]:
     """Name the problems in the API's description, in place of FastAPI's error schemas.
 
@@ -229,16 +271,18 @@ def describe_problems(
     it does not name by status says no more than that status. An operation that
     takes input, for which FastAPI describes a 422, gets ``InvalidRequest``
     there. Any other error a route lists is a ``PlainProblem``, or the problem
-    the route gives as its ``model``. Two refusals are given in front of the
+    the route gives as its ``model``. Three refusals are given in front of the
     routes, where FastAPI does not see them: ``NotLoggedIn`` on every path that
-    needs a login, and ``ForgedRequest`` on every method that may change
-    something, beside the 403 a route lists itself.
+    needs a login, ``ForgedRequest`` on every method that may change
+    something, beside the 403 a route lists itself, and ``CampaignArchived``
+    on every such method in a campaign, beside its own 409.
     Describing a description again changes nothing.
 
     Args:
         description: The OpenAPI description FastAPI made, changed in place.
         open_paths: The paths answered without a login.
         safe_methods: The methods that change nothing, in capitals.
+        campaign_path: The path of one campaign; what is in it is below that.
 
     Returns:
         The same description.
@@ -253,27 +297,32 @@ def describe_problems(
             if path not in open_paths:
                 responses["401"] = _described("Not logged in", schemas, NotLoggedIn)
             if method.upper() not in safe_methods:
-                responses["403"] = _forged_or(responses.get("403"), schemas)
+                forged = _described("Forged request", schemas, ForgedRequest)
+                responses["403"] = _beside_its_own(forged, responses.get("403"), schemas)
+                if f"{path}/".startswith(f"{campaign_path}/"):
+                    archived = _described("The campaign is archived", schemas, CampaignArchived)
+                    responses["409"] = _beside_its_own(archived, responses.get("409"), schemas)
             responses["default"] = _described("Any other error", schemas, PlainProblem)
     return description
 
 
-def _forged_or(own: dict[str, Any] | None, schemas: dict[str, Any]) -> dict[str, Any]:
-    """The 403 of an operation that may change something: a forged request, or its own."""
-    forged = _described("Forged request", schemas, ForgedRequest)
+def _beside_its_own(
+    shared: dict[str, Any], own: dict[str, Any] | None, schemas: dict[str, Any]
+) -> dict[str, Any]:
+    """One answer of an operation: a refusal given in front of it, or what it lists itself."""
     if own is None:
-        return forged
-    forged_schema = forged["content"][PROBLEM_MEDIA_TYPE]["schema"]
+        return shared
+    shared_schema = shared["content"][PROBLEM_MEDIA_TYPE]["schema"]
     own_schema = own["content"][PROBLEM_MEDIA_TYPE]["schema"]
     own_schemas = own_schema.get("oneOf", [own_schema])
-    if forged_schema in own_schemas:
+    if shared_schema in own_schemas:
         # Described before.
         return own
-    either = [forged_schema, *own_schemas]
+    either = [shared_schema, *own_schemas]
     types = {_type_of(each, schemas): each["$ref"] for each in either}
     schema = {"oneOf": either, "discriminator": {"propertyName": "type", "mapping": types}}
     return {
-        "description": f"{forged['description']}, or: {own['description']}",
+        "description": f"{shared['description']}, or: {own['description']}",
         "content": {PROBLEM_MEDIA_TYPE: {"schema": schema}},
     }
 

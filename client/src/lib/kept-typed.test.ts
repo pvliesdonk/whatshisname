@@ -37,6 +37,29 @@ const fields = {
 		const correction = page.entries.of({ ...inn, entry: 'entry-2', session: 2 });
 		correction.begin({ position, text: 'Open.' });
 		return { read: () => correction.text, type: (words: string) => (correction.text = words) };
+	},
+	members: (page: KeptTyped) => {
+		const member = page.members.ofUser(user);
+		return { read: () => member.name, type: (words: string) => (member.name = words) };
+	},
+	memberNames: (page: KeptTyped) => {
+		const correction = page.memberNames.of({ user, member: 'joost', title: 'Joost' });
+		correction.begin({ position, name: 'Joost' });
+		return { read: () => correction.name, type: (words: string) => (correction.name = words) };
+	},
+	setup: (page: KeptTyped) => {
+		const correction = page.setup.of({ user, title: 'The Salt Road' });
+		correction.begin({ position, name: 'The Salt Road', first_session_number: '1' });
+		return { read: () => correction.name, type: (words: string) => (correction.name = words) };
+	},
+	lists: (page: KeptTyped) => {
+		const list = page.lists.ofUser(user);
+		return { read: () => list.name, type: (words: string) => (list.name = words) };
+	},
+	listCorrections: (page: KeptTyped) => {
+		const correction = page.listCorrections.of({ user, list: 'quests', title: 'Quests' });
+		correction.begin({ position, name: 'Quests', has_checkbox: 'true' });
+		return { read: () => correction.name, type: (words: string) => (correction.name = words) };
 	}
 };
 
@@ -45,7 +68,7 @@ afterEach(() => {
 });
 
 describe('all that is typed and not saved', { tags: ['small'] }, () => {
-	it.each(['texts', 'sheets', 'entities', 'entries'] as const)(
+	it.each(Object.keys(fields) as (keyof typeof fields)[])(
 		'follows what another tab types, until it is told to stop: %s',
 		(kind) => {
 			const window = new FakeWindow();

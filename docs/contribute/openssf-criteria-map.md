@@ -140,7 +140,7 @@ not meet falls in four groups:
 | `documentation_roadmap` | MUST | Met | `docs/design/roadmap.md`, with Not on the roadmap |
 | `documentation_architecture` | MUST | Met | `docs/design/architecture.md` |
 | `documentation_security` | MUST | Met | `docs/design/threat-model.md`, What users can and cannot expect |
-| `documentation_quick_start` | MUST | Not yet | There is no notebook to use yet; developers have one (`README.md`, Development) |
+| `documentation_quick_start` | MUST | Not yet | `README.md` has an operator's steps (Running the image, The first campaign) and a developer's (Development); whether they meet the criterion is not judged yet |
 | `documentation_current` | MUST | Met | `AGENTS.md`, Documentation Discipline: a change updates its docs in the same pull request |
 | `documentation_achievements` | MUST | Met | No achievement yet; one would be linked from `README.md` |
 | `accessibility_best_practices` | SHOULD | Met | The browser tests hold the page to WCAG 2.2 A and AA with axe (`client/e2e/page.spec.ts`) |

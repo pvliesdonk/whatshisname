@@ -10,7 +10,8 @@ SPDX-License-Identifier: MIT
 	/**
 	 * What the page says above the lists of what is typed and not saved: a line for what
 	 * comes back where it was typed, and all that was typed about an entity that is gone,
-	 * or in a campaign the user is not part of any more, to read, copy or throw away.
+	 * in a campaign the user is not part of any more, or in none that is known, to read, copy
+	 * or throw away.
 	 */
 	let {
 		notSaved,

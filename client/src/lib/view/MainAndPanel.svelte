@@ -8,6 +8,7 @@ SPDX-License-Identifier: MIT
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { Entity, List } from '#lib/api/client.ts';
+	import { isStepForward, type Arrival } from '#lib/arrival.ts';
 	import { m } from '#lib/paraglide/messages.js';
 
 	/**
@@ -17,12 +18,13 @@ SPDX-License-Identifier: MIT
 	 * to do before an entity is chosen. It fills what the layout leaves of the
 	 * window, and names the entity in the document's title.
 	 *
-	 * The page that shows it has one route for both, with an optional parameter
-	 * named `entity`, so the main screen stays as it was left while the panel
-	 * covers it (docs/design/reference/sveltekit-hash-navigation.md).
+	 * The page that shows it has one route for both, with optional parameters
+	 * named `campaign` and `entity`, so the main screen stays as it was left while
+	 * the panel covers it (docs/design/reference/sveltekit-hash-navigation.md).
 	 */
 	let {
 		lists,
+		archivedLists,
 		entities,
 		opened,
 		home,
@@ -33,30 +35,30 @@ SPDX-License-Identifier: MIT
 	}: {
 		/** The lists the main screen shows; none while there is nothing to choose from. */
 		lists: readonly List[];
+		/** The archived lists, which the main screen does not show: an entity in one has a panel too. */
+		archivedLists: readonly List[];
 		/** The entities of all those lists together. */
 		entities: readonly Entity[];
 		/** The id the address gives, if any, which may be of no entity in these lists. */
 		opened: string | undefined;
 		/** The main screen's address, from resolve(). */
 		home: string;
-		/** Called on the main screen with the id of the entity whose panel was left, to give its row focus. */
+		/** Called on the main screen with the id of the entity whose panel was left, to give focus to its row, if it has one. */
 		onleft: (entity: string) => void;
 		/** The top bar. */
 		top: Snippet;
 		/** The page's main element, given the entity whose panel shows, if any. */
 		main: Snippet<[shown: Entity | undefined]>;
-		/** The panel: its entity and the name of its list, whether it stands beside the list, and what its Back does. */
-		panel: Snippet<
-			[shown: { entity: Entity; listName: string }, beside: boolean, onback: () => void]
-		>;
+		/** The panel: its entity and its list, whether it stands beside the list, and what its Back does. */
+		panel: Snippet<[shown: { entity: Entity; list: List }, beside: boolean, onback: () => void]>;
 	} = $props();
 
-	// The entity the address names, with its list, whose name the panel shows.
+	// The entity the address names, with its list, which the panel names, also one that is archived.
 	// Without both the main screen shows alone, never a blank page.
 	const shown = $derived.by(() => {
 		const entity = entities.find((each) => each.id === opened);
-		const list = lists.find((each) => each.id === entity?.list_id);
-		return entity && list ? { entity, listName: list.name } : undefined;
+		const list = [...lists, ...archivedLists].find((each) => each.id === entity?.list_id);
+		return entity && list ? { entity, list } : undefined;
 	});
 
 	const wide = new MediaQuery('min-width: 840px');
@@ -69,27 +71,25 @@ SPDX-License-Identifier: MIT
 	let screenBehind = $state(false);
 
 	afterNavigate((navigation) => {
-		// Where this page was, if it came from itself: the main screen, or a panel.
-		const { from } = navigation;
-		const left = from?.route.id === page.route.id ? from.params : null;
+		const left = placeLeft(navigation);
 		if (page.params.entity !== undefined) {
 			if (leadsHere(navigation, left?.entity)) return;
-			screenBehind = stepForward(navigation) && left !== null && left.entity === undefined;
+			screenBehind = isStepForward(navigation) && left !== null && left.entity === undefined;
 		} else if (left?.entity !== undefined) onleft(left.entity);
 	});
 
-	// Whether a link led to the panel that was open already, as a mention of its own
-	// entity does. That changes nothing in the history.
-	function leadsHere(
-		navigation: Parameters<Parameters<typeof afterNavigate>[0]>[0],
-		left: string | undefined
-	): boolean {
-		return navigation.type === 'link' && left === page.params.entity;
+	// Where this page was, if it came from itself: the main screen, or a panel, of this
+	// campaign. Those of another are no way back to this one's lists.
+	function placeLeft({ from }: Arrival) {
+		const isSame =
+			from?.route.id === page.route.id && from.params?.campaign === page.params.campaign;
+		return isSame ? from.params : null;
 	}
 
-	// Whether a navigation went one step forward in the history: a link, or the browser's forward.
-	function stepForward(navigation: Parameters<Parameters<typeof afterNavigate>[0]>[0]): boolean {
-		return navigation.type === 'link' || (navigation.type === 'popstate' && navigation.delta === 1);
+	// Whether a link led to the panel that was open already, as a mention of its own
+	// entity does. That changes nothing in the history.
+	function leadsHere(navigation: Arrival, left: string | undefined): boolean {
+		return navigation.type === 'link' && left === page.params.entity;
 	}
 
 	// Back to the main screen: back in the history when the main screen is

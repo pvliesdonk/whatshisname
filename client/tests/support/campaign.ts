@@ -2,31 +2,58 @@
 // SPDX-License-Identifier: MIT
 
 // A server that has a campaign, for tests that read one: a stand-in for the
-// routes under /api/campaigns and for /api/me (docs/design/api.md). It adds every
-// entity, with its first entry, and every text it is asked to; it starts a session, and
-// corrects an entity or an entry or refuses to, as the server does. It makes the entities that
-// any of these texts mentions as new ones. Of the requests that arrive again it knows only a
-// correction with those; `losingFirstAnswer` knows the first one that adds something.
+// routes under /api/campaigns, for /api/me and for every campaign and every user, which it gives to an admin
+// alone (docs/design/api.md). It adds every
+// entity, with its first entry, and every text it is asked to; it starts a session, adds a
+// member with a user or without one, adds a list, corrects an entity, an entry or a member's name, archives a
+// member and brings one back, links a user to a member and unlinks one, has a member wait for a
+// username or stop that, corrects a list's name and whether it has a checkbox, moves it, archives it or brings it back, corrects a campaign's name and the number of its first session, and
+// archives a campaign or brings it back, and makes a campaign with its first member for an admin, or refuses to, as the server does. It makes the entities that any of these texts mentions as new ones. Of the requests that arrive again it knows
+// only a member, a list, a campaign to make and a correction with those; `losingFirstAnswer` knows the first one that adds something,
+// and `losingFirstCorrection` loses the answer to the first correction.
+// It refuses every change in an archived campaign but the one that brings it back.
 // Its answers have the generated types, so one that no longer matches the API's
 // description fails the type check.
 
 import type { components } from '#lib/api/generated/schema.ts';
 import {
+	campaignArchived,
 	changedSince,
+	lastListInUse,
+	listNameTaken,
+	memberIsLinked,
 	noSuchCampaign,
 	noSuchEntity,
 	noSuchEntry,
 	noSuchList,
+	noSuchMember,
+	noSuchPlace,
 	noSuchSession,
+	noSuchUser,
+	notAnAdmin,
 	savedAndRemoved,
 	savedBefore,
-	sessionMovedOn
+	sessionMovedOn,
+	userHasAMember,
+	usernameWaitedFor
 } from './problems.ts';
 
 type Schemas = components['schemas'];
 
 /** The title, the summary or the list of an entity, or several of these. */
 type Fields = Schemas['RefusedEntityFields'];
+
+/** The name of a campaign, the number of its first session, whether it is archived, or several of these. */
+type CampaignFields = Schemas['RefusedCampaignFields'];
+
+/** The name of a member, whether they are archived, whom they are linked to or wait for, or several of these. */
+type MemberFields = Schemas['RefusedMemberFields'];
+
+/** The name of a list, its place, whether it has a checkbox, whether it is archived, or several of these. */
+type ListFields = Schemas['RefusedListFields'];
+
+/** A user as others see them. */
+type UserNames = Schemas['UserWithName'];
 
 /** What the server holds: the campaigns, what it gives of any of them, and who it takes everyone for. */
 export interface Notebook {
@@ -37,13 +64,34 @@ export interface Notebook {
 	journals: Record<string, Schemas['Entry'][]>;
 	sessions: Schemas['Session'][];
 	members: Schemas['Member'][];
+	/** What an admin sees of the campaigns that the user is not part of, which come after those in `campaigns`. */
+	othersCampaigns: Schemas['CampaignForAdmin'][];
+	/** By the id of one of those, its members, also once the user is part of it; one without an entry has none. */
+	othersMembers: Record<string, Schemas['Member'][]>;
+	/** The users to choose from when a member is linked, in their order: who of them has a member here follows from `members`. */
+	usersToLink: UserNames[];
+	/** Users whom only their exact `preferred_username` finds in a campaign; the list of every user has them too. */
+	otherUsers: UserNames[];
 	user: Schemas['User'];
-	/** Every correction so far, the oldest first: which entity and which of its fields, or which entry, a text added to it too. */
-	corrections: ({ entity: string; fields: Fields } | { entry: string })[];
+	/** Every correction of a campaign so far, the oldest first: which one, and its name, the number of its first session, whether it is archived, or several of these. The position of the list of campaigns says how many there were. */
+	campaignCorrections: { campaign: string; of: CampaignFields }[];
+	/** Every correction so far, the oldest first: which entity and which of its fields, which entry, a text added to it too, which member and which of theirs, or which list and which of its fields. */
+	corrections: (
+		| { entity: string; fields: Fields }
+		| { entry: string }
+		| { member: string; of: MemberFields }
+		| { list: string; of: ListFields }
+	)[];
 	/** By its id, each entry that was removed, with its entity's id. */
 	removed: Record<string, { entity: string; entry: Schemas['Entry'] }>;
 	/** By its `request_id`, each correction that made entities, as it was sent. */
 	requests: Record<string, string>;
+	/** By its `request_id`, each member that was added: the id, and what was sent of them. */
+	addedMembers: Record<string, { id: string; sent: string }>;
+	/** By its `request_id`, each list that was added, in the same way. */
+	addedLists: Record<string, { id: string; sent: string }>;
+	/** By its `request_id`, each campaign that was made: as it was then, and what was sent. */
+	madeCampaigns: Record<string, { made: Schemas['Campaign']; sent: string }>;
 }
 
 /** The positions of the reads: another one each, as when a change came in between. */
@@ -52,6 +100,7 @@ export const POSITIONS = {
 	lists: 'position-2',
 	entities: 'position-3',
 	members: 'position-4',
+	users: 'position-17',
 	matches: 'position-6',
 	sessions: 'position-7',
 	entity: 'position-9'
@@ -60,7 +109,8 @@ export const POSITIONS = {
 /**
  * A campaign with two lists in use, an archived one between them, and an entity
  * in each. It has no session yet. The user, Zoë, is one of its two members; the
- * other never logs in.
+ * other never logs in. Of the users to link Sanne has no member, and Mei-Lin is found there by her
+ * exact username alone.
  */
 export function saltRoad(): Notebook {
 	return {
@@ -104,13 +154,31 @@ export function saltRoad(): Notebook {
 		journals: {},
 		sessions: [],
 		members: [
-			{ id: 'joost', name: 'Joost', user_id: null, archived: false },
-			{ id: 'zoe', name: 'Zoë', user_id: 'user-zoe', archived: false }
+			{ id: 'joost', name: 'Joost', user_id: null, waits_for: null, archived: false },
+			{ id: 'zoe', name: 'Zoë', user_id: 'user-zoe', waits_for: null, archived: false }
 		],
-		user: { id: 'user-zoe', name: 'Zoë', subject: 'subject-z', is_admin: false },
+		othersCampaigns: [],
+		othersMembers: {},
+		usersToLink: [
+			{ id: 'user-sanne', name: 'Sanne Vos', preferred_username: 'sanne' },
+			{ id: 'user-zoe', name: 'Zoë', preferred_username: 'zoe' }
+		],
+		otherUsers: [{ id: 'user-meilin', name: 'Mei-Lin', preferred_username: 'meilin' }],
+		user: {
+			id: 'user-zoe',
+			name: 'Zoë',
+			subject: 'subject-z',
+			preferred_username: 'zoe',
+			is_admin: false,
+			notebook_has_admin: false
+		},
+		campaignCorrections: [],
 		corrections: [],
 		removed: {},
-		requests: {}
+		requests: {},
+		addedMembers: {},
+		addedLists: {},
+		madeCampaigns: {}
 	};
 }
 
@@ -119,10 +187,73 @@ export function saltRoad(): Notebook {
  * For someone who is not, change the user and take the campaigns away.
  */
 export function logInAsJoost(notebook: Notebook): void {
-	notebook.user = { id: 'user-joost', name: 'Joost', subject: 'subject-j', is_admin: false };
+	notebook.user = {
+		id: 'user-joost',
+		name: 'Joost',
+		subject: 'subject-j',
+		preferred_username: 'joost',
+		is_admin: false,
+		notebook_has_admin: false
+	};
 	notebook.members = notebook.members.map((each) =>
 		each.id === 'joost' ? { ...each, user_id: notebook.user.id } : each
 	);
+}
+
+/**
+ * Puts the user out of the campaign while they are part of another, Low Tide, with a list and an
+ * entity of its own and no session yet. From then on the server gives that one.
+ */
+export function leaveForLowTide(notebook: Notebook): void {
+	Object.assign(notebook, {
+		campaigns: [
+			{
+				id: 'low-tide',
+				name: 'Low Tide',
+				archived: false,
+				first_session_number: 1,
+				next_session_number: 1
+			}
+		],
+		lists: [{ id: 'wrecks', name: 'Wrecks', place: 1, has_checkbox: false, archived: false }],
+		entities: [
+			{
+				id: 'lighthouse',
+				list_id: 'wrecks',
+				title: 'The dark lighthouse',
+				summary: '',
+				latest_session_number: null
+			}
+		],
+		journals: {},
+		sessions: []
+	} satisfies Partial<Notebook>);
+}
+
+/** The Salt Road for a user who is part of Low Tide too, after it in their list. */
+export function withLowTide({ archived = false } = {}): Notebook {
+	const [notebook, lowTide] = [saltRoad(), saltRoad()];
+	leaveForLowTide(lowTide);
+	const others = lowTide.campaigns.map((each) => ({ ...each, archived }));
+	return { ...notebook, campaigns: [...notebook.campaigns, ...others] };
+}
+
+/** A `fetch` answered by a server that gives each of these two campaigns its own parts, and both in their user's list. */
+export function servingBoth(
+	first: Notebook,
+	second: Notebook,
+	instead?: Parameters<typeof serving>[1]
+): (request: Request) => Promise<Response> {
+	const [one] = second.campaigns;
+	return (request) => {
+		const isSecond = one && `${request.url}/`.includes(`/campaigns/${one.id}/`);
+		if (isSecond) return serving(second, instead)(request);
+		const isList = request.url.endsWith('/campaigns');
+		const campaigns = [...first.campaigns, ...second.campaigns];
+		// To a test that archives one of the two, the position of the list is that one's too.
+		const campaignCorrections = [...first.campaignCorrections, ...second.campaignCorrections];
+		return serving(isList ? { ...first, campaigns, campaignCorrections } : first, instead)(request);
+	};
 }
 
 /** What a journal says for a session: by default Joost wrote it. */
@@ -231,7 +362,7 @@ export function addSession(
 	date: string,
 	asksFrom = '2999-12-31T00:00:00.000Z'
 ): Schemas['Session'] {
-	const number = notebook.sessions.length + 1;
+	const number = notebook.campaigns[0]?.next_session_number ?? 1;
 	const session = {
 		id: `started-${String(number)}`,
 		number,
@@ -245,6 +376,48 @@ export function addSession(
 		next_session_number: number + 1
 	}));
 	return session;
+}
+
+/** Corrects a campaign, as any user who is part of it can, or an admin. What the numbers move is `renumber`'s. */
+function correctFieldsOfCampaign(notebook: Notebook, id: string, of: CampaignFields): void {
+	notebook.campaignCorrections.push({ campaign: id, of });
+	notebook.campaigns = notebook.campaigns.map((each) =>
+		each.id === id ? { ...each, ...of } : each
+	);
+	notebook.othersCampaigns = notebook.othersCampaigns.map((each) =>
+		each.id === id ? { ...each, ...of } : each
+	);
+}
+
+/** Gives a campaign, the first in the user's list unless told otherwise, another name, as any user of it can. */
+export function nameCampaign(
+	notebook: Notebook,
+	name: string,
+	id = notebook.campaigns[0]?.id ?? ''
+): void {
+	correctFieldsOfCampaign(notebook, id, { name });
+}
+
+/** Gives the first session another number, by which every session's moves, as a correction of the campaign, the first in the user's list, does. */
+export function renumber(notebook: Notebook, first: number): void {
+	const campaign = notebook.campaigns[0];
+	if (!campaign) throw new Error('there is no campaign whose sessions have numbers');
+	const by = first - campaign.first_session_number;
+	correctFieldsOfCampaign(notebook, campaign.id, { first_session_number: first });
+	notebook.campaigns = notebook.campaigns.map((each) =>
+		each.id === campaign.id ? { ...each, next_session_number: each.next_session_number + by } : each
+	);
+	notebook.sessions = notebook.sessions.map((each) => ({ ...each, number: each.number + by }));
+	notebook.entities = notebook.entities.map((each) => ({
+		...each,
+		latest_session_number:
+			each.latest_session_number === null ? null : each.latest_session_number + by
+	}));
+	for (const [entity, entries] of Object.entries(notebook.journals))
+		notebook.journals[entity] = entries.map((each) => ({
+			...each,
+			session_number: each.session_number + by
+		}));
 }
 
 /** The session a start means, made when there is none, or `undefined` when nobody can tell (docs/design/api.md, Starting a session). */
@@ -350,7 +523,10 @@ async function append(id: string, request: Request, notebook: Notebook): Promise
 }
 
 /** The position of an answer, which says too how many corrections came before it. */
-function afterCorrections(position: string, { corrections }: Notebook): string {
+function afterCorrections(
+	position: string,
+	{ corrections }: { readonly corrections: readonly unknown[] }
+): string {
 	return corrections.length === 0 ? position : `${position}-after-${String(corrections.length)}`;
 }
 
@@ -511,12 +687,186 @@ async function correctEntryOf(id: string, request: Request, notebook: Notebook):
 	return Response.json(body);
 }
 
+/** Corrects a member, as any user of the campaign can. */
+function correctFieldsOf(notebook: Notebook, id: string, of: MemberFields): void {
+	notebook.corrections.push({ member: id, of });
+	notebook.members = notebook.members.map((each) => (each.id === id ? { ...each, ...of } : each));
+}
+
+/** Corrects a member's name, as any user of the campaign can. */
+export function rename(notebook: Notebook, id: string, name: string): void {
+	correctFieldsOf(notebook, id, { name });
+}
+
+/** Archives a member, or brings them back, as any user of the campaign can. */
+export function archive(notebook: Notebook, id: string, archived = true): void {
+	correctFieldsOf(notebook, id, { archived });
+}
+
+/** Links a member to a user, or to none, or has them wait for a username, as any user of the campaign can, or as a login does. */
+export function link(
+	notebook: Notebook,
+	id: string,
+	user_id: string | null,
+	waits_for: string | null = null
+): void {
+	const before = notebook.members.find((each) => each.id === id);
+	const fields = { user_id, waits_for };
+	const isChange = ([field, value]: [string, unknown]) =>
+		value !== before?.[field as keyof typeof fields];
+	correctFieldsOf(notebook, id, Object.fromEntries(Object.entries(fields).filter(isChange)));
+}
+
+/** A username in the form in which the server tells it from others: capitals and the spaces around it make no difference. */
+const comparable = (username: string) => username.trim().toLowerCase().toUpperCase();
+
+/** Whether two usernames are one to the server. */
+const isSameUsername = (one: string | null, other: string) =>
+	one !== null && comparable(one) === comparable(other);
+
+/** The user who has a username: of several the first, where the server means the last who logged in. */
+function userNamed(username: string, { usersToLink, otherUsers }: Notebook) {
+	return [...usersToLink, ...otherUsers].find((each) =>
+		isSameUsername(each.preferred_username, username)
+	);
+}
+
+/**
+ * Someone logs in for the first time, and is linked to the member who waits for their username, unless
+ * the campaign is archived or they have a member there (docs/design/api.md, Waiting for a user).
+ */
+export function logInAs(notebook: Notebook, user: UserNames): void {
+	notebook.otherUsers.push(user);
+	const username = user.preferred_username;
+	const waits = notebook.members.find(
+		({ waits_for }) => username !== null && isSameUsername(waits_for, username)
+	);
+	const isPassedOver =
+		notebook.campaigns.some(({ archived }) => archived) ||
+		notebook.members.some(({ user_id }) => user_id === user.id);
+	if (waits && !isPassedOver) link(notebook, waits.id, user.id);
+}
+
+/** What a correction or an addition puts in the place of a member's link, a username that a user has being that user; `undefined` when it puts nothing there. */
+function linkAskedFor(
+	{ user_id, waits_for }: Pick<Schemas['MemberToCorrect'], 'user_id' | 'waits_for'>,
+	notebook: Notebook
+): Pick<Schemas['Member'], 'user_id' | 'waits_for'> | undefined {
+	if (user_id) return { user_id, waits_for: null };
+	if (typeof waits_for !== 'string') return undefined;
+	const user = userNamed(waits_for, notebook);
+	return user
+		? { user_id: user.id, waits_for: null }
+		: { user_id: null, waits_for: waits_for.trim() };
+}
+
+/** The refusal to have a member wait for a username, if there is one (docs/design/api.md, Waiting for a user). */
+function refusalToWait(
+	username: string,
+	member: Schemas['Member'],
+	notebook: Notebook
+): Response | undefined {
+	const waits = notebook.members.find(
+		({ id, waits_for }) => id !== member.id && isSameUsername(waits_for, username)
+	);
+	if (waits) return usernameWaitedFor(waits, afterCorrections('position-12', notebook));
+	return member.user_id === null ? undefined : memberIsLinked();
+}
+
+/** The refusal of a link that would make this member different, if there is one (docs/design/api.md, Linking a user). */
+function refusalToLink(
+	user: string,
+	member: Schemas['Member'],
+	notebook: Notebook
+): Response | undefined {
+	const { members, usersToLink, otherUsers } = notebook;
+	if (![...usersToLink, ...otherUsers].some(({ id }) => id === user)) return noSuchUser();
+	const has = members.find(({ user_id }) => user_id === user);
+	if (has) return userHasAMember(has, afterCorrections('position-12', notebook));
+	return member.user_id === null ? undefined : memberIsLinked();
+}
+
+/** The refusal of what a correction or an addition makes of a member's link, if it changes that and there is one. */
+function refusalOfLink(
+	{ user_id, waits_for }: MemberFields,
+	member: Schemas['Member'],
+	notebook: Notebook
+): Response | undefined {
+	if (user_id) return refusalToLink(user_id, member, notebook);
+	return waits_for ? refusalToWait(waits_for, member, notebook) : undefined;
+}
+
+/** What a request corrects of a member, unless this server does not take that. */
+async function correctionOfMember(request: Request): Promise<Schemas['MemberToCorrect']> {
+	const correction = (await request.json()) as Schemas['MemberToCorrect'];
+	if (Object.keys(correction).length < 2 || correction.waits_for?.trim() === '')
+		throw new Error('the server takes no correction of nothing, and no blank username');
+	if ('user_id' in correction && 'waits_for' in correction)
+		throw new Error('this server does not know how to correct both of a member at once');
+	return correction;
+}
+
+/**
+ * Corrects a member's name, whether they are archived, which user they are linked to and which
+ * username they wait for, or refuses each that would become different and was corrected after
+ * `based_on` (docs/design/api.md, Correcting a member). A link takes away the username that they wait
+ * for; unlinking leaves that alone. A user who
+ * archives their own member or unlinks themselves is not given the campaign any more.
+ */
+async function correctMemberOf(
+	id: string,
+	request: Request,
+	notebook: Notebook
+): Promise<Response> {
+	const { based_on, ...asked } = await correctionOfMember(request);
+	const member = notebook.members.find((each) => each.id === id);
+	if (!member) return noSuchMember();
+	const since = notebook.corrections
+		.slice(correctionsBefore(based_on))
+		.flatMap((each) => ('member' in each && each.member === id ? [each.of] : []));
+	const sent = Object.entries({ ...asked, ...linkAskedFor(asked, notebook) });
+	const isChange = ([field, value]: [string, unknown]) =>
+		value !== member[field as keyof MemberFields];
+	const fields: MemberFields = Object.fromEntries(sent.filter(isChange));
+	const refused = Object.keys(fields).filter((field) => since.some((of) => field in of));
+	if (refused.length > 0) {
+		const now = refused.map((field) => [field, member[field as keyof MemberFields]]);
+		return changedSince(
+			afterCorrections('position-12', notebook),
+			Object.fromEntries(now) as MemberFields
+		);
+	}
+	const refusal = refusalOfLink(fields, member, notebook);
+	if (refusal) return refusal;
+	if (Object.keys(fields).length > 0) correctFieldsOf(notebook, id, fields);
+	const body: Schemas['Answer_Member_'] = {
+		position: afterCorrections('position-16', notebook),
+		data: { ...member, ...fields }
+	};
+	return Response.json(body);
+}
+
+/**
+ * The users to choose from when a member is linked, or the one who has a `preferred_username`
+ * (docs/design/api.md, Users to link). Of several with one name it gives the first,
+ * and for a blank one nobody, which the server refuses.
+ */
+function usersFor(username: string | null, notebook: Notebook): Schemas['UserToLink'][] {
+	const { members, usersToLink } = notebook;
+	const exact = username === null ? undefined : userNamed(username, notebook);
+	const found = username === null ? usersToLink : exact ? [exact] : [];
+	return found.map((each) => ({
+		...each,
+		member: members.find(({ user_id }) => user_id === each.id) ?? null
+	}));
+}
+
 /** The answer to a read of one of a campaign's parts, or `undefined` for one it does not have. */
 function partOf(part: string, query: URLSearchParams, notebook: Notebook): Response | undefined {
 	switch (part) {
 		case 'lists': {
 			const body: Schemas['Answer_list_List__'] = {
-				position: POSITIONS.lists,
+				position: afterCorrections(POSITIONS.lists, notebook),
 				data: notebook.lists
 			};
 			return Response.json(body);
@@ -537,8 +887,15 @@ function partOf(part: string, query: URLSearchParams, notebook: Notebook): Respo
 		}
 		case 'members': {
 			const body: Schemas['Answer_list_Member__'] = {
-				position: POSITIONS.members,
+				position: afterCorrections(POSITIONS.members, notebook),
 				data: notebook.members
+			};
+			return Response.json(body);
+		}
+		case 'users': {
+			const body: Schemas['Answer_list_UserToLink__'] = {
+				position: afterCorrections(POSITIONS.users, notebook),
+				data: usersFor(query.get('preferred_username'), notebook)
 			};
 			return Response.json(body);
 		}
@@ -566,21 +923,436 @@ function entityOf(id: string, notebook: Notebook): Response | undefined {
 	return Response.json(body);
 }
 
+/**
+ * Every campaign, to an admin: those that the user is part of, with how many members are in use and
+ * have a user, and the others. The refusal to anyone else.
+ */
+function everyCampaign(notebook: Notebook): Response {
+	if (!notebook.user.is_admin) return notAnAdmin();
+	const body: Schemas['Answer_list_CampaignForAdmin__'] = {
+		position: afterCampaignCorrections(POSITIONS.campaigns, notebook),
+		data: [
+			...notebook.campaigns.map(({ id, name, archived }) => ({
+				id,
+				name,
+				archived,
+				...countsOf(asIn(id, notebook))
+			})),
+			...notebook.othersCampaigns
+		]
+	};
+	return Response.json(body);
+}
+
+/** The id of the campaign that an address is in, if it is in one. */
+function campaignIn(path: string): string | undefined {
+	const id = /^\/api\/campaigns\/([^/]+)\//.exec(path)?.[1];
+	return id && decodeURIComponent(id);
+}
+
+/** The notebook as it is in one campaign: with that one's members, where `othersMembers` has them. */
+function asIn(campaign: string, notebook: Notebook): Notebook {
+	const { othersCampaigns, othersMembers } = notebook;
+	if (!othersMembers[campaign] && !othersCampaigns.some(({ id }) => id === campaign))
+		return notebook;
+	return {
+		...notebook,
+		get members() {
+			return othersMembers[campaign] ?? [];
+		},
+		set members(members) {
+			othersMembers[campaign] = members;
+		}
+	};
+}
+
+/** Whether the user is part of the campaign that this notebook has the members of. */
+const isPartOf = ({ members, user }: Notebook) =>
+	members.some(({ user_id, archived }) => user_id === user.id && !archived);
+
+/** How many members of a campaign are in use, and how many of those have a user. */
+function countsOf({ members }: Notebook) {
+	const inUse = members.filter(({ archived }) => !archived);
+	const linked = inUse.filter(({ user_id }) => user_id !== null);
+	return { members: inUse.length, linked_members: linked.length };
+}
+
+/** Every user who has a name, to an admin, by name: those whom only their username finds elsewhere too. The refusal to anyone else. */
+function everyUser({ user, usersToLink, otherUsers }: Notebook): Response {
+	if (!user.is_admin) return notAnAdmin();
+	const shown = ({ name, preferred_username }: UserNames) => name ?? preferred_username ?? '';
+	const body: Schemas['Answer_list_UserWithName__'] = {
+		position: POSITIONS.campaigns,
+		data: [...usersToLink, ...otherUsers].toSorted((one, other) =>
+			shown(one).localeCompare(shown(other))
+		)
+	};
+	return Response.json(body);
+}
+
+/** Takes a campaign that the user left from theirs: an admin still has it, among the others. */
+function letGoOf(id: string, notebook: Notebook): void {
+	const left = notebook.campaigns.find((each) => each.id === id);
+	notebook.campaigns = notebook.campaigns.filter((each) => each !== left);
+	if (!left || !notebook.user.is_admin) return;
+	const there = asIn(id, notebook);
+	notebook.othersMembers[id] = there.members;
+	const { name, archived } = left;
+	notebook.othersCampaigns = [
+		...notebook.othersCampaigns,
+		{ id, name, archived, ...countsOf(there) }
+	];
+}
+
+/** Puts a campaign that an admin has made themselves part of among theirs. It has no session then. */
+function letInto(id: string, notebook: Notebook): void {
+	const joined = notebook.othersCampaigns.find((each) => each.id === id);
+	if (!joined) return;
+	notebook.othersCampaigns = notebook.othersCampaigns.filter((each) => each !== joined);
+	const { name, archived } = joined;
+	const numbers = { first_session_number: 1, next_session_number: 1 };
+	notebook.campaigns = [...notebook.campaigns, { id, name, archived, ...numbers }];
+}
+
 /** The answer to a read of an address, or `undefined` for one that is no campaign's. */
 function answerTo({ pathname: path, searchParams }: URL, notebook: Notebook): Response | undefined {
 	if (path === '/api/campaigns') {
 		const body: Schemas['Answer_list_Campaign__'] = {
-			position: POSITIONS.campaigns,
+			position: afterCampaignCorrections(POSITIONS.campaigns, notebook),
 			data: notebook.campaigns
 		};
 		return Response.json(body);
 	}
 	if (path === '/api/me') return Response.json(notebook.user);
-	const campaign = notebook.campaigns.find(({ id }) => path.startsWith(`/api/campaigns/${id}/`));
-	if (!campaign) return undefined;
-	const part = path.slice(`/api/campaigns/${campaign.id}/`.length);
+	if (path === '/api/admin/campaigns') return everyCampaign(notebook);
+	if (path === '/api/admin/users') return everyUser(notebook);
+	const campaign = campaignIn(path);
+	if (campaign === undefined) return undefined;
+	const part = path.split('/').slice(4).join('/');
 	const entity = /^entities\/([^/]+)$/.exec(part)?.[1];
-	return entity === undefined ? partOf(part, searchParams, notebook) : entityOf(entity, notebook);
+	if (entity !== undefined) return entityOf(entity, notebook);
+	return partOf(part, searchParams, asIn(campaign, notebook));
+}
+
+/** The answer to a request that added this member, now or, for a repeat, before. */
+function answerAdded(member: Schemas['Member'], status: 200 | 201): Response {
+	const body: Schemas['Answer_Member_'] = { position: 'position-15', data: member };
+	return Response.json(body, { status });
+}
+
+/** What a request has of a member to add, unless the server does not take that. */
+async function additionOfMember(request: Request): Promise<Schemas['MemberToAdd']> {
+	const addition = (await request.json()) as Schemas['MemberToAdd'];
+	if ('user_id' in addition && 'waits_for' in addition)
+		throw new Error('the server takes no member with both a user and a username');
+	const known = ['request_id', 'name', 'user_id', 'waits_for'];
+	if (Object.keys(addition).some((field) => !known.includes(field)))
+		throw new Error('the server takes nothing else of a member to add');
+	if (Object.values(addition).some((value) => typeof value !== 'string' || !value.trim()))
+		throw new Error('the server takes no null and nothing blank of a member to add');
+	return addition;
+}
+
+/**
+ * Adds a member with a name, and with a user, a username to wait for or neither, answers a repeat
+ * with the member as they are now, or refuses a request that came before with anything else in it, to
+ * the letter, and then a user who cannot be linked or a username that cannot be waited for
+ * (docs/design/api.md, Adding a member).
+ */
+async function addMember(request: Request, notebook: Notebook): Promise<Response> {
+	const { request_id, name, ...link } = await additionOfMember(request);
+	const sent = JSON.stringify([name, link.user_id, link.waits_for]);
+	const before = notebook.addedMembers[request_id];
+	if (before) {
+		const known = notebook.members.find(({ id }) => id === before.id);
+		return known && before.sent === sent ? answerAdded(known, 200) : savedBefore(known ?? null);
+	}
+	const id = `added-member-${String(notebook.members.length)}`;
+	const added = { id, name, user_id: null, waits_for: null, archived: false };
+	const asked = linkAskedFor(link, notebook);
+	const refusal = asked && refusalOfLink(asked, added, notebook);
+	if (refusal) return refusal;
+	const member = { ...added, ...asked };
+	notebook.members = [...notebook.members, member];
+	notebook.addedMembers[request_id] = { id, sent };
+	return answerAdded(member, 201);
+}
+
+/** What a request has of a campaign to make, unless the server does not take that. */
+async function campaignToMake(request: Request): Promise<Schemas['CampaignToMake']> {
+	const toMake = (await request.json()) as Schemas['CampaignToMake'];
+	const { first_member: member } = toMake;
+	const fields = [toMake, member].map((each) => Object.keys(each).toSorted().join());
+	if (fields[0] !== 'first_member,name,request_id')
+		throw new Error('the server takes this and nothing else of a campaign to make');
+	if (!['name,user_id', 'name,waits_for'].includes(fields[1] ?? ''))
+		throw new Error('the server takes a first member with a user or a username, and not both');
+	if ([toMake.name, ...Object.values(member)].some((value) => !value.trim()))
+		throw new Error('the server takes nothing blank of a campaign to make');
+	return toMake;
+}
+
+/**
+ * Makes a campaign with its first member for an admin, answers a repeat with the campaign as it was
+ * made, or refuses a request that came before with anything else in it, and then a user who is not
+ * there (docs/design/api.md, Making a campaign). It goes among the user's own campaigns or the
+ * others', by who its first member is.
+ */
+async function makeCampaign(request: Request, notebook: Notebook): Promise<Response> {
+	if (!notebook.user.is_admin) return notAnAdmin();
+	const { request_id, ...toMake } = await campaignToMake(request);
+	const sent = JSON.stringify(toMake);
+	const before = notebook.madeCampaigns[request_id];
+	if (before?.sent === sent) return answerMade(before.made, 200);
+	if (before)
+		return savedBefore(notebook.campaigns.find(({ id }) => id === before.made.id) ?? null);
+	const { name, ...link } = toMake.first_member;
+	const nobody = { id: 'first-member', name, user_id: null, waits_for: null, archived: false };
+	const asked = linkAskedFor(link, notebook);
+	const refusal = asked && refusalOfLink(asked, nobody, { ...notebook, members: [] });
+	if (refusal) return refusal;
+	const id = `made-campaign-${String(Object.keys(notebook.madeCampaigns).length)}`;
+	const numbers = { first_session_number: 1, next_session_number: 1 };
+	const made = { id, name: toMake.name, archived: false, ...numbers };
+	notebook.othersMembers[id] = [{ ...nobody, ...asked }];
+	notebook.madeCampaigns[request_id] = { made, sent };
+	if (isPartOf(asIn(id, notebook))) notebook.campaigns = [...notebook.campaigns, made];
+	else
+		notebook.othersCampaigns = [
+			...notebook.othersCampaigns,
+			{ id, name: made.name, archived: false, ...countsOf(asIn(id, notebook)) }
+		];
+	return answerMade(made, 201);
+}
+
+/** The answer to a request that made this campaign, now or, for a repeat, before. */
+function answerMade(made: Schemas['Campaign'], status: 200 | 201): Response {
+	const body: Schemas['Answer_Campaign_'] = { position: 'position-20', data: made };
+	return Response.json(body, { status });
+}
+
+/** A list's name in the form in which the server tells it from others. */
+const comparableName = (name: string) => name.trim().toLowerCase();
+
+/** The one of these lists that has a name, if one does. */
+const listWithName = (lists: readonly Schemas['List'][], name: string) =>
+	lists.find((each) => comparableName(each.name) === comparableName(name));
+
+/**
+ * Gives the lists in use this order, with the archived ones after them, and each its place in that.
+ * Every list that got another place counts as corrected, as on the server.
+ */
+function arrange(notebook: Notebook, inUse: Schemas['List'][], archived: Schemas['List'][]): void {
+	const before = placesOf(notebook);
+	notebook.lists = [...inUse, ...archived].map((each, at) => ({ ...each, place: at + 1 }));
+	for (const { id, place } of notebook.lists)
+		if (before.indexOf(id) + 1 !== place) notebook.corrections.push({ list: id, of: { place } });
+}
+
+/** The ids of all lists in the order of their places on the server, where the archived ones are last. */
+const placesOf = ({ lists }: Notebook) =>
+	[...lists.filter((each) => !each.archived), ...lists.filter((each) => each.archived)].map(
+		({ id }) => id
+	);
+
+/** Moves a list in use to a place among those, as any user of the campaign can. */
+export function putList(notebook: Notebook, id: string, place: number): void {
+	const inUse = notebook.lists.filter((each) => !each.archived);
+	const moved = inUse.filter((each) => each.id === id);
+	const others = inUse.filter((each) => each.id !== id);
+	const archived = notebook.lists.filter((each) => each.archived);
+	arrange(notebook, others.toSpliced(place - 1, 0, ...moved), archived);
+}
+
+/**
+ * Archives a list in use, or brings an archived one back, as any user of the campaign can. It goes
+ * after those that stay in use and before the other archived ones: last of the former, or first of the latter.
+ */
+function setListArchived(notebook: Notebook, id: string, archived: boolean): void {
+	const { lists } = notebook;
+	const changed = lists.filter((each) => each.id === id).map((each) => ({ ...each, archived }));
+	const others = lists.filter((each) => each.id !== id);
+	const inUse = others.filter((each) => !each.archived);
+	const away = others.filter((each) => each.archived);
+	notebook.corrections.push({ list: id, of: { archived } });
+	if (archived) arrange(notebook, inUse, [...changed, ...away]);
+	else arrange(notebook, [...inUse, ...changed], away);
+}
+
+/** Archives a list in use, as any user of the campaign can. */
+export function putListAway(notebook: Notebook, id: string): void {
+	setListArchived(notebook, id, true);
+}
+
+/** Brings an archived list back, as any user of the campaign can. */
+export function bringListBack(notebook: Notebook, id: string): void {
+	setListArchived(notebook, id, false);
+}
+
+/** Whether the server lets a list have a place: any that a list in use has, or its own for an archived one. */
+function canHavePlace({ id, archived }: Schemas['List'], place: number, notebook: Notebook) {
+	if (archived) return placesOf(notebook).indexOf(id) + 1 === place;
+	return place <= notebook.lists.filter((each) => !each.archived).length;
+}
+
+/** Corrects a list's name or whether it has a checkbox, as any user of the campaign can. */
+export function changeList(
+	notebook: Notebook,
+	id: string,
+	of: Pick<ListFields, 'name' | 'has_checkbox'>
+): void {
+	notebook.corrections.push({ list: id, of });
+	notebook.lists = notebook.lists.map((each) => (each.id === id ? { ...each, ...of } : each));
+}
+
+/** What the server takes for each field of a list to correct. */
+const LIST_FIELDS: Record<keyof ListFields, { takes: (value: unknown) => boolean; what: string }> =
+	{
+		name: { takes: (value) => String(value).trim() !== '', what: 'a name that is not blank' },
+		place: {
+			takes: (value) => Number.isInteger(value) && Number(value) >= 1,
+			what: 'a whole number from 1'
+		},
+		has_checkbox: { takes: (value) => typeof value === 'boolean', what: 'a boolean' },
+		archived: { takes: (value) => typeof value === 'boolean', what: 'a boolean' }
+	};
+
+/** What a request corrects of a list, unless the server does not take that or this one does not know it. */
+async function correctionOfList(request: Request): Promise<{ based_on: string } & ListFields> {
+	const correction = (await request.json()) as Schemas['ListToCorrect'];
+	const { based_on, ...fields } = correction;
+	if (Object.keys(fields).length === 0)
+		throw new Error('the server takes no correction of nothing');
+	for (const [field, value] of Object.entries(fields)) {
+		if (!(field in LIST_FIELDS)) throw new Error(`the server knows no ${field} of a list`);
+		const { takes, what } = LIST_FIELDS[field as keyof ListFields];
+		if (!takes(value)) throw new Error(`the server takes nothing but ${what} for ${field}`);
+	}
+	if ('archived' in fields && 'place' in fields)
+		throw new Error('this server does not know how to archive a list or bring it back at a place');
+	return { based_on, ...fields };
+}
+
+/**
+ * The list in use that has the name of this one, when that keeps a correction from being made: it
+ * renames a list that is in use afterwards, or brings one back, by the name it has then.
+ */
+function takenBy(list: Schemas['List'], fields: ListFields, { lists }: Notebook) {
+	const { name, archived } = { ...list, ...fields };
+	if (archived || (fields.name === undefined && fields.archived === undefined)) return undefined;
+	return listWithName(
+		lists.filter((each) => each.id !== list.id && !each.archived),
+		name
+	);
+}
+
+/** Whether a list is the only one in use. */
+const isLastInUse = ({ id }: Schemas['List'], { lists }: Notebook): boolean =>
+	lists.every((each) => each.archived || each.id === id);
+
+/**
+ * Why the server does not make a correction of a list that nobody else's stands in the way of: a
+ * place that it cannot have, then that it is to archive the last one in use, and then a name that
+ * another list in use has, unless the list is archived afterwards.
+ */
+function refusalOfList(
+	list: Schemas['List'],
+	fields: ListFields,
+	notebook: Notebook
+): Response | undefined {
+	if (fields.place !== undefined && !canHavePlace(list, fields.place, notebook))
+		return noSuchPlace();
+	if (fields.archived && isLastInUse(list, notebook)) return lastListInUse();
+	const taken = takenBy(list, fields, notebook);
+	return taken && listNameTaken(taken, afterCorrections('position-12', notebook));
+}
+
+/**
+ * Corrects a list's name and whether it has a checkbox, moves it, archives it or brings it back, or
+ * refuses each that would become different and was corrected after `based_on`, and then what
+ * `refusalOfList` does (docs/design/api.md, Correcting a list).
+ */
+async function correctListOf(id: string, request: Request, notebook: Notebook): Promise<Response> {
+	const { based_on, ...sent } = await correctionOfList(request);
+	const found = notebook.lists.find((each) => each.id === id);
+	if (!found) return noSuchList();
+	const list = { ...found, place: placesOf(notebook).indexOf(id) + 1 };
+	const since = notebook.corrections
+		.slice(correctionsBefore(based_on))
+		.flatMap((each) => ('list' in each && each.list === id ? [each.of] : []));
+	const fields: ListFields = Object.fromEntries(
+		Object.entries(sent).filter(([field, value]) => value !== list[field as keyof ListFields])
+	);
+	const refused = Object.keys(fields).filter((field) => since.some((of) => field in of));
+	if (refused.length > 0) {
+		const now = refused.map((field) => [field, list[field as keyof ListFields]]);
+		return changedSince(
+			afterCorrections('position-12', notebook),
+			Object.fromEntries(now) as ListFields
+		);
+	}
+	const refusal = refusalOfList(list, fields, notebook);
+	if (refusal) return refusal;
+	const { place, archived, ...rest } = fields;
+	if (Object.keys(rest).length > 0) changeList(notebook, id, rest);
+	if (place !== undefined) putList(notebook, id, place);
+	if (archived !== undefined) setListArchived(notebook, id, archived);
+	const body: Schemas['Answer_List_'] = {
+		position: afterCorrections('position-19', notebook),
+		data: { ...list, ...fields, place: placesOf(notebook).indexOf(id) + 1 }
+	};
+	return Response.json(body);
+}
+
+/** The answer to a request that added this list, now or, for a repeat, before. */
+function answerAddedList(list: Schemas['List'], status: 200 | 201): Response {
+	const body: Schemas['Answer_List_'] = { position: 'position-18', data: list };
+	return Response.json(body, { status });
+}
+
+/** What a request has of a list to add, unless the server does not take that. */
+async function additionOfList(request: Request): Promise<Schemas['ListToAdd']> {
+	const addition = (await request.json()) as Schemas['ListToAdd'];
+	if (Object.keys(addition).toSorted().join() !== 'has_checkbox,name,request_id')
+		throw new Error('the server takes a list with these three and nothing else');
+	if (!addition.name.trim() || typeof addition.has_checkbox !== 'boolean')
+		throw new Error('the server takes no blank name and nothing but a boolean for the checkbox');
+	return addition;
+}
+
+/** The lists with this one last of those in use, after which the archived ones come. */
+function withListAdded(
+	inUse: readonly Schemas['List'][],
+	added: Schemas['List'],
+	{ lists }: Notebook
+): Schemas['List'][] {
+	const archived = lists.filter((each) => each.archived);
+	const moved = archived.map((each, at) => ({ ...each, place: added.place + 1 + at }));
+	return [...inUse, added, ...moved];
+}
+
+/**
+ * Adds a list, answers a repeat with the list as it is now, or refuses a request that came before
+ * with another name or checkbox, and then a name that another list in use has (docs/design/api.md,
+ * Adding a list).
+ */
+async function addList(request: Request, notebook: Notebook): Promise<Response> {
+	const { request_id, name, has_checkbox } = await additionOfList(request);
+	const sent = JSON.stringify([name, has_checkbox]);
+	const before = notebook.addedLists[request_id];
+	if (before) {
+		const known = notebook.lists.find(({ id }) => id === before.id);
+		return known && before.sent === sent ? answerAddedList(known, 200) : savedBefore(known ?? null);
+	}
+	const inUse = notebook.lists.filter(({ archived }) => !archived);
+	const taken = listWithName(inUse, name);
+	if (taken) return listNameTaken(taken);
+	const id = `added-list-${String(notebook.lists.length)}`;
+	const place = (inUse.at(-1)?.place ?? 0) + 1;
+	const added = { id, name, place, has_checkbox, archived: false };
+	notebook.lists = withListAdded(inUse, added, notebook);
+	notebook.addedLists[request_id] = { id, sent };
+	return answerAddedList(added, 201);
 }
 
 /** What a write is answered with, or `undefined` for an address that takes none. */
@@ -589,28 +1361,157 @@ async function write(
 	request: Request,
 	notebook: Notebook
 ): Promise<Response | undefined> {
+	if (path === '/api/campaigns') return makeCampaign(request, notebook);
 	const about = /\/entities\/([^/]+)\/journal\/append$/.exec(path)?.[1];
 	if (about !== undefined) return append(about, request, notebook);
 	if (path.endsWith('/entities')) return add(request, notebook);
+	if (path.endsWith('/members')) return changeMembers(path, request, notebook, addMember);
+	if (path.endsWith('/lists')) return addList(request, notebook);
 	return path.endsWith('/sessions/start') ? start(request, notebook) : undefined;
 }
 
-/** Corrects the entity or the entry at an address, or refuses. */
+/** What a request corrects of a campaign, unless this server does not take or know that. */
+async function correctionOfCampaign(request: Request): Promise<Schemas['CampaignToCorrect']> {
+	const correction = (await request.json()) as Schemas['CampaignToCorrect'];
+	const { name, first_session_number: first } = correction;
+	if (Object.keys(correction).length < 2 || name?.trim() === '')
+		throw new Error('the server takes no correction of nothing, and no blank name');
+	if ('first_session_number' in correction && !(Number.isInteger(first) && isFirstNumber(first)))
+		throw new Error('the server takes no such number for a first session');
+	return correction;
+}
+
+const isFirstNumber = (number = -1) => number >= 0 && number <= 1_000_000;
+
+/**
+ * Corrects a campaign's name and the number of its first session, archives it or brings it back,
+ * or refuses each that would become different and was corrected after `based_on`. An archived one
+ * takes nothing but being brought back alone (docs/design/api.md, Correcting a campaign). An admin who
+ * is not part of it is not given the number, and a request with one is refused whole.
+ */
+async function correctCampaignOf(
+	id: string,
+	request: Request,
+	notebook: Notebook
+): Promise<Response> {
+	const campaign = correctableIn(notebook, id);
+	if (!campaign) return noSuchCampaign();
+	const { based_on, ...sent } = await correctionOfCampaign(request);
+	if (campaign.first_session_number === null && 'first_session_number' in sent)
+		return noSuchCampaign();
+	if (campaign.archived && JSON.stringify(sent) !== '{"archived":false}') return campaignArchived();
+	const since = notebook.campaignCorrections
+		.slice(correctionsBefore(based_on))
+		.flatMap((each) => (each.campaign === id ? [each.of] : []));
+	const fields: CampaignFields = Object.fromEntries(
+		Object.entries(sent).filter(
+			([field, value]) => value !== campaign[field as keyof CampaignFields]
+		)
+	);
+	const refused = Object.keys(fields).filter((field) => since.some((of) => field in of));
+	if (refused.length > 0) {
+		const now = refused.map((field) => [field, campaign[field as keyof CampaignFields]]);
+		return changedSince(
+			afterCampaignCorrections('position-14', notebook),
+			Object.fromEntries(now) as CampaignFields
+		);
+	}
+	changeCampaign(id, fields, notebook);
+	const body: Schemas['Answer_CorrectedCampaign_'] = {
+		position: afterCampaignCorrections('position-13', notebook),
+		data: correctableIn(notebook, id) ?? campaign
+	};
+	return Response.json(body);
+}
+
+/** The campaign as an answer to a correction has it: one that the user is not part of for an admin alone, without its numbers. */
+function correctableIn(
+	{ campaigns, othersCampaigns, user }: Notebook,
+	id: string
+): Schemas['CorrectedCampaign'] | undefined {
+	const own = campaigns.find((each) => each.id === id);
+	const other = user.is_admin ? othersCampaigns.find((each) => each.id === id) : undefined;
+	if (own || !other) return own;
+	const { name, archived } = other;
+	return { id, name, archived, first_session_number: null, next_session_number: null };
+}
+
+/** Changes these fields of a campaign, whose sessions have to be the notebook's for a number. */
+function changeCampaign(id: string, fields: CampaignFields, notebook: Notebook): void {
+	const { name, first_session_number: first, archived } = fields;
+	if (first !== undefined && notebook.campaigns[0]?.id !== id)
+		throw new Error('this server only knows the sessions of the first campaign');
+	if (archived !== undefined) correctFieldsOfCampaign(notebook, id, { archived });
+	if (name !== undefined) correctFieldsOfCampaign(notebook, id, { name });
+	if (first !== undefined) renumber(notebook, first);
+}
+
+/**
+ * Adds or corrects a member of the campaign at an address. A user who has no member in use there by
+ * then is not given the campaign any more, and one who has one from now on is.
+ */
+async function changeMembers(
+	path: string,
+	request: Request,
+	notebook: Notebook,
+	change: (request: Request, notebook: Notebook) => Promise<Response>
+): Promise<Response> {
+	const id = campaignIn(path) ?? '';
+	const there = asIn(id, notebook);
+	const wasPartOfIt = isPartOf(there);
+	const answer = await change(request, there);
+	if (wasPartOfIt && !isPartOf(there)) letGoOf(id, notebook);
+	if (!wasPartOfIt && isPartOf(there)) letInto(id, notebook);
+	return answer;
+}
+
+/** Corrects the campaign, the entity, the entry, the member or the list at an address, or refuses. */
 async function correctAt(path: string, request: Request, notebook: Notebook): Promise<Response> {
-	const [, what, id = ''] = /\/(entities|entries)\/([^/]+)$/.exec(path) ?? [];
+	const campaign = /^\/api\/campaigns\/([^/]+)$/.exec(path)?.[1];
+	if (campaign !== undefined) return correctCampaignOf(campaign, request, notebook);
+	const [, what, id = ''] = /\/(entities|entries|members|lists)\/([^/]+)$/.exec(path) ?? [];
 	if (what === 'entities') return correctOne(id, request, notebook);
+	if (what === 'lists') return correctListOf(id, request, notebook);
+	if (what === 'members')
+		return changeMembers(path, request, notebook, (sent, there) =>
+			correctMemberOf(id, sent, there)
+		);
 	return what ? correctEntryOf(id, request, notebook) : new Response(null, { status: 404 });
 }
 
-/** Whether an address is in a campaign that the notebook does not give, as it is to a user who was put out. */
-function isInNoCampaign(path: string, { campaigns }: Notebook): boolean {
-	const about = /^\/api\/campaigns\/([^/]+)\//.exec(path)?.[1];
-	return about !== undefined && !campaigns.some(({ id }) => id === about);
+/**
+ * The refusal of a request in a campaign that the notebook does not give, as it is to a user who
+ * was put out, or of a change in an archived one; `undefined` for any other request. Of the others'
+ * campaigns an admin is given the members and the users to link (docs/design/api.md, An admin and any
+ * campaign).
+ */
+function refusalIn(
+	path: string,
+	{ method }: Request,
+	{ campaigns, othersCampaigns, user }: Notebook
+): Response | undefined {
+	const about = campaignIn(path);
+	if (about === undefined) return undefined;
+	const isOfRoster = /^\/api\/campaigns\/[^/]+\/(members|users)(\/|$)/.test(path);
+	const given = user.is_admin && isOfRoster ? [...campaigns, ...othersCampaigns] : campaigns;
+	const campaign = given.find(({ id }) => id === about);
+	if (!campaign) return noSuchCampaign();
+	return campaign.archived && method !== 'GET' ? campaignArchived() : undefined;
+}
+
+/** The position of an answer about campaigns, which says too how many corrections of one came before it. */
+function afterCampaignCorrections(position: string, notebook: Notebook): string {
+	return afterCorrections(position, { corrections: notebook.campaignCorrections });
+}
+
+/** Someone archives every campaign of the notebook, or brings them back. */
+export function setArchived(notebook: Notebook, archived: boolean): void {
+	for (const { id } of notebook.campaigns) correctFieldsOfCampaign(notebook, id, { archived });
 }
 
 /**
  * A `fetch` answered by a server that holds `notebook`, read at each request. An
- * entity or a text it is asked to add, a correction, or a session to start, goes into
+ * entity, a text, a member or a list it is asked to add, a campaign to make, a correction, or a session to start, goes into
  * `notebook`, for the reads after it.
  *
  * @param notebook - What the server holds; a test may change it between requests.
@@ -625,7 +1526,8 @@ export function serving(
 		const path = url.pathname;
 		const first = instead(path, request);
 		if (first) return first;
-		if (isInNoCampaign(path, notebook)) return noSuchCampaign();
+		const refusal = refusalIn(path, request, notebook);
+		if (refusal) return refusal;
 		if (request.method === 'PATCH') return correctAt(path, request, notebook);
 		const reads = request.method === 'GET' ? answerTo(url, notebook) : undefined;
 		const writes = request.method === 'POST' ? await write(path, request, notebook) : undefined;
@@ -651,11 +1553,26 @@ export function losingFirstAnswer(notebook: Notebook): (request: Request) => Pro
 			first = { id, sent, answer };
 			throw new TypeError('connection lost');
 		}
-		if (id !== first.id) return server(request);
+		const refusal = refusalIn(new URL(request.url).pathname, request, notebook);
+		if (refusal) return refusal;
+		// The server knows the members and the lists it added, and the campaigns it made, by itself.
+		if (id !== first.id || /\/(members|lists|campaigns)$/.test(request.url)) return server(request);
 		if (sent === first.sent) return Response.json(first.answer);
 		const about = first.answer.data.id;
 		const written = notebook.entities.find((each) => each.id === about);
 		if (!written) throw new Error('the first save wrote nothing');
 		return savedBefore({ ...written, journal: notebook.journals[about] ?? [] });
+	};
+}
+
+/** A server that holds `notebook` and has the first correction, though its answer is lost. */
+export function losingFirstCorrection(notebook: Notebook): (request: Request) => Promise<Response> {
+	const server = serving(notebook);
+	let isLost = false;
+	return async (request) => {
+		const answer = await server(request);
+		if (request.method !== 'PATCH' || isLost) return answer;
+		isLost = true;
+		throw new TypeError('connection lost');
 	};
 }

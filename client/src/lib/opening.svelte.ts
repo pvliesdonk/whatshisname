@@ -6,8 +6,8 @@
 // is kept-typed.ts's.
 
 import type { CampaignContent } from '#lib/campaign.svelte.ts';
+import type { KeptHere } from '#lib/kept-campaigns.svelte.ts';
 import type { KeptEntryCorrections, TypedIn } from '#lib/kept-texts.svelte.ts';
-import type { KeptTyped } from '#lib/kept-typed.ts';
 import { hasPanel } from '#lib/shown-campaign.svelte.ts';
 
 /** Where the page is, each time it is asked. */
@@ -17,7 +17,12 @@ export interface OpeningAt {
 	/** The id of the user whose campaign the page shows, once it does. */
 	readonly user: string | undefined;
 	readonly loggedOut: boolean;
+	/** Whether the page opens with this campaign, and not in the place of another, nor when the user comes back to it. */
+	readonly isFirst: boolean;
 }
+
+/** What is typed in the campaign and not saved, as far as the page opens on it. */
+type KeptToOpen = Pick<KeptHere, 'lastOf' | 'entries'>;
 
 /** What the page does as it opens. */
 export interface OpeningPage {
@@ -42,7 +47,7 @@ const panelOf = (typed: TypedIn) => ('sheet' in typed ? typed.sheet.beside : typ
 
 /** Opens the page once, where the user goes on, and says from when it is there. */
 export class Opening {
-	readonly #kept: KeptTyped;
+	readonly #kept: KeptToOpen;
 	readonly #at: OpeningAt;
 	readonly #page: OpeningPage;
 	#hasOpened = $state(false);
@@ -50,11 +55,11 @@ export class Opening {
 	#opens = false;
 
 	/**
-	 * @param kept - What is typed and not saved.
+	 * @param kept - What is typed in the campaign and not saved.
 	 * @param at - Where the page is.
 	 * @param page - What the page does.
 	 */
-	constructor(kept: KeptTyped, at: OpeningAt, page: OpeningPage) {
+	constructor(kept: KeptToOpen, at: OpeningAt, page: OpeningPage) {
 		this.#kept = kept;
 		this.#at = at;
 		this.#page = page;
@@ -91,12 +96,14 @@ export class Opening {
 	/**
 	 * Where the user goes on: where they typed last, if that can be shown. An address that
 	 * names an entity stays, so that a link leads where it says; what was typed elsewhere
-	 * then waits there. So does a text whose entity is gone: the lists show it.
+	 * then waits there. So does a text whose entity is gone: the lists show it. In the place of
+	 * another campaign nothing opens by itself, since nobody asked for it, nor when the user
+	 * comes back from another screen, nor in an archived campaign, where nothing can be saved.
 	 */
 	#whereToGoOn(read: CampaignContent): TypedIn | undefined {
-		const last = this.#at.loggedOut ? undefined : this.#kept.lastOf(read.user.id);
-		if (!last) return undefined;
-		const { entity } = this.#at;
+		const { entity, isFirst, loggedOut } = this.#at;
+		const last = isFirst && !loggedOut ? this.#kept.lastOf(read.user.id) : undefined;
+		if (!last || read.campaign.archived) return undefined;
 		if (entity !== undefined && entity !== panelOf(last)) return undefined;
 		return 'sheet' in last || hasPanel(read, last.entity) ? last : undefined;
 	}

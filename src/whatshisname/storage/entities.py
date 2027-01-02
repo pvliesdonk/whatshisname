@@ -22,7 +22,7 @@ from whatshisname.storage.tables import ENTITY, ENTITY_VERSION, ENTRY_VERSION, L
 if TYPE_CHECKING:
     from collections.abc import Collection, Mapping, Sequence
 
-    from sqlalchemy import Connection, RowMapping, Table
+    from sqlalchemy import Connection, RowMapping, Select, Table
 
     from whatshisname.storage.changes import SentRequest, Write
     from whatshisname.storage.engines import Database
@@ -47,7 +47,7 @@ class ChangedSinceError(Exception):
         position: Up to which change those values are true.
     """
 
-    def __init__(self, present: Mapping[str, str | UUID], position: Position) -> None:
+    def __init__(self, present: Mapping[str, Any], position: Position) -> None:
         """Keep what the user has not seen.
 
         Args:
@@ -62,6 +62,26 @@ class ChangedSinceError(Exception):
 
 class NoSuchListError(Exception):
     """The campaign has no list with this identifier."""
+
+
+class ListArchivedError(Exception):
+    """The list is archived, so nothing is added to it or moved into it.
+
+    Attributes:
+        archived_list: That list, as it is now.
+        position: Up to which change that is true.
+    """
+
+    def __init__(self, archived_list: RowMapping, position: Position) -> None:
+        """Keep which list it is.
+
+        Args:
+            archived_list: The list.
+            position: Up to which change it is as given.
+        """
+        super().__init__("the list is archived")
+        self.archived_list = archived_list
+        self.position = position
 
 
 @dataclass(frozen=True)
@@ -132,9 +152,10 @@ def add_entity(
 
     Raises:
         NoSuchListError: The campaign has no such list.
+        ListArchivedError: The list is archived.
         RequestIdReusedError: Another request of the user's with the same
             identifier was saved; ``find_entity_written_by`` finds the entity
-            it added or wrote about.
+            it added or wrote about, if any.
         sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
     """
     try:
@@ -144,8 +165,9 @@ def add_entity(
             entity_id = add_entity_within(write, new)
     except RequestAlreadySavedError as earlier:
         with database.reader.connect() as connection:
-            entity = find_entity_written_by(connection, earlier.number)
-            return AddedEntity(entity["id"], already_saved=True)
+            # The same request, so it added an entity and wrote no entry.
+            entity_id = connection.scalars(_entities_touched_by(earlier.number)).one()
+            return AddedEntity(entity_id, already_saved=True)
     return AddedEntity(entity_id, already_saved=False)
 
 
@@ -161,6 +183,7 @@ def add_entity_within(write: Write, new: NewEntity) -> UUID:
 
     Raises:
         NoSuchListError: The campaign has no such list.
+        ListArchivedError: The list is archived.
         sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
     """
     _check_list(write.connection, new.campaign_id, new.list_id)
@@ -181,16 +204,22 @@ def add_entity_within(write: Write, new: NewEntity) -> UUID:
 
 
 def _check_list(connection: Connection, campaign_id: UUID, list_id: UUID) -> None:
-    """Raise when the list is not one of the campaign's.
+    """Raise when no entity can come into the list.
 
-    The table refuses it too, without saying which of its keys was broken.
+    The table refuses a list that is not one of the campaign's too, without
+    saying which of its keys was broken. It takes an archived one.
+
+    Raises:
+        NoSuchListError: The campaign has no such list.
+        ListArchivedError: The list is archived.
     """
-    found = connection.scalar(
-        select(LIST.c.id).where(LIST.c.campaign_id == campaign_id, LIST.c.id == list_id)
-    )
+    one = select(LIST).where(LIST.c.campaign_id == campaign_id, LIST.c.id == list_id)
+    found = connection.execute(one).mappings().one_or_none()
     if found is None:
         message = "the campaign has no such list"
         raise NoSuchListError(message)
+    if found["archived"]:
+        raise ListArchivedError(found, read_position(connection))
 
 
 def correct_entity(database: Database, correction: EntityCorrection, *, user_id: UUID) -> None:
@@ -199,6 +228,8 @@ def correct_entity(database: Database, correction: EntityCorrection, *, user_id:
     What is refused is decided in the database transaction of the write, so
     no other change comes between. A field that already has the value given is
     left at that, whoever gave it; when no other is left, no change is recorded.
+    So an entity in an archived list is corrected like any other, also with its
+    own list among the fields.
 
     Args:
         database: The open database.
@@ -208,6 +239,8 @@ def correct_entity(database: Database, correction: EntityCorrection, *, user_id:
     Raises:
         NoSuchEntityError: The campaign has no such entity.
         NoSuchListError: The campaign has no such list to move it to.
+        ListArchivedError: The list to move it to is archived. Like the one
+            above, whatever was changed since the user read the entity.
         ChangedSinceError: A field that would become different was changed
             since the user read it, or nobody can tell. Nothing is written, of
             the other fields either.
@@ -301,10 +334,10 @@ def find_entity(connection: Connection, campaign_id: UUID, entity_id: UUID) -> R
     return connection.execute(entity).mappings().one_or_none()
 
 
-def find_entity_written_by(connection: Connection, change_number: int) -> RowMapping:
+def find_entity_written_by(connection: Connection, change_number: int) -> RowMapping | None:
     """Find the entity a request added or wrote about, by the change that was made for it.
 
-    One ``request_id`` can come with an addition of either kind, so whoever
+    One ``request_id`` can come with an addition of any kind, so whoever
     looks up the earlier request does not know which it was. A change that
     wrote an entry is about the entity of that one, whatever others it added
     because the text mentions them.
@@ -314,19 +347,25 @@ def find_entity_written_by(connection: Connection, change_number: int) -> RowMap
         change_number: The number of the change.
 
     Returns:
-        The entity as it is now, in whichever campaign that is.
+        The entity as it is now, in whichever campaign that is; None when the
+        change touched no entity and no entry in the journal of one, as one
+        that added a member.
 
     Raises:
-        sqlalchemy.exc.NoResultFound: The change touched no entity and no
-            entry in the journal of one.
         sqlalchemy.exc.MultipleResultsFound: It wrote several entries, or
             none and touched several entities.
     """
     written_about = select(ENTRY_VERSION.c.entity_id).where(
         ENTRY_VERSION.c.change_number == change_number
     )
-    added = select(ENTITY_VERSION.c.id).where(ENTITY_VERSION.c.change_number == change_number)
     entity_id = connection.scalars(written_about).one_or_none()
     if entity_id is None:
-        entity_id = connection.scalars(added).one()
+        entity_id = connection.scalars(_entities_touched_by(change_number)).one_or_none()
+    if entity_id is None:
+        return None
     return connection.execute(select(ENTITY).where(ENTITY.c.id == entity_id)).mappings().one()
+
+
+def _entities_touched_by(change_number: int) -> Select[UUID]:
+    """Select the identifiers of the entities a change touched."""
+    return select(ENTITY_VERSION.c.id).where(ENTITY_VERSION.c.change_number == change_number)

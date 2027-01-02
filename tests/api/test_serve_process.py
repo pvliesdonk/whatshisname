@@ -30,6 +30,7 @@ import pytest
 from tests.support.database import read_generation
 from tests.support.revisions import Revisions
 from whatshisname.api.login_sessions import LOGIN_SESSION_COOKIE
+from whatshisname.api.serve import NO_CAMPAIGN_NO_ADMIN
 from whatshisname.storage.engines import open_database
 from whatshisname.storage.login_sessions import LoginSessions
 from whatshisname.storage.revisions import make_database
@@ -43,6 +44,7 @@ pytestmark = pytest.mark.medium
 
 STARTED = "Application startup complete"
 START_TIMEOUT = 30.0
+README = Path(__file__).parents[2] / "README.md"
 COMMAND = str(Path(sys.executable).parent / "whatshisname")
 
 
@@ -136,7 +138,6 @@ def _environment(data_folder: Path) -> dict[str, str]:
         "WHATSHISNAME_OIDC_CLIENT_SECRET": "not-a-secret",
         "WHATSHISNAME_PUBLIC_URL": "https://notebook.example.invalid",
         "WHATSHISNAME_DATA_DIR": str(data_folder),
-        "WHATSHISNAME_FIRST_CAMPAIGN_NAME": "The Salt Road",
     }
 
 
@@ -250,22 +251,40 @@ def test_a_second_server_on_the_same_folder_does_not_start(data_folder: Path) ->
     assert told.startswith("whatshisname: WHATSHISNAME_DATA_DIR: a server is already running")
 
 
+def test_a_start_says_how_to_name_an_admin_in_the_words_of_the_readme(data_folder: Path) -> None:
+    # In a process, since only there is standard error what an operator reads.
+    told = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from whatshisname.api.serve import main; main([], run=lambda *_, **__: None)",
+        ],
+        env=_environment(data_folder),
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stderr.splitlines()
+
+    assert told == [f"whatshisname: {NO_CAMPAIGN_NO_ADMIN}"]
+    assert told[0] in README.read_text(encoding="utf-8")
+
+
 def test_an_upgrade_is_told_on_standard_error(data_folder: Path, tmp_path: Path) -> None:
     # In a process, since pytest sets up logging of its own. The login is one
     # that records nobody at the start.
     revisions = Revisions(tmp_path)
     revisions.add_generation()
-    revisions.add_campaigns()
     make_database(data_folder / "notebook.db", tmp_path)
     revisions.add("pass")
     program = (
         "import logging, sys; from pathlib import Path;"
         "from tests.support.login import WITHOUT_A_LOGIN_SESSION;"
-        "from whatshisname.api import serve;"
+        "from whatshisname.api import serve; from whatshisname.api.admins import Admins;"
         "made_for_the_test = Path(sys.argv[2]); real = serve.open_data_folder;"
         "serve.open_data_folder = lambda folder: real(folder, made_for_the_test);"
         "serve.serve(WITHOUT_A_LOGIN_SESSION,"
-        " serve.NotebookSettings(Path(sys.argv[1]), 'The Salt Road'), host='', port=0,"
+        # With an admin, so that no campaign is looked for: the test's database has none of them.
+        " serve.NotebookSettings(Path(sys.argv[1]), Admins('', frozenset('a'))), host='', port=0,"
         " run=lambda *_, **__: logging.getLogger('another').warning('bare'))"
     )
 
@@ -277,5 +296,5 @@ def test_an_upgrade_is_told_on_standard_error(data_folder: Path, tmp_path: Path)
     ).stderr.splitlines()
 
     assert len(told) == 4
-    assert told[0].startswith("whatshisname: the database is at revision 4")
-    assert told[2:] == ["whatshisname: the database is at revision 5 now", "bare"]
+    assert told[0].startswith("whatshisname: the database is at revision 1")
+    assert told[2:] == ["whatshisname: the database is at revision 2 now", "bare"]

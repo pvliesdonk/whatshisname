@@ -4,7 +4,7 @@ Whatshisname: a self-hosted, shared notebook for a tabletop roleplaying group, k
 
 ## Status
 
-Nothing is released, and there is no notebook to use yet. The server logs users in and keeps a campaign with its lists, members, sessions and entities. Its API reads all of these, adds and corrects entities, moves them to another list, adds text to their journals, corrects the entries there, and starts sessions. The client shows the campaign's lists, entities and latest session and each entity's journal, adds an entity with a first entry, adds text to an entity's journal, also from the sheet that adds an entity, corrects an entity's title and summary, corrects and removes the entries of a journal, mentions entities in all these texts of a journal, new ones too, which the save of the text adds, shows both versions to choose from when someone else changed the same meanwhile, moves an entity to another list, keeps what is typed in the browser until it is saved, and starts the next session. What comes next is in the [roadmap](docs/design/roadmap.md), Capture at the table.
+Nothing is released yet: what there is to run is an image of the newest build ([Running the image](#running-the-image)). In it users log in through your login service, and an admin makes campaigns. Whoever is part of a campaign shapes its roster and its lists, starts its sessions, adds entities, corrects them and moves them between lists, writes in their journals and mentions other entities there. What someone types stays in their browser until it is saved. [The look](docs/design/look.md) describes the screens, and [API](docs/design/api.md) the routes behind them. What comes next is in the [roadmap](docs/design/roadmap.md), The argument for order: putting an entity below another, and then Nothing is lost, seeing and reversing any change.
 
 ## Where to look
 
@@ -40,20 +40,17 @@ make serve-api      # in one terminal
 make serve-client   # in another
 ```
 
-`make serve-api` serves <http://127.0.0.1:8000/api/version> with no proxy and no login, on this machine only: every request is from the fixed name `dev` (`make serve-api DEV_USER=zoë` picks another). `dev` is a member of the campaign, by [`scripts/developer_roster.toml`](scripts/developer_roster.toml); another name is a user who is part of no campaign, and sees none. Its database is in `.data/`, which git ignores; remove that folder to start with an empty one. `make serve-client` serves the client's page and prints its address; it passes `/api` on to the server at `API_PROXY_TARGET` (default `http://127.0.0.1:8000`), and the page shows the campaign, and its menu the server's version and who is logged in. After the drawing in `client/static/favicon.svg` changes, `cd client && node scripts/render-icons.ts` renders the icons a phone installs the notebook with. `make check` leaves out the browser tests, which CI runs after merge, on `main`, and before merge only on Renovate's pull requests. [`AGENTS.md`](AGENTS.md) (Hard PR Acceptance Gates, 7) says before which pushes to run them; never run them while `make check` runs, since both write `client/.svelte-kit/output`: `make install-browser` once, then `make test-browser`. They run in Chromium and in WebKit. Playwright's WebKit runs only on Debian and Ubuntu among Linux systems; elsewhere on Linux, with Docker, set `WEBKIT_IN_DOCKER=1` for both commands, and WebKit runs in Playwright's own image. It reaches the tests' servers through the host's network, which Docker Desktop on macOS and Windows does not share, so the option is for Linux. A Docker container that starts or stops on the same machine can make Chromium drop requests, which fails a test now and then. On Linux, `make test-browser-isolated` runs Chromium's tests in a network of their own, and `make test-browser BROWSER_TEST_ARGS="--project=iphone"` then runs WebKit's; the first needs `unshare`, `ip` and a system that lets a user make a network namespace. `make help` lists the single checks, and [`AGENTS.md`](AGENTS.md) holds the conventions.
+`make serve-api` serves <http://127.0.0.1:8000/api/version> with no proxy and no login, on this machine only: every request is from the fixed name `dev` (`make serve-api DEV_USER=zoë` picks another). `dev` is an admin, and no other name is; `WHATSHISNAME_ADMINS` is not read here. Started as `dev`, the script makes a campaign through the API when there is none, with `dev` as its first member; another name is a user who is part of no campaign, and sees none. Its database is in `.data/`, which git ignores; remove that folder to start with an empty one. `make serve-client` serves the client's page and prints its address; it passes `/api` on to the server at `API_PROXY_TARGET` (default `http://127.0.0.1:8000`), and the page shows the campaign, and its menu the server's version and who is logged in. After the drawing in `client/static/favicon.svg` changes, `cd client && node scripts/render-icons.ts` renders the icons a phone installs the notebook with. `make check` leaves out the browser tests, which CI runs after merge, on `main`, and before merge only on Renovate's pull requests. [`AGENTS.md`](AGENTS.md) (Hard PR Acceptance Gates, 7) says before which pushes to run them; never run them while `make check` runs, since both write `client/.svelte-kit/output`: `make install-browser` once, then `make test-browser`. They run in Chromium and in WebKit. Playwright's WebKit runs only on Debian and Ubuntu among Linux systems; elsewhere on Linux, with Docker, set `WEBKIT_IN_DOCKER=1` for both commands, and WebKit runs in Playwright's own image. It reaches the tests' servers through the host's network, which Docker Desktop on macOS and Windows does not share, so the option is for Linux. A Docker container that starts or stops on the same machine can make Chromium drop requests, which fails a test now and then. On Linux, `make test-browser-isolated` runs Chromium's tests in a network of their own, and `make test-browser BROWSER_TEST_ARGS="--project=iphone"` then runs WebKit's; the first needs `unshare`, `ip` and a system that lets a user make a network namespace. `make help` lists the single checks, and [`AGENTS.md`](AGENTS.md) holds the conventions.
 
 ## Running the image
 
 One image serves the API and the client's page from one origin. CI builds it, checks it, and publishes it from `main` as `ghcr.io/pvliesdonk/whatshisname:edge`, together with `sha-<commit>` for each build it publishes. It needs Docker with Compose.
 
-**If you already run the `edge` image, do two things before you update to a build that needs them.** An updater that takes `edge` by itself meets this too. The notebook now keeps a database in a folder of yours, and makes a campaign in it that needs a name; it does not start without either.
+**If you already run the `edge` image without a data folder, make one before you update.** An updater that takes `edge` by itself meets this too. The notebook keeps a database in a folder of yours, and does not start without it. Make the folder ([The data folder](#the-data-folder)), and add to your compose file what [`compose.yaml`](compose.yaml) now has for it: `WHATSHISNAME_DATA_DIR: /data` under `environment`, and the whole `volumes` part.
 
-1. Make the folder ([The data folder](#the-data-folder)), and add to your compose file what [`compose.yaml`](compose.yaml) now has for it: `WHATSHISNAME_DATA_DIR: /data` under `environment`, and the whole `volumes` part. Skip this if you have it already.
-2. Choose the campaign's name ([The first campaign](#the-first-campaign)), and set it as `WHATSHISNAME_FIRST_CAMPAIGN_NAME` under `environment`.
+Only then update. If you updated first, the container restarts over and over, the page does not open, and `docker compose logs notebook` says `whatshisname: WHATSHISNAME_DATA_DIR is not set`. Nothing is lost: make the folder and run `docker compose up --detach`.
 
-Only then update. If you updated first, the container restarts over and over, the page does not open, and `docker compose logs notebook` says which is missing: `whatshisname: WHATSHISNAME_DATA_DIR is not set`, or the same of `WHATSHISNAME_FIRST_CAMPAIGN_NAME`. Nothing is lost: do what is missing and run `docker compose up --detach`.
-
-[`compose.yaml`](compose.yaml) is the example to run it from. It needs the data folder, a name for the campaign and the login's settings, all below; then `docker compose up --detach` starts it. It publishes no port on purpose: the notebook is meant to sit behind your own reverse proxy, which terminates TLS ([threat model](docs/design/threat-model.md), T10). Put the service on your proxy's network and send the proxy to `http://notebook:8000`.
+[`compose.yaml`](compose.yaml) is the example to run it from. It needs the data folder and the login's settings, both below; then `docker compose up --detach` starts it, and you make the campaign in the app ([The first campaign](#the-first-campaign)). It publishes no port on purpose: the notebook is meant to sit behind your own reverse proxy, which terminates TLS ([threat model](docs/design/threat-model.md), T10). Put the service on your proxy's network and send the proxy to `http://notebook:8000`.
 
 To bring a newer build into use, from the directory with your compose file:
 
@@ -93,7 +90,7 @@ That makes `data`, which `compose.yaml` binds into the container at `/data`. To 
 - **It belongs to user 10001**, the user in the container, who must be able to write to it.
 - **Nobody else should be able to read it**, hence mode 700. The database will hold everything the group writes, not encrypted, and the server does not guard the file against other users of the machine. Whoever is root there, or may run Docker, can read it all the same.
 - **It is on a disk of this machine, not on a network share.** SQLite's write-ahead log does not work over a network file system. The server refuses to start where SQLite says so, but a share may claim to support it, and the database can then be damaged.
-- **It is a folder on the disk, not the disk itself.** On a day the disk is not mounted, a folder on it is missing and Docker refuses to start the container. The disk's own mount point would still be there, empty, and would look like a new notebook.
+- **It is a folder on the disk, not the disk itself.** On a day the disk is not mounted, a folder on it is missing and Docker refuses to start the container. The disk's own mount point would still be there, empty, and the server would start a new notebook in it, without your campaigns.
 
 At the start, the server goes by what is in the folder:
 
@@ -151,18 +148,6 @@ The command says what it put back and where the database it replaced is. When it
 
 Do not put a backup back by hand. If the old database's `notebook.db-wal` is still there, SQLite adds its changes to the backup, and you get a mix of the two without any error. Login sessions in the backup come back to life, also of those who have logged out since. And nothing tells the notebook that it went back in time, so once devices keep their place in its history, they would show the wrong things.
 
-### The first campaign
-
-At its first start the server makes one campaign, with five lists: Quests, Places, People & things, Lore & rumours, and Loot. You choose its name, with `WHATSHISNAME_FIRST_CAMPAIGN_NAME`. In the `.env` file beside the compose file, put it in single quotes, so that a space, a `#` or a `$` in it stays as it is; write an apostrophe as `\'`:
-
-```sh
-WHATSHISNAME_FIRST_CAMPAIGN_NAME='The Salt Road'
-```
-
-- **Choose it with care: nothing can change it yet**, nor add a campaign or change the lists ([milestone 9](https://github.com/pvliesdonk/whatshisname/milestone/9)). Until the group has written something, you can start again: stop the server, empty the data folder, and start it with another name.
-- **It is needed until there is a campaign.** Without it the server does not start, and `docker compose logs notebook` says that it `is not set, and there is no campaign yet`. A database that an earlier build made without a campaign gets one in the same way.
-- **After that it does nothing**, and another name there changes nothing. Best remove it then: if the server ever finds an empty folder where your database should be, such as when a disk is not mounted, it then refuses to start, where it would otherwise make a new campaign. Only a backup from before there was a campaign asks for the name again.
-
 ### The login
 
 The notebook logs users in itself: it sends them to your OpenID Connect login service, such as Authelia, and keeps a login session of its own ([Login](docs/design/login.md)); the server does not start without it. It has been run against Authelia, on the owner's deployment and phone ([#284](https://github.com/pvliesdonk/whatshisname/issues/284)). Register the notebook there as a confidential client, with the redirect address `<public address>/api/login/callback`, and set:
@@ -171,7 +156,7 @@ The notebook logs users in itself: it sends them to your OpenID Connect login se
 - `WHATSHISNAME_OIDC_CLIENT_ID` and `WHATSHISNAME_OIDC_CLIENT_SECRET`: the client id and secret you registered, as they are: the notebook URL-encodes them itself, so do not give it a secret that is already encoded. Keep the secret out of the compose file, in an `.env` file beside it that only you can read.
 - `WHATSHISNAME_PUBLIC_URL`: the `https` address browsers open, with the path prefix if there is one, such as `https://notebook.example.org` or `https://example.org/tracker`.
 - `WHATSHISNAME_SESSION_IDLE_HOURS` and `WHATSHISNAME_SESSION_MAX_HOURS`: when a login session ends, in hours without a request and in hours after the login; 168 (a week) and 720 (30 days) by default.
-- `WHATSHISNAME_ADMINS`: optional, who the notebook's admins are: each one's subject at the login service, with commas between them, such as `0b7c9a52-6a0e-4f0f-9d0e-2f1f6f0c5f3e,c1d5e8f4-3b2a-4c6d-8e7f-9a0b1c2d3e4f`. [Temporary: the campaign's members](#temporary-the-campaigns-members), step 2, says how to find a subject. An admin can do nothing more than anyone else yet; making campaigns and changing who is in them comes later ([milestone 9](https://github.com/pvliesdonk/whatshisname/milestone/9)). The server reads it when it starts, so run `docker compose up --detach` after a change; `docker compose restart` keeps the old value. It does not start with a mistake in it, such as a comma too many, and the log says where. A subject that has a comma or a space in it cannot be named.
+- `WHATSHISNAME_ADMINS`: optional, who the notebook's admins are: each one's subject at the login service, with commas between them, such as `0b7c9a52-6a0e-4f0f-9d0e-2f1f6f0c5f3e,c1d5e8f4-3b2a-4c6d-8e7f-9a0b1c2d3e4f`. For the first admin, log in before you are part of a campaign: the page shows your subject, as your identifier, with a button to copy it, for as long as the notebook has no admin. [The first campaign](#the-first-campaign) has the steps, and another way to find a subject. An admin can read the name and username of every user of the notebook, and the name of every campaign with how many members it has, make a campaign with its first member, read and change who is in any campaign, themselves included, and rename any campaign, archive it and bring it back. All of it is under All campaigns in the menu: every campaign by its name, with how many members it has, and Make a campaign; from there its name and who is in it, to read and to change, and there it can be archived and brought back. Add yourself there to read what a group writes. The users show where one is chosen for a member. The server reads it when it starts, so run `docker compose up --detach` after a change; `docker compose restart` keeps the old value. It does not start with a mistake in it, such as a comma too many, and the log says where. A subject that has a comma or a space in it cannot be named.
 
 On an Android phone, once logged in, Chrome's menu installs the notebook as an app that opens without the browser's address bar, under whatever path prefix it is served ([#296](https://github.com/pvliesdonk/whatshisname/issues/296)).
 
@@ -179,12 +164,11 @@ Login sessions are kept in the database, so nobody has to log in again after a r
 
 `WHATSHISNAME_ROOT_PATH` names the path prefix your proxy strips, such as `/tracker`, when the notebook is not at the root of its host; it starts with `/` and does not end with one. The page works without it; the API's documentation page (`/api/docs`) and the server list in its description (`/api/openapi.json`), which other programs use to find the API, need it.
 
-Every page and API call then needs a login; only `/api/health`, the API's description (`/api/openapi.json`), its page (`/api/docs`), the tab's icon (`/favicon.svg`) and an iPhone's home-screen icon (`/apple-touch-icon.png`) answer without one. The description lists routes and shapes, no campaign data. The image has no login but this one: the script behind `make serve-api` is not in it, and `WHATSHISNAME_DEV_USER`, which earlier builds read, no longer does anything. To check on this machine alone that the image starts, publish the port to loopback only; starting does not reach the login service, so stand-in settings do. It needs a data folder and a name for the campaign as well. The campaign it makes stays in that folder, so give it one of its own and never your notebook's: `check-data` in the directory you are in, made as [The data folder](#the-data-folder) says; `--mount` refuses a folder that is not there, where `--volume` would make one:
+Every page and API call then needs a login; only `/api/health`, the API's description (`/api/openapi.json`), its page (`/api/docs`), the tab's icon (`/favicon.svg`) and an iPhone's home-screen icon (`/apple-touch-icon.png`) answer without one. The description lists routes and shapes, no campaign data. The image has no login but this one: the script behind `make serve-api` is not in it, and `WHATSHISNAME_DEV_USER`, which earlier builds read, no longer does anything. To check on this machine alone that the image starts, publish the port to loopback only; starting does not reach the login service, so stand-in settings do. It needs a data folder as well. The database it makes stays in that folder, so give it one of its own and never your notebook's: `check-data` in the directory you are in, made as [The data folder](#the-data-folder) says; `--mount` refuses a folder that is not there, where `--volume` would make one:
 
 ```sh
 docker run --detach --rm --name notebook-check -p 127.0.0.1:8000:8000 \
   --mount type=bind,src="$PWD/check-data",dst=/data -e WHATSHISNAME_DATA_DIR=/data \
-  -e WHATSHISNAME_FIRST_CAMPAIGN_NAME=Check \
   -e WHATSHISNAME_OIDC_ISSUER=https://login.example.invalid \
   -e WHATSHISNAME_OIDC_CLIENT_ID=check -e WHATSHISNAME_OIDC_CLIENT_SECRET=check \
   -e WHATSHISNAME_PUBLIC_URL=https://notebook.example.invalid \
@@ -193,36 +177,34 @@ curl --retry 10 --retry-all-errors http://127.0.0.1:8000/api/health
 docker stop notebook-check
 ```
 
-### Temporary: the campaign's members
+### The first campaign
 
-To read the campaign and write in it, a user has to be a member of it. Anyone else who logs in sees no campaign. There is no screen for that yet, so for now you list the members in a small file, and the server reads it when it starts. The members themselves are kept in the database. The file goes once the app can do this ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)), so build nothing on it.
+A new notebook has no campaign. An admin makes each one in the app, the first one too, and only you can name the first admin:
 
-1. **Have each person log in once.** Only then does the notebook know them, and only then does Authelia have an identifier for them, the *subject*.
-2. **Look up their subjects.** Authelia writes them to a new file with `authelia storage user identifiers export`, run where Authelia runs: the subject is the `identifier` beside the `username`, of the entry whose `service` is `openid`. Delete that file afterwards. With another login service, look for the user's `sub`. It is not their username or email address, which can change or go to someone else. Each person can also send you their own: once logged in, they read that they are not part of a campaign yet, with their subject under it and a button to copy it.
-3. **List them in `roster.toml`** beside your compose file, and restart the notebook.
+1. **Start it**, with the folder from [The data folder](#the-data-folder) and the settings from [The login](#the-login): `docker compose up --detach`. At each start, while there is no campaign and you have named no admin, `docker compose logs notebook` says:
 
-```toml
-[[member]]
-name = "Anna"
-subject = "0b7c9a52-6a0e-4f0f-9d0e-2f1f6f0c5f3e"
+   ```
+   whatshisname: the notebook has no campaign, and no admin is named who can make one. Log in, copy the identifier that the page shows, and start the server with WHATSHISNAME_ADMINS set to it; README.md, The first campaign
+   ```
 
-[[member]]
-name = "Bram"
-subject = "c1d5e8f4-3b2a-4c6d-8e7f-9a0b1c2d3e4f"
-```
+2. **Log in yourself**, at the notebook's address. The page says that you are not part of a campaign yet and that the notebook has no admin, and shows your identifier with a button to copy it. That is your *subject* at the login service.
+3. **Name yourself** as an admin: set `WHATSHISNAME_ADMINS` to it ([The login](#the-login)), in the `.env` file beside the compose file, and run `docker compose up --detach` again, which restarts the notebook with it. If you wrote a compose file of your own, it needs the line for `WHATSHISNAME_ADMINS` that [`compose.yaml`](compose.yaml) has. You stay logged in.
+4. **Load the page again, and make the campaign**: All campaigns, then Make a campaign. Give it a name, and its first member a name and, by Choose, a user. To be part of it, choose yourself. An admin who is not part of a campaign cannot read what the group writes in it.
 
-The first time, give the container the file: remove the `#` before the lines for it in [`compose.yaml`](compose.yaml), `WHATSHISNAME_TEMPORARY_ROSTER_FILE` and the part under `volumes`, and run `docker compose up --detach`. After a later change to the file, this is enough; nobody has to log in again, and someone who was not in the roster yet sees the campaign once they return to the page:
+The page shows an identifier only while the notebook has no admin. To name another admin later, have them log in once, and look up their subject at the login service. Authelia writes the subjects of all who have logged in to a new file with `authelia storage user identifiers export`, run where Authelia runs: the subject is the `identifier` beside the `username`, of the entry whose `service` is `openid`. Delete that file afterwards. With another login service, look for the user's `sub`. It is not their username or email address.
 
-```sh
-docker compose restart notebook
-docker compose logs notebook
-```
+- **Each campaign starts with five lists**: Quests, Places, People & things, Lore & rumours, and Loot. Its name, the number of its first session, which moves the number of every session with it, and its lists can be changed by anyone who is part of it, under Campaign setup in the menu. A list can be added, with a checkbox or without, renamed, given a checkbox or not, moved up or down, which is also the order of the lists on the main screen, and archived, behind the pencil in its row, unless it is the last one in use. Archived lists show apart, each with a button that brings it back.
+- **A campaign can be archived** there too: whoever is part of it can still read it, and nothing in it can be changed until one of them, or an admin, brings it back.
+- **An admin can make more campaigns** in the same way ([Making a campaign](docs/design/look.md#making-a-campaign)). A user who is part of more than one gets the one that was open last on their device, if it is in use, or else the newest in use, and opens another by the campaign's name in the top bar.
 
-- **The file decides who may read the campaign and write in it**, so only you should be able to change it. User 10001 must be able to read it, and it is bound read-only.
-- **Another name for the same subject renames the member.** Another subject names another user, and gives a second member.
-- **Taking someone out of the file does not take them out of the campaign**, and nothing can yet. To keep someone out, refuse them at your login service. A login session they already have in the notebook ends after `WHATSHISNAME_SESSION_MAX_HOURS` at the latest.
-- **Someone who has not logged in yet is left out**, and the log says so: `member 2 of the temporary roster file is not in the campaign`. Have them log in, and restart. The log counts the members from the top of the file and repeats no name.
-- **With a mistake in the file the server does not start** and changes nothing. The log says where, such as `whatshisname: WHATSHISNAME_TEMPORARY_ROSTER_FILE: /roster.toml: member 2 has no name`.
+### Who is in a campaign
+
+To read a campaign and write in it, a user has to be a member of it. Anyone else who logs in sees no campaign, and reads that someone in the campaign, or you, can add them. Whoever is part of it lets someone in under Roster, in the menu; an admin who is not does the same under All campaigns.
+
+- **Let someone in** with Add a member: their name and, by Choose, their user, found by name or by their exact username. For a member who is on the roster already, Choose is behind the pencil at their name.
+- **Someone who has not logged in yet** can be let in too: type their exact username in either place, and choose "Wait for" with that username. Whoever first logs in with it is linked to the member and is in, so look twice at how it is spelled; until then Remove, behind the pencil at the member's name, takes it away. Someone who last logged in before the notebook kept names cannot be found by name or username until they log in again; "Wait for" works for them too, and links them at that login.
+- **To take someone out**, archive their member: the pencil at their name, Archive. Bring back, under Archived there, lets them in again. Unlink, at their user in the same place, takes them out too, and leaves the member without a user. They can archive or unlink themselves the same way, after one more question; only another member or an admin can let them in again.
+- **To keep someone out of the whole notebook**, refuse them at your login service. A login session they already have in the notebook ends after `WHATSHISNAME_SESSION_MAX_HOURS` at the latest.
 
 ### Behind Traefik, with Authelia
 
@@ -254,9 +236,9 @@ identity_providers:
         consent_mode: pre-configured
 ```
 
-Authelia matches the redirect address exactly, letter case included. A login finds its user by their credential: Authelia's issuer, and the subject, a random identifier Authelia keeps in its database. The notebook stores both at a user's first login, and not their name. A user's credential cannot be replaced yet ([#746](https://github.com/pvliesdonk/whatshisname/issues/746), decision [0022](docs/decisions/0022-user-and-credential.md)). So everyone is a new user to the notebook after a move to another login service, and also when Authelia's database is lost, unless its identifiers were exported (`authelia storage user identifiers export`).
+Authelia matches the redirect address exactly, letter case included. A login finds its user by their credential: Authelia's issuer, and the subject, a random identifier Authelia keeps in its database. The notebook stores both at a user's first login. At every login it also stores the user's name and username at Authelia (the claims `name` and `preferred_username`), in the place of the ones before, and no email address; a login never finds its user by them. Whoever is part of a campaign can read them of the users they share a campaign with and of those who are part of none, and can find anyone else by their exact username. They can also type the username of someone who has not logged in yet, for a member to wait for, one on the roster or one they add: the first user who logs in with that username is linked to the member, and so is part of that campaign. The notebook stores the username, and keeps it in that campaign's history. A user's credential cannot be replaced yet ([#746](https://github.com/pvliesdonk/whatshisname/issues/746), decision [0022](docs/decisions/0022-user-and-credential.md)). So everyone is a new user to the notebook after a move to another login service, and also when Authelia's database is lost, unless its identifiers were exported (`authelia storage user identifiers export`).
 
-In the notebook's compose file, beside the data folder's part and the campaign's name, set the login and give the route no ForwardAuth middleware:
+In the notebook's compose file, beside the data folder's part and `WHATSHISNAME_ADMINS`, set the login and give the route no ForwardAuth middleware:
 
 ```yaml
 services:

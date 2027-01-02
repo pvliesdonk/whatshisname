@@ -72,7 +72,7 @@ repeated here.
 
 - Covers: the `security` part of the generated OpenAPI, alternatives between schemes, `dependencies=` on the application and on routers compared with a Starlette middleware, dependency caching and order, walking the routes in a test, and a check that reads a path parameter.
 - Does not cover: token checking ([access tokens for programs](program-access-tokens.md)); Starlette's `AuthenticationMiddleware` ([its page](starlette-authentication.md)); the rest of the description ([FastAPI's OpenAPI](fastapi-openapi.md)).
-- Depended on by: `require_member` in `whatshisname.api.campaigns` and `require_admin` in `whatshisname.api.admins`, each a check on a router, and `tests/api/test_app.py`, `tests/api/test_route_errors.py` and `tests/api/test_who_may_ask.py`, which walk the routes. Informs the API design of issue #391.
+- Depended on by: `require_member`, `require_member_or_admin` and `require_in_use` in `whatshisname.api.campaigns` and `require_admin` in `whatshisname.api.admins`, each a check on a router, `_refuse_number_from_an_outsider` in `whatshisname.api.campaigns`, a check on one route that goes by what the router's check found and runs before the body is held against its description, and `tests/api/test_app.py`, `tests/api/test_route_errors.py` and `tests/api/test_who_may_ask.py`, which walk the routes. Informs the API design of issue #391.
 
 Every observation was made on 22 December 2026 with small applications and
 `fastapi.testclient.TestClient` on the versions above.
@@ -156,7 +156,8 @@ description by its id (`whatshisname.api.parameters`).
 
 Whether the user is part of the campaign is a dependency on the router of
 everything in a campaign ([API](../api.md), Who may read and change a
-campaign). `tests/api/test_who_may_ask.py` asks every route as users who are and
+campaign), and a second one after it refuses every change while the campaign is
+archived (there, An archived campaign). `tests/api/test_who_may_ask.py` asks every route as users who are and
 are not part of the campaign, and reads no route's `dependant`.
 
 The login is a middleware ([the login](../login.md)), so the description has no

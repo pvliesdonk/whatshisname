@@ -7,14 +7,15 @@ from typing import TYPE_CHECKING
 import httpx2
 import pytest
 
+from scripts.developer_server import DEVELOPER_ISSUER, FixedNameLogin
 from tests.fakes.clock import FakeClock, FakeWallClock
 from tests.fakes.oidc_provider import FakeOidcProvider
-from tests.support.campaigns import let_in
+from tests.support.campaigns import add_campaign_with_lists, let_in
 from tests.support.database import rows
 from tests.support.login import AS_DEVELOPER
+from whatshisname.api.admins import Admins
 from whatshisname.api.app import CLIENT_DIR_VARIABLE, create_app
 from whatshisname.api.forgery import REQUEST_HEADER
-from whatshisname.storage.campaigns import make_first_campaign
 from whatshisname.storage.tables import CAMPAIGN
 
 if TYPE_CHECKING:
@@ -47,14 +48,14 @@ async def client(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[httpx2.AsyncC
 
 @pytest.fixture
 def notebook(database: Database) -> Database:
-    """A database with the first campaign, The Salt Road, in it."""
-    make_first_campaign(database, "The Salt Road")
+    """A database with one campaign, The Salt Road, in it."""
+    add_campaign_with_lists(database)
     return database
 
 
 @pytest.fixture
 def campaign_id(notebook: Database) -> UUID:
-    """The identifier of the first campaign."""
+    """The identifier of that campaign."""
     [campaign] = rows(notebook, CAMPAIGN)
     found: UUID = campaign["id"]
     return found
@@ -85,6 +86,31 @@ def writer(reader: httpx2.AsyncClient) -> httpx2.AsyncClient:
     """As ``reader``, asking as the page does, so that it may write."""
     reader.headers[REQUEST_HEADER] = "tests"
     return reader
+
+
+@pytest.fixture
+async def brams_phone(notebook: Database) -> AsyncIterator[httpx2.AsyncClient]:
+    """A client of the same notebook in which bram is logged in."""
+    transport = httpx2.ASGITransport(app=create_app(FixedNameLogin("bram"), notebook))
+    async with httpx2.AsyncClient(
+        transport=transport, base_url="http://testserver", headers={REQUEST_HEADER: "tests"}
+    ) as client:
+        yield client
+
+
+@pytest.fixture
+async def admin(
+    notebook: Database, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[httpx2.AsyncClient]:
+    """A client whose user, alice, is an admin and part of no campaign, and that may write."""
+    monkeypatch.delenv(CLIENT_DIR_VARIABLE, raising=False)
+    app = create_app(AS_DEVELOPER, notebook, Admins(DEVELOPER_ISSUER, frozenset({"alice"})))
+    async with httpx2.AsyncClient(
+        transport=httpx2.ASGITransport(app=app),
+        base_url="http://testserver",
+        headers={REQUEST_HEADER: "tests"},
+    ) as http:
+        yield http
 
 
 @pytest.fixture

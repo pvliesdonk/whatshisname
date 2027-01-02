@@ -379,6 +379,7 @@ def test_the_entity_another_request_wrote_about_can_be_found_from_the_refusal(
 
     with database.reader.connect() as connection:
         entity = find_entity_written_by(connection, refused.value.number)
+    assert entity is not None
     assert entity["id"] == creaking.entity_id
 
 
@@ -768,6 +769,28 @@ def test_an_entry_has_the_present_names_of_the_members_of_each_user_who_wrote_it
     assert entry.written_by == [Writer(bram, "Bram"), Writer(anna, "Annie"), Writer(guest, None)]
 
 
+def test_an_entry_names_a_user_once_for_each_member_they_had_as_they_wrote_it(
+    database: Database, creaking: TextToAdd, anna: UUID
+) -> None:
+    campaign_id = creaking.campaign_id
+    # Two members may have the same name, so it is not by name that they are told apart.
+    first, second, third = (
+        add_member(database, campaign_id, name=name, user_id=user_id, archived=0)
+        for name, user_id in (("Anna", anna), ("Zoë", None), ("Anna", None))
+    )
+    for before, after in ((first, second), (second, third), (third, first)):
+        add_text(database, creaking, user_id=anna, request=a_request())
+        with record_change(database, user_id=None, campaign_id=campaign_id) as write:
+            write.change(MEMBER, {"id": UUID(before), "user_id": None})
+            write.change(MEMBER, {"id": UUID(after), "user_id": anna})
+    # As the first again, which names nobody anew.
+    add_text(database, creaking, user_id=anna, request=a_request())
+
+    [entry] = journal(database, campaign_id, creaking.entity_id)
+
+    assert entry.written_by == [Writer(anna, "Anna"), Writer(anna, "Zoë"), Writer(anna, "Anna")]
+
+
 def test_a_longer_journal_takes_no_more_queries(
     database: Database, creaking: TextToAdd, anna: UUID
 ) -> None:
@@ -1028,7 +1051,8 @@ def test_of_two_corrections_at_once_the_second_is_refused_with_the_first(
         try:
             correct_entry(database, correction, user_id=anna)
         except ChangedSinceError as refused:
-            return refused.present["text"]
+            now: str = refused.present["text"]
+            return now
         return None
 
     with ThreadPoolExecutor(2) as threads:

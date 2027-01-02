@@ -1,19 +1,29 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// All that is typed on the main page and not saved, as one: the page takes it up from the browser,
-// and follows other tabs, for every kind at once. How each kind is kept is kept-texts.svelte.ts's.
+// All that is typed in a campaign and not saved, as one: it is taken up from the browser, and
+// follows other tabs, for every kind at once. How each kind is kept is kept-texts.svelte.ts's, and
+// which campaign's is taken up kept-campaigns.svelte.ts's.
 
 import {
+	KeptCampaignCorrections,
 	KeptCorrections,
 	KeptEntryCorrections,
+	KeptListCorrections,
+	KeptLists,
+	KeptMemberCorrections,
+	KeptMembers,
 	KeptSheets,
 	KeptTexts,
 	lastTyped,
-	type TypedIn
+	type TypedIn,
+	type Waiting
 } from '#lib/kept-texts.svelte.ts';
 
-/** Keeps what each user typed and has not saved, also in an earlier page, until it is saved. */
+/** Something of any kind that waits to be saved. */
+export type AnyWaiting = Pick<Waiting<unknown>, 'entity' | 'text'>;
+
+/** Keeps what each user typed in a campaign and has not saved, also in an earlier page, until it is saved. */
 export class KeptTyped {
 	/** The texts for entities' journals. */
 	readonly texts: KeptTexts;
@@ -23,13 +33,48 @@ export class KeptTyped {
 	readonly entities: KeptCorrections;
 	/** The corrections of entries. */
 	readonly entries: KeptEntryCorrections;
+	/** The member that is being added. */
+	readonly members: KeptMembers;
+	/** The corrections of members' names. */
+	readonly memberNames: KeptMemberCorrections;
+	/** The correction of the campaign's name and of the number of its first session. */
+	readonly setup: KeptCampaignCorrections;
+	/** The list that is being added. */
+	readonly lists: KeptLists;
+	/** The corrections of lists, their names and whether they have a checkbox. */
+	readonly listCorrections: KeptListCorrections;
 
-	/** @param storage - Gives the browser's storage, which may refuse. */
-	constructor(storage: () => Storage) {
-		this.texts = new KeptTexts(storage);
-		this.sheets = new KeptSheets(storage);
-		this.entities = new KeptCorrections(storage);
-		this.entries = new KeptEntryCorrections(storage);
+	/** The campaign's id; none for what names no campaign. */
+	readonly campaign: string | undefined;
+
+	/**
+	 * @param storage - Gives the browser's storage, which may refuse.
+	 * @param campaign - The campaign's id; none for what names no campaign.
+	 */
+	constructor(storage: () => Storage, campaign?: string) {
+		this.campaign = campaign;
+		this.texts = new KeptTexts(storage, campaign);
+		this.sheets = new KeptSheets(storage, campaign);
+		this.entities = new KeptCorrections(storage, campaign);
+		this.entries = new KeptEntryCorrections(storage, campaign);
+		this.members = new KeptMembers(storage, campaign);
+		this.memberNames = new KeptMemberCorrections(storage, campaign);
+		this.setup = new KeptCampaignCorrections(storage, campaign);
+		this.lists = new KeptLists(storage, campaign);
+		this.listCorrections = new KeptListCorrections(storage, campaign);
+	}
+
+	/** Whether anything that a user typed waits here. */
+	hasAnyOf(user: string): boolean {
+		return this.#all.some((kept) => kept.waitingOf(user).length > 0);
+	}
+
+	/** Moves what a user typed to a campaign's, where it belongs there and there is a place for it. What is typed of members, of lists and of the campaign itself always named its campaign. */
+	moveTo(into: KeptTyped, user: string, belongs: (waiting: AnyWaiting) => boolean): void {
+		this.texts.moveTo(into.texts, user, belongs);
+		this.sheets.moveTo(into.sheets, user, belongs);
+		this.entities.moveTo(into.entities, user, belongs);
+		this.entries.moveTo(into.entries, user, belongs);
 	}
 
 	/** Takes up what the browser keeps of a user, once a read said who is logged in. */
@@ -54,12 +99,22 @@ export class KeptTyped {
 		};
 	}
 
-	/** Where a user typed last, as far as this page knows; `undefined` with nothing to go on with. */
+	/** Where a user typed last on the campaign's page, as far as this page knows; `undefined` with nothing to go on with. */
 	lastOf(user: string): TypedIn | undefined {
 		return lastTyped(user, this.texts, this.sheets, this.entities, this.entries);
 	}
 
 	get #all() {
-		return [this.texts, this.sheets, this.entities, this.entries];
+		return [
+			this.texts,
+			this.sheets,
+			this.entities,
+			this.entries,
+			this.members,
+			this.memberNames,
+			this.setup,
+			this.lists,
+			this.listCorrections
+		];
 	}
 }

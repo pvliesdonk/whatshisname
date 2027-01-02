@@ -401,9 +401,27 @@ npm, unpacked and read without installing or running it.
 - `Tabs` draws its indicator only for the first five tabs (its rules stop
   at `nth-of-type(-n + 5)`); a sixth list would have no indicator.
   `VariableTabs` places its labels and indicator by grid column for the
-  first five only, so a sixth tab is probably misplaced; that was read from
-  the CSS, not run. [observed: package, `package/nav/Tabs.svelte`,
-  `VariableTabs.svelte`]
+  first five only. [observed: package, `package/nav/Tabs.svelte`,
+  `VariableTabs.svelte`] Run with twelve tabs, a tab after the fifth stands
+  in its place, right after the one before it, since the grid places it by
+  itself; with such a tab chosen, the indicator stands behind the last tab,
+  which makes the row 48 px wider. An indicator that is given a column after
+  the fifth in the tabs' own grid row moves the tabs from there on aside.
+  [observed: the notebook's main screen, m3-svelte 7.3.0, Chromium 161 and
+  Playwright's WebKit, 2026-12-31] The application gives the indicator its
+  column ([The look](../look.md), Main screen).
+- `VariableTabs` does not scroll the chosen tab into sight, and its radio
+  inputs all stand at the start of the row, so `focus()` on any of them
+  scrolls the row back to its start, which `focus({ preventScroll: true })`
+  does not. A tap on a tab that was scrolled to ends with the row at its
+  start. [observed: the same runs] With `position: fixed` on the radio inputs,
+  neither a tap nor an arrow key scrolls the row, and focus does not scroll
+  the page to the row either when that is below the window. With
+  `position: sticky` at the start of what shows, focus does scroll the page,
+  but in WebKit a smooth scroll of the row that began with the focus did not
+  arrive. [observed: `client/e2e/tabs.spec.ts`, run with each rule in turn,
+  Chromium 161 and Playwright's WebKit, 2026-12-31] The application uses the first
+  ([The look](../look.md), Main screen).
 - `VariableTabs` moves its indicator with the Web Animations API from
   script, 350 ms; a stylesheet rule that stops transitions under reduced
   motion does not reach it. [observed: package,
@@ -426,6 +444,21 @@ npm, unpacked and read without installing or running it.
   A `StandardSideSheet.svelte` is in the package but not exported, so an
   application cannot import it. [observed: package,
   `llms/components/nav-for-c-m-l-x.md`, `package/index.js`]
+- Its `Switch` is a checkbox with `role="switch"` that measures 3.25 by
+  2rem (52 by 32 px), and its source says that it must be wrapped in a
+  `<label>`: what shows under a pointer, a circle of 3rem, lies over the
+  checkbox and takes the tap. [observed: package,
+  `package/forms/Switch.svelte`; read, not run]
+- It turns by a drag as well. It notes where a pointer goes down on it and,
+  at the next `pointerup` anywhere in the window, turns when that is more
+  than 16 px aside. It has no handler for `pointercancel`, so a touch that
+  becomes a scroll leaves the note, and by the source a later tap elsewhere
+  can turn it. [observed: the same file; read, not run]
+- It puts its own `onkeydown`, by which Enter and the arrow keys turn it,
+  after what its caller passes, so a caller can hold it still only with
+  `disabled`, which takes the focus from it. [observed: the same file;
+  read, not run] The application has a button with `role="switch"` instead
+  ([The look](../look.md), Adding a list).
 
 ### Libraries that render an iOS look on iPhones
 

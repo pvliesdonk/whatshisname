@@ -20,12 +20,7 @@ from starlette.status import (
 )
 
 from whatshisname.api.campaigns import CampaignId, existing_campaign
-from whatshisname.api.problems import (
-    CHANGED_SINCE,
-    REQUEST_ID_REUSED,
-    SAVED_AND_REMOVED,
-    ProblemError,
-)
+from whatshisname.api.problems import LIST_ARCHIVED, SAVED_AND_REMOVED, ProblemError
 from whatshisname.api.reads import DatabaseDep, answer, position_from_text, position_text
 from whatshisname.api.schemas import (
     Answer,
@@ -36,6 +31,8 @@ from whatshisname.api.schemas import (
     EntityToAdd,
     EntityToCorrect,
     EntityWithJournal,
+    List,
+    ListArchived,
     RefusedEntityFields,
     RequestIdReused,
     SavedAndRemoved,
@@ -45,7 +42,13 @@ from whatshisname.api.schemas import (
     TextWithMentions,
 )
 from whatshisname.api.sessions import refusal_of_a_start, session_of
-from whatshisname.api.writes import CANNOT_SAVE, saving, sent_request
+from whatshisname.api.writes import (
+    CANNOT_SAVE,
+    refusal_of_another,
+    refusal_to_overwrite,
+    saving,
+    sent_request,
+)
 from whatshisname.domain.entries import BlankTextError
 from whatshisname.domain.sessions import SessionMovedOnError, number_sessions
 from whatshisname.storage import entries
@@ -54,6 +57,7 @@ from whatshisname.storage.entities import (
     CORRECTABLE,
     ChangedSinceError,
     EntityCorrection,
+    ListArchivedError,
     NewEntity,
     NoSuchEntityError,
     NoSuchListError,
@@ -69,14 +73,12 @@ from whatshisname.storage.entries import (
     find_journal,
     find_latest_sessions,
 )
-from whatshisname.storage.members import is_part_of
 from whatshisname.storage.reading import read_notebook
 from whatshisname.storage.sessions import SessionStart, find_sessions
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
 
-    from pydantic import BaseModel
     from sqlalchemy import Connection, RowMapping
 
     from whatshisname.storage.engines import Database
@@ -118,12 +120,14 @@ entities_router = APIRouter(prefix="/entities")
 
 _REFUSED_ADDITION: Final[dict[str, Any]] = {
     "model": Annotated[
-        RequestIdReused[EntityWithJournal] | SessionMovedOn, Field(discriminator="type")
+        RequestIdReused[EntityWithJournal] | SessionMovedOn | ListArchived,
+        Field(discriminator="type"),
     ],
     "description": "Another request with this request_id was saved before, and this is "
-    "the entity it added or wrote about, or null when that is in a campaign the user is not "
-    "part of; or nobody can tell which session the start "
-    "means, or it means one about which a new entry asks, and nothing is saved",
+    "the entity it added or wrote about, or null when there is none or it is in a campaign "
+    "the user is not part of; or nobody can tell which session the start "
+    "means, or it means one about which a new entry asks; or a list to add an entity to is "
+    "archived, and this is that list; nothing is saved",
 }
 """The 409 of a route that adds an entity or a text, in the API's description."""
 
@@ -218,8 +222,11 @@ def add_entity(
             "description": "There is no such campaign, no such entity, or no such list"
         },
         HTTP_409_CONFLICT: {
-            "model": ChangedSince[RefusedEntityFields],
-            "description": "A field to correct was changed after based_on; nothing is saved",
+            "model": Annotated[
+                ChangedSince[RefusedEntityFields] | ListArchived, Field(discriminator="type")
+            ],
+            "description": "A field to correct was changed after based_on; or the list to move "
+            "to is archived, and this is that list; nothing is saved",
         },
         HTTP_503_SERVICE_UNAVAILABLE: {"description": CANNOT_SAVE},
     },
@@ -252,6 +259,8 @@ def correct_entity(
         raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_ENTITY) from error
     except NoSuchListError as error:
         raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_LIST) from error
+    except ListArchivedError as archived:
+        raise _refusal_of_a_list(archived) from archived
     except ChangedSinceError as changed:
         refused = RefusedEntityFields.model_validate(changed.present)
         raise refusal_to_overwrite(changed, refused) from changed
@@ -336,8 +345,9 @@ def adding(
         HTTPException: The campaign lacks what the request names, or the
             database could not be written.
         ProblemError: The ``request_id`` was used, nobody can tell which
-            session a start means or a new entry asks about that one, or the
-            text was saved before and its entry is gone.
+            session a start means or a new entry asks about that one, a list
+            to add an entity to is archived, or the text was saved before and
+            its entry is gone.
         RequestValidationError: The text is blank.
     """
     try:
@@ -345,6 +355,8 @@ def adding(
             yield
     except NoSuchListError as error:
         raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_LIST) from error
+    except ListArchivedError as archived:
+        raise _refusal_of_a_list(archived) from archived
     except NoSuchEntityError as error:
         raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_ENTITY) from error
     except NoSuchSessionError as error:
@@ -359,7 +371,9 @@ def adding(
             [{"type": "string_pattern_mismatch", "loc": text_at}]
         ) from error
     except RequestIdReusedError as earlier:
-        raise _refusal_of_another(database, earlier, user_id) from earlier
+        raise refusal_of_another(
+            database, earlier, user_id, find=find_entity_written_by, show=_whole
+        ) from earlier
     except entries.SavedAndRemovedError as error:
         raise ProblemError(
             SavedAndRemoved(
@@ -368,6 +382,19 @@ def adding(
                 status=HTTP_410_GONE,
             )
         ) from error
+
+
+def _refusal_of_a_list(refused: ListArchivedError) -> ProblemError:
+    """Say that no entity can come into a list, and show that list."""
+    return ProblemError(
+        ListArchived(
+            type=LIST_ARCHIVED,
+            title="Nothing is added to an archived list or moved into it",
+            status=HTTP_409_CONFLICT,
+            position=position_text(refused.position),
+            data=List.model_validate(refused.archived_list),
+        )
+    )
 
 
 def _session_for(campaign_id: UUID, text: TextForSession) -> UUID | SessionStart:
@@ -471,45 +498,7 @@ def _with_journal(
     )
 
 
-def _refusal_of_another(
-    database: Database, earlier: RequestIdReusedError, user_id: UUID
-) -> ProblemError:
-    """Refuse a request with the identifier of another, and show the entity that one was about.
-
-    That one can have been in another campaign, which the user need not be part
-    of any more: then the entity is not shown.
-    """
-    with read_notebook(database) as reading:
-        entity = find_entity_written_by(reading.connection, earlier.number)
-        campaign = existing_campaign(reading.connection, entity["campaign_id"])
-        is_shown = is_part_of(reading.connection, campaign["id"], user_id)
-        return ProblemError(
-            RequestIdReused[EntityWithJournal](
-                type=REQUEST_ID_REUSED,
-                title="Another request with this request_id was saved before",
-                status=HTTP_409_CONFLICT,
-                position=position_text(reading.position),
-                data=_with_journal(reading.connection, campaign, entity) if is_shown else None,
-            )
-        )
-
-
-def refusal_to_overwrite(changed: ChangedSinceError, refused: BaseModel) -> ProblemError:
-    """Refuse a correction, and show what it would have overwritten.
-
-    Args:
-        changed: The refusal, as storage gives it.
-        refused: The refused fields, as the answer shows them.
-
-    Returns:
-        The problem to answer with.
-    """
-    return ProblemError(
-        ChangedSince(
-            type=CHANGED_SINCE,
-            title="What the correction would overwrite was changed after based_on",
-            status=HTTP_409_CONFLICT,
-            position=position_text(changed.position),
-            data=refused,
-        )
-    )
+def _whole(connection: Connection, entity: RowMapping) -> EntityWithJournal:
+    """Give an entity of whichever campaign, as storage has it, with its journal."""
+    campaign = existing_campaign(connection, entity["campaign_id"])
+    return _with_journal(connection, campaign, entity)

@@ -4,12 +4,15 @@ SPDX-License-Identifier: MIT
 -->
 <script lang="ts">
 	import { Button, TextFieldMultiline } from 'm3-svelte';
+	import type { Snippet } from 'svelte';
 	import type { Entity } from '#lib/api/client.ts';
 	import { m } from '#lib/paraglide/messages.js';
+	import type { Renumbered } from '#lib/session-choice.svelte.ts';
 	import MentionField from './MentionField.svelte';
 	import MentionPopup from './MentionPopup.svelte';
 	import type { MentionOffer } from './mention-offer.svelte.ts';
 	import { keepClearOfFoot } from './mention-sight.svelte.ts';
+	import { onceThere } from './once-there.svelte.ts';
 	import SessionQuestion from './SessionQuestion.svelte';
 	import type { SessionView } from './types.ts';
 
@@ -17,9 +20,10 @@ SPDX-License-Identifier: MIT
 	 * What a sheet with a text ends with, whether it adds an entity, writes on one or
 	 * corrects one: the field for the text, for an entry the session it goes into or the
 	 * question which one (capture flow, section 3), why the last save failed, and Cancel
-	 * and the button that saves. That one waits for the answer to the question while there
-	 * is a text, and the answer gives the field focus. While it is being saved it
-	 * says so, and nothing can be changed.
+	 * and the button that saves. Without onanswer it has no field, as for the sheets
+	 * that add a member or a list, or correct one or a campaign's name and first number, and the one
+	 * that makes a campaign, which have no text. The button waits for the answer to the question while there is a text, and the answer
+	 * gives the field focus. While it is being saved it says so, and nothing can be changed.
 	 */
 	let {
 		label,
@@ -28,13 +32,15 @@ SPDX-License-Identifier: MIT
 		saving,
 		notSaved,
 		session,
+		renumbered,
 		asks,
 		onanswer,
 		action,
 		ready,
 		oncancel,
 		onsave,
-		field
+		field,
+		start
 	}: {
 		/** What the field is for. */
 		label: string;
@@ -48,6 +54,8 @@ SPDX-License-Identifier: MIT
 		notSaved: string | undefined;
 		/** The number of the session the text goes into, if that is known. */
 		session: number | undefined;
+		/** The session new entries go into by the user's answer, once it has another number than they know it by. */
+		renumbered?: Renumbered | undefined;
 		/** The latest session and the next one's number, when a text asks which it goes into. */
 		asks: { latest: SessionView; next: number } | undefined;
 		/** Called with the session new entries go into once the question is answered; without it there is no field. */
@@ -62,12 +70,25 @@ SPDX-License-Identifier: MIT
 		onsave: () => void;
 		/** What more the field gets: whether it takes focus as it comes in, and what describes it. */
 		field?: { autofocus: true; 'aria-describedby': string };
+		/** What stands at the other end of the foot than Cancel and the button that saves. */
+		start?: Snippet | undefined;
 	} = $props();
 
 	// Once the question was answered here the field takes focus in place of the button
 	// that went. A new function for each answer: the field's attachment re-runs only then,
 	// and the question can come again.
 	let focusAnswered: ((element: HTMLElement) => void) | undefined = $state.raw();
+
+	const isThere = onceThere();
+	/** Which session the text goes into, in words. */
+	const goesInto = $derived.by(() => {
+		if (session === undefined) return undefined;
+		// A text that is sent again can go into another session than the one the user chose since.
+		if (!isThere() || renumbered?.number !== session) return m.sheet_session({ number: session });
+		return renumbered.choice === 'this'
+			? m.sheet_session_was({ number: session, before: renumbered.before })
+			: m.sheet_session_next({ number: session });
+	});
 
 	/** Whether saving waits for the answer to the question. */
 	const waits = $derived(asks !== undefined && text.trim() !== '');
@@ -145,8 +166,8 @@ SPDX-License-Identifier: MIT
 				}}
 			/>
 		</div>
-	{:else if session !== undefined}
-		<p class="session type-body-medium">{m.sheet_session({ number: session })}</p>
+	{:else if goesInto !== undefined}
+		<p class="session type-body-medium" aria-live="polite">{goesInto}</p>
 	{/if}
 {/if}
 {#if notSaved}
@@ -158,6 +179,7 @@ SPDX-License-Identifier: MIT
 {/if}
 <div class="actions" bind:this={actions}>
 	{#if offer}<MentionPopup {offer} />{/if}
+	{@render start?.()}
 	<!-- Kept while it is empty, so that what it says is announced. -->
 	<p class="saving type-body-medium" role="status">
 		{#if saving}{m.sheet_saving()}{/if}
@@ -216,6 +238,8 @@ SPDX-License-Identifier: MIT
 
 	/* As the canvas draws it: "New entity, not saved". */
 	.not-saved {
+		/* A name or username in it is spelled as it was typed. */
+		white-space: pre-wrap;
 		margin: 0;
 		padding: 0.75rem 1rem;
 		border-radius: var(--m3-shape-medium);

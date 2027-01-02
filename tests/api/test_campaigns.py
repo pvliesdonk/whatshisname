@@ -38,7 +38,7 @@ def position(notebook: Database) -> str:
 async def test_the_users_own_campaigns_come_whole_in_the_order_they_were_made(
     notebook: Database, notebook_client: httpx2.AsyncClient, campaign_id: UUID
 ) -> None:
-    another = add_another_campaign(notebook)
+    another = add_another_campaign(notebook, archived=1)
     add_another_campaign(notebook)
     let_in(notebook, another)
     let_in(notebook, campaign_id)
@@ -133,9 +133,21 @@ async def test_the_members_come_with_their_user_and_nothing_of_the_login_service
     assert response.json() == {
         "position": position,
         "data": [
-            {"id": alice["id"], "name": "Alice", "user_id": me["id"], "archived": False},
-            {"id": zoe, "name": "Zoë", "user_id": str(user_id), "archived": False},
-            {"id": anna, "name": "Anna", "user_id": None, "archived": True},
+            {
+                "id": alice["id"],
+                "name": "Alice",
+                "user_id": me["id"],
+                "waits_for": None,
+                "archived": False,
+            },
+            {
+                "id": zoe,
+                "name": "Zoë",
+                "user_id": str(user_id),
+                "waits_for": None,
+                "archived": False,
+            },
+            {"id": anna, "name": "Anna", "user_id": None, "waits_for": None, "archived": True},
         ],
     }
 

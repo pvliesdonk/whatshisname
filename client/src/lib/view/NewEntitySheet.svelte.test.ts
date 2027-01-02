@@ -10,6 +10,7 @@ import type { Entity, List } from '#lib/api/client.ts';
 import type { UnsavedText } from '#lib/journal.svelte.ts';
 import { UnsavedEntity } from '#lib/new-entity.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
+import type { Renumbered } from '#lib/session-choice.svelte.ts';
 import { standInForDialogs } from '../../../tests/support/dialog.ts';
 import NewEntitySheet from './NewEntitySheet.svelte';
 import type { SessionView } from './types.ts';
@@ -25,6 +26,7 @@ describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
 		takeAway = standInForDialogs();
 	});
 	afterEach(() => {
+		vi.useRealTimers();
 		takeAway();
 	});
 
@@ -37,6 +39,7 @@ describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
 	function sheet(
 		props: {
 			session?: number;
+			renumbered?: Renumbered;
 			asks?: { latest: SessionView; next: number };
 			onanswer?: (session: number) => void;
 			onclose?: () => void;
@@ -45,6 +48,7 @@ describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
 		render(NewEntitySheet, {
 			...given(),
 			session: props.session,
+			renumbered: props.renumbered,
 			asks: props.asks,
 			onanswer: props.onanswer ?? vi.fn(),
 			onclose: props.onclose ?? vi.fn()
@@ -436,6 +440,35 @@ describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
 		expect(screen.getByRole('button', { name: m.session_start({ number: 4 }) })).toBeTruthy();
 		const [sessionWords = ''] = m.sheet_session({ number: 0 }).split('0');
 		expect(screen.queryByText(new RegExp(sessionWords.trim()))).toBeNull();
+	});
+
+	it.each([
+		['this', m.sheet_session_was({ number: 13, before: 14 })],
+		['next', m.sheet_session_next({ number: 13 })]
+	] as const)(
+		'says politely in the session line that the session chosen as “%s” has another number',
+		(choice, words) => {
+			vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+			sheet({ session: 13, renumbered: { choice, before: 14, number: 13 } });
+			const line = screen.getByText(m.sheet_session({ number: 13 }));
+
+			vi.runAllTimers();
+			flushSync();
+
+			expect(screen.getByText(words)).toBe(line);
+			expect(line.getAttribute('aria-live')).toBe('polite');
+		}
+	);
+
+	it('says nothing of that for a text which goes into another session', () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		sheet({ session: 12, renumbered: { choice: 'this', before: 14, number: 13 } });
+		const line = screen.getByText(m.sheet_session({ number: 12 }));
+
+		vi.runAllTimers();
+		flushSync();
+
+		expect(line.textContent).toBe(m.sheet_session({ number: 12 }));
 	});
 
 	it('adds without an answer while there is no first entry, and waits for one while there is', async () => {

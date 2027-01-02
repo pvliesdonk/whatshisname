@@ -20,7 +20,6 @@ from whatshisname.api.entities import (
     adding,
     new_entities_of,
     read_whole,
-    refusal_to_overwrite,
 )
 from whatshisname.api.reads import DatabaseDep, position_from_text
 from whatshisname.api.schemas import (
@@ -28,11 +27,12 @@ from whatshisname.api.schemas import (
     ChangedSince,
     EntityWithJournal,
     EntryToCorrect,
+    ListArchived,
     RefusedEntryFields,
     RequestIdReused,
     SavedAndRemoved,
 )
-from whatshisname.api.writes import CANNOT_SAVE, sent_request
+from whatshisname.api.writes import CANNOT_SAVE, refusal_to_overwrite, sent_request
 from whatshisname.storage.entries import (
     EntryCorrection,
     NoSuchEntryError,
@@ -58,12 +58,15 @@ entries_router = APIRouter(prefix="/entries")
         },
         HTTP_409_CONFLICT: {
             "model": Annotated[
-                ChangedSince[RefusedEntryFields] | RequestIdReused[EntityWithJournal],
+                ChangedSince[RefusedEntryFields]
+                | RequestIdReused[EntityWithJournal]
+                | ListArchived,
                 Field(discriminator="type"),
             ],
             "description": "The text was changed after based_on; or another request with this "
             "request_id was saved before, and this is the entity it added or wrote about, "
-            "or null when that is in a campaign the user is not part of. Nothing is saved",
+            "or null when there is none or it is in a campaign the user is not part of; or "
+            "a list to add a new entity to is archived, and this is that list. Nothing is saved",
         },
         HTTP_410_GONE: {
             "model": SavedAndRemoved,

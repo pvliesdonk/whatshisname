@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// The main page (src/routes/[[entity]]/+page.svelte) in jsdom, for its tests: the set-up and the
-// clean-up of each, how to come to it, and what more than one of their files does there. Each file
-// puts SvelteKit's router in place itself (navigation.ts).
+// The main page (src/routes/[[campaign]]/[[entity]]/+page.svelte, with src/lib/CampaignPage.svelte in it, in
+// the layout of its route) in jsdom, for its tests: the set-up and the clean-up of each, how to come to
+// it, and what more than one of their files does there. Each file puts SvelteKit's router in place itself
+// (navigation.ts).
 
 import { cleanup, render, screen, within } from '@testing-library/svelte';
 import { expect, vi } from 'vitest';
@@ -12,32 +13,41 @@ import { login } from '#lib/login.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { afterTwoSessions, entry, saltRoad, serving, type Notebook } from './campaign.ts';
 import { mediaQueries } from './media.ts';
-import { leaveFor, navigation, resetNavigation } from './navigation.ts';
-import Page from '../../src/routes/[[entity]]/+page.svelte';
+import {
+	inSaltRoad,
+	leaveForAddress,
+	navigation,
+	resetNavigation,
+	type Place
+} from './navigation.ts';
+import Page from './PageInLayout.svelte';
+import { FakeResizeObserver } from './resize.ts';
 
-const zoe = Promise.resolve<Answer<User>>({
+export const zoe = Promise.resolve<Answer<User>>({
 	ok: true,
 	value: {
 		id: '0193e0a0-0000-7000-8000-000000000001',
 		name: 'Zoë',
 		subject: 'subject-z',
-		is_admin: false
+		preferred_username: 'zoe',
+		is_admin: false,
+		notebook_has_admin: false
 	}
 });
 
-/** The page with these answers to who is logged in and to the server's version, at an address. */
+/** The page with these answers to who is logged in and to the server's version, at an address: the Salt Road's lists unless told otherwise. */
 export function renderWith(
 	version: Promise<Answer<VersionInfo>>,
 	me: Promise<Answer<User>> = zoe,
-	params: { entity?: string } = {}
+	params: Place['params'] = inSaltRoad()
 ) {
 	// The page reads only its own data; the rest of PageProps is SvelteKit's.
 	return render(Page, { props: { data: { version, me }, params } });
 }
 
-/** The page at an entity's address, #/<its id>. */
+/** The page at the address of an entity of the Salt Road, #/salt-road/<its id>. */
 export function renderAt(entity: string) {
-	return renderWith(answered, zoe, { entity });
+	return renderWith(answered, zoe, inSaltRoad(entity));
 }
 
 /** The server's version, once it has answered. */
@@ -46,28 +56,36 @@ export const answered = Promise.resolve<Answer<VersionInfo>>({
 	value: { name: 'Whatshisname', version: '1.2.3' }
 });
 
-/** The page loaded afresh at an address, whose own navigation goes where it is told to, or to `instead`. */
-export function loadAt(entity?: string, instead?: string) {
+/** The page loaded afresh at an address, whose own navigations go where they lead, or to `instead`. */
+export function openAt(params: Place['params'], instead?: Place['params']) {
 	cleanup();
-	const page = entity === undefined ? renderWith(answered) : renderAt(entity);
+	const page = renderWith(answered, undefined, params);
 	navigation.goto.mockImplementation(async (...[to]: unknown[]) => {
 		// SvelteKit's too changes the page only later.
 		await Promise.resolve();
-		const id = instead ?? String(to).slice('#/'.length);
-		leaveFor(id);
-		await page.rerender({ params: { entity: id } });
+		const [, campaign = '', entity] = String(to).split('/');
+		const next = instead ?? { campaign, ...(entity !== undefined && { entity }) };
+		leaveForAddress(next, 'goto');
+		await page.rerender({ params: next });
 	});
 	return page;
 }
 
+/** The same at an address in the Salt Road: that of an entity, or its lists'. */
+export function loadAt(entity?: string, instead?: string) {
+	return openAt(inSaltRoad(entity), instead === undefined ? undefined : inSaltRoad(instead));
+}
+
 /** Gives the page what it needs of the browser and jsdom has not got, and an API's address. */
 export function setUp(): void {
-	resetNavigation('/[[entity]]');
+	resetNavigation('/[[campaign]]/[[entity]]');
 	// m3-svelte's tabs move their indicator with element.animate, which jsdom has not got.
 	Element.prototype.animate = vi.fn();
 	// Nor does it scroll, or have media queries: the window is a phone's.
 	Element.prototype.scrollTo = vi.fn();
 	vi.stubGlobal('matchMedia', mediaQueries());
+	// Nor does it tell of an element's size.
+	vi.stubGlobal('ResizeObserver', FakeResizeObserver);
 	vi.stubEnv('VITE_API_BASE_URL', 'http://api.test');
 }
 
@@ -84,9 +102,13 @@ export function tearDown(): void {
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
 	vi.unstubAllEnvs();
-	// The answer about the session, which outlasts a page.
+	// What a page keeps outlasts it, as the answer about the session does.
 	localStorage.clear();
 }
+
+/** The keys of what the browser keeps, but for which campaign was open last, which every page keeps that read one. */
+export const keptKeys = () =>
+	Object.keys(localStorage).filter((key) => !key.startsWith('whatshisname.last-campaign.'));
 
 /** What an alert says of a text that is not saved, and that the browser keeps. */
 export const notSaved = (why: string) => `${m.sheet_not_saved()} ${why} ${m.text_kept()}`;
@@ -107,6 +129,9 @@ export const closeChoice = async () => {
 		expect(noChoice()).toBeNull();
 	});
 };
+
+/** Lets everything run that waits for nothing but its turn, as a read whose answers are there. */
+export const settled = () => new Promise((resolve) => setTimeout(resolve));
 
 /** The browser shows the page again, as when a phone comes back to it. */
 export function returnToThePage(): void {

@@ -216,6 +216,9 @@ frontmatter of every page and of this bundle.
   in do to the undo and to a composition, and where Chromium and WebKit differ.
   Read it before reading an edit from a field, or writing to one while the user
   types.
+- [When a list without markers is no list to VoiceOver](lists-without-markers.md):
+  what WebKit makes of a `ul` with `list-style: none`, and the role that
+  keeps it a list. Read it before drawing a list without markers.
 - [In what order a press moves the focus and clicks](press-focus-and-click.md):
   when a field loses the focus to a mouse and to a finger, what a click hits
   when the page moves in between, when a browser does not say that a press
@@ -263,10 +266,15 @@ frontmatter of every page and of this bundle.
   Android reports above the keyboard, and its autofill strip. Read it before
   building or changing the sheet ＋ opens, or the viewport meta in
   `client/src/app.html`.
+- [Which keyboard a phone shows for a field that takes a whole number](numeric-keyboard.md):
+  what `inputmode="numeric"` has iOS Safari, Chrome for Android and Firefox for
+  Android ask the phone for, against `type="number"`, and why that one loses
+  what is typed. Read it before adding a field for a number.
 - [Moving between a screen and an entity's panel in SvelteKit's hash
-  router](sveltekit-hash-navigation.md): one page at two addresses through
-  an optional parameter, what stays mounted across a link and the back
-  button, `goto`'s `replace`, what `afterNavigate` reports on the first
+  router](sveltekit-hash-navigation.md): one page at several addresses through
+  one or two optional parameters, what an address that no route has shows,
+  what stays mounted across a link and the back button, also between two routes
+  under one layout, `goto`'s `replace`, what `afterNavigate` reports on the first
   load, which entries the browser's Back skips, shallow routing weighed, and
   the reload an address changed from script causes. Read it before changing how the panel opens or closes.
 - [Rules between and inside tables in SQLite: foreign keys, UNIQUE, CHECK, triggers](sqlite-constraints.md):

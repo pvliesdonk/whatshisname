@@ -240,9 +240,11 @@ on 27 December 2026 on Python 3.15.3 with SQLite 3.55.0.
 
 None of the above decides who may read or write in the project today. `require_member`
 in `src/whatshisname/api/campaigns.py` is a FastAPI dependency on the router of
-everything in a campaign: it refuses every request of a user with no member, or
-an archived one, in the campaign of the address ([API](../api.md), Who may read
-and change a campaign). The
+everything in a campaign but its roster and the correction of the campaign
+itself: it refuses every request of a user with no member, or an archived one, in
+the campaign of the address. On the router of those two
+`require_member_or_admin` does, which lets an admin through as well
+([API](../api.md), Who may read and change a campaign). The
 authentication backend in `src/whatshisname/api/login_sessions.py` gives every
 logged-in user the one Starlette scope `authenticated`, which no code reads
 with `requires`; no claim of the login service and no OAuth scope takes part.
@@ -254,9 +256,10 @@ research issue [#328](https://github.com/pvliesdonk/whatshisname/issues/328)
 on 27 December 2026 and approved the model that follows (the
 [model page](../../superpowers/specs/2026-12-27-who-may-do-what.md); decision
 [0020](../../decisions/0020-campaigns-apart-admin-above.md)); of the
-admin, only the setting that names them is built, `GET /api/me`, which tells a
+admin, these are built: the setting that names them, `GET /api/me`, which tells a
 user whether they are one, and `require_admin` in `src/whatshisname/api/admins.py`,
-a dependency on the router for what only an admin may do, which has no route yet.
+a dependency on the router for what only an admin may do, with the routes there
+([API](../api.md), What only an admin may do).
 
 ## Not covered
 

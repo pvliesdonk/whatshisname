@@ -1,0 +1,144 @@
+<!--
+SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+SPDX-License-Identifier: MIT
+-->
+<script lang="ts">
+	import { onMount, untrack, type Snippet } from 'svelte';
+	import ArchivedLine from '#lib/view/ArchivedLine.svelte';
+	import BehindLine from '#lib/view/BehindLine.svelte';
+	import ScreenFrame from '#lib/view/ScreenFrame.svelte';
+	import type { ArchiveCampaign } from '#lib/archive-campaign.svelte.ts';
+	import type { ScreenProps } from '#lib/campaign-screens.ts';
+	import type { LastDone } from '#lib/last-done.svelte.ts';
+	import { login, onShownAgain } from '#lib/login.svelte.ts';
+	import type { ScreenReads } from '#lib/screen-reads.ts';
+	import { takeFocusAsLinesGo } from '#lib/view/as-lines-go.svelte.ts';
+	import { stopSecondTaps } from '#lib/view/double-tap.ts';
+
+	/**
+	 * What every screen of a campaign beside its page has around what is its own: what any screen has
+	 * (ScreenFrame.svelte), the line that says that the campaign is archived, with Bring back, the one
+	 * that says that it could not be read again, and what was done last. All of it scrolls as one. It
+	 * reads the campaign again as the page is shown again, has the screen take the focus when one of
+	 * these lines goes with the control that had it, and stops the second tap of two.
+	 */
+	let {
+		title,
+		isNamedInBar = true,
+		reader,
+		content,
+		kept,
+		onback,
+		reads,
+		lastDone,
+		archiving: givenArchiving,
+		isCovered,
+		onread,
+		children
+	}: Omit<ScreenProps, 'campaign'> & {
+		/** The screen's heading, which the document's title has too. */
+		title: string;
+		/** Whether the bar has the campaign's name under that. Not on a screen whose first row says it. */
+		isNamedInBar?: boolean;
+		/** Reads the campaign for this screen. The same one for as long as the screen is there. */
+		reads: ScreenReads;
+		/** What was done last. The same one for as long as the screen is there. */
+		lastDone: LastDone;
+		/**
+		 * Brings the campaign back, for a screen that archives it with the same one. The same one for as
+		 * long as the screen is there; without it this makes its own.
+		 */
+		archiving?: ArchiveCampaign;
+		/** Whether a sheet lies over the screen, which then takes no focus. */
+		isCovered: boolean;
+		/** Called as the screen opens and after each read of the campaign. */
+		onread: () => void;
+		/** What is the screen's own, under the bar and the lines. */
+		children: Snippet;
+	} = $props();
+
+	onMount(() =>
+		onShownAgain(document, () => {
+			kept.showAgain(content.user.id);
+			reads.read();
+		})
+	);
+
+	const done = $derived(lastDone.ofMember ?? lastDone.ofList ?? lastDone.broughtBack);
+	const archiving = untrack(() => givenArchiving ?? reads.archiving(lastDone));
+
+	// After each read: what was said of the campaign goes once it is no longer true.
+	$effect(() => {
+		const { archived } = content.campaign;
+		untrack(() => {
+			if (archived) lastDone.forgetBroughtBack();
+			archiving.look();
+			onread();
+		});
+	});
+
+	const stopSecondTap = stopSecondTaps();
+
+	let frame: { takeFocus: () => void; isFocusFree: () => boolean } | undefined = $state();
+
+	/** Gives focus to the screen, unless something has it or a sheet lies over it. */
+	export function takeFocus(): void {
+		frame?.takeFocus();
+	}
+
+	/** Whether no control has the focus: nothing has it, or the screen itself. */
+	export function isFocusFree(): boolean {
+		return frame?.isFocusFree() ?? false;
+	}
+
+	/** Whether it says that the campaign could not be read again. */
+	const isBehind = $derived(reader.failed && !login.ended);
+	// Bring back and Try again go with the line that they are in, and their focus with them.
+	takeFocusAsLinesGo(() => [content.campaign.archived, isBehind], takeFocus);
+</script>
+
+<!-- A tap here can bring what changes something or throws it away under the finger. -->
+<svelte:window onclickcapture={stopSecondTap} onkeydowncapture={stopSecondTap} />
+
+<BehindLine {isBehind} failure={reader.failure} onagain={reads.read} />
+
+<ScreenFrame
+	bind:this={frame}
+	{title}
+	campaign={isNamedInBar ? content.campaign.name : undefined}
+	{onback}
+	{isCovered}
+>
+	<!-- Both are kept while they are empty, so that what they say is announced. -->
+	<div aria-live="polite">
+		{#if content.campaign.archived}
+			<ArchivedLine
+				saving={archiving.saving}
+				whyNot={archiving.whyNotBroughtBack}
+				onbringback={() => void reads.seeThrough(archiving.bringBack())}
+			/>
+		{/if}
+	</div>
+	<div class="column">
+		<div aria-live="polite">
+			{#if done}<p class="done">{done}</p>{/if}
+		</div>
+		{@render children()}
+	</div>
+</ScreenFrame>
+
+<style>
+	/* As wide as the canvas has it on a tablet. */
+	.column {
+		max-width: 40rem;
+		margin-inline: auto;
+	}
+
+	/* A username is spelled as it was typed, also with more spaces than one in it. */
+	.done {
+		margin: 0;
+		overflow-wrap: anywhere;
+		white-space: pre-wrap;
+		padding: 1rem;
+	}
+</style>

@@ -4,7 +4,7 @@
 
 import pytest
 
-from whatshisname.domain.text import fold
+from whatshisname.domain.text import comparable_name, fold
 
 
 @pytest.mark.small
@@ -33,3 +33,19 @@ def test_fold_ignores_case_and_accents(text: str, expected: str) -> None:
 )
 def test_fold_is_idempotent(text: str) -> None:
     assert fold(fold(text)) == fold(text)
+
+
+@pytest.mark.small
+@pytest.mark.parametrize(
+    ("one", "other", "are_one_name"),
+    [
+        ("Loot", "\tlOOT ", True),
+        ("Straße", "STRASSE", True),
+        ("Cafés", "Cafes", False),  # an accent makes another name
+        ("People & things", "People  &  things", False),  # only the spaces around it
+    ],
+)
+def test_two_names_are_one_but_for_capitals_and_the_spaces_around_them(
+    one: str, other: str, *, are_one_name: bool
+) -> None:
+    assert (comparable_name(one) == comparable_name(other)) is are_one_name

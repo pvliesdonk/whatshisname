@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Entity, List } from '#lib/api/client.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { mediaQueries } from '../../../tests/support/media.ts';
+import { FakeResizeObserver } from '../../../tests/support/resize.ts';
 import MainScreen, { HIGHLIGHT_TIME } from './MainScreen.svelte';
 
 const lists: List[] = [
@@ -46,11 +47,13 @@ const href = (entity: string): string => `#/${entity}`;
 describe('the main screen', { tags: ['medium'] }, () => {
 	// jsdom has no Web Animations and does not scroll: m3-svelte's tabs move
 	// their indicator with element.animate, the screen asks for reduced motion
-	// on a change, and a tab scrolls the row with scrollTo.
+	// on a change, a tab scrolls the row with scrollTo, and the screen follows
+	// the tabs' size with a ResizeObserver.
 	beforeEach(() => {
 		Element.prototype.animate = vi.fn();
 		Element.prototype.scrollTo = vi.fn();
 		vi.stubGlobal('matchMedia', mediaQueries());
+		vi.stubGlobal('ResizeObserver', FakeResizeObserver);
 	});
 	afterEach(() => {
 		// @ts-expect-error -- jsdom's Element has no animate of its own; the stub goes with the test.
@@ -291,6 +294,102 @@ describe('the main screen', { tags: ['medium'] }, () => {
 		});
 
 		expect(screen.getByRole('radio', { name: 'Quests' })).toHaveProperty('checked', true);
+	});
+
+	it('brings the list of the entity in view into view once that list is shown, whatever tab was chosen', async () => {
+		const [quests, places] = lists;
+		if (!quests || !places) throw new Error('there are no such lists');
+		const { rerender } = render(MainScreen, {
+			href,
+			lists: [quests, { ...places, id: 'loot', name: 'Loot' }],
+			entities,
+			current: 'inn'
+		});
+		await fireEvent.click(screen.getByRole('radio', { name: 'Loot' }));
+
+		await rerender({ lists: [quests, places] });
+
+		expect(screen.getByRole('radio', { name: 'Places' })).toHaveProperty('checked', true);
+	});
+
+	describe('keeps the chosen tab in sight', () => {
+		/** Shows the screen with its tabs laid out, as far as it asks, and gives what they are asked to scroll to. */
+		function laidOut() {
+			const { rerender, unmount } = render(MainScreen, { href, lists, entities });
+			const tab = screen.getByRole('radio', { name: 'Quests' });
+			const tabs = tab.parentElement;
+			if (!tabs?.parentElement) throw new Error('the tabs are in no row');
+			Object.defineProperty(tabs, 'clientWidth', { value: 360 });
+			const scrollTo = vi.fn();
+			tabs.scrollTo = scrollTo;
+			return { rerender, unmount, tab, around: tabs.parentElement, scrollTo };
+		}
+
+		it('gliding when another list is chosen', async () => {
+			const { rerender, scrollTo } = laidOut();
+
+			await rerender({ current: 'inn' });
+
+			expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ left: 0, behavior: 'auto' });
+		});
+
+		it.each([
+			['one is renamed', lists.map((list) => ({ ...list, name: `${list.name} of old` }))],
+			['they are moved', [...lists].reverse()]
+		])('at once when a read changes the lists: %s', async (_, read) => {
+			const { rerender, scrollTo } = laidOut();
+
+			await rerender({ lists: read });
+
+			expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ left: 0, behavior: 'instant' });
+		});
+
+		it('but moves nothing for a read that changes none of them', async () => {
+			const { rerender, scrollTo } = laidOut();
+
+			await rerender({
+				lists: lists.map((list) => ({ ...list })),
+				entities: entities.slice(1)
+			});
+
+			expect(scrollTo).not.toHaveBeenCalled();
+		});
+
+		it('at once when the tabs get another width, until the screen goes', () => {
+			const { unmount, around, scrollTo } = laidOut();
+
+			FakeResizeObserver.resize(around);
+			expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ left: 0, behavior: 'instant' });
+
+			unmount();
+			FakeResizeObserver.resize(around);
+			expect(scrollTo).toHaveBeenCalledOnce();
+		});
+
+		it('gliding when it is tapped again', async () => {
+			const { tab, scrollTo } = laidOut();
+
+			await fireEvent.click(tab);
+
+			expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ left: 0, behavior: 'auto' });
+		});
+
+		it.each([
+			['a key gave', true, 1],
+			['no key gave', false, 0]
+		])('for focus that %s', async (_, isVisible, times) => {
+			const { tab, around, scrollTo } = laidOut();
+			// jsdom has no last key or tap to tell from.
+			vi.spyOn(tab, 'matches').mockReturnValue(isVisible);
+			const scrollIntoView = vi.fn();
+			around.scrollIntoView = scrollIntoView;
+
+			await fireEvent.focusIn(tab);
+
+			expect(scrollTo).toHaveBeenCalledTimes(times);
+			// Down the page too, when the tabs are outside the window.
+			expect(scrollIntoView).toHaveBeenCalledTimes(times);
+		});
 	});
 
 	describe('when an entity was just added', () => {

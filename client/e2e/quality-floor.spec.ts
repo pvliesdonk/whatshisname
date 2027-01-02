@@ -12,19 +12,47 @@ import { expect, test, type Locator, type Page, type Route } from '@playwright/t
 import { entry } from '../tests/support/campaign.ts';
 import { NOT_LOGGED_IN, sessionMovedOn } from '../tests/support/problems.ts';
 import {
+	addList,
+	addMember,
+	addressOf,
 	answerAsRemoved,
+	answerCampaignCorrection,
 	answerCorrection,
 	answerEntryCorrection,
+	answerList,
+	answerListCorrection,
+	answerMember,
+	answerMemberCorrection,
 	answerStart,
 	answerText,
+	campaignNamed,
+	correctList,
+	correctMember,
+	giveArchived,
+	giveCampaigns,
 	giveEntities,
+	giveEveryCampaign,
+	giveEveryUser,
 	giveJournal,
 	giveMatches,
+	giveLists,
+	giveMembers,
 	giveNoCampaign,
+	giveOthersMembers,
 	giveSessions,
+	giveSetup,
+	giveUser,
+	giveUsers,
 	latestSession,
+	leaveCampaignCorrectionUnanswered,
+	makeCampaigns,
+	leaveListCorrectionUnanswered,
+	leaveListUnanswered,
+	listNamed,
+	longAgo,
 	loseFirstAnswer,
 	refuseAsChanged,
+	refuseNameOf,
 	refuseToKeep,
 	returnToPage,
 	servedCampaign
@@ -42,8 +70,7 @@ import {
 
 type Session = components['schemas']['Session'];
 
-/** Session 3, once so long ago that the page asks which session a new entry goes into. */
-const LONG_AGO: Session = { ...latestSession(3), asks_from: '2026-12-06T00:00:00.000Z' };
+const LONG_AGO = longAgo();
 
 /** Something the client shows, and how a test brings it about from a fresh page. */
 interface State {
@@ -131,8 +158,55 @@ async function openEntity(
 	await atRest(page);
 }
 
+/** Opens the campaign for a user who is part of two more, one of them archived. Gives the button to choose. */
+async function openOneOfThree(page: Page): Promise<Locator> {
+	const { name } = await servedCampaign(page.request);
+	await openCampaign(page);
+	const other = { first_session_number: 1, next_session_number: 1 };
+	await giveCampaigns(page, [
+		{ ...other, id: 'winter', name: 'Winter at Karst', archived: true },
+		{ ...other, id: 'low-tide', name: 'Low Tide', archived: false }
+	]);
+	await returnToPage(page);
+	const button = page.getByRole('button', { name: m.campaign_choose({ name }) });
+	await expect(button).toBeVisible();
+	return button;
+}
+
+/** Has the page find at a read that its campaign was archived. */
+async function findArchived(page: Page): Promise<void> {
+	await giveArchived(page);
+	await returnToPage(page);
+	// On a phone the panel has the line too, over the one under the top bar.
+	await expect(page.getByText(m.campaign_archived()).filter({ visible: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: m.add_entity() })).toHaveCount(0);
+	await atRest(page);
+}
+
+/** Chooses Bring back where it is in reach, and has `answer` decide what becomes of it. */
+async function tryToBringBack(page: Page, answer: (route: Route) => unknown): Promise<void> {
+	await answerCampaignCorrection(page, answer);
+	await page.getByRole('button', { name: m.campaign_bring_back() }).click();
+}
+
 /** What someone sees who has only just opened something, on a phone and on a tablet. */
 const JUST_OPENED: State[] = [
+	{
+		name: "the campaign's name on a button, for a user who is part of more than one",
+		reach: async (page) => {
+			await openOneOfThree(page);
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet with the campaigns to choose from, one of them archived',
+		reach: async (page) => {
+			const button = await openOneOfThree(page);
+			await button.click();
+			await expect(page.getByRole('heading', { name: m.campaigns_archived() })).toBeVisible();
+			await atRest(page);
+		}
+	},
 	{
 		name: 'the sheet that adds an entity, with nothing typed yet',
 		reach: async (page) => {
@@ -161,6 +235,1117 @@ const JUST_OPENED: State[] = [
 			await expect(
 				page.getByRole('article').getByRole('link', { name: 'The Old Mill' })
 			).toBeVisible();
+		}
+	}
+];
+
+/** Opens the roster of the campaign, with a member in every state and two with a long name, one of them archived. */
+async function openRoster(page: Page): Promise<void> {
+	const name = 'Wolfeschlegelsteinhausenbergerdorff'.repeat(3);
+	await giveMembers(page, [{ name }, { name: `${name} II`, archived: true }]);
+	await giveUsers(page);
+	await page.goto(`/${await addressOf(page, 'roster')}`);
+	await expect(page.getByRole('main', { name: m.roster() })).toBeVisible();
+	await atRest(page);
+}
+
+/** Opens the setup of the campaign, with a long name. */
+async function openSetup(page: Page, setup: Parameters<typeof giveSetup>[1] = {}): Promise<void> {
+	await giveSetup(page, { name: 'Wolfeschlegelsteinhausenbergerdorff'.repeat(3), ...setup });
+	await page.goto(`/${await addressOf(page, 'setup')}`);
+	await expect(page.getByRole('main', { name: m.campaign_setup() })).toBeVisible();
+	await atRest(page);
+}
+
+/** Opens the sheet that corrects the campaign's name and the number of its first session on its setup. */
+async function openNameSheet(
+	page: Page,
+	setup?: Parameters<typeof giveSetup>[1]
+): Promise<Locator> {
+	await openSetup(page, setup);
+	await page.getByRole('button', { name: m.campaign_edit() }).click();
+	const sheet = page.getByRole('dialog', { name: m.campaign_edit_heading(), exact: true });
+	await expect(sheet).toBeVisible();
+	return sheet;
+}
+
+/** Types another name for the campaign in its sheet and saves it. What becomes of that is told to the page before. */
+async function saveName(page: Page): Promise<Locator> {
+	const sheet = await openNameSheet(page);
+	await sheet.getByRole('textbox', { name: m.campaign_name() }).fill('Ember Shore');
+	await sheet.getByRole('button', { name: m.correct_save() }).click();
+	return sheet;
+}
+
+/** Types another number for the first of 13 sessions in that sheet, and gives it. */
+async function typeNumber(page: Page, number: string): Promise<Locator> {
+	const sheet = await openNameSheet(page, { sessions: 13 });
+	await sheet.getByRole('textbox', { name: m.campaign_number() }).fill(number);
+	return sheet;
+}
+
+/** Opens the sheet that adds a list on the campaign's setup, with this name typed and its checkbox on. */
+async function typeList(page: Page, name = 'Ships'): Promise<Locator> {
+	await openSetup(page);
+	await page.getByRole('button', { name: m.list_add() }).click();
+	const sheet = page.getByRole('dialog', { name: m.list_add() });
+	await sheet.getByRole('textbox', { name: m.list_name() }).fill(name);
+	await sheet.getByRole('switch', { name: m.list_checkbox() }).click();
+	return sheet;
+}
+
+/** Adds a list in that sheet. What becomes of that is told to the page before. */
+async function saveList(page: Page, name?: string): Promise<Locator> {
+	const sheet = await typeList(page, name);
+	await sheet.getByRole('button', { name: m.sheet_add() }).click();
+	return sheet;
+}
+
+/** Opens the sheet that corrects a list on the campaign's setup, of two lists of which that one has a checkbox. */
+async function openListSheet(page: Page, list = 'Ships'): Promise<Locator> {
+	await giveLists(page, [listNamed(list, true), listNamed('Places')]);
+	await openSetup(page);
+	await page.getByRole('button', { name: m.list_edit({ name: list }) }).click();
+	const sheet = page.getByRole('dialog', { name: m.list_edit_heading() });
+	await expect(sheet.getByRole('switch', { name: m.list_checkbox() })).toBeChecked();
+	return sheet;
+}
+
+/** Types another name for that list and takes its checkbox away. */
+async function correctListSheet(page: Page, name = 'Boats'): Promise<Locator> {
+	const sheet = await openListSheet(page);
+	await sheet.getByRole('textbox', { name: m.list_name() }).fill(name);
+	await sheet.getByRole('switch', { name: m.list_checkbox() }).click();
+	return sheet;
+}
+
+/** Saves that. What becomes of it is told to the page before. */
+async function saveListCorrection(page: Page, name?: string): Promise<Locator> {
+	const sheet = await correctListSheet(page, name);
+	await sheet.getByRole('button', { name: m.correct_save() }).click();
+	return sheet;
+}
+
+/** Moves the first of three lists one down on the campaign's setup, and gives its row. What becomes of that is told to the page before. */
+async function moveFirstList(page: Page): Promise<Locator> {
+	await giveLists(page, THREE_LISTS);
+	await openSetup(page);
+	await page.getByRole('button', { name: m.list_move_down({ name: 'Quests' }) }).click();
+	return page.getByRole('listitem').filter({ hasText: 'Quests' });
+}
+
+/** Brings an archived list back on the campaign's setup, beside another one, and gives its row. What becomes of that is told to the page before. */
+async function bringOneBack(page: Page): Promise<Locator> {
+	const archived = ['Old rumours', 'Songs'].map((name) => ({ ...listNamed(name), archived: true }));
+	await giveLists(page, [...THREE_LISTS, ...archived]);
+	await openSetup(page);
+	const name = m.list_bring_back_name({ name: 'Old rumours' });
+	await page.getByRole('button', { name }).click();
+	return page.getByRole('listitem').filter({ hasText: 'Old rumours' });
+}
+
+/** Asks in the sheet of a list, with another name typed, whether to archive that list, and gives the question. */
+async function askToArchiveList(page: Page): Promise<Locator> {
+	const sheet = await correctListSheet(page);
+	await sheet.getByRole('button', { name: m.list_archive() }).click();
+	const question = page.getByRole('dialog', { name: m.list_archive_question({ name: 'Ships' }) });
+	await expect(question).toContainText(m.list_archive_typed());
+	return question;
+}
+
+/** Answers that with Archive. What becomes of it is told to the page before. */
+async function archiveList(page: Page): Promise<Locator> {
+	const question = await askToArchiveList(page);
+	await question.getByRole('button', { name: m.list_archive() }).click();
+	return question;
+}
+
+/** Asks on the campaign's setup whether to archive it, and gives the question. */
+async function askToArchive(page: Page): Promise<Locator> {
+	await openSetup(page);
+	await page.getByRole('button', { name: m.campaign_archive() }).click();
+	const question = page.getByRole('dialog');
+	await expect(question).toContainText(m.campaign_archive_about());
+	return question;
+}
+
+/** Archives the campaign on its setup. What becomes of that is told to the page before. */
+async function tryToArchive(page: Page): Promise<Locator> {
+	const question = await askToArchive(page);
+	await question.getByRole('button', { name: m.campaign_archive_confirm() }).click();
+	return question;
+}
+
+const THREE_LISTS = [listNamed('Quests', true), listNamed('Places'), listNamed('Loot')];
+
+/** A campaign's setup, on a phone and on a tablet. */
+const SETUPS: State[] = [
+	{ name: "the campaign's setup", reach: (page) => openSetup(page) },
+	{
+		name: 'the setup of a campaign without a session',
+		reach: async (page) => {
+			await openSetup(page, { sessions: 0 });
+			await expect(page.getByText(m.campaign_first_session_to_come({ number: 1 }))).toBeVisible();
+		}
+	},
+	{
+		name: 'the setup of a campaign with many lists, one of them with a long name',
+		reach: async (page) => {
+			const [first] = (await servedCampaign(page.request)).lists;
+			const names = [
+				'Wolfeschlegelsteinhausenbergerdorff'.repeat(3),
+				...['Quests', 'Places', 'People & things', 'Lore & rumours', 'Loot', 'Handouts'],
+				...['Ships', 'Songs', 'Debts', 'Maps', 'Letters']
+			];
+			await giveLists(
+				page,
+				names.map((name, at) => ({ ...first, id: name, name, place: at + 1 }))
+			);
+			await openSetup(page);
+			await expect(page.getByRole('listitem')).toHaveCount(names.length);
+		}
+	},
+	{
+		name: "the campaign's setup with archived lists, one of them with a long name",
+		reach: async (page) => {
+			const long = 'Wolfeschlegelsteinhausenbergerdorff'.repeat(3);
+			const archived = ['Old rumours', long].map((name) => ({
+				...listNamed(name),
+				archived: true
+			}));
+			await giveLists(page, [...THREE_LISTS, ...archived]);
+			await openSetup(page);
+			const rows = page
+				.getByRole('list', { name: m.campaign_lists_archived() })
+				.getByRole('listitem');
+			await expect(rows).toHaveCount(2);
+		}
+	},
+	{
+		name: "an archived campaign's setup, with an archived list",
+		reach: async (page) => {
+			await giveLists(page, [...THREE_LISTS, { ...listNamed('Old rumours'), archived: true }]);
+			await openSetup(page, { archived: true });
+			await expect(page.getByText('Old rumours')).toBeVisible();
+			await expect(page.getByText(m.campaign_archived())).toBeVisible();
+		}
+	},
+	{
+		name: 'the question whether to archive the campaign',
+		reach: async (page) => {
+			await askToArchive(page);
+			await atRest(page);
+		}
+	},
+	{
+		name: 'that question while the campaign is being archived',
+		reach: async (page) => {
+			await leaveCampaignCorrectionUnanswered(page);
+			const question = await tryToArchive(page);
+			await expect(question.getByText(m.sheet_saving())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'that question once the campaign could not be archived',
+		reach: async (page) => {
+			await answerCampaignCorrection(page, (route) => route.abort('connectionrefused'));
+			const question = await tryToArchive(page);
+			await expect(question.getByRole('alert')).toHaveText(m.server_unreachable());
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet that adds a list, with nothing in it',
+		reach: async (page) => {
+			await openSetup(page);
+			await page.getByRole('button', { name: m.list_add() }).click();
+			await expect(page.getByRole('switch', { name: m.list_checkbox() })).not.toBeChecked();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet with a list to add that has a checkbox',
+		reach: async (page) => {
+			const sheet = await typeList(page);
+			await expect(sheet.getByRole('switch')).toBeChecked();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet with a list that is being added',
+		reach: async (page) => {
+			await leaveListUnanswered(page);
+			const sheet = await saveList(page);
+			await expect(sheet.getByText(m.sheet_saving())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet with a list that was not added and that the browser does not keep',
+		reach: async (page) => {
+			await refuseToKeep(page);
+			await answerList(page, (route) => route.abort('connectionrefused'));
+			const sheet = await saveList(page);
+			await expect(sheet.getByRole('button', { name: m.sheet_retry() })).toBeVisible();
+			await expect(sheet.getByText(m.text_not_kept())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet with a list whose name another list has, a long one',
+		reach: async (page) => {
+			const name = 'Wolfeschlegelsteinhausenbergerdorff'.repeat(3);
+			await answerList(page, (route) => refuseNameOf(route, listNamed(name)));
+			const sheet = await saveList(page, name);
+			await expect(sheet.getByRole('alert')).toContainText(name);
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the setup with a list just added',
+		reach: async (page) => {
+			const before = [listNamed('Quests', true), listNamed('Places')];
+			await giveLists(page, before);
+			await answerList(page, (route) => addList(page, route, before));
+			await saveList(page);
+			await expect(page.getByText(m.list_added({ name: 'Ships' }))).toBeVisible();
+			// Its row comes with the read after it.
+			await expect(
+				page.getByRole('button', { name: m.list_edit({ name: 'Ships' }) })
+			).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the setup while a list is being moved',
+		reach: async (page) => {
+			await leaveListCorrectionUnanswered(page);
+			const row = await moveFirstList(page);
+			await expect(row.getByText(m.sheet_saving())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the setup with a list just moved',
+		reach: async (page) => {
+			await answerListCorrection(page, (route) => correctList(page, route, THREE_LISTS));
+			const row = await moveFirstList(page);
+			await expect(row).toContainText(m.list_place({ place: 2, count: 3 }));
+			await expect(row.getByRole('button', { disabled: true })).toHaveCount(0);
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the setup with a list that could not be moved',
+		reach: async (page) => {
+			await answerListCorrection(page, (route) => route.abort('connectionrefused'));
+			const row = await moveFirstList(page);
+			await expect(row.getByText(m.server_unreachable())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the setup while an archived list is being brought back',
+		reach: async (page) => {
+			await leaveListCorrectionUnanswered(page);
+			const row = await bringOneBack(page);
+			await expect(row.getByText(m.sheet_saving())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the setup with an archived list that could not be brought back',
+		reach: async (page) => {
+			await answerListCorrection(page, (route) => route.abort('connectionrefused'));
+			const row = await bringOneBack(page);
+			await expect(row.getByText(m.server_unreachable())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet that corrects a list, one with a long name',
+		reach: async (page) => {
+			await openListSheet(page, 'Wolfeschlegelsteinhausenbergerdorff'.repeat(3));
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet of the last list in use, which cannot be archived',
+		reach: async (page) => {
+			await giveLists(page, [listNamed('Ships'), { ...listNamed('Places'), archived: true }]);
+			await openSetup(page);
+			await page.getByRole('button', { name: m.list_edit({ name: 'Ships' }) }).click();
+			await expect(page.getByText(m.list_last_in_use())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the question whether to archive a list, with a correction of it that is not saved',
+		reach: async (page) => {
+			await askToArchiveList(page);
+			await atRest(page);
+		}
+	},
+	{
+		name: 'that question while the list is being archived',
+		reach: async (page) => {
+			await leaveListCorrectionUnanswered(page);
+			const question = await archiveList(page);
+			await expect(question.getByText(m.sheet_saving())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet of a list that could not be archived',
+		reach: async (page) => {
+			await answerListCorrection(page, (route) => route.abort('connectionrefused'));
+			await archiveList(page);
+			const sheet = page.getByRole('dialog', { name: m.list_edit_heading() });
+			await expect(sheet.getByRole('alert')).toContainText(m.server_unreachable());
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the setup with a list just archived',
+		reach: async (page) => {
+			const before = [listNamed('Ships', true), listNamed('Places')];
+			await answerListCorrection(page, (route) => correctList(page, route, before));
+			await archiveList(page);
+			const name = m.list_bring_back_name({ name: 'Ships' });
+			await expect(page.getByRole('button', { name })).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet with a correction of a list that is being saved',
+		reach: async (page) => {
+			await leaveListCorrectionUnanswered(page);
+			const sheet = await saveListCorrection(page);
+			await expect(sheet.getByText(m.sheet_saving())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet with a correction of a list that was not saved and that the browser does not keep',
+		reach: async (page) => {
+			await refuseToKeep(page);
+			await answerListCorrection(page, (route) => route.abort('connectionrefused'));
+			const sheet = await saveListCorrection(page);
+			await expect(sheet.getByRole('button', { name: m.sheet_retry() })).toBeVisible();
+			await expect(sheet.getByText(m.text_not_kept())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet that corrects a list to a name that another list has',
+		reach: async (page) => {
+			await answerListCorrection(page, (route) => refuseNameOf(route, listNamed('Places')));
+			const sheet = await saveListCorrection(page, 'Places');
+			await expect(sheet.getByRole('alert')).toContainText('Places');
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet with a correction of a list that was archived',
+		reach: async (page) => {
+			const sheet = await correctListSheet(page);
+			const archived = { ...listNamed('Ships', true), archived: true };
+			await giveLists(page, [listNamed('Places'), archived]);
+			await returnToPage(page);
+			await expect(sheet.getByRole('alert')).toContainText(
+				m.not_saved_list_archived({ heading: m.campaign_lists_archived() })
+			);
+			await atRest(page);
+		}
+	},
+	{
+		name: "both versions of a list's name to choose from, beside a checkbox that is saved either way",
+		reach: async (page) => {
+			await answerListCorrection(page, (route) => refuseAsChanged(route, { name: 'Barges' }));
+			await saveListCorrection(page);
+			const both = page.getByRole('dialog', { name: m.versions_name_heading() });
+			await expect(both.getByText(m.versions_checkbox_besides())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: "the sheet that corrects the campaign's name and the number of its first session",
+		reach: async (page) => {
+			await openNameSheet(page);
+			await atRest(page);
+		}
+	},
+	{
+		name: "the sheet with a campaign's name that is being saved",
+		reach: async (page) => {
+			await leaveCampaignCorrectionUnanswered(page);
+			const sheet = await saveName(page);
+			await expect(sheet.getByText(m.sheet_saving())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: "the sheet with a campaign's name that was not saved and that the browser does not keep",
+		reach: async (page) => {
+			await refuseToKeep(page);
+			await answerCampaignCorrection(page, (route) => route.abort('connectionrefused'));
+			const sheet = await saveName(page);
+			await expect(sheet.getByRole('button', { name: m.sheet_retry() })).toBeVisible();
+			await expect(sheet.getByText(m.text_not_kept())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: "both versions of a campaign's name to choose from, once someone else changed it meanwhile",
+		reach: async (page) => {
+			await answerCampaignCorrection(page, (route) =>
+				refuseAsChanged(route, { name: 'Ember Isles' })
+			);
+			await saveName(page);
+			await expect(page.getByRole('dialog', { name: m.versions_name_heading() })).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'that sheet with another number, and what becomes of 13 sessions',
+		reach: async (page) => {
+			const sheet = await typeNumber(page, '0');
+			const moves = m.campaign_number_moves({ before: 1, beforeLast: 13, first: 0, last: 12 });
+			await expect(sheet.locator('p[aria-hidden]').getByText(moves)).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'that sheet without a number, which cannot be saved',
+		reach: async (page) => {
+			const sheet = await typeNumber(page, '');
+			await expect(sheet.getByRole('button', { name: m.correct_save() })).toBeDisabled();
+			await atRest(page);
+		}
+	},
+	{
+		name: "both versions of a campaign's name and number, once someone else changed both meanwhile",
+		reach: async (page) => {
+			await answerCampaignCorrection(page, (route) =>
+				refuseAsChanged(route, { name: 'Ember Isles', first_session_number: 4 })
+			);
+			const sheet = await typeNumber(page, '0');
+			await sheet.getByRole('textbox', { name: m.campaign_name() }).fill('Ember Shore');
+			await sheet.getByRole('button', { name: m.correct_save() }).click();
+			const both = page.getByRole('dialog', { name: m.versions_name_number_heading() });
+			await expect(both.getByText(m.campaign_first_number({ number: '4' }))).toBeVisible();
+			await atRest(page);
+		}
+	}
+];
+
+/** Opens the sheet that adds a member on the roster. */
+async function openMemberSheet(page: Page): Promise<Locator> {
+	await openRoster(page);
+	await page.getByRole('button', { name: m.member_add() }).click();
+	const sheet = page.getByRole('dialog', { name: m.member_add() });
+	await expect(sheet).toBeVisible();
+	return sheet;
+}
+
+/** Opens the sheet that corrects a member on the roster. */
+async function openEditSheet(page: Page, name = 'Joost'): Promise<Locator> {
+	await openRoster(page);
+	await page.getByRole('button', { name: m.member_edit({ name }) }).click();
+	const sheet = page.getByRole('dialog', { name: m.member_edit_heading() });
+	await expect(sheet).toBeVisible();
+	return sheet;
+}
+
+/** Has the user's own sheet on the roster ask whether to archive them. */
+async function openOwnQuestion(page: Page): Promise<Locator> {
+	const sheet = await openEditSheet(page, 'Anna');
+	await sheet.getByRole('button', { name: m.member_archive() }).click();
+	const question = page.getByRole('dialog', { name: m.member_archive_yourself() });
+	await expect(question).toBeVisible();
+	return question;
+}
+
+/** Opens the sheet of a member without a user, and in it the picker, with users in every state and one with a long name. */
+async function openPicker(page: Page): Promise<Locator> {
+	const sheet = await openEditSheet(page, 'Sanne');
+	const long = 'Wolfeschlegelsteinhausenbergerdorff'.repeat(3);
+	await giveUsers(
+		page,
+		[
+			{ id: 'user-long', name: long, preferred_username: long },
+			{ id: 'user-old', name: 'Old Tom', preferred_username: 'tom' }
+		],
+		[{ name: 'Tom', user_id: 'user-old', archived: true }]
+	);
+	await sheet.getByRole('button', { name: m.member_choose_user_name() }).click();
+	const picker = page.getByRole('dialog', { name: m.users_heading({ name: 'Sanne' }) });
+	await expect(picker.getByText(m.users_taken_archived({ name: 'Tom' }))).toBeVisible();
+	return picker;
+}
+
+/** Opens the sheet that adds a member, with a name typed and a user with a long name chosen. */
+async function openSheetWithLongUser(page: Page): Promise<void> {
+	const sheet = await openMemberSheet(page);
+	const long = 'Wolfeschlegelsteinhausenbergerdorff'.repeat(3);
+	await giveUsers(page, [{ id: 'user-long', name: long, preferred_username: long }]);
+	await sheet.getByRole('textbox', { name: m.member_name() }).fill('Noor');
+	await sheet.getByRole('button', { name: m.member_choose_user_name() }).click();
+	const picker = page.getByRole('dialog', { name: m.users_heading({ name: 'Noor' }) });
+	await picker.getByRole('button', { name: long }).click();
+	await expect(picker).toHaveCount(0);
+	await expect(sheet.getByText(m.member_user_on_add({ user: long }))).toBeVisible();
+}
+
+/** Opens the sheet that adds a member, with a name typed and a long username to wait for. */
+async function openSheetWithLongUsername(
+	page: Page
+): Promise<{ sheet: Locator; username: string }> {
+	const sheet = await openMemberSheet(page);
+	const username = `“${'Wolfeschlegelsteinhausenbergerdorff'.repeat(3)}”`;
+	await sheet.getByRole('textbox', { name: m.member_name() }).fill('Noor');
+	await sheet.getByRole('button', { name: m.member_choose_user_name() }).click();
+	const picker = page.getByRole('dialog', { name: m.users_heading({ name: 'Noor' }) });
+	await picker.getByRole('textbox').fill(username);
+	await picker.getByRole('button', { name: m.users_wait({ username }) }).click();
+	await expect(picker).toHaveCount(0);
+	await expect(sheet.getByText(m.member_waits_on_add({ username }))).toBeVisible();
+	return { sheet, username };
+}
+
+/** Opens every campaign of the notebook, which are these, as the admin that the browser tests' user is. */
+async function openEveryCampaign(
+	page: Page,
+	campaigns: Parameters<typeof giveEveryCampaign>[1]
+): Promise<void> {
+	await giveEveryCampaign(page, campaigns);
+	await page.goto('/#/campaigns');
+	await expect(page.getByRole('heading', { level: 1, name: m.all_campaigns() })).toBeVisible();
+	await expect(page.getByText(m.all_campaigns_reading())).toHaveCount(0);
+	await expect(page.getByRole('listitem')).toHaveCount(campaigns.length);
+}
+
+/** Opens the sheet that makes a campaign, from the list of every one. */
+async function openMakeSheet(page: Page): Promise<Locator> {
+	await giveEveryUser(page);
+	await openEveryCampaign(page, [campaignNamed('Ember Coast')]);
+	await page.getByRole('button', { name: m.campaign_make() }).click();
+	const sheet = page.getByRole('dialog', { name: m.make_campaign_heading() });
+	await expect(sheet).toBeVisible();
+	return sheet;
+}
+
+/** One campaign of the notebook as an admin sees it who is not part of it, with members in use, one with a long name, and an archived one. */
+async function openOneCampaign(
+	page: Page,
+	more: Parameters<typeof campaignNamed>[1] = {}
+): Promise<void> {
+	await giveEveryCampaign(page, [campaignNamed('ember-coast', { name: 'Ember Coast', ...more })]);
+	await giveOthersMembers(page, 'ember-coast', [
+		{ name: 'Bram', user_id: 'user-bram' },
+		{ name: 'Wolfeschlegelsteinhausenbergerdorff'.repeat(3), waits_for: 'mei.lin' },
+		{ name: 'Ruben', archived: true }
+	]);
+	await page.goto('/#/campaigns/ember-coast');
+	// In the list's place on a phone, and in a pane beside it on a tablet.
+	const shown = page
+		.getByRole('main', { name: 'Ember Coast' })
+		.or(page.getByRole('region', { name: 'Ember Coast' }));
+	await expect(shown.getByRole('listitem')).toHaveCount(3);
+	await settled(page);
+}
+
+/** Every campaign of the notebook and the page that leads an admin there who is part of none, on a phone and on a tablet. */
+const EVERY_CAMPAIGN: State[] = [
+	{
+		name: 'the page of an admin who is part of no campaign',
+		reach: async (page) => {
+			await giveNoCampaign(page);
+			await page.goto('/');
+			await expect(page.getByText(m.in_no_campaign_admin())).toBeVisible();
+			await settled(page);
+		}
+	},
+	{
+		name: 'every campaign of the notebook, for an admin',
+		reach: (page) =>
+			openEveryCampaign(page, [
+				campaignNamed('Ember Coast'),
+				campaignNamed('Wolfeschlegelsteinhausenbergerdorff'.repeat(3), { linked_members: 0 }),
+				campaignNamed('Winter at Karst', { archived: true })
+			])
+	},
+	{
+		name: 'one campaign of the notebook, for an admin who is not part of it',
+		reach: (page) => openOneCampaign(page)
+	},
+	{
+		name: 'the sheet that corrects a member of a campaign that an admin is not part of',
+		reach: async (page) => {
+			await giveUsers(page);
+			await openOneCampaign(page);
+			await page.getByRole('button', { name: m.member_edit({ name: 'Bram' }) }).click();
+			await expect(page.getByRole('dialog', { name: m.member_edit_heading() })).toBeVisible();
+			await settled(page);
+		}
+	},
+	{
+		name: 'one campaign of the notebook, with what an admin did last, while it could not be read again',
+		reach: async (page) => {
+			await openOneCampaign(page);
+			const name = 'Wolfeschlegelsteinhausenbergerdorff'.repeat(3);
+			await answerMemberCorrection(page, (route) => {
+				const data = { id: 'member-2', name, user_id: null, waits_for: null, archived: false };
+				return route.fulfill({ json: { position: 'a-position', data } });
+			});
+			await page.route('**/api/admin/campaigns', (route) => route.fulfill({ status: 503 }));
+			await page.getByRole('button', { name: m.member_bring_back_name({ name: 'Ruben' }) }).click();
+			await expect(page.getByText(m.member_in_use({ name }))).toBeVisible();
+			await expect(page.getByRole('button', { name: m.campaign_try_again() })).toBeVisible();
+			await settled(page);
+		}
+	},
+	{
+		name: 'the question whether to archive a campaign of the notebook, for an admin',
+		reach: async (page) => {
+			await openOneCampaign(page);
+			await page.getByRole('button', { name: m.campaign_archive() }).click();
+			await expect(page.getByRole('dialog')).toContainText(m.campaign_archive_about());
+			await settled(page);
+		}
+	},
+	{
+		name: 'one campaign of the notebook while it is being archived, for an admin who closed the question',
+		reach: async (page) => {
+			await leaveCampaignCorrectionUnanswered(page);
+			await openOneCampaign(page);
+			await page.getByRole('button', { name: m.campaign_archive() }).click();
+			const question = page.getByRole('dialog');
+			await question.getByRole('button', { name: m.campaign_archive_confirm() }).click();
+			await expect(question.getByText(m.sheet_saving())).toBeVisible();
+			await question.evaluate((dialog: HTMLDialogElement) => {
+				dialog.close();
+			});
+			await expect(question).toHaveCount(0);
+			await expect(page.getByRole('main').getByText(m.sheet_saving())).toBeVisible();
+			await settled(page);
+		}
+	},
+	{
+		name: 'an archived campaign of the notebook, for an admin, which could not be read again',
+		reach: async (page) => {
+			await openOneCampaign(page, { archived: true });
+			await page.route('**/api/campaigns/ember-coast/members', (route) =>
+				route.fulfill({ status: 503 })
+			);
+			await returnToPage(page);
+			await expect(page.getByRole('button', { name: m.campaign_try_again() })).toBeVisible();
+			await settled(page);
+		}
+	},
+	{
+		name: 'an archived campaign of the notebook, which an admin could not bring back',
+		reach: async (page) => {
+			await openOneCampaign(page, { archived: true });
+			await answerCampaignCorrection(page, (route) => route.abort('connectionrefused'));
+			await page.getByRole('button', { name: m.campaign_bring_back(), exact: true }).click();
+			await expect(page.getByText(m.server_unreachable())).toBeVisible();
+			await settled(page);
+		}
+	},
+	{
+		name: 'one campaign of the notebook whose roster could not be read, for an admin',
+		reach: async (page) => {
+			await giveEveryCampaign(page, [campaignNamed('ember-coast')]);
+			await page.route('**/api/campaigns/ember-coast/members', (route) =>
+				route.fulfill({ status: 503 })
+			);
+			await page.goto('/#/campaigns/ember-coast');
+			await expect(page.getByRole('button', { name: m.campaign_try_again() })).toBeVisible();
+			await settled(page);
+		}
+	},
+	{
+		name: 'a notebook without a campaign, for an admin',
+		reach: async (page) => {
+			await openEveryCampaign(page, []);
+			await expect(page.getByText(m.all_campaigns_none())).toBeVisible();
+			await expect(page.getByRole('button', { name: m.campaign_make() })).toBeVisible();
+		}
+	},
+	{
+		name: 'the sheet that makes a campaign',
+		reach: async (page) => {
+			await openMakeSheet(page);
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet with a campaign that was not made and that the browser does not keep',
+		reach: async (page) => {
+			await refuseToKeep(page);
+			await page.route('**/api/campaigns', (route) =>
+				route.request().method() === 'POST' ? route.abort('connectionrefused') : route.fallback()
+			);
+			const sheet = await openMakeSheet(page);
+			await sheet.getByRole('textbox', { name: m.make_campaign_name() }).fill('Low Tide');
+			await sheet.getByRole('textbox', { name: m.member_name(), exact: true }).fill('Sanne');
+			await sheet.getByRole('button', { name: m.member_choose_user_name() }).click();
+			await page.getByRole('button', { name: /^Sanne Vos/ }).click();
+			await sheet.getByRole('button', { name: m.make_campaign_make(), exact: true }).click();
+			await expect(sheet.getByRole('button', { name: m.sheet_retry() })).toBeVisible();
+			await expect(sheet.getByText(m.text_not_kept())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the users to choose the first member of a campaign from, over the sheet that makes it',
+		reach: async (page) => {
+			const sheet = await openMakeSheet(page);
+			await sheet.getByRole('button', { name: m.member_choose_user_name() }).click();
+			await expect(page.getByRole('button', { name: /^Sanne Vos/ })).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'every campaign of the notebook, with one that was made, while it could not be read again',
+		reach: async (page) => {
+			await makeCampaigns(page, [campaignNamed('Ember Coast')], false);
+			const sheet = await openMakeSheet(page);
+			await sheet.getByRole('textbox', { name: m.make_campaign_name() }).fill('Low Tide');
+			await sheet.getByRole('textbox', { name: m.member_name(), exact: true }).fill('Sanne');
+			await sheet.getByRole('button', { name: m.member_choose_user_name() }).click();
+			await page.getByRole('button', { name: /^Sanne Vos/ }).click();
+			await sheet.getByRole('button', { name: m.make_campaign_make(), exact: true }).click();
+			await expect(page.getByText(m.campaign_made({ name: 'Low Tide' }))).toBeVisible();
+			await atRest(page);
+		}
+	}
+];
+
+/** A campaign's roster, on a phone and on a tablet. */
+const ROSTERS: State[] = [
+	{ name: "the campaign's roster", reach: openRoster },
+	{
+		name: "an archived campaign's roster",
+		reach: async (page) => {
+			await giveArchived(page);
+			await openRoster(page);
+			await expect(page.getByText(m.campaign_archived())).toBeVisible();
+		}
+	},
+	{
+		name: 'the sheet that adds a member',
+		reach: async (page) => {
+			await openMemberSheet(page);
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet with a member who was not saved and whom the browser does not keep',
+		reach: async (page) => {
+			await refuseToKeep(page);
+			await answerMember(page, (route) => route.abort('connectionrefused'));
+			const sheet = await openMemberSheet(page);
+			await sheet.getByRole('textbox', { name: m.member_name() }).fill('Noor');
+			await sheet.getByRole('button', { name: m.sheet_add(), exact: true }).click();
+			await expect(sheet.getByRole('button', { name: m.sheet_retry() })).toBeVisible();
+			await expect(sheet.getByText(m.text_not_kept())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet with a member to add and a user of a long name chosen for them',
+		reach: async (page) => {
+			await openSheetWithLongUser(page);
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet with a member to add whose user the server has not named',
+		reach: async (page) => {
+			await openSheetWithLongUser(page);
+			await page.route('**/api/campaigns/*/users*', (route) => route.abort('connectionreset'));
+			await page.reload();
+			await page.getByRole('button', { name: m.member_add() }).click();
+			await expect(page.getByRole('button', { name: m.campaign_try_again() })).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the picker for a member who has no name yet',
+		reach: async (page) => {
+			const sheet = await openMemberSheet(page);
+			await sheet.getByRole('button', { name: m.member_choose_user_name() }).click();
+			const picker = page.getByRole('dialog', { name: m.users_heading_unnamed() });
+			await expect(picker.getByText('Sanne Vos')).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the picker for a member who has no name yet, with a username that nobody has',
+		reach: async (page) => {
+			const sheet = await openMemberSheet(page);
+			await sheet.getByRole('button', { name: m.member_choose_user_name() }).click();
+			const picker = page.getByRole('dialog', { name: m.users_heading_unnamed() });
+			await picker.getByRole('textbox').fill('nobody.here');
+			await expect(picker.getByText(m.users_nobody_waits_unnamed())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet with a member to add who is to wait for a long username',
+		reach: async (page) => {
+			await openSheetWithLongUsername(page);
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the roster once a member was added who waits for a long username',
+		reach: async (page) => {
+			await answerMember(page, (route) => addMember(page, route));
+			const { sheet, username } = await openSheetWithLongUsername(page);
+			await sheet.getByRole('button', { name: m.sheet_add(), exact: true }).click();
+			await expect(sheet).toHaveCount(0);
+			await expect(page.getByText(m.member_waits({ name: 'Noor', username }))).toBeVisible();
+			// The campaign is read again after it, which changes the rows.
+			await expect(page.getByRole('listitem').filter({ hasText: 'Noor' })).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: "the sheet that corrects a member's name",
+		reach: async (page) => {
+			await openEditSheet(page);
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet of a member who can be linked to a user',
+		reach: async (page) => {
+			const sheet = await openEditSheet(page, 'Sanne');
+			await expect(sheet.getByText(m.member_no_user_about())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet of a member who was just linked to a user',
+		reach: async (page) => {
+			await answerMemberCorrection(page, (route) => correctMember(page, route));
+			const picker = await openPicker(page);
+			await picker.getByRole('button', { name: /^Sanne Vos/ }).click();
+			await expect(picker).toHaveCount(0);
+			await expect(
+				page.getByText(m.member_linked({ name: 'Sanne', user: 'Sanne Vos' }))
+			).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the picker of the user of a member',
+		reach: async (page) => {
+			await openPicker(page);
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the picker with a username that nobody has',
+		reach: async (page) => {
+			const picker = await openPicker(page);
+			await picker.getByRole('textbox').fill('nobody.here');
+			await expect(picker.getByText(m.users_nobody_waits({ name: 'Sanne' }))).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the picker with a long username that nobody has, beside a user who has it in theirs',
+		reach: async (page) => {
+			const picker = await openPicker(page);
+			await picker.getByRole('textbox').fill('Wolfeschlegelsteinhausenbergerdorff'.repeat(2));
+			await expect(picker.getByRole('button', { name: /^Wait for/ })).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet of a member who waits for a long username',
+		reach: async (page) => {
+			await openRoster(page);
+			const username = `“${'Wolfeschlegelsteinhausenbergerdorff'.repeat(3)}”`;
+			await giveMembers(page, [{ name: 'Tom', waits_for: username }]);
+			await page.reload();
+			await page.getByRole('button', { name: m.member_edit({ name: 'Tom' }) }).click();
+			await expect(page.getByRole('dialog').getByText(username)).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the picker while a user is being linked',
+		reach: async (page) => {
+			await answerMemberCorrection(page, () => undefined);
+			const picker = await openPicker(page);
+			await picker.getByRole('button', { name: /^Sanne Vos/ }).click();
+			await expect(picker.getByText(m.sheet_saving())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the picker with a user who was not linked',
+		reach: async (page) => {
+			await answerMemberCorrection(page, (route) => route.abort('connectionreset'));
+			const picker = await openPicker(page);
+			await picker.getByRole('button', { name: /^Sanne Vos/ }).click();
+			await expect(picker.getByRole('alert')).toContainText(m.server_unreachable());
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the picker whose users could not be read',
+		reach: async (page) => {
+			const sheet = await openEditSheet(page, 'Sanne');
+			await page.route('**/api/campaigns/*/users*', (route) => route.abort('connectionreset'));
+			await sheet.getByRole('button', { name: m.member_choose_user_name() }).click();
+			await expect(page.getByRole('button', { name: m.campaign_try_again() })).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the question before a user with a long name is unlinked',
+		reach: async (page) => {
+			await openRoster(page);
+			const user = 'Wolfeschlegelsteinhausenbergerdorff'.repeat(3);
+			await giveMembers(page, [{ name: 'Tom', user_id: 'user-long' }]);
+			await giveUsers(page, [{ id: 'user-long', name: user, preferred_username: user }]);
+			await page.reload();
+			await page.getByRole('button', { name: m.member_edit({ name: 'Tom' }) }).click();
+			const sheet = page.getByRole('dialog', { name: m.member_edit_heading() });
+			await expect(sheet.getByText(user).first()).toBeVisible();
+			await sheet.getByRole('button', { name: m.member_unlink_name() }).click();
+			await expect(
+				page.getByRole('dialog', { name: m.member_unlink_question({ user }) })
+			).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the question before the user archives themselves',
+		reach: async (page) => {
+			await openOwnQuestion(page);
+			await atRest(page);
+		}
+	},
+	{
+		name: 'that question while the user is being archived',
+		reach: async (page) => {
+			await answerMemberCorrection(page, () => undefined);
+			const question = await openOwnQuestion(page);
+			await question.getByRole('button', { name: m.member_archive() }).click();
+			await expect(question.getByText(m.sheet_saving())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet of a member who is being archived',
+		reach: async (page) => {
+			await answerMemberCorrection(page, () => undefined);
+			const sheet = await openEditSheet(page);
+			await sheet.getByRole('button', { name: m.member_archive() }).click();
+			await expect(sheet.getByText(m.sheet_saving())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet of a member who was not archived',
+		reach: async (page) => {
+			await answerMemberCorrection(page, (route) => route.abort('connectionreset'));
+			const sheet = await openEditSheet(page);
+			await sheet.getByRole('button', { name: m.member_archive() }).click();
+			await expect(sheet.getByRole('alert')).toContainText(m.server_unreachable());
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the roster with an archived member who is being brought back',
+		reach: async (page) => {
+			await answerMemberCorrection(page, () => undefined);
+			await openRoster(page);
+			await page.getByRole('button', { name: m.member_bring_back_name({ name: 'Ruben' }) }).click();
+			await expect(page.getByText(m.sheet_saving())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the roster with an archived member of a long name who was not brought back',
+		reach: async (page) => {
+			await answerMemberCorrection(page, (route) => route.abort('connectionreset'));
+			await openRoster(page);
+			await page.getByRole('listitem').last().getByRole('button').click();
+			await expect(page.getByRole('alert')).toContainText(m.server_unreachable());
+			await atRest(page);
+		}
+	},
+	{
+		name: "both versions of a member's name to choose from, once someone else changed it meanwhile",
+		reach: async (page) => {
+			await answerMemberCorrection(page, (route) =>
+				refuseAsChanged(route, { name: 'Joost van Dam' })
+			);
+			const sheet = await openEditSheet(page);
+			await sheet.getByRole('textbox', { name: m.member_name() }).fill('Joost Hartman');
+			await sheet.getByRole('button', { name: m.correct_save() }).click();
+			await expect(page.getByRole('dialog', { name: m.versions_name_heading() })).toBeVisible();
+			await atRest(page);
+		}
+	}
+];
+
+/** What an archived campaign shows, and what a user reads who has no other, on a phone and on a tablet. */
+const ARCHIVED: State[] = [
+	{
+		name: 'the list of a user whose campaigns are all archived, at an address that leads nowhere',
+		reach: async (page) => {
+			await giveArchived(page, [{ id: 'winter', name: 'Winter at Karst' }]);
+			await page.goto('/#/nobody');
+			await expect(page.getByRole('region', { name: m.none_in_use() })).toBeVisible();
+			await expect(page.getByText(m.address_not_there())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the lists of an archived campaign',
+		reach: async (page) => {
+			await openCampaign(page);
+			await findArchived(page);
+		}
+	},
+	{
+		name: "an entity's panel in an archived campaign",
+		reach: async (page) => {
+			await openEntity(page, [MENTIONING, ...JOURNAL.slice(1)]);
+			await findArchived(page);
+		}
+	},
+	{
+		name: 'the lists of an archived campaign that is being brought back',
+		reach: async (page) => {
+			await openCampaign(page);
+			await findArchived(page);
+			// Never answered.
+			await tryToBringBack(page, () => undefined);
+			await expect(page.getByText(m.sheet_saving())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: "an entity's panel in a campaign that was archived again as the user brought it back",
+		reach: async (page) => {
+			await openEntity(page, [MENTIONING, ...JOURNAL.slice(1)]);
+			await findArchived(page);
+			await tryToBringBack(page, (route) => refuseAsChanged(route, { archived: true }));
+			await expect(
+				page.getByText(m.campaign_archived_again()).filter({ visible: true })
+			).toBeVisible();
+			await atRest(page);
 		}
 	}
 ];
@@ -229,6 +1414,15 @@ async function haveBarAsk(page: Page): Promise<void> {
 	await expect(page.getByRole('button', { name: m.session_add({ number: 3 }) })).toBeVisible();
 }
 
+/** Has the bar of the open panel say that the session chosen there has another number since. */
+async function haveBarRenumber(page: Page): Promise<void> {
+	await haveBarAsk(page);
+	await page.getByRole('button', { name: m.session_add({ number: 3 }) }).click();
+	await giveSessions(page, [longAgo(2)]);
+	await returnToPage(page);
+	await expect(page.getByText(m.bar_renumbered({ before: 3, number: 2 }))).toBeVisible();
+}
+
 /** What the bar of an entity's panel shows, on a phone and on a tablet. */
 const WRITINGS: State[] = [
 	{
@@ -250,6 +1444,13 @@ const WRITINGS: State[] = [
 			await openEntity(page);
 			await haveBarAsk(page);
 			await page.getByRole('textbox', { name: m.bar_label() }).fill('He left his cloak.');
+		}
+	},
+	{
+		name: "an entity's panel whose bar says that the chosen session has another number",
+		reach: async (page) => {
+			await openEntity(page);
+			await haveBarRenumber(page);
 		}
 	},
 	{
@@ -357,10 +1558,11 @@ async function startRefused(page: Page, latest: Session | null): Promise<void> {
 	await atRest(page);
 }
 
-/** Opens the page as a user who is part of no campaign, who has just copied their identifier. */
+/** Opens the page as a user who is part of no campaign, in a notebook without an admin, who has just copied their identifier. */
 async function copyInNoCampaign(page: Page): Promise<void> {
 	await allowCopying(page);
 	await giveNoCampaign(page);
+	await giveUser(page, { is_admin: false, notebook_has_admin: false });
 	await page.goto('/');
 	await page.getByRole('button', { name: m.not_in_roster_copy_label() }).click();
 	await expect(page.getByText(m.not_in_roster_copied())).toBeVisible();
@@ -539,6 +1741,19 @@ const FIRST_ENTRIES: State[] = [
 			await returnToPage(page);
 			await expect(page.getByRole('button', { name: m.session_add({ number: 3 }) })).toBeVisible();
 			await expect(page.getByRole('button', { name: m.sheet_add(), exact: true })).toBeDisabled();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet saying that the chosen session has another number',
+		reach: async (page) => {
+			await openMatches(page);
+			await giveSessions(page, [LONG_AGO]);
+			await returnToPage(page);
+			await page.getByRole('button', { name: m.session_add({ number: 3 }) }).click();
+			await giveSessions(page, [longAgo(2)]);
+			await returnToPage(page);
+			await expect(page.getByText(m.sheet_session_was({ number: 2, before: 3 }))).toBeVisible();
 			await atRest(page);
 		}
 	},
@@ -902,6 +2117,17 @@ async function giveMoved(page: Page, list: string): Promise<void> {
 /** What moving an entity to another list shows, on a phone and on a tablet. */
 const MOVES: State[] = [
 	{
+		name: "an entity's panel whose list is archived",
+		reach: async (page) => {
+			await openEntity(page);
+			const [first] = (await servedCampaign(page.request)).lists;
+			await giveLists(page, [listNamed('Places'), { ...first, place: 2, archived: true }]);
+			await returnToPage(page);
+			await expect(page.getByText(m.panel_list_archived({ list: first.name }))).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
 		name: 'the menu under More',
 		reach: async (page) => {
 			await openEntity(page);
@@ -1071,6 +2297,14 @@ const MENTIONS: State[] = [
 ];
 
 const STATES: State[] = [
+	{
+		name: 'the sheet with a member to add and a user of a long name chosen for them, above an on-screen keyboard',
+		reach: async (page) => {
+			await page.setViewportSize({ width: 411, height: 334 });
+			await openSheetWithLongUser(page);
+			await atRest(page);
+		}
+	},
 	...MENTIONS,
 	...MENTIONS.map(({ name, reach }) => ({
 		name: `${name}, above an on-screen keyboard`,
@@ -1202,6 +2436,7 @@ const STATES: State[] = [
 				.getByRole('textbox', { name: m.bar_label() })
 				.fill('He left his cloak.\nIt is wet.');
 			await giveNoCampaign(page);
+			await giveUser(page, { is_admin: false, notebook_has_admin: false });
 			await returnToPage(page);
 			await expect(page.getByText(m.in_no_campaign())).toBeVisible();
 			await expect(page.getByRole('button', { name: m.text_throw_away() })).toBeVisible();
@@ -1289,7 +2524,15 @@ const STATES: State[] = [
 		reach: async (page) => {
 			await giveSessions(page, [latestSession(3)]);
 			await page.goto('/#/nobody');
-			await expect(page.getByText(m.entity_not_there())).toBeVisible();
+			await expect(page.getByText(m.address_not_there())).toBeVisible();
+			await settled(page);
+		}
+	},
+	{
+		name: 'an address of three parts, which no route has',
+		reach: async (page) => {
+			await page.goto('/#/a/b/c');
+			await expect(page.getByRole('link', { name: m.open_notebook() })).toBeVisible();
 			await settled(page);
 		}
 	},
@@ -1380,6 +2623,10 @@ const STATES: State[] = [
 		}
 	},
 	...JUST_OPENED,
+	...EVERY_CAMPAIGN,
+	...ROSTERS,
+	...SETUPS,
+	...ARCHIVED,
 	{
 		name: 'the sheet with a title and no first entry, asking a while after the latest session',
 		reach: async (page) => {
@@ -1470,6 +2717,10 @@ const TABLET_STATES: State[] = [
 	},
 	...[
 		...JUST_OPENED,
+		...EVERY_CAMPAIGN,
+		...ROSTERS,
+		...SETUPS,
+		...ARCHIVED,
 		...FIRST_ENTRIES,
 		...JOURNALS,
 		...WRITINGS,

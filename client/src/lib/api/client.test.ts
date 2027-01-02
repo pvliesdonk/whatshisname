@@ -3,13 +3,23 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import {
+	campaignArchived,
 	changedSince,
 	noSuchCampaign,
 	noSuchEntity,
 	noSuchEntry,
+	memberIsLinked,
+	noSuchMember,
+	noSuchUser,
+	userHasAMember,
+	usernameWaitedFor,
+	lastListInUse,
+	listNameTaken,
 	noSuchList,
+	noSuchPlace,
 	noSuchMention,
 	noSuchSession,
+	notAnAdmin,
 	notLoggedIn,
 	savedAndRemoved,
 	savedBefore,
@@ -24,22 +34,41 @@ import {
 } from '../../../tests/support/campaign.ts';
 import {
 	SAVE_TIMEOUT,
+	type Api,
+	type CampaignToMake,
 	type EntityToAdd,
 	type User,
 	addEntity,
+	addList,
+	addMember,
 	addText,
+	archiveOrBringBack,
+	correctCampaign,
 	correctEntity,
 	correctEntry,
+	archiveOrBringBackList,
+	correctList,
+	correctMember,
 	createApi,
+	linkMember,
+	makeCampaign,
+	moveList,
+	stopWaiting,
+	unlinkMember,
+	waitForUsername,
 	logOut,
 	readCampaigns,
 	readCurrentUser,
 	readEntities,
 	readEntity,
+	readEveryCampaign,
+	readEveryUser,
 	readLists,
 	readMembers,
 	readSessions,
 	readTitleMatches,
+	readUserByUsername,
+	readUsersToLink,
 	readVersion,
 	startSession,
 	type EntryToCorrect,
@@ -53,7 +82,9 @@ const zoe: User = {
 	id: '0193e0a0-0000-7000-8000-000000000001',
 	name: 'Zoë',
 	subject: 'subject-z',
-	is_admin: false
+	preferred_username: 'zoe',
+	is_admin: false,
+	notebook_has_admin: false
 };
 
 /** A fetch that answers every request with one response, and keeps the requests it was given. */
@@ -179,6 +210,49 @@ describe('the reads of a campaign', { tags: ['small'] }, () => {
 	});
 });
 
+describe('readEveryCampaign', { tags: ['small'] }, () => {
+	const readingFrom = (fetch: (request: Request) => Promise<Response>) =>
+		readEveryCampaign(createApi({ baseUrl: BASE, fetch }));
+
+	it('asks the address that only an admin may ask, and gives every campaign in the order given', async () => {
+		const body = {
+			position: 'p',
+			data: [
+				{ id: 'salt-road', name: 'The Salt Road', archived: false, members: 2, linked_members: 1 },
+				{ id: 'low-tide', name: 'Low Tide', archived: true, members: 0, linked_members: 0 }
+			]
+		};
+		const server = answering(() => Response.json(body));
+
+		const answer = await readingFrom(server.fetch);
+
+		expect(server.requests.map((request) => [request.method, request.url])).toEqual([
+			['GET', 'http://api.test/api/admin/campaigns']
+		]);
+		expect(answer).toEqual({ ok: true, value: body });
+	});
+
+	it.each([
+		['the server, since the user is no admin', notAnAdmin, { reason: 'not-an-admin' }],
+		[
+			'something in front of it',
+			() => new Response('', { status: 403 }),
+			{ reason: 'status', status: 403 }
+		]
+	])('tells a 403 of %s', async (_, response, failure) => {
+		expect(await readingFrom(answering(response).fetch)).toEqual({ ok: false, ...failure });
+	});
+
+	it('waits no longer than a save may take', async () => {
+		const timeout = vi.spyOn(AbortSignal, 'timeout');
+
+		await readingFrom(answering(notAnAdmin).fetch);
+
+		expect(timeout).toHaveBeenCalledExactlyOnceWith(SAVE_TIMEOUT);
+		timeout.mockRestore();
+	});
+});
+
 describe('readTitleMatches', { tags: ['small'] }, () => {
 	it('asks for the text as it was typed, in the campaign, and gives what matches in the order given', async () => {
 		const body = { position: 'p', data: saltRoad().entities };
@@ -210,6 +284,68 @@ describe('readTitleMatches', { tags: ['small'] }, () => {
 		wanted.abort();
 
 		expect(server.requests[0]?.signal.aborted).toBe(true);
+	});
+});
+
+describe('the reads of the users to link', { tags: ['small'] }, () => {
+	const body = {
+		position: 'p',
+		data: [{ id: 'user-sanne', name: 'Sanne Vos', preferred_username: 'sanne', member: null }]
+	};
+
+	it.each([
+		['readUsersToLink', readUsersToLink, []],
+		[
+			'readUserByUsername',
+			(api: Api, campaign: string, signal: AbortSignal) =>
+				readUserByUsername(api, campaign, ' Sanne&co', signal),
+			[['preferred_username', ' Sanne&co']]
+		]
+	] as const)(
+		'%s asks in the campaign, gives the users, and gives the request up when told to',
+		async (_, readUsers, query) => {
+			const server = answering(() => Response.json(body));
+			const wanted = new AbortController();
+			const api = createApi({ baseUrl: BASE, fetch: server.fetch });
+
+			const answer = await readUsers(api, 'salt-road', wanted.signal);
+
+			const { pathname, searchParams } = new URL(server.requests[0]?.url ?? '');
+			expect(pathname).toBe('/api/campaigns/salt-road/users');
+			expect([...searchParams]).toEqual(query);
+			expect(answer).toEqual({ ok: true, value: body });
+			wanted.abort();
+			expect(server.requests[0]?.signal.aborted).toBe(true);
+		}
+	);
+});
+
+describe('readEveryUser', { tags: ['small'] }, () => {
+	const readingFrom = (fetch: (request: Request) => Promise<Response>, signal: AbortSignal) =>
+		readEveryUser(createApi({ baseUrl: BASE, fetch }), signal);
+
+	it('asks the address that only an admin may ask, gives the users, and gives the request up when told to', async () => {
+		const body = {
+			position: 'p',
+			data: [{ id: 'user-sanne', name: 'Sanne Vos', preferred_username: 'sanne' }]
+		};
+		const server = answering(() => Response.json(body));
+		const wanted = new AbortController();
+
+		const answer = await readingFrom(server.fetch, wanted.signal);
+
+		expect(server.requests.map((request) => [request.method, request.url])).toEqual([
+			['GET', 'http://api.test/api/admin/users']
+		]);
+		expect(answer).toEqual({ ok: true, value: body });
+		wanted.abort();
+		expect(server.requests[0]?.signal.aborted).toBe(true);
+	});
+
+	it('tells that the user is no admin', async () => {
+		const answer = await readingFrom(answering(notAnAdmin).fetch, new AbortController().signal);
+
+		expect(answer).toEqual({ ok: false, reason: 'not-an-admin' });
 	});
 });
 
@@ -303,6 +439,37 @@ describe('createApi with onCampaignGone', { tags: ['small'] }, () => {
 		['an answer', () => Response.json({ position: 'p', data: [] })]
 	])('is not told about %s', async (_, response) => {
 		expect(await timesTold(response)).toBe(0);
+	});
+});
+
+describe('createApi with onCampaignArchived', { tags: ['small'] }, () => {
+	/** What a save that a server answers so gives, and how many times the caller is told. */
+	async function saving(response: () => Response) {
+		let told = 0;
+		const api = createApi({
+			baseUrl: BASE,
+			fetch: answering(response).fetch,
+			onCampaignArchived: () => (told += 1)
+		});
+		const answer = await correctEntity(api, 'salt-road', 'inn', {
+			based_on: 'p',
+			title: 'The Mug'
+		});
+		return { answer, told };
+	}
+
+	it('is told when a change is refused since the campaign is archived, which the call names', async () => {
+		expect(await saving(campaignArchived)).toEqual({
+			answer: { ok: false, reason: 'campaign-archived' },
+			told: 1
+		});
+	});
+
+	it.each<[string, () => Response]>([
+		['another refusal', () => changedSince('p', { title: 'The Jug' })],
+		['a 409 of something in front', () => new Response('', { status: 409 })]
+	])('is not told about %s', async (_, response) => {
+		expect((await saving(response)).told).toBe(0);
 	});
 });
 
@@ -490,6 +657,546 @@ describe('addEntity', { tags: ['small'] }, () => {
 		expect(await answer).toEqual({ ok: false, reason: 'unreachable' });
 		expect(timeout).toHaveBeenCalledExactlyOnceWith(SAVE_TIMEOUT);
 		timeout.mockRestore();
+	});
+});
+
+describe('addList', { tags: ['small'] }, () => {
+	const toAdd = {
+		request_id: '3f0c9a52-6a0e-4f0f-9d0e-2f1f6f0c5f3e',
+		name: ' Omens',
+		has_checkbox: false
+	};
+	const omens = { id: 'omens', name: 'Omens', place: 4, has_checkbox: true, archived: false };
+	const add = (fetch: (request: Request) => Promise<Response>) =>
+		addList(createApi({ baseUrl: BASE, fetch }), 'salt-road', toAdd);
+
+	it.each([201, 200])(
+		'posts the name as it is with the checkbox, and gives the list of a %i',
+		async (status) => {
+			const value = { position: 'p', data: omens };
+			const server = answering(() => Response.json(value, { status }));
+
+			expect(await add(server.fetch)).toEqual({ ok: true, value });
+
+			const [request] = server.requests;
+			expect([request?.method, request?.url]).toEqual([
+				'POST',
+				'http://api.test/api/campaigns/salt-road/lists'
+			]);
+			expect(await request?.json()).toEqual(toAdd);
+		}
+	);
+
+	it.each([
+		[
+			'another list in use has the name',
+			() => listNameTaken(omens),
+			{ reason: 'list-name-taken', list: omens }
+		],
+		[
+			'an earlier try with other content was saved',
+			() => savedBefore(omens),
+			{ reason: 'saved-before', saved: omens }
+		],
+		[
+			'an earlier try saved something else, or elsewhere',
+			() => savedBefore(null),
+			{ reason: 'saved-elsewhere' }
+		],
+		['the campaign is archived', campaignArchived, { reason: 'campaign-archived' }],
+		['the user was put out', noSuchCampaign, { reason: 'status', status: 404 }]
+	])('says when %s', async (_, response, failure) => {
+		expect(await add(answering(response).fetch)).toEqual({ ok: false, ...failure });
+	});
+
+	it('waits no longer than a save may take', async () => {
+		const timeout = vi.spyOn(AbortSignal, 'timeout');
+
+		await add(answering(() => Response.json({ position: 'p', data: omens })).fetch);
+
+		expect(timeout).toHaveBeenCalledExactlyOnceWith(SAVE_TIMEOUT);
+		timeout.mockRestore();
+	});
+});
+
+describe('addMember', { tags: ['small'] }, () => {
+	const toAdd = { request_id: '3f0c9a52-6a0e-4f0f-9d0e-2f1f6f0c5f3e', name: ' Noor' };
+	const noor = { id: 'noor', name: 'Noor', user_id: null, waits_for: null, archived: false };
+	const add = (fetch: (request: Request) => Promise<Response>) =>
+		addMember(createApi({ baseUrl: BASE, fetch }), 'salt-road', toAdd);
+
+	it.each([201, 200])(
+		'posts the name as it is, and gives the member of a %i, telling one who was there already',
+		async (status) => {
+			const body = { position: 'p', data: noor };
+			const server = answering(() => Response.json(body, { status }));
+
+			const value = { ...body, wasThere: status === 200 };
+			expect(await add(server.fetch)).toEqual({ ok: true, value });
+
+			const [request] = server.requests;
+			expect([request?.method, request?.url]).toEqual([
+				'POST',
+				'http://api.test/api/campaigns/salt-road/members'
+			]);
+			expect(await request?.json()).toEqual(toAdd);
+		}
+	);
+
+	it.each([
+		['user', { user_id: 'user-s' }],
+		['username to wait for', { waits_for: 'SanneVos' }]
+	])('posts the %s with the name', async (_, link) => {
+		const withLink = { ...toAdd, ...link };
+		const server = answering(() => Response.json({ position: 'p', data: noor }, { status: 201 }));
+
+		await addMember(createApi({ baseUrl: BASE, fetch: server.fetch }), 'salt-road', withLink);
+
+		expect(await server.requests[0]?.json()).toEqual(withLink);
+	});
+
+	it.each([
+		['the notebook has no such user', noSuchUser, { reason: 'no-such-user' }],
+		[
+			'the user has a member there',
+			() => userHasAMember(noor),
+			{ reason: 'user-has-a-member', member: noor }
+		],
+		[
+			'another member there waits for the username',
+			() => usernameWaitedFor(noor),
+			{ reason: 'username-waited-for', member: noor }
+		],
+		[
+			'an earlier try with another name was saved',
+			() => savedBefore(noor),
+			{ reason: 'saved-before', saved: noor }
+		],
+		[
+			'an earlier try saved something else, or elsewhere',
+			() => savedBefore(null),
+			{ reason: 'saved-elsewhere' }
+		],
+		['the campaign is archived', campaignArchived, { reason: 'campaign-archived' }],
+		['the user was put out', noSuchCampaign, { reason: 'status', status: 404 }]
+	])('says when %s', async (_, response, failure) => {
+		expect(await add(answering(response).fetch)).toEqual({ ok: false, ...failure });
+	});
+
+	it('waits no longer than a save may take', async () => {
+		const timeout = vi.spyOn(AbortSignal, 'timeout');
+
+		await add(answering(() => Response.json({ position: 'p', data: noor })).fetch);
+
+		expect(timeout).toHaveBeenCalledExactlyOnceWith(SAVE_TIMEOUT);
+		timeout.mockRestore();
+	});
+});
+
+describe('makeCampaign', { tags: ['small'] }, () => {
+	const toMake = {
+		request_id: '3f0c9a52-6a0e-4f0f-9d0e-2f1f6f0c5f3e',
+		name: ' Low Tide',
+		first_member: { name: 'Sanne ', user_id: 'user-s' }
+	};
+	const lowTide = {
+		id: 'low-tide',
+		name: ' Low Tide',
+		archived: false,
+		first_session_number: 1,
+		next_session_number: 1
+	};
+	const make = (
+		fetch: (request: Request) => Promise<Response>,
+		campaign: CampaignToMake = toMake
+	) => makeCampaign(createApi({ baseUrl: BASE, fetch }), campaign);
+
+	it.each([
+		['a user, and gives the campaign of a 201', toMake, 201],
+		[
+			'a username to wait for, and gives the campaign of a 200',
+			{ ...toMake, first_member: { name: 'Sanne', waits_for: 'SanneVos' } },
+			200
+		]
+	])('posts the names as they are with %s', async (_, campaign, status) => {
+		const body = { position: 'p', data: lowTide };
+		const server = answering(() => Response.json(body, { status }));
+
+		expect(await make(server.fetch, campaign)).toEqual({ ok: true, value: body });
+
+		const [request] = server.requests;
+		expect([request?.method, request?.url]).toEqual(['POST', 'http://api.test/api/campaigns']);
+		expect(await request?.json()).toEqual(campaign);
+	});
+
+	it.each([
+		['the user is no admin', notAnAdmin, { reason: 'not-an-admin' }],
+		[
+			'something in front of the server refuses',
+			() => new Response('', { status: 403 }),
+			{ reason: 'status', status: 403 }
+		],
+		['the notebook has no such user', noSuchUser, { reason: 'no-such-user' }],
+		[
+			'an earlier try with something else was saved',
+			() => savedBefore(lowTide),
+			{ reason: 'saved-before', saved: lowTide }
+		],
+		[
+			'an earlier try made one that the user is not part of',
+			() => savedBefore(null),
+			{ reason: 'saved-before', saved: null }
+		]
+	])('says when %s', async (_, response, failure) => {
+		expect(await make(answering(response).fetch)).toEqual({ ok: false, ...failure });
+	});
+
+	it('waits no longer than a save may take', async () => {
+		const timeout = vi.spyOn(AbortSignal, 'timeout');
+
+		await make(answering(() => Response.json({ position: 'p', data: lowTide })).fetch);
+
+		expect(timeout).toHaveBeenCalledExactlyOnceWith(SAVE_TIMEOUT);
+		timeout.mockRestore();
+	});
+});
+
+describe('correctList', { tags: ['small'] }, () => {
+	const toCorrect = { based_on: 'p', name: ' Omens', has_checkbox: false };
+	const omens = { id: 'omens', name: ' Omens', place: 4, has_checkbox: false, archived: false };
+	const correct = (fetch: (request: Request) => Promise<Response>) =>
+		correctList(createApi({ baseUrl: BASE, fetch }), 'salt-road', 'omens', toCorrect);
+
+	it('patches the fields as they are, and gives the list as it is then', async () => {
+		const body = { position: 'q', data: omens };
+		const server = answering(() => Response.json(body));
+
+		expect(await correct(server.fetch)).toEqual({ ok: true, value: body });
+
+		const [request] = server.requests;
+		expect([request?.method, request?.url]).toEqual([
+			'PATCH',
+			'http://api.test/api/campaigns/salt-road/lists/omens'
+		]);
+		expect(await request?.json()).toEqual(toCorrect);
+	});
+
+	it.each([
+		['the campaign has no such list', noSuchList, { reason: 'no-such-list' }],
+		[
+			'another list in use has the name',
+			() => listNameTaken(omens),
+			{ reason: 'list-name-taken', list: omens }
+		],
+		[
+			'someone changed a field meanwhile',
+			() => changedSince('q', { has_checkbox: true }),
+			{ reason: 'changed-since', position: 'q', now: { has_checkbox: true } }
+		],
+		['the campaign is archived', campaignArchived, { reason: 'campaign-archived' }],
+		['the user was put out', noSuchCampaign, { reason: 'status', status: 404 }]
+	])('says when %s', async (_, response, failure) => {
+		expect(await correct(answering(response).fetch)).toEqual({ ok: false, ...failure });
+	});
+
+	it('waits no longer than a save may take', async () => {
+		const timeout = vi.spyOn(AbortSignal, 'timeout');
+
+		await correct(answering(() => Response.json({ position: 'q', data: omens })).fetch);
+
+		expect(timeout).toHaveBeenCalledExactlyOnceWith(SAVE_TIMEOUT);
+		timeout.mockRestore();
+	});
+});
+
+describe('moveList', { tags: ['small'] }, () => {
+	const move = (response: () => Response) => {
+		const server = answering(response);
+		const api = createApi({ baseUrl: BASE, fetch: server.fetch });
+		const toMove = { based_on: 'p', place: 2 };
+		return { ...server, answer: moveList(api, 'salt-road', 'omens', toMove) };
+	};
+	const omens = { id: 'omens', name: 'Omens', place: 2, has_checkbox: false, archived: false };
+
+	it('patches the place alone, and gives the list as it is then', async () => {
+		const body = { position: 'q', data: omens };
+		const { answer, requests } = move(() => Response.json(body));
+
+		expect(await answer).toEqual({ ok: true, value: body });
+
+		const [request] = requests;
+		expect([request?.method, request?.url]).toEqual([
+			'PATCH',
+			'http://api.test/api/campaigns/salt-road/lists/omens'
+		]);
+		expect(await request?.json()).toEqual({ based_on: 'p', place: 2 });
+	});
+
+	/** A request that the server does not take, for this reason of its own. */
+	const invalid = (place: string[]) => () =>
+		Response.json(
+			{
+				type: 'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#invalid-request',
+				title: "The request does not fit the API's description",
+				status: 422,
+				errors: [{ place, kind: 'value_error' }]
+			},
+			{ status: 422 }
+		);
+
+	it.each([
+		['the campaign has no such list', noSuchList, { reason: 'no-such-list' }],
+		[
+			'someone moved it meanwhile',
+			() => changedSince('q', { place: 3 }),
+			{ reason: 'changed-since' }
+		],
+		['it cannot have the place', noSuchPlace, { reason: 'no-such-place' }],
+		[
+			'the server does not take the position',
+			invalid(['body', 'based_on']),
+			{ reason: 'status', status: 422 }
+		],
+		['the campaign is archived', campaignArchived, { reason: 'campaign-archived' }],
+		['the user was put out', noSuchCampaign, { reason: 'status', status: 404 }]
+	])('says when %s', async (_, response, failure) => {
+		expect(await move(response).answer).toEqual({ ok: false, ...failure });
+	});
+
+	it('waits no longer than a save may take', async () => {
+		const timeout = vi.spyOn(AbortSignal, 'timeout');
+
+		await move(() => Response.json({ position: 'q', data: omens })).answer;
+
+		expect(timeout).toHaveBeenCalledExactlyOnceWith(SAVE_TIMEOUT);
+		timeout.mockRestore();
+	});
+});
+
+describe('archiveOrBringBackList', { tags: ['small'] }, () => {
+	const send = (response: () => Response) => {
+		const server = answering(response);
+		const api = createApi({ baseUrl: BASE, fetch: server.fetch });
+		const asked = { based_on: 'p', archived: true };
+		return { ...server, answer: archiveOrBringBackList(api, 'salt-road', 'omens', asked) };
+	};
+	const omens = { id: 'omens', name: 'Omens', place: 4, has_checkbox: false, archived: true };
+	const other = { ...omens, id: 'signs', place: 1, archived: false };
+
+	it('patches whether it is archived alone, and gives the list as it is then', async () => {
+		const body = { position: 'q', data: omens };
+		const { answer, requests } = send(() => Response.json(body));
+
+		expect(await answer).toEqual({ ok: true, value: body });
+
+		const [request] = requests;
+		expect([request?.method, request?.url]).toEqual([
+			'PATCH',
+			'http://api.test/api/campaigns/salt-road/lists/omens'
+		]);
+		expect(await request?.json()).toEqual({ based_on: 'p', archived: true });
+	});
+
+	it.each([
+		['it is the last list in use', lastListInUse, { reason: 'last-list-in-use' }],
+		[
+			'another has its name',
+			() => listNameTaken(other),
+			{ reason: 'list-name-taken', list: other }
+		],
+		[
+			'someone did the same and undid it',
+			() => changedSince('q', { archived: false }),
+			{ reason: 'changed-since', position: 'q', now: { archived: false } }
+		],
+		['the campaign has no such list', noSuchList, { reason: 'no-such-list' }],
+		['the campaign is archived', campaignArchived, { reason: 'campaign-archived' }]
+	])('says when %s', async (_, response, failure) => {
+		expect(await send(response).answer).toEqual({ ok: false, ...failure });
+	});
+});
+
+describe('correctMember', { tags: ['small'] }, () => {
+	const toCorrect = { based_on: 'p', name: ' Noor' };
+	const noor = { id: 'noor', name: ' Noor', user_id: null, waits_for: null, archived: false };
+	const correct = (fetch: (request: Request) => Promise<Response>) =>
+		correctMember(createApi({ baseUrl: BASE, fetch }), 'salt-road', 'noor', toCorrect);
+
+	it('patches the name as it is, and gives the member as they are then', async () => {
+		const body = { position: 'q', data: noor };
+		const server = answering(() => Response.json(body));
+
+		expect(await correct(server.fetch)).toEqual({ ok: true, value: body });
+
+		const [request] = server.requests;
+		expect([request?.method, request?.url]).toEqual([
+			'PATCH',
+			'http://api.test/api/campaigns/salt-road/members/noor'
+		]);
+		expect(await request?.json()).toEqual(toCorrect);
+	});
+
+	it.each([
+		['the campaign has no such member', noSuchMember, { reason: 'no-such-member' }],
+		[
+			'someone changed the name meanwhile',
+			() => changedSince('q', { name: 'Nour' }),
+			{ reason: 'changed-since', position: 'q', now: { name: 'Nour' } }
+		],
+		[
+			'someone brought them back meanwhile',
+			() => changedSince('q', { archived: false }),
+			{ reason: 'changed-since', position: 'q', now: { archived: false } }
+		],
+		['the campaign is archived', campaignArchived, { reason: 'campaign-archived' }],
+		['the user was put out', noSuchCampaign, { reason: 'status', status: 404 }]
+	])('says when %s', async (_, response, failure) => {
+		expect(await correct(answering(response).fetch)).toEqual({ ok: false, ...failure });
+	});
+
+	it('waits no longer than a save may take', async () => {
+		const timeout = vi.spyOn(AbortSignal, 'timeout');
+
+		await correct(answering(() => Response.json({ position: 'q', data: noor })).fetch);
+
+		expect(timeout).toHaveBeenCalledExactlyOnceWith(SAVE_TIMEOUT);
+		timeout.mockRestore();
+	});
+});
+
+describe('linkMember', { tags: ['small'] }, () => {
+	const sanne = { id: 'sanne', name: 'Sanne', user_id: 'user-s', waits_for: null, archived: false };
+	const toLink = { based_on: 'p', user_id: 'user-s' };
+	const linkSanne = (fetch: (request: Request) => Promise<Response>) =>
+		linkMember(createApi({ baseUrl: BASE, fetch }), 'salt-road', 'sanne', toLink);
+
+	it('patches the user alone, and gives the member as they are then', async () => {
+		const body = { position: 'q', data: sanne };
+		const server = answering(() => Response.json(body));
+
+		expect(await linkSanne(server.fetch)).toEqual({ ok: true, value: body });
+
+		const [request] = server.requests;
+		expect([request?.method, request?.url]).toEqual([
+			'PATCH',
+			'http://api.test/api/campaigns/salt-road/members/sanne'
+		]);
+		expect(await request?.json()).toEqual(toLink);
+	});
+
+	const now = (user_id: string | null, waits_for: string | null) => ({
+		reason: 'changed-since',
+		position: 'q',
+		now: { user_id, waits_for }
+	});
+	it.each([
+		['the campaign has no such member', noSuchMember, { reason: 'no-such-member' }],
+		['the notebook has no such user', noSuchUser, { reason: 'no-such-user' }],
+		[
+			'the user has a member there',
+			() => userHasAMember(sanne),
+			{ reason: 'user-has-a-member', member: sanne }
+		],
+		['the member is linked', memberIsLinked, { reason: 'member-is-linked' }],
+		[
+			'someone else was linked meanwhile',
+			() => changedSince('q', { user_id: 'user-b' }),
+			now('user-b', null)
+		],
+		[
+			'someone was linked and unlinked meanwhile',
+			() => changedSince('q', { user_id: null }),
+			now(null, null)
+		],
+		[
+			'someone had them wait meanwhile',
+			() => changedSince('q', { waits_for: 'noor' }),
+			now(null, 'noor')
+		],
+		['the campaign is archived', campaignArchived, { reason: 'campaign-archived' }],
+		['the user was put out', noSuchCampaign, { reason: 'status', status: 404 }]
+	])('says when %s', async (_, response, failure) => {
+		expect(await linkSanne(answering(response).fetch)).toEqual({ ok: false, ...failure });
+	});
+});
+
+describe('unlinkMember', { tags: ['small'] }, () => {
+	const unlinkSanne = (fetch: (request: Request) => Promise<Response>) =>
+		unlinkMember(createApi({ baseUrl: BASE, fetch }), 'salt-road', 'sanne', 'p');
+
+	it('patches the user alone, with null, and gives the member as they are then', async () => {
+		const data = { id: 'sanne', name: 'Sanne', user_id: null, waits_for: 'noor', archived: false };
+		const body = { position: 'q', data };
+		const server = answering(() => Response.json(body));
+
+		expect(await unlinkSanne(server.fetch)).toEqual({ ok: true, value: body });
+
+		const [request] = server.requests;
+		expect([request?.method, request?.url]).toEqual([
+			'PATCH',
+			'http://api.test/api/campaigns/salt-road/members/sanne'
+		]);
+		expect(await request?.json()).toEqual({ based_on: 'p', user_id: null });
+	});
+
+	it('says whom the member is linked to when that changed meanwhile', async () => {
+		const server = answering(() => changedSince('q', { user_id: 'user-b' }));
+
+		expect(await unlinkSanne(server.fetch)).toEqual({
+			ok: false,
+			reason: 'changed-since',
+			position: 'q',
+			now: { user_id: 'user-b', waits_for: null }
+		});
+	});
+});
+
+describe('waitForUsername', { tags: ['small'] }, () => {
+	const sanne = { id: 'sanne', name: 'Sanne', user_id: null, waits_for: 'noor', archived: false };
+	const toWait = { based_on: 'p', waits_for: 'noor' };
+	const haveSanneWait = (fetch: (request: Request) => Promise<Response>) =>
+		waitForUsername(createApi({ baseUrl: BASE, fetch }), 'salt-road', 'sanne', toWait);
+
+	it('patches the username alone, and gives the member as they are then', async () => {
+		const body = { position: 'q', data: sanne };
+		const server = answering(() => Response.json(body));
+
+		expect(await haveSanneWait(server.fetch)).toEqual({ ok: true, value: body });
+
+		const [request] = server.requests;
+		expect([request?.method, request?.url]).toEqual([
+			'PATCH',
+			'http://api.test/api/campaigns/salt-road/members/sanne'
+		]);
+		expect(await request?.json()).toEqual(toWait);
+	});
+
+	it('says who waits for the username already', async () => {
+		const mei = { ...sanne, id: 'mei', name: 'Mei', archived: true };
+
+		expect(await haveSanneWait(answering(() => usernameWaitedFor(mei)).fetch)).toEqual({
+			ok: false,
+			reason: 'username-waited-for',
+			member: mei
+		});
+	});
+});
+
+describe('stopWaiting', { tags: ['small'] }, () => {
+	it('patches the username alone, with null, and gives the member as they are then', async () => {
+		const data = { id: 'sanne', name: 'Sanne', user_id: null, waits_for: null, archived: false };
+		const body = { position: 'q', data };
+		const server = answering(() => Response.json(body));
+		const api = createApi({ baseUrl: BASE, fetch: server.fetch });
+
+		expect(await stopWaiting(api, 'salt-road', 'sanne', 'p')).toEqual({ ok: true, value: body });
+
+		const [request] = server.requests;
+		expect([request?.method, request?.url]).toEqual([
+			'PATCH',
+			'http://api.test/api/campaigns/salt-road/members/sanne'
+		]);
+		expect(await request?.json()).toEqual({ based_on: 'p', waits_for: null });
 	});
 });
 
@@ -818,6 +1525,80 @@ describe('correctEntity', { tags: ['small'] }, () => {
 		clock.abort(new DOMException('signal timed out', 'TimeoutError'));
 
 		expect(await answer).toEqual({ ok: false, reason: 'unreachable' });
+		timeout.mockRestore();
+	});
+});
+
+describe('archiveOrBringBack', { tags: ['small'] }, () => {
+	const toArchive = { based_on: 'p', archived: true };
+	const send = (fetch: (request: Request) => Promise<Response>) =>
+		archiveOrBringBack(createApi({ baseUrl: BASE, fetch }), 'salt-road', toArchive);
+
+	it('patches that alone, based on the read, and gives the campaign as it is then', async () => {
+		const body = { position: 'q', data: { id: 'salt-road', archived: true } };
+		const server = answering(() => Response.json(body));
+
+		expect(await send(server.fetch)).toEqual({ ok: true, value: body });
+
+		const [request] = server.requests;
+		expect([request?.method, request?.url]).toEqual([
+			'PATCH',
+			'http://api.test/api/campaigns/salt-road'
+		]);
+		expect(await request?.json()).toEqual(toArchive);
+	});
+
+	it.each([
+		[
+			'it was changed meanwhile',
+			() => changedSince('q', { archived: false }),
+			{ reason: 'changed-since', position: 'q', now: { archived: false } }
+		],
+		['it is archived already', campaignArchived, { reason: 'campaign-archived' }],
+		['the login has ended', notLoggedIn, { reason: 'login-ended' }],
+		['the user was put out', noSuchCampaign, { reason: 'status', status: 404 }]
+	])('says when %s', async (_, response, failure) => {
+		expect(await send(answering(response).fetch)).toEqual({ ok: false, ...failure });
+	});
+});
+
+describe('correctCampaign', { tags: ['small'] }, () => {
+	const toCorrect = { based_on: 'p', name: ' The Salt Way', first_session_number: 0 };
+	const correct = (fetch: (request: Request) => Promise<Response>) =>
+		correctCampaign(createApi({ baseUrl: BASE, fetch }), 'salt-road', toCorrect);
+
+	it('patches the fields as they are, and gives the campaign as it is then', async () => {
+		const body = { position: 'q', data: { id: 'salt-road', name: ' The Salt Way' } };
+		const server = answering(() => Response.json(body));
+
+		expect(await correct(server.fetch)).toEqual({ ok: true, value: body });
+
+		const [request] = server.requests;
+		expect([request?.method, request?.url]).toEqual([
+			'PATCH',
+			'http://api.test/api/campaigns/salt-road'
+		]);
+		expect(await request?.json()).toEqual(toCorrect);
+	});
+
+	it.each([
+		[
+			'someone changed a field meanwhile',
+			() => changedSince('q', { first_session_number: 4 }),
+			{ reason: 'changed-since', position: 'q', now: { first_session_number: 4 } }
+		],
+		['the campaign is archived', campaignArchived, { reason: 'campaign-archived' }],
+		['the user was put out', noSuchCampaign, { reason: 'status', status: 404 }]
+	])('says when %s', async (_, response, failure) => {
+		expect(await correct(answering(response).fetch)).toEqual({ ok: false, ...failure });
+	});
+
+	it('waits no longer than a save may take', async () => {
+		const timeout = vi.spyOn(AbortSignal, 'timeout');
+
+		await correct(answering(() => Response.json({ position: 'q', data: {} })).fetch);
+
+		expect(timeout).toHaveBeenCalledExactlyOnceWith(SAVE_TIMEOUT);
 		timeout.mockRestore();
 	});
 });

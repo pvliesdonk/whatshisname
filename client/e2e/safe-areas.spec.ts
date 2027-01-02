@@ -6,8 +6,22 @@
 // (docs/design/reference/web-app-install.md, Safe areas).
 
 import { m } from '#lib/paraglide/messages.js';
-import { expect, test, type Page } from '@playwright/test';
-import { giveEntities, giveSessions, latestSession, servedCampaign } from './campaign.ts';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import {
+	addressOf,
+	answerListCorrection,
+	correctList,
+	giveArchived,
+	giveEntities,
+	giveLists,
+	giveMembers,
+	giveSessions,
+	giveUsers,
+	latestSession,
+	listNamed,
+	servedCampaign
+} from './campaign.ts';
+import { settled } from './floor.ts';
 
 // Why a test runs in Chromium only: it sets the safe areas through Chromium's
 // DevTools protocol, which WebKit has not got in Playwright.
@@ -200,6 +214,185 @@ test(
 );
 
 test(
+	'the line at the foot of a panel in an archived campaign keeps clear of the home indicator',
+	{ tag: '@large' },
+	async ({ page, browserName }) => {
+		// Skipped in WebKit, which has no DevTools protocol in Playwright: see CHROMIUM_ONLY.
+		test.skip(browserName !== 'chromium', CHROMIUM_ONLY);
+		await giveFerryman(page);
+		await giveArchived(page);
+		await page.goto(`/${await addressOf(page, 'ferryman')}`);
+		await withSafeAreas(page, PORTRAIT);
+		// The words, their column, and the line across the panel.
+		const line = page.getByRole('article').getByText(m.campaign_archived()).locator('../..');
+		const height = page.viewportSize()?.height ?? 0;
+
+		await expect
+			.poll(async () => {
+				const box = await line.boundingBox();
+				return (box?.y ?? 0) + (box?.height ?? 0);
+			})
+			.toBeCloseTo(height - PORTRAIT.bottom, 0);
+	}
+);
+
+test(
+	'the roster scrolls below the status bar, and its end and its sheets keep clear of the home indicator',
+	{ tag: '@large' },
+	async ({ page, browserName }) => {
+		// Skipped in WebKit, which has no DevTools protocol in Playwright: see CHROMIUM_ONLY.
+		test.skip(browserName !== 'chromium', CHROMIUM_ONLY);
+		await giveMembers(
+			page,
+			Array.from({ length: 20 }, (_, at) => ({ name: `Guest ${String(at)}` }))
+		);
+		await giveUsers(
+			page,
+			Array.from({ length: 20 }, (_, at) => ({
+				id: `user-guest-${String(at)}`,
+				name: `Guest ${String(at)}`,
+				preferred_username: null
+			}))
+		);
+		await page.goto(`/${await addressOf(page, 'roster')}`);
+		const main = page.getByRole('main', { name: m.roster() });
+		await expect(main).toBeVisible();
+		await withSafeAreas(page, PORTRAIT);
+
+		await expect.poll(async () => (await main.boundingBox())?.y).toBeCloseTo(PORTRAIT.top, 0);
+		await main.evaluate((element) => {
+			element.scrollTop = element.scrollHeight;
+		});
+		const last = await page.getByRole('listitem').last().boundingBox();
+		const height = page.viewportSize()?.height ?? 0;
+		expect((last?.y ?? 0) + (last?.height ?? 0)).toBeLessThanOrEqual(height - PORTRAIT.bottom);
+
+		for (const name of [m.member_add(), m.member_edit({ name: 'Joost' })]) {
+			await page.getByRole('button', { name }).click();
+			const cancel = page.getByRole('button', { name: m.sheet_cancel() });
+			await expect
+				.poll(async () => {
+					const box = await cancel.boundingBox();
+					return (box?.y ?? height) + (box?.height ?? 0);
+				})
+				.toBeLessThanOrEqual(height - PORTRAIT.bottom);
+			await cancel.click();
+		}
+
+		await page.getByRole('button', { name: m.member_edit({ name: 'Sanne' }) }).click();
+		await page.getByRole('button', { name: m.member_choose_user_name() }).click();
+		const picker = page.getByRole('dialog', { name: m.users_heading({ name: 'Sanne' }) });
+		await expect(picker.getByText('Sanne Vos')).toBeVisible();
+		await expect
+			.poll(async () => {
+				const box = await picker.getByRole('button', { name: m.sheet_cancel() }).boundingBox();
+				return (box?.y ?? height) + (box?.height ?? 0);
+			})
+			.toBeLessThanOrEqual(height - PORTRAIT.bottom);
+		await page.keyboard.press('Escape');
+		await page.keyboard.press('Escape');
+
+		await page.getByRole('button', { name: m.member_edit({ name: 'Anna' }) }).click();
+		await page.getByRole('button', { name: m.member_archive() }).click();
+		const question = page.getByRole('dialog', { name: m.member_archive_yourself() });
+		const archive = question.getByRole('button', { name: m.member_archive() });
+		await expect
+			.poll(async () => {
+				const box = await archive.boundingBox();
+				return (box?.y ?? height) + (box?.height ?? 0);
+			})
+			.toBeLessThanOrEqual(height - PORTRAIT.bottom);
+	}
+);
+
+test(
+	"the end of a campaign's setup, its sheets and the questions before archiving keep clear of the home indicator",
+	{ tag: '@large' },
+	async ({ page, browserName }) => {
+		// Skipped in WebKit, which has no DevTools protocol in Playwright: see CHROMIUM_ONLY.
+		test.skip(browserName !== 'chromium', CHROMIUM_ONLY);
+		// So low that the setup scrolls.
+		await page.setViewportSize({ width: 412, height: 300 });
+		await page.goto(`/${await addressOf(page, 'setup')}`);
+		const [list] = (await servedCampaign(page.request)).lists;
+		const archive = page.getByRole('button', { name: m.campaign_archive(), exact: true });
+		await expect(archive).toBeVisible();
+		await withSafeAreas(page, PORTRAIT);
+		const height = page.viewportSize()?.height ?? 0;
+		/** Waits until the end of this button is clear of the home indicator. */
+		const isClear = (button: Locator) =>
+			expect
+				.poll(async () => {
+					const box = await button.boundingBox();
+					return (box?.y ?? height) + (box?.height ?? 0);
+				})
+				.toBeLessThanOrEqual(height - PORTRAIT.bottom);
+		/** Scrolls this to its end, which it has to have out of sight. */
+		const scrollDown = async (scroller: Locator) => {
+			await settled(page);
+			const top = await scroller.evaluate((element) => {
+				element.scrollTop = element.scrollHeight;
+				return element.scrollTop;
+			});
+			expect(top).toBeGreaterThan(0);
+		};
+		await scrollDown(page.getByRole('main', { name: m.campaign_setup() }));
+		await isClear(archive);
+
+		await archive.click();
+		await scrollDown(page.getByRole('dialog'));
+		await isClear(page.getByRole('button', { name: m.campaign_archive_confirm(), exact: true }));
+		await page.getByRole('button', { name: m.sheet_cancel() }).click();
+
+		for (const name of [m.campaign_edit(), m.list_edit({ name: list.name }), m.list_add()]) {
+			await page.getByRole('button', { name, exact: true }).click();
+			await isClear(page.getByRole('button', { name: m.sheet_cancel() }));
+			await page.keyboard.press('Escape');
+			await expect(page.getByRole('dialog')).toHaveCount(0);
+		}
+
+		await page.getByRole('button', { name: m.list_edit({ name: list.name }) }).click();
+		await page.getByRole('button', { name: m.list_archive(), exact: true }).click();
+		const question = page.getByRole('dialog', {
+			name: m.list_archive_question({ name: list.name })
+		});
+		await scrollDown(question);
+		await isClear(question.getByRole('button', { name: m.list_archive(), exact: true }));
+	}
+);
+
+test(
+	"a list's row that is moved out of the window scrolls clear of the home indicator",
+	{ tag: '@large' },
+	async ({ page, browserName }) => {
+		// Skipped in WebKit, which has no DevTools protocol in Playwright: see CHROMIUM_ONLY.
+		test.skip(browserName !== 'chromium', CHROMIUM_ONLY);
+		const height = 400;
+		await page.setViewportSize({ width: 412, height });
+		const lists = ['Quests', 'Places', 'People', 'Lore', 'Loot', 'Ships', 'Songs'].map((name) =>
+			listNamed(name)
+		);
+		await answerListCorrection(page, (route) => correctList(page, route, lists));
+		await giveLists(page, lists);
+		await page.goto(`/${await addressOf(page, 'setup')}`);
+		const down = page.getByRole('button', { name: m.list_move_down({ name: 'People' }) });
+		await expect(down).toBeVisible();
+		await withSafeAreas(page, PORTRAIT);
+		await settled(page);
+		const row = page.getByRole('listitem').filter({ hasText: 'People' });
+		const bottom = () =>
+			row.evaluate((element) => Math.round(element.getBoundingClientRect().bottom));
+		// The next row ends under the indicator or below the window.
+		expect((await bottom()) + 60).toBeGreaterThan(height - PORTRAIT.bottom);
+
+		await down.click();
+
+		await expect(page.getByRole('listitem').nth(3)).toContainText('People');
+		await expect.poll(bottom).toBe(height - PORTRAIT.bottom);
+	}
+);
+
+test(
 	'the sheet that fills the screen above a keyboard keeps clear of the status bar',
 	{ tag: '@large' },
 	async ({ page, browserName }) => {
@@ -219,7 +412,7 @@ test(
 );
 
 test(
-	'on a phone on its side, the content keeps clear of a notch at either edge',
+	'on a phone on its side, the content keeps clear of a notch at either edge, and the menu of the home indicator',
 	{ tag: '@large' },
 	async ({ page, browserName }) => {
 		// Skipped in WebKit, which has no DevTools protocol in Playwright: see CHROMIUM_ONLY.
@@ -230,9 +423,11 @@ test(
 
 		const title = await page.getByRole('heading', { level: 1 }).boundingBox();
 		await page.getByRole('button', { name: m.menu() }).click();
+		await expect(page.getByRole('link', { name: m.all_campaigns() })).toBeVisible();
 		const menu = await page.locator('[popover]').boundingBox();
 
 		expect(title?.x).toBeGreaterThanOrEqual(59);
 		expect((menu?.x ?? 0) + (menu?.width ?? 0)).toBeLessThanOrEqual(852 - 59);
+		expect((menu?.y ?? 0) + (menu?.height ?? 0)).toBeLessThanOrEqual(393 - 21);
 	}
 );

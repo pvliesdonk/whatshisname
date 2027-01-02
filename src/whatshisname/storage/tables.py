@@ -3,8 +3,8 @@
 """Every table of the notebook's database, declared once, on ``METADATA``.
 
 How to add one, and what is checked of it, is in ``docs/design/storage.md``,
-Adding a table. All but ``GENERATION`` and ``LOGIN_SESSION`` are written
-through ``whatshisname.storage.changes``.
+Adding a table. All but ``GENERATION``, ``LOGIN_SESSION`` and ``USER_CLAIMS``
+are written through ``whatshisname.storage.changes``.
 """
 
 from typing import Final
@@ -46,6 +46,12 @@ A CHECK needs a word of its own for its name.
 def _yes_or_no(name: str) -> Column[int]:
     """Declare a column that holds 1 for yes or 0 for no, with the CHECK that says so."""
     return Column(name, Integer, CheckConstraint(f"{name} IN (0, 1)", name=name), nullable=False)
+
+
+def _waits_for() -> Column[str]:
+    """Declare the ``preferred_username`` a member waits for, whom no user is linked to then."""
+    neither_or_one = CheckConstraint("waits_for IS NULL OR user_id IS NULL", name="waits_for")
+    return Column("waits_for", Text, neither_or_one)
 
 
 USER: Final = Table(
@@ -178,9 +184,11 @@ MEMBER: Final = Table(
     identifier_column("id"),
     identifier_column("campaign_id"),
     Column("name", Text, nullable=False),
-    # Null for a member who never logs in.
+    # Null for a member without a user.
     identifier_column("user_id", nullable=True),
     _yes_or_no("archived"),
+    # Null for a member who waits for nobody. Added later, so it stands last.
+    _waits_for(),
     PrimaryKeyConstraint("id"),
     # What anything of a member's points at, so that it is in the member's campaign.
     UniqueConstraint("campaign_id", "id"),
@@ -203,6 +211,7 @@ MEMBER_VERSION: Final = Table(
     _yes_or_no("archived"),
     Column("change_number", Integer, nullable=False, index=True),
     _yes_or_no("removed"),
+    _waits_for(),
     PrimaryKeyConstraint("id", "change_number"),
     ForeignKeyConstraint(["change_number", "campaign_id"], ["change.number", "change.campaign_id"]),
     sqlite_strict=True,
@@ -375,4 +384,22 @@ LOGIN_SESSION: Final = Table(
 
 Only ``whatshisname.storage.login_sessions`` writes it, and a restore, which
 empties it (``whatshisname.storage.restore``). It is no part of the history.
+"""
+
+USER_CLAIMS: Final = Table(
+    "user_claims",
+    METADATA,
+    identifier_column("user_id"),
+    Column("name", Text),
+    Column("preferred_username", Text),
+    moment_column("logged_in_at"),
+    PrimaryKeyConstraint("user_id"),
+    ForeignKeyConstraint(["user_id"], ["user.id"]),
+    sqlite_strict=True,
+)
+"""The names the login service gave each user at their last login, and its moment.
+
+A name it did not give is null. A user who has not logged in since the table
+is there has no row. Only ``whatshisname.storage.users`` writes it. It is no
+part of the history: the names are the login service's.
 """

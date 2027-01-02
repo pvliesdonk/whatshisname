@@ -24,7 +24,7 @@ type Rule = Callable[[Table], Iterator[str]]
 """Says what is wrong with one declared table; its ``metadata`` leads to the others."""
 
 
-WITHOUT_VERSIONS: Final = frozenset({"change", "generation", "login_session"})
+WITHOUT_VERSIONS: Final = frozenset({"change", "generation", "login_session", "user_claims"})
 """The tables that have no versions, on purpose."""
 
 

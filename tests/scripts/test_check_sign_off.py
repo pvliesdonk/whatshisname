@@ -137,6 +137,14 @@ def test_main_reports_a_range_git_cannot_read(capsys: pytest.CaptureFixture[str]
     assert err == "git could not list the commits of nowhere..HEAD:\nbad range\n"
 
 
+@pytest.mark.small
+@pytest.mark.parametrize(
+    "mode", [["--hook"], ["--message", "COMMIT_EDITMSG"]], ids=["hook", "message"]
+)
+def test_only_a_range_can_leave_a_branch_out(mode: list[str]) -> None:
+    assert main([*mode, "--not-on", "main"], stdin=io.StringIO("")) == 2
+
+
 SIGNED = "fix: a\n\nSigned-off-by: Ada Lovelace <ada@example.org>\n"
 TIP = "a" * 40
 ZERO = "0" * 40
@@ -275,6 +283,43 @@ def test_git_gives_the_range_without_its_merges(
 
     assert [c.message.splitlines()[0] for c in commits] == ["fix: unsigned", "fix: signed"]
     assert [check_commit(c) is None for c in commits] == [False, True]
+
+
+@pytest.mark.medium
+def test_a_merge_of_main_is_held_to_its_own_commits_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _git(tmp_path, "init", "-q", "-b", "main")
+    _git(tmp_path, "commit", "-q", "--allow-empty", "-m", "chore: base")
+    _git(tmp_path, "branch", "integration")
+    _git(tmp_path, "commit", "-q", "--allow-empty", "-m", "fix: unsigned on main")
+    _git(tmp_path, "switch", "-q", "-c", "sync", "integration")
+    _git(tmp_path, "commit", "-q", "--allow-empty", "-s", "-m", "fix: signed on the branch")
+    _git(tmp_path, "merge", "-q", "--no-edit", "main")
+    monkeypatch.chdir(tmp_path)
+
+    assert main(["integration..sync", "--not-on", "main"]) == 0
+    assert "(1 checked)" in capsys.readouterr().out
+
+    _git(tmp_path, "commit", "-q", "--allow-empty", "-m", "fix: unsigned on the branch")
+
+    assert main(["integration..sync", "--not-on", "main"]) == 1
+    assert capsys.readouterr().out.count("::error") == 1
+
+
+@pytest.mark.medium
+def test_a_file_is_not_taken_for_the_branch_to_leave_out(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _git(tmp_path, "init", "-q", "-b", "work")
+    (tmp_path / "main").write_text("a file, and no branch\n", encoding="utf-8")
+    _git(tmp_path, "add", "main")
+    _git(tmp_path, "commit", "-q", "-m", "chore: base")
+    _git(tmp_path, "commit", "-q", "--allow-empty", "-m", "fix: unsigned")
+    monkeypatch.chdir(tmp_path)
+
+    assert main(["HEAD~1..HEAD", "--not-on", "main"]) == 2
+    assert "git could not list the commits" in capsys.readouterr().err
 
 
 @pytest.mark.medium

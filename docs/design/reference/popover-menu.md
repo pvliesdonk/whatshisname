@@ -159,11 +159,11 @@ What the browser does for a small menu opened from a button, written for the top
 ### jsdom
 
 - jsdom 31.3.0 implements no popover: `HTMLElement` has no `popover` or `showPopover`, and its web-platform tests for popovers are skipped as "Popover is not implemented". [source: jsdom] [observed: `new JSDOM('<div popover>')` in `client/`, `typeof el.showPopover` is `undefined`, 20 December 2026]
-- Its default stylesheet has the spec's `[popover]` rule. Testing Library's role queries therefore leave out a closed popover's content, and the main page's component tests ask for it with `hidden: true`. [source: jsdom] [observed: the tests now in `client/src/routes/[[entity]]/page-account.svelte.test.ts` failed on role queries until they did]
+- Its default stylesheet has the spec's `[popover]` rule. Testing Library's role queries therefore leave out a closed popover's content, and the main page's component tests ask for it with `hidden: true`. [source: jsdom] [observed: the tests now in `client/src/routes/[[campaign]]/[[entity]]/page-account.svelte.test.ts` failed on role queries until they did]
 
 ## Where this project departs from the subject
 
-Nowhere. The top bar's menu is a `popover="auto"` opened by a `popovertarget` button ([The look](../look.md), Top bar). Its content is a name, a version and one button, not an ARIA menu with `menuitem`s and arrow keys. The menu under More is the same, with one button in it.
+Nowhere. The top bar's menu is a `popover="auto"` opened by a `popovertarget` button ([The look](../look.md), Top bar). Its content is links to other screens, a name, a version and one button, not an ARIA menu with `menuitem`s and arrow keys. The menu under More is the same, with one button in it.
 
 ## Not covered
 

@@ -68,6 +68,61 @@ describe('what was done last', { tags: ['small'] }, () => {
 		expect(done.wroteOn).toBeUndefined();
 	});
 
+	it('says which member was added, archived or brought back last, until the campaign is brought back or the user goes on', () => {
+		const { done } = doneIn();
+
+		done.sayMemberAdded('Noor');
+		expect(done.ofMember).toBe(m.member_added({ name: 'Noor' }));
+		done.sayMemberArchived('Noor', true);
+		expect(done.ofMember).toBe(m.member_archived({ name: 'Noor' }));
+		done.sayMemberArchived('Noor', false);
+		expect(done.ofMember).toBe(m.member_in_use({ name: 'Noor' }));
+		done.sayBroughtBack();
+
+		expect(done.ofMember).toBeUndefined();
+	});
+
+	it('says which list was added last, until the campaign is brought back or the user goes on', () => {
+		const { done } = doneIn();
+
+		for (const goOn of ['forget', 'sayBroughtBack'] as const) {
+			done.sayListAdded('Ships');
+			expect(done.ofList).toBe(m.list_added({ name: 'Ships' }));
+			done[goOn]();
+			expect(done.ofList).toBeUndefined();
+		}
+	});
+
+	it('says what became of the list that was moved, until another is or the user goes on', () => {
+		const { done } = doneIn();
+		const said = { list: 'quests', words: 'Quests is 2 of 3 now.', place: '2 of 3' };
+
+		done.sayOfMovedList(said);
+		expect(done.ofMovedList).toBe(said);
+		done.sayOfMovedList(undefined);
+		expect(done.ofMovedList).toBeUndefined();
+
+		done.sayOfMovedList(said);
+		done.forget();
+		expect(done.ofMovedList).toBeUndefined();
+	});
+
+	it('says what is true by then of the list that was archived or brought back, until the user goes on', () => {
+		const { done } = doneIn();
+		const quests = { list: 'quests', isDone: true };
+		let words: string | undefined = 'Archived Quests.';
+
+		done.sayOfArchivedList(() => (words === undefined ? undefined : { ...quests, words }));
+		expect(done.ofArchivedList).toEqual({ ...quests, words: 'Archived Quests.' });
+		words = undefined;
+		expect(done.ofArchivedList).toBeUndefined();
+		words = 'Quests is in use now.';
+		expect(done.ofArchivedList?.words).toBe(words);
+
+		done.forget();
+		expect(done.ofArchivedList).toBeUndefined();
+	});
+
 	it('says of a move the list in the panel of the entity, and its title as well elsewhere', () => {
 		const { done, page } = doneIn();
 
@@ -143,6 +198,38 @@ describe('what was done last', { tags: ['small'] }, () => {
 		done.forget();
 		expect(said(done)).toEqual([undefined, undefined, undefined, undefined]);
 		expect(done.added).toBeUndefined();
+	});
+
+	it('says that the campaign is in use again in place of all else, until the user goes on', () => {
+		const { done, page } = doneIn();
+		const ways = [
+			() => {
+				done.forgetBroughtBack();
+			},
+			() => {
+				done.forgetInPanel();
+			},
+			() => {
+				done.forget();
+			}
+		];
+		for (const goOn of ways) {
+			done.sayAdded(saved(inn));
+			done.sayMoved(moveTo('quests'), noReason);
+
+			done.sayBroughtBack();
+
+			expect(done.broughtBack).toBe(m.campaign_brought_back());
+			expect(said(done)).toEqual([undefined, undefined, undefined, undefined]);
+			page.shows = false;
+			expect([done.broughtBack, done.broughtAnyBack]).toEqual([
+				undefined,
+				m.campaign_brought_back()
+			]);
+			page.shows = true;
+			goOn();
+			expect([done.broughtBack, done.broughtAnyBack]).toEqual([undefined, undefined]);
+		}
 	});
 
 	it('says nothing above the lists while the page shows no campaign, and goes on after', () => {

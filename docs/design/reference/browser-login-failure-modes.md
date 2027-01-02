@@ -93,7 +93,7 @@ be kept and how a backend-for-frontend defends its cookie is in
 
 - Covers: `fetch()` and a cross-origin redirect, a same-origin 401, `redirect: "manual"`; `EventSource` and `WebSocket` failure reporting and credentials; whether a long-lived connection is re-authenticated; iOS and Android home-screen web apps; the device authorization grant.
 - Does not cover: a specific login service's answers, proxy timeouts and buffering on a streamed response, service workers.
-- Depended on by: `client/src/lib/login.svelte.ts` (`onShownAgain`), which the layout and the front page use; research issue #267 and its options analysis (`docs/superpowers/specs/2026-12-18-web-api-auth-options.md`), the refinement of Capture at the table (#3) and Live between devices (#5), the home-screen check of #246.
+- Depended on by: `client/src/lib/login.svelte.ts` (`onShownAgain`), which the layout, the front page, the roster, Campaign setup and All campaigns use; research issue #267 and its options analysis (`docs/superpowers/specs/2026-12-18-web-api-auth-options.md`), the refinement of Capture at the table (#3) and Live between devices (#5), the home-screen check of #246.
 
 ## Claims
 

@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: MIT
 """The one way to write what the notebook records: every write is a change.
 
-A login session is no part of that, and is written without one.
+A login session is no part of that, nor are the names the login service gives
+a user: both are written without one.
 
 What it promises, and why, is in ``docs/design/storage.md``, Writing; what
 SQLAlchemy tells the check at the end, in
@@ -34,7 +35,7 @@ if TYPE_CHECKING:
 _RECORDED: Final = "whatshisname_recorded"
 """The execution option by which a statement of this module is told from others."""
 
-_OUTSIDE_THE_HISTORY: Final = frozenset({"login_session"})
+_OUTSIDE_THE_HISTORY: Final = frozenset({"login_session", "user_claims"})
 """The tables that are written through the writer without recording a change."""
 
 _WRITTEN_TABLE: Final = re.compile(

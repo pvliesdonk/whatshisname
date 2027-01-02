@@ -14,12 +14,17 @@ from uuid import UUID, uuid7
 
 import pytest
 
-from tests.support.campaigns import add_another_campaign, add_entry, add_member, add_session
+from tests.support.campaigns import (
+    add_another_campaign,
+    add_campaign_with_lists,
+    add_entry,
+    add_member,
+    add_session,
+)
 from tests.support.database import rows, statements
-from whatshisname.storage.campaigns import make_first_campaign
 from whatshisname.storage.changes import record_change
 from whatshisname.storage.history import Change, Stretch, read_changes
-from whatshisname.storage.tables import CAMPAIGN, CHANGE, ENTITY, ENTRY, LIST, MEMBER
+from whatshisname.storage.tables import CHANGE, ENTITY, ENTRY, LIST, MEMBER
 from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
@@ -37,10 +42,7 @@ ENTITY_FIELDS = ["list_id", "title", "summary", "parent_id", "deleted"]
 @pytest.fixture
 def campaign_id(database: Database) -> UUID:
     """The campaign The Salt Road, whose making is the first change."""
-    make_first_campaign(database, "The Salt Road")
-    [campaign] = rows(database, CAMPAIGN)
-    found: UUID = campaign["id"]
-    return found
+    return add_campaign_with_lists(database)
 
 
 @pytest.fixture
@@ -135,23 +137,73 @@ def test_a_thing_that_is_removed_and_comes_back_says_so(
     assert (back.removed, back.changed) == (False, ["title"])
 
 
-def test_a_change_has_the_present_name_of_the_member_of_who_made_it(
+def change_member(
+    database: Database, campaign_id: UUID, member: str, *, by: UUID | None = None, **fields: object
+) -> None:
+    """Give a member other fields: another name, or another user."""
+    with record_change(database, user_id=by, campaign_id=campaign_id) as write:
+        write.change(MEMBER, {"id": UUID(member), **fields})
+
+
+def names(database: Database, campaign_id: UUID, user_id: UUID) -> list[str | None]:
+    """The name on each change this user made in the campaign, the oldest first."""
+    changes, _more = read(database, Stretch(campaign_id, onward=True))
+    return [change.member_name for change in changes if change.user_id == user_id]
+
+
+def test_a_change_has_the_present_name_of_the_member_its_user_had(
     database: Database, campaign_id: UUID, anna: UUID
 ) -> None:
     [stranger] = write_down(database, campaign_id, "The hooded stranger")
-    rename(database, stranger, "Aldric", by=anna)
     # A member she has elsewhere is not hers here.
     another = add_another_campaign(database)
     add_member(database, another, name="Another Anna", user_id=anna, archived=0)
-
-    [unnamed], _more = read(database, Stretch(campaign_id), at_most=1)
+    rename(database, stranger, "Aldric", by=anna)
     member = add_member(database, campaign_id, name="Anna", user_id=anna, archived=1)
-    with record_change(database, user_id=None, campaign_id=campaign_id) as write:
-        write.change(MEMBER, {"id": UUID(member), "name": "Annie"})
-    [_renamed, _added, named], _more = read(database, Stretch(campaign_id), at_most=3)
+    rename(database, stranger, "Aldric the Grey", by=anna)
+    change_member(database, campaign_id, member, name="Annie")
 
-    assert (unnamed.user_id, unnamed.member_name) == (anna, None)
-    assert (named.number, named.user_id, named.member_name) == (unnamed.number, anna, "Annie")
+    # She had none here at her first change, and has none for it now.
+    assert names(database, campaign_id, anna) == [None, "Annie"]
+
+
+def test_a_change_keeps_its_member_when_that_member_is_unlinked(
+    database: Database, campaign_id: UUID, anna: UUID
+) -> None:
+    [stranger] = write_down(database, campaign_id, "The hooded stranger")
+    member = add_member(database, campaign_id, name="Anna", user_id=anna, archived=0)
+    rename(database, stranger, "Aldric", by=anna)
+    change_member(database, campaign_id, member, user_id=None)
+    rename(database, stranger, "Aldric the Grey", by=anna)
+
+    assert names(database, campaign_id, anna) == ["Anna", None]
+
+
+def test_a_change_keeps_its_member_when_its_user_gets_another(
+    database: Database, campaign_id: UUID, anna: UUID
+) -> None:
+    bram = find_or_add_user(database, issuer=ISSUER, subject="bram-at-the-login")
+    [stranger] = write_down(database, campaign_id, "The hooded stranger")
+    first = add_member(database, campaign_id, name="Anna", user_id=anna, archived=0)
+    second = add_member(database, campaign_id, name="Annie", user_id=None, archived=0)
+    rename(database, stranger, "Aldric", by=anna)
+    change_member(database, campaign_id, first, user_id=None)
+    change_member(database, campaign_id, second, user_id=anna)
+    # Whoever has her first member now did not make her change.
+    change_member(database, campaign_id, first, user_id=bram)
+    rename(database, stranger, "Aldric the Grey", by=anna)
+
+    assert names(database, campaign_id, anna) == ["Anna", "Annie"]
+
+
+def test_who_links_themselves_has_no_name_for_it_and_who_unlinks_themselves_has(
+    database: Database, campaign_id: UUID, anna: UUID
+) -> None:
+    member = add_member(database, campaign_id, name="Anna", user_id=None, archived=0)
+    change_member(database, campaign_id, member, by=anna, user_id=anna)
+    change_member(database, campaign_id, member, by=anna, user_id=None)
+
+    assert names(database, campaign_id, anna) == [None, "Anna"]
 
 
 @pytest.mark.parametrize("onward", [False, True], ids=["newest first", "oldest first"])

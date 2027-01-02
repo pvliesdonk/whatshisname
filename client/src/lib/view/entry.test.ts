@@ -26,6 +26,25 @@ describe("an entry of the API's", { tags: ['small'] }, () => {
 		]);
 	});
 
+	it('names a user once who wrote it as two members of one name', () => {
+		const written_by = [
+			{ user_id: 'anna', name: 'Anna' },
+			{ user_id: 'joost', name: 'Joost' },
+			{ user_id: 'anna', name: 'Anna' },
+			{ user_id: 'anna', name: 'Annie' }
+		];
+
+		expect(entryView({ ...entry(3, 'Gone.'), written_by }).writtenBy).toEqual([
+			'Anna',
+			'Joost',
+			'Annie'
+		]);
+	});
+
+	it('names two users of one name both', () => {
+		expect(entryView(entry(3, 'Gone.', ['Anna', 'Anna'])).writtenBy).toEqual(['Anna', 'Anna']);
+	});
+
 	it('is shown without the blanks at the ends of its text, which would be empty lines', () => {
 		expect(entryView(entry(3, '\n \nGone.\n')).parts).toEqual([{ text: 'Gone.' }]);
 	});

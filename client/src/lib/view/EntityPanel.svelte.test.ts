@@ -102,6 +102,19 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 		);
 	});
 
+	it.each([
+		['at its foot, politely, where it has no bar', {}, 'polite'],
+		['nowhere where it has one', forBar(), undefined],
+		['nowhere beside the list', { beside: true }, undefined]
+	])('says what its caller has for the place of the bar %s', (_, props, live) => {
+		const foot = createRawSnippet(() => ({ render: () => '<p>Only to read</p>' }));
+		render(EntityPanel, { ...given, ...props, foot });
+
+		const region = screen.queryByText('Only to read')?.closest('[aria-live]');
+
+		expect(region?.getAttribute('aria-live')).toBe(live);
+	});
+
 	it('says what its caller has to say of the journal, politely, and not that there are no entries', () => {
 		render(EntityPanel, {
 			...given,
@@ -221,6 +234,25 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 		).toBeNull();
 		expect(screen.getByRole('button', { name: m.panel_edit() })).toBeTruthy();
 		expect(screen.getByRole('button', { name: m.panel_more() })).toBeTruthy();
+	});
+
+	it('says that its list is archived, with Move and a Back that names no list, also once it is archived while it shows', async () => {
+		const onmove = vi.fn();
+		const { rerender } = render(EntityPanel, { ...given, onmove });
+		const says = m.panel_list_archived({ list: 'People & things' });
+		expect(screen.queryByText(says)).toBeNull();
+		expect(screen.queryByRole('button', { name: m.panel_move() })).toBeNull();
+
+		await rerender({ isListArchived: true });
+
+		expect(screen.getByText(says).closest('[aria-live]')?.getAttribute('aria-live')).toBe('polite');
+		expect(screen.getByRole('button', { name: m.screen_back() })).toBeTruthy();
+		await fireEvent.click(screen.getByRole('button', { name: m.panel_move() }));
+		expect(onmove).toHaveBeenCalledOnce();
+
+		await rerender({ onmove: undefined });
+		expect(screen.getByText(says)).toBeTruthy();
+		expect(screen.queryByRole('button', { name: m.panel_move() })).toBeNull();
 	});
 
 	it('goes back to its list when Back is chosen', async () => {

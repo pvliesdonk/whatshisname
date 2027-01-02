@@ -22,6 +22,7 @@ SPDX-License-Identifier: MIT
 	import EntityList from './EntityList.svelte';
 	import { stillUnderReducedMotion } from './still.ts';
 	import { PanelScroll, nearestPanel } from './swipe.ts';
+	import { keepTabInSight, showChosenTab } from './tab-in-sight.ts';
 
 	/**
 	 * The main screen: the campaign's lists as tabs, and under them the lists
@@ -74,7 +75,7 @@ SPDX-License-Identifier: MIT
 	// The list of the entity in view, if it is one of those shown. It comes into
 	// view when that entity changes, so its marked row shows and can take focus.
 	// If the entity moves to another list, that one follows only when the list it
-	// left is in view: a list chosen since stays.
+	// left is in view, or was archived and had no tab: a list chosen since stays.
 	const currentList = $derived.by(() => {
 		const entity = entities.find((each) => each.id === current);
 		return lists.find((list) => list.id === entity?.list_id)?.id;
@@ -86,12 +87,29 @@ SPDX-License-Identifier: MIT
 	let chosen: string | undefined = $state(untrack(() => currentList));
 	let selected = $derived(lists.find((list) => list.id === chosen) ?? lists[0]);
 
+	/** Which tab is the chosen list's, counted from 1, as CSS counts a grid's columns. */
+	const chosenTab = $derived(lists.findIndex((list) => list.id === selected?.id) + 1);
+
 	let row: HTMLElement | undefined;
 	const panelScroll = new PanelScroll();
 
 	const order = $derived(lists.map((list) => list.id).join(' '));
 	$effect(() => {
 		if (order) untrack(settle);
+	});
+
+	let tabs: HTMLElement | undefined = $state();
+
+	// The chosen tab stays in sight. Where the tabs stand can change with the lists: then, and as
+	// the screen opens, at once, since the line under the tab is there at once too. A read that
+	// changes none of them leaves the tabs where the user scrolled them.
+	const placed = $derived(JSON.stringify(lists.map(({ id, name }) => [id, name])));
+	$effect(() => {
+		if (tabs && placed) showChosenTab(tabs, 'instant');
+	});
+	const chosenId = $derived(selected?.id);
+	$effect(() => {
+		if (tabs && chosenId) showChosenTab(tabs);
 	});
 
 	/** The entity last seen in view, and its list then. */
@@ -102,8 +120,9 @@ SPDX-License-Identifier: MIT
 			const before = seen;
 			seen = now;
 			if (now.entity !== before?.entity) wentOn = true;
-			if (now.list !== undefined && (now.entity !== before?.entity || chosen === before?.list))
-				chooseTab(now.list);
+			if (now.list === undefined) return;
+			const isOther = now.entity !== before?.entity || before?.list === undefined;
+			if (isOther || chosen === before.list) chooseTab(now.list);
 		});
 	});
 
@@ -228,7 +247,15 @@ SPDX-License-Identifier: MIT
 	<div class={{ 'main-screen': true, 'with-add': onadd !== undefined }} {@attach noticeUser}>
 		<!-- VariableTabs moves its indicator by script, which the theme's
 		     reduced-motion rule does not reach. -->
-		<div {@attach stillUnderReducedMotion}>
+		<!-- eslint-disable svelte/no-inline-styles -- a number, no look: the tab the line below goes under -->
+		<div
+			class="tabs"
+			style:--chosen-tab={chosenTab}
+			bind:this={tabs}
+			{@attach stillUnderReducedMotion}
+			{@attach keepTabInSight}
+		>
+			<!-- eslint-enable svelte/no-inline-styles -->
 			<VariableTabs
 				bind:tab={() => selected.id, chooseTab}
 				items={lists.map((list) => ({ name: list.name, value: list.id }))}
@@ -276,6 +303,35 @@ SPDX-License-Identifier: MIT
 	/* ＋'s height (Material's FAB, 3.5rem) and its margin, twice: below it and above the last row. */
 	.with-add {
 		--add-clearance: 3.5rem + 2rem;
+	}
+
+	/* The line under the chosen tab. m3-svelte gives it a column of its tabs' grid
+	   for the first five tabs only; for a later one it falls behind the last tab.
+	   Here it gets the chosen tab's column, whichever that is. It stands in a row of
+	   its own, drawn up over the foot of the tabs by its own height, so that the row
+	   takes no room: in the tabs' row it would take the place of a tab after the
+	   fifth, which has no column of its own either and would move on by one. This
+	   reaches into m3-svelte's markup (its classes m3-container and bar, the bar's
+	   height and the grid) and can break when the library changes;
+	   e2e/tabs.spec.ts fails then. */
+	.tabs :global(.m3-container > .bar) {
+		grid-area: 2 / var(--chosen-tab);
+		margin-block-start: -0.1875rem;
+	}
+
+	/* The tabs glide to the one that is brought into sight (tab-in-sight.ts), except under
+	   reduced motion, when the theme makes scrolling jump. */
+	.tabs :global(.m3-container) {
+		scroll-behavior: smooth;
+	}
+
+	/* A tab's radio button, which is transparent, stands at the start of the tabs for every list,
+	   and focus, which a tap gives it too, would scroll the tabs back to there. A fixed one is no
+	   part of what scrolls, so focus moves nothing: tab-in-sight.ts brings the tab into sight. A
+	   sticky one did not do: WebKit then ended the tabs' own glide. This reaches into m3-svelte's
+	   markup too; e2e/tabs.spec.ts fails when the library changes it. */
+	.tabs :global(.m3-container > input) {
+		position: fixed;
 	}
 
 	/* The lists side by side, one in view; a swipe snaps to the next. */

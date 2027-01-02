@@ -26,18 +26,30 @@ function read(
 	latestSession: Session | undefined,
 	{ next = (latestSession?.number ?? 0) + 1 } = {}
 ): CampaignContent {
+	const campaign = {
+		id: 'salt-road',
+		name: 'The Salt Road',
+		archived: false,
+		first_session_number: 1,
+		next_session_number: next
+	};
 	return {
-		campaign: {
-			id: 'salt-road',
-			name: 'The Salt Road',
-			archived: false,
-			first_session_number: 1,
-			next_session_number: next
-		},
+		campaign,
+		campaigns: [campaign],
+		campaignsPosition: 'p',
 		lists: { position: 'p', data: [] },
+		archivedLists: [],
 		entities: { position: 'p', data: [] },
+		members: { position: 'p', data: [] },
 		latestSession,
-		user: { id: 'user-zoe', name: 'Zoë', subject: 'z', is_admin: false }
+		user: {
+			id: 'user-zoe',
+			name: 'Zoë',
+			subject: 'z',
+			preferred_username: 'zoe',
+			is_admin: false,
+			notebook_has_admin: false
+		}
 	};
 }
 
@@ -52,6 +64,7 @@ function sessionsOf(content: CampaignContent | undefined, later = content) {
 	};
 	const page: { -readonly [Known in keyof PageNow]: PageNow[Known] } = {
 		shows: true,
+		isGone: false,
 		loginEnded: false
 	};
 	// Node's own in-memory sessionStorage, the browser's interface; the page gives localStorage.
@@ -112,6 +125,7 @@ describe("the campaign's sessions", { tags: ['small'] }, () => {
 	it('take over the answer that another tab kept', () => {
 		vi.setSystemTime(ASKS_FROM);
 		const { sessions } = sessionsOf(read(second));
+		expect(sessions.forEntry).toBeUndefined();
 		sessionsOf(read(second)).sessions.answer(3);
 		expect(sessions.forEntry).toBeUndefined();
 
@@ -143,6 +157,64 @@ describe("the campaign's sessions", { tags: ['small'] }, () => {
 		sessions.showWritten(written);
 
 		expect(seen(sessions)).toEqual(shown);
+	});
+
+	describe('once they have other numbers than the user was told', () => {
+		const renumbered = (number: number) => read({ ...second, number });
+
+		it.each([
+			[2, { session_id: 'session-2' }, 1],
+			[3, { start: { follows: 'session-2', date: '2026-12-24' } }, 2]
+		])('have a text go into session %i as it was chosen', async (chosen, goesInto, number) => {
+			vi.setSystemTime(ASKS_FROM);
+			const { sessions, reader } = sessionsOf(read(second), renumbered(1));
+			sessions.lookAtClock();
+			sessions.answer(chosen);
+			await reader.read();
+
+			expect(await sessions.ofText()).toEqual(goesInto);
+			expect([sessions.forEntry, sessions.asks]).toEqual([number, undefined]);
+			expect(sessions.renumbered).toMatchObject({ before: chosen, number });
+		});
+
+		it('have the read before a start tell it, and the start go where the user chose', async () => {
+			vi.setSystemTime(ASKS_FROM);
+			const { sessions } = sessionsOf(read(second), renumbered(3));
+			sessions.lookAtClock();
+			sessions.answer(3);
+			expect(sessions.renumbered).toBeUndefined();
+
+			expect(await sessions.ofText()).toEqual({
+				start: { follows: 'session-2', date: '2026-12-24' }
+			});
+
+			expect(sessions.renumbered).toEqual({ choice: 'next', before: 3, number: 4 });
+		});
+
+		it('say so until a text is saved', () => {
+			vi.setSystemTime(ASKS_FROM);
+			const { sessions, reader } = sessionsOf(read(second));
+			sessions.lookAtClock();
+			sessions.answer(2);
+			reader.content = renumbered(3);
+			expect(sessions.renumbered).toEqual({ choice: 'this', before: 2, number: 3 });
+
+			sessions.showWritten({ ...second, number: 3 });
+
+			expect([sessions.forEntry, sessions.renumbered]).toEqual([3, undefined]);
+		});
+
+		it('take the number that a saved text tells, and say it then', () => {
+			vi.setSystemTime(ASKS_FROM);
+			const { sessions } = sessionsOf(read(second));
+			sessions.lookAtClock();
+			sessions.answer(2);
+
+			sessions.showWritten({ ...second, number: 5 });
+
+			expect([sessions.latest?.number, sessions.forEntry]).toEqual([5, 5]);
+			expect(sessions.renumbered).toEqual({ choice: 'this', before: 2, number: 5 });
+		});
 	});
 
 	describe('for a text that is saved now', () => {

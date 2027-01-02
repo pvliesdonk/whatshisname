@@ -19,8 +19,14 @@ import { FakeWindow } from '../../tests/support/storage.ts';
 import { createApi } from './api/client.ts';
 import type { UnsavedEntryCorrection } from './entry-correction.svelte.ts';
 import {
+	KeptCampaignCorrections,
+	KeptCampaignsToMake,
 	KeptCorrections,
 	KeptEntryCorrections,
+	KeptListCorrections,
+	KeptLists,
+	KeptMemberCorrections,
+	KeptMembers,
 	KeptSheets,
 	KeptTexts
 } from './kept-texts.svelte.ts';
@@ -289,7 +295,7 @@ describe('KeptEntryCorrections', { tags: ['small'] }, () => {
 
 		const allKept = () => Object.fromEntries(Object.entries(sessionStorage));
 
-		/** One of each: a text for the inn, one in the sheet, a correction of the inn and one of its entry. */
+		/** One of each: a text for the inn, one in the sheet, a correction of the inn, one of its entry, a member, a correction of one, one of the campaign, a list, and a correction of one. */
 		function keepOneOfEach() {
 			const storage = () => sessionStorage;
 			const inn = { user: 'user-zoe', entity: 'inn', title: 'The Bitter Cup' };
@@ -299,6 +305,20 @@ describe('KeptEntryCorrections', { tags: ['small'] }, () => {
 			correction.begin({ position: 'p', title: 'The Bitter Cup', summary: '' });
 			correction.title = 'The Bitter Mug';
 			open(loaded()).text = 'Burned down.';
+			new KeptMembers(storage).ofUser('user-zoe').name = 'Noor';
+			const joost = { user: 'user-zoe', member: 'joost', title: 'Joost' };
+			const renaming = new KeptMemberCorrections(storage).of(joost);
+			renaming.begin({ position: 'p', name: 'Joost' });
+			renaming.name = 'Joost H.';
+			const setup = new KeptCampaignCorrections(storage).of({ user: 'user-zoe', title: 'Salt' });
+			setup.begin({ position: 'p', name: 'Salt', first_session_number: '1' });
+			setup.name = 'The Salt Way';
+			new KeptLists(storage).ofUser('user-zoe').name = 'Omens';
+			const quests = { user: 'user-zoe', list: 'quests', title: 'Quests' };
+			const correcting = new KeptListCorrections(storage).of(quests);
+			correcting.begin({ position: 'p', name: 'Quests', has_checkbox: 'true' });
+			correcting.hasCheckbox = false;
+			new KeptCampaignsToMake(storage).ofUser('user-zoe').name = 'Low Tide';
 			return allKept();
 		}
 
@@ -306,10 +326,16 @@ describe('KeptEntryCorrections', { tags: ['small'] }, () => {
 			['the texts for journals', KeptTexts],
 			['what is typed to add an entity', KeptSheets],
 			['the corrections of entities', KeptCorrections],
-			['the corrections of entries', KeptEntryCorrections]
+			['the corrections of entries', KeptEntryCorrections],
+			['the member that is being added', KeptMembers],
+			["the corrections of members' names", KeptMemberCorrections],
+			['the correction of the campaign', KeptCampaignCorrections],
+			['the list that is being added', KeptLists],
+			['the corrections of lists', KeptListCorrections],
+			['the campaign that is being made', KeptCampaignsToMake]
 		])('%s find their own alone, and leave the others as they are', (_, Kept) => {
 			const before = keepOneOfEach();
-			expect(Object.keys(before)).toHaveLength(4);
+			expect(Object.keys(before)).toHaveLength(10);
 			const kept = new Kept(() => sessionStorage);
 
 			use(kept);

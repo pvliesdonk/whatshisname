@@ -65,7 +65,14 @@ function server(user: string, ...answers: (() => Response | Promise<Response>)[]
 		baseUrl: 'http://api.test',
 		fetch: async (request) => {
 			if (request.url.endsWith('/api/me'))
-				return Response.json({ id: user, name: 'Someone', subject: 'subject', is_admin: false });
+				return Response.json({
+					id: user,
+					name: 'Someone',
+					subject: 'subject',
+					preferred_username: 'someone',
+					is_admin: false,
+					notebook_has_admin: false
+				});
 			const body = (await request.json()) as Record<string, unknown>;
 			sent.push({ to: request.url.split('/salt-road/')[1], ...body });
 			const answer = answers[sent.length - 1];
@@ -269,7 +276,14 @@ describe('KeptSheets', { tags: ['small'] }, () => {
 				Promise.resolve(
 					atOnce || !request.url.endsWith('/api/me')
 						? answer()
-						: Response.json({ id: 'user-zoe', name: 'Zoë', subject: 's', is_admin: false })
+						: Response.json({
+								id: 'user-zoe',
+								name: 'Zoë',
+								subject: 's',
+								preferred_username: 'zoe',
+								is_admin: false,
+								notebook_has_admin: false
+							})
 				)
 			);
 			const page = loaded();
@@ -707,7 +721,9 @@ describe('KeptSheets', { tags: ['small'] }, () => {
 								id: 'user-zoe',
 								name: 'Zoë',
 								subject: 'subject',
-								is_admin: false
+								preferred_username: 'zoe',
+								is_admin: false,
+								notebook_has_admin: false
 							});
 						}
 					});
@@ -732,7 +748,14 @@ describe('KeptSheets', { tags: ['small'] }, () => {
 					sent.push(new URL(url).pathname);
 					other.writeOn(ferry);
 					return Promise.resolve(
-						Response.json({ id: 'user-zoe', name: 'Zoë', subject: 'subject', is_admin: false })
+						Response.json({
+							id: 'user-zoe',
+							name: 'Zoë',
+							subject: 'subject',
+							preferred_username: 'zoe',
+							is_admin: false,
+							notebook_has_admin: false
+						})
 					);
 				}
 			});

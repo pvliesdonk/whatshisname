@@ -36,7 +36,7 @@ export interface paths {
         };
         /**
          * Read Current User
-         * @description Tell the user asking who they are and whether they are an admin, and nobody else.
+         * @description Tell the user asking who they are, whether they are an admin, and whether any user is.
          */
         get: operations["read_current_user"];
         put?: never;
@@ -104,7 +104,14 @@ export interface paths {
          */
         get: operations["read_campaigns"];
         put?: never;
-        post?: never;
+        /**
+         * Make Campaign
+         * @description Make a campaign with five lists and its first member, once however often the request arrives.
+         *
+         *     That member's user alone is part of it: an admin who makes it for someone else is not.
+         *     The answer is the campaign as it was made, also when it was changed since.
+         */
+        post: operations["make_campaign"];
         delete?: never;
         options?: never;
         head?: never;
@@ -128,7 +135,18 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Correct Campaign
+         * @description Rename a campaign, give its first session another number, archive it or bring it back.
+         *
+         *     Every other session's number follows the first one's. Bringing the campaign
+         *     back is the one change an archived campaign takes, and goes alone. Nothing
+         *     is saved when someone else changed one of the fields since the user read it.
+         *     An admin who is not part of the campaign may correct all but the number:
+         *     with that in the correction there is no such campaign, and the answer has
+         *     null for that number and the next.
+         */
+        patch: operations["correct_campaign"];
         trace?: never;
     };
     "/api/campaigns/{campaign_id}/lists": {
@@ -144,31 +162,41 @@ export interface paths {
          */
         get: operations["read_lists"];
         put?: never;
-        post?: never;
+        /**
+         * Add List
+         * @description Add a list to the campaign, once however often the request arrives.
+         *
+         *     It comes last of the lists in use, and before the archived ones.
+         */
+        post: operations["add_list"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/campaigns/{campaign_id}/members": {
+    "/api/campaigns/{campaign_id}/lists/{list_id}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * Read Members
-         * @description Give the campaign's members in the order they were added, the archived ones too.
-         */
-        get: operations["read_members"];
+        get?: never;
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Correct List
+         * @description Rename a list, move it, set whether it has a checkbox, archive it or bring it back.
+         *
+         *     A move takes the lists between along. An archived list keeps its entities.
+         *     Nothing is saved when someone else changed one of the fields since the user
+         *     read it.
+         */
+        patch: operations["correct_list"];
         trace?: never;
     };
     "/api/campaigns/{campaign_id}/entities": {
@@ -372,6 +400,124 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/campaigns/{campaign_id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Members
+         * @description Give the campaign's members in the order they were added, the archived ones too.
+         */
+        get: operations["read_members"];
+        put?: never;
+        /**
+         * Add Member
+         * @description Add a member to the campaign, once however often the request arrives.
+         *
+         *     With a user, that user is part of the campaign from their next request on.
+         *     With a name to wait for that a user has already, that is their user.
+         */
+        post: operations["add_member"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/campaigns/{campaign_id}/members/{member_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Correct Member
+         * @description Rename a member of the campaign, link or unlink their user, archive them or bring them back.
+         *
+         *     Without a user they can wait for one who has not logged in yet. Nothing is
+         *     saved when someone else changed one of the fields since the user read it.
+         */
+        patch: operations["correct_member"];
+        trace?: never;
+    };
+    "/api/campaigns/{campaign_id}/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Users To Link
+         * @description Give the users to choose from when a member is linked, by name.
+         *
+         *     They are those with a member in the campaign, those the user shares a
+         *     campaign with and those who are part of none; for an admin, everyone. A
+         *     user whose names the notebook does not have is left out.
+         */
+        get: operations["read_users_to_link"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Every User
+         * @description Give every user of the notebook, by name.
+         *
+         *     A user whose names the notebook does not have is left out.
+         */
+        get: operations["read_every_user"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Every Campaign
+         * @description Give every campaign of the notebook, the oldest first, with how many members it has.
+         *
+         *     The admin need not be part of any, and gets nothing else of them here.
+         */
+        get: operations["read_every_campaign"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -424,6 +570,15 @@ export interface components {
             position: string;
             data: components["schemas"]["Campaign"];
         };
+        /** Answer[CorrectedCampaign] */
+        Answer_CorrectedCampaign_: {
+            /**
+             * Position
+             * @description Up to which change the data is true: a text to keep and hand back, not to read
+             */
+            position: string;
+            data: components["schemas"]["CorrectedCampaign"];
+        };
         /** Answer[EntityWithJournal] */
         Answer_EntityWithJournal_: {
             /**
@@ -433,6 +588,24 @@ export interface components {
             position: string;
             data: components["schemas"]["EntityWithJournal"];
         };
+        /** Answer[List] */
+        Answer_List_: {
+            /**
+             * Position
+             * @description Up to which change the data is true: a text to keep and hand back, not to read
+             */
+            position: string;
+            data: components["schemas"]["List"];
+        };
+        /** Answer[Member] */
+        Answer_Member_: {
+            /**
+             * Position
+             * @description Up to which change the data is true: a text to keep and hand back, not to read
+             */
+            position: string;
+            data: components["schemas"]["Member"];
+        };
         /** Answer[Session] */
         Answer_Session_: {
             /**
@@ -441,6 +614,16 @@ export interface components {
              */
             position: string;
             data: components["schemas"]["Session"];
+        };
+        /** Answer[list[CampaignForAdmin]] */
+        Answer_list_CampaignForAdmin__: {
+            /**
+             * Position
+             * @description Up to which change the data is true: a text to keep and hand back, not to read
+             */
+            position: string;
+            /** Data */
+            data: components["schemas"]["CampaignForAdmin"][];
         };
         /** Answer[list[Campaign]] */
         Answer_list_Campaign__: {
@@ -492,6 +675,26 @@ export interface components {
             /** Data */
             data: components["schemas"]["Session"][];
         };
+        /** Answer[list[UserToLink]] */
+        Answer_list_UserToLink__: {
+            /**
+             * Position
+             * @description Up to which change the data is true: a text to keep and hand back, not to read
+             */
+            position: string;
+            /** Data */
+            data: components["schemas"]["UserToLink"][];
+        };
+        /** Answer[list[UserWithName]] */
+        Answer_list_UserWithName__: {
+            /**
+             * Position
+             * @description Up to which change the data is true: a text to keep and hand back, not to read
+             */
+            position: string;
+            /** Data */
+            data: components["schemas"]["UserWithName"][];
+        };
         /**
          * Campaign
          * @description A campaign of the group's.
@@ -513,6 +716,68 @@ export interface components {
             first_session_number: number;
             /** Next Session Number */
             next_session_number: number;
+        };
+        /**
+         * CampaignForAdmin
+         * @description What an admin sees of a campaign, whether they are part of it or not.
+         *
+         *     ``members`` is how many members it has that are not archived, and
+         *     ``linked_members`` how many of those have a user: when it is 0, nobody can
+         *     open the campaign.
+         */
+        CampaignForAdmin: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Archived */
+            archived: boolean;
+            /** Members */
+            members: number;
+            /** Linked Members */
+            linked_members: number;
+        };
+        /**
+         * CampaignToCorrect
+         * @description What to correct about a campaign: at least one of the fields beside ``based_on``.
+         *
+         *     ``first_session_number`` is the number of the campaign's first session,
+         *     from which every other session's number is counted. ``archived`` true has
+         *     every later change in the campaign refused, and false, with no other field
+         *     beside it, brings the campaign back. None of the three can be null.
+         */
+        CampaignToCorrect: {
+            /**
+             * Based On
+             * @description The position of the read the user started from, as it was given; a field that was changed after it is not overwritten
+             */
+            based_on: string;
+            /** Name */
+            name?: string;
+            /** First Session Number */
+            first_session_number?: number;
+            /** Archived */
+            archived?: boolean;
+        };
+        /**
+         * CampaignToMake
+         * @description A campaign to make, with its first member.
+         *
+         *     ``name`` holds more than spaces. Another campaign may have the same name.
+         */
+        CampaignToMake: {
+            /**
+             * Request Id
+             * Format: uuid
+             * @description A random UUID the client makes for what it has not saved yet, and keeps with it, also when that is edited, until a save is confirmed
+             */
+            request_id: string;
+            /** Name */
+            name: string;
+            first_member: components["schemas"]["FirstMember"];
         };
         /**
          * CampaignValue
@@ -542,11 +807,28 @@ export interface components {
             /** Things */
             things: (components["schemas"]["TouchedCampaign"] | components["schemas"]["TouchedList"] | components["schemas"]["TouchedMember"] | components["schemas"]["TouchedEntity"] | components["schemas"]["TouchedSession"] | components["schemas"]["TouchedEntry"])[];
         };
+        /** ChangedSince[RefusedCampaignFields] */
+        ChangedSince_RefusedCampaignFields_: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#changed-since";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+            /** Position */
+            position: string;
+            data: components["schemas"]["RefusedCampaignFields"];
+        };
         /** ChangedSince[RefusedEntityFields] */
         ChangedSince_RefusedEntityFields_: {
             /**
-             * Type
-             * @constant
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
              */
             type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#changed-since";
             /** Title */
@@ -575,6 +857,62 @@ export interface components {
             /** Position */
             position: string;
             data: components["schemas"]["RefusedEntryFields"];
+        };
+        /** ChangedSince[RefusedListFields] */
+        ChangedSince_RefusedListFields_: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#changed-since";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+            /** Position */
+            position: string;
+            data: components["schemas"]["RefusedListFields"];
+        };
+        /** ChangedSince[RefusedMemberFields] */
+        ChangedSince_RefusedMemberFields_: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#changed-since";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+            /** Position */
+            position: string;
+            data: components["schemas"]["RefusedMemberFields"];
+        };
+        /**
+         * CorrectedCampaign
+         * @description A campaign once it is corrected, as ``Campaign`` has it to whoever is part of it.
+         *
+         *     ``first_session_number`` and ``next_session_number`` are null for an admin
+         *     who is not, and for nobody else.
+         */
+        CorrectedCampaign: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Archived */
+            archived: boolean;
+            /** First Session Number */
+            first_session_number: number | null;
+            /** Next Session Number */
+            next_session_number: number | null;
         };
         /**
          * Entity
@@ -612,7 +950,7 @@ export interface components {
             /**
              * Request Id
              * Format: uuid
-             * @description A random UUID the client makes for the text it has not saved yet, and keeps with it, also when the text is edited, until a save is confirmed
+             * @description A random UUID the client makes for what it has not saved yet, and keeps with it, also when that is edited, until a save is confirmed
              */
             request_id: string;
             /**
@@ -722,8 +1060,8 @@ export interface components {
          *     ``session_number`` is the present number of the session. ``text`` is as it
          *     is stored, and ``mentioned_entities`` has each entity that it mentions
          *     once, in the order in which they first come. ``written_by`` has each user
-         *     who added to the entry or corrected it once, in the order in which they
-         *     first did.
+         *     who added to the entry or corrected it, in the order in which they first
+         *     did: once, or once for each member they had as they did.
          */
         Entry: {
             /**
@@ -792,6 +1130,28 @@ export interface components {
             text: string;
         };
         /**
+         * FirstMember
+         * @description The first member of a campaign to make, with who their user is.
+         *
+         *     ``name`` holds more than spaces. Exactly one of ``user_id`` and
+         *     ``waits_for`` is there, so that somebody can get into the campaign.
+         */
+        FirstMember: {
+            /** Name */
+            name: string;
+            /**
+             * User Id
+             * Format: uuid
+             * @description The notebook's own identifier of the user to link them to, who is then part of the campaign
+             */
+            user_id?: string;
+            /**
+             * Waits For
+             * @description In place of user_id, the claim preferred_username of that user. When nobody has it yet, the member waits for it. Capitals and the spaces around it make no difference
+             */
+            waits_for?: string;
+        };
+        /**
          * Health
          * @description That the server is up, and nothing else.
          */
@@ -801,6 +1161,23 @@ export interface components {
              * @constant
              */
             status: "up";
+        };
+        /**
+         * LastListInUse
+         * @description Archiving the one list in use, of which a campaign keeps at least one. Nothing is saved.
+         */
+        LastListInUse: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#last-list-in-use";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
         };
         /**
          * List
@@ -822,6 +1199,102 @@ export interface components {
             archived: boolean;
         };
         /**
+         * ListArchived
+         * @description An entity to add to an archived list or to move into one. Nothing is saved.
+         *
+         *     ``data`` is that list, and ``position`` up to which change that is true. Of
+         *     several such lists in one request it is the first that the server came to.
+         */
+        ListArchived: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#list-archived";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+            /** Position */
+            position: string;
+            data: components["schemas"]["List"];
+        };
+        /**
+         * ListNameTaken
+         * @description A name for a list that another list in use in the campaign has. Nothing is saved.
+         *
+         *     ``data`` is the list that has it, and ``position`` up to which change that
+         *     is true. Its name can differ from the one sent in capitals and in the
+         *     spaces around it.
+         */
+        ListNameTaken: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#list-name-taken";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+            /** Position */
+            position: string;
+            data: components["schemas"]["List"];
+        };
+        /**
+         * ListToAdd
+         * @description A list to add to the campaign's, after those in use.
+         *
+         *     ``name`` holds more than spaces. No other list in use has the same name,
+         *     whatever its capitals and the spaces around it. With ``has_checkbox`` its
+         *     entities can be done.
+         */
+        ListToAdd: {
+            /**
+             * Request Id
+             * Format: uuid
+             * @description A random UUID the client makes for what it has not saved yet, and keeps with it, also when that is edited, until a save is confirmed
+             */
+            request_id: string;
+            /** Name */
+            name: string;
+            /** Has Checkbox */
+            has_checkbox: boolean;
+        };
+        /**
+         * ListToCorrect
+         * @description What to correct about a list: at least one of the fields beside ``based_on``.
+         *
+         *     No other list in use has the same ``name``, whatever its capitals and the
+         *     spaces around it; an archived list can have any. ``place`` is one of those
+         *     of the lists in use, from 1 to as many as there are with this one, and the
+         *     lists between move along; an archived list cannot be given another than it
+         *     has.
+         *     ``has_checkbox`` false changes nothing about the entities in the list.
+         *     ``archived`` true puts the list after those in use, so it goes without a
+         *     ``place``, and false brings it back, at ``place`` or else last of those in
+         *     use. None of the four can be null.
+         */
+        ListToCorrect: {
+            /**
+             * Based On
+             * @description The position of the read the user started from, as it was given; a field that was changed after it is not overwritten
+             */
+            based_on: string;
+            /** Name */
+            name?: string;
+            /** Place */
+            place?: number;
+            /** Has Checkbox */
+            has_checkbox?: boolean;
+            /** Archived */
+            archived?: boolean;
+        };
+        /**
          * ListValue
          * @description What was recorded of a list.
          */
@@ -839,8 +1312,9 @@ export interface components {
          * MadeBy
          * @description The user who made a change.
          *
-         *     ``name`` is what their member in the campaign is called now, null when
-         *     they have none there. It is the one part of a change that can differ later.
+         *     ``name`` is what the member they had in the campaign just before the change
+         *     is called now, null when they had none there. It is the one part of a change
+         *     that can differ later.
          */
         MadeBy: {
             /**
@@ -855,7 +1329,9 @@ export interface components {
          * Member
          * @description A member of a campaign's, one of the group.
          *
-         *     ``user_id`` is the user they log in as, null for a member who never does.
+         *     ``user_id`` is the user they log in as, null for a member without one.
+         *     ``waits_for`` is the ``preferred_username`` that a member without a user
+         *     waits for, null when they wait for none.
          */
         Member: {
             /**
@@ -867,18 +1343,106 @@ export interface components {
             name: string;
             /** User Id */
             user_id: string | null;
+            /** Waits For */
+            waits_for: string | null;
             /** Archived */
             archived: boolean;
         };
         /**
+         * MemberIsLinked
+         * @description A link or a wait of a member who is linked to another user, to unlink first.
+         *
+         *     Nothing is saved.
+         */
+        MemberIsLinked: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#member-is-linked";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+        };
+        /**
+         * MemberToAdd
+         * @description A member to add to the campaign's roster, with their user or without one.
+         *
+         *     ``name`` holds more than spaces. Another member may have the same name.
+         *     At most one of ``user_id`` and ``waits_for`` says who their user is.
+         */
+        MemberToAdd: {
+            /**
+             * Request Id
+             * Format: uuid
+             * @description A random UUID the client makes for what it has not saved yet, and keeps with it, also when that is edited, until a save is confirmed
+             */
+            request_id: string;
+            /** Name */
+            name: string;
+            /**
+             * User Id
+             * Format: uuid
+             * @description The notebook's own identifier of the user to link them to, who is then part of the campaign. Left out for a member without a user
+             */
+            user_id?: string;
+            /**
+             * Waits For
+             * @description In place of user_id, the claim preferred_username of that user. When nobody has it yet, the member waits for it. Capitals and the spaces around it make no difference
+             */
+            waits_for?: string;
+        };
+        /**
+         * MemberToCorrect
+         * @description What to correct about a member: at least one of the fields beside ``based_on``.
+         *
+         *     ``user_id`` links the member to that user, who is part of the campaign as
+         *     long as the member is not archived, and null unlinks the user they have,
+         *     who is out of it from their next request on. ``waits_for`` links them to
+         *     the user with that ``preferred_username``, or has them wait for it when
+         *     nobody has it yet, and null has them wait for nobody. At most one of these
+         *     two is not null. ``name`` and ``archived`` cannot be null.
+         *     ``archived`` true puts the member's user, if they have one, out of the
+         *     campaign from their next request on, and false brings the member back.
+         */
+        MemberToCorrect: {
+            /**
+             * Based On
+             * @description The position of the read the user started from, as it was given; a field that was changed after it is not overwritten
+             */
+            based_on: string;
+            /** Name */
+            name?: string;
+            /**
+             * User Id
+             * @description The notebook's own identifier of the user, or null for none
+             */
+            user_id?: string | null;
+            /**
+             * Waits For
+             * @description The claim preferred_username of the user, who need not have logged in yet, or null for none. Capitals and the spaces around it make no difference
+             */
+            waits_for?: string | null;
+            /** Archived */
+            archived?: boolean;
+        };
+        /**
          * MemberValue
-         * @description What was recorded of a member; ``user_id`` is null for one who never logs in.
+         * @description What was recorded of a member.
+         *
+         *     ``user_id`` is null for one without a user, and ``waits_for`` for one who
+         *     waited for no ``preferred_username``.
          */
         MemberValue: {
             /** Name */
             name: string;
             /** User Id */
             user_id: string | null;
+            /** Waits For */
+            waits_for: string | null;
             /** Archived */
             archived: boolean;
         };
@@ -897,6 +1461,40 @@ export interface components {
             /** Title */
             title: string;
         };
+        /**
+         * NoSuchUser
+         * @description A link of a member to a user the notebook does not have. Nothing is saved.
+         */
+        NoSuchUser: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#no-such-user";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+        };
+        /**
+         * NotAnAdmin
+         * @description A request for what only an admin may do, from a user who is not one.
+         */
+        NotAnAdmin: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#not-an-admin";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+        };
         /** Page[Change] */
         Page_Change_: {
             /**
@@ -911,6 +1509,23 @@ export interface components {
              * @description What to ask for the next page with, as cursor and without after; null on the last page
              */
             next: string | null;
+        };
+        /**
+         * PlainProblem
+         * @description An error that says no more than its status.
+         */
+        PlainProblem: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "about:blank";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
         };
         /**
          * PositionUnknown
@@ -928,6 +1543,20 @@ export interface components {
             status: number;
             /** Detail */
             detail?: string;
+        };
+        /**
+         * RefusedCampaignFields
+         * @description The fields of a campaign that a correction was refused for, each as it is now.
+         *
+         *     A field that is left out was not refused.
+         */
+        RefusedCampaignFields: {
+            /** Name */
+            name?: string;
+            /** First Session Number */
+            first_session_number?: number;
+            /** Archived */
+            archived?: boolean;
         };
         /**
          * RefusedEntityFields
@@ -959,6 +1588,55 @@ export interface components {
             /** Mentioned Entities */
             mentioned_entities: components["schemas"]["MentionedEntity"][];
         };
+        /**
+         * RefusedListFields
+         * @description The fields of a list that a correction was refused for, each as it is now.
+         *
+         *     A field that is left out was not refused.
+         */
+        RefusedListFields: {
+            /** Name */
+            name?: string;
+            /** Place */
+            place?: number;
+            /** Has Checkbox */
+            has_checkbox?: boolean;
+            /** Archived */
+            archived?: boolean;
+        };
+        /**
+         * RefusedMemberFields
+         * @description The fields of a member that a correction was refused for, each as it is now.
+         *
+         *     A field that is left out was not refused.
+         */
+        RefusedMemberFields: {
+            /** Name */
+            name?: string;
+            /** User Id */
+            user_id?: string | null;
+            /** Waits For */
+            waits_for?: string | null;
+            /** Archived */
+            archived?: boolean;
+        };
+        /** RequestIdReused[Campaign] */
+        RequestIdReused_Campaign_: {
+            /**
+             * Type
+             * @constant
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#request-id-reused";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+            /** Position */
+            position: string;
+            data: components["schemas"]["Campaign"] | null;
+        };
         /** RequestIdReused[EntityWithJournal] */
         RequestIdReused_EntityWithJournal_: {
             /**
@@ -975,6 +1653,40 @@ export interface components {
             /** Position */
             position: string;
             data: components["schemas"]["EntityWithJournal"] | null;
+        };
+        /** RequestIdReused[List] */
+        RequestIdReused_List_: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#request-id-reused";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+            /** Position */
+            position: string;
+            data: components["schemas"]["List"] | null;
+        };
+        /** RequestIdReused[Member] */
+        RequestIdReused_Member_: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#request-id-reused";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+            /** Position */
+            position: string;
+            data: components["schemas"]["Member"] | null;
         };
         /**
          * SavedAndRemoved
@@ -1133,7 +1845,7 @@ export interface components {
             /**
              * Request Id
              * Format: uuid
-             * @description A random UUID the client makes for the text it has not saved yet, and keeps with it, also when the text is edited, until a save is confirmed
+             * @description A random UUID the client makes for what it has not saved yet, and keeps with it, also when that is edited, until a save is confirmed
              */
             request_id: string;
         } & (unknown | unknown);
@@ -1270,8 +1982,10 @@ export interface components {
          *     ``id`` is the user's own identifier, never a member's: a member who is
          *     linked to this user has it as their ``user_id``. ``name`` is what the login
          *     calls the user. ``subject`` is what the login service knows them by, and
-         *     is given to that user only. ``is_admin`` says whether the operator named
-         *     them as an admin.
+         *     is given to that user only. ``preferred_username`` is the claim of that
+         *     name at their last login, null when there is none. ``is_admin`` says
+         *     whether the operator named them as an admin, and ``notebook_has_admin``
+         *     whether any user is one: someone named who has not logged in yet is not.
          */
         User: {
             /**
@@ -1283,8 +1997,99 @@ export interface components {
             name: string;
             /** Subject */
             subject: string;
+            /** Preferred Username */
+            preferred_username: string | null;
             /** Is Admin */
             is_admin: boolean;
+            /** Notebook Has Admin */
+            notebook_has_admin: boolean;
+        };
+        /**
+         * UserHasAMember
+         * @description A link of a member to a user who has one in the campaign. Nothing is saved.
+         *
+         *     ``data`` is the member the user has, archived or not, and ``position`` up
+         *     to which change that is true.
+         */
+        UserHasAMember: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#user-has-a-member";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+            /** Position */
+            position: string;
+            data: components["schemas"]["Member"];
+        };
+        /**
+         * UserToLink
+         * @description A user whom a member of the campaign can be linked to.
+         *
+         *     ``name`` and ``preferred_username`` are the claims of those names at the
+         *     user's last login, exactly as the login service gave them, each null when
+         *     it gave none; one of the two is there. ``member`` is the member the user
+         *     has in this campaign, archived or not, and null when they have none: a
+         *     user with one cannot be linked to another.
+         */
+        UserToLink: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string | null;
+            /** Preferred Username */
+            preferred_username: string | null;
+            member: components["schemas"]["Member"] | null;
+        };
+        /**
+         * UserWithName
+         * @description A user as a person can tell them from others.
+         *
+         *     ``name`` and ``preferred_username`` are the claims of those names at the
+         *     user's last login, exactly as the login service gave them, each null when
+         *     it gave none; one of the two is there.
+         */
+        UserWithName: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string | null;
+            /** Preferred Username */
+            preferred_username: string | null;
+        };
+        /**
+         * UsernameWaitedFor
+         * @description A wait for a name that another member of the campaign waits for. Nothing is saved.
+         *
+         *     ``data`` is the member who waits, archived or not, and ``position`` up to
+         *     which change that is true.
+         */
+        UsernameWaitedFor: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#username-waited-for";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+            /** Position */
+            position: string;
+            data: components["schemas"]["Member"];
         };
         /**
          * VersionInfo
@@ -1298,10 +2103,10 @@ export interface components {
         };
         /**
          * Writer
-         * @description A user who wrote an entry.
+         * @description A user who wrote an entry, as one of the members they had in the campaign.
          *
-         *     ``name`` is what their member in the campaign is called now, null when
-         *     they have none there.
+         *     ``name`` is what the member they had as they wrote is called now, null when
+         *     they had none.
          */
         Writer: {
             /**
@@ -1346,23 +2151,6 @@ export interface components {
             errors: components["schemas"]["Mistake"][];
         };
         /**
-         * PlainProblem
-         * @description An error that says no more than its status.
-         */
-        PlainProblem: {
-            /**
-             * Type
-             * @constant
-             */
-            type: "about:blank";
-            /** Title */
-            title: string;
-            /** Status */
-            status: number;
-            /** Detail */
-            detail?: string;
-        };
-        /**
          * NotLoggedIn
          * @description A request without a live login session.
          */
@@ -1385,10 +2173,27 @@ export interface components {
          */
         ForgedRequest: {
             /**
-             * Type
-             * @constant
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
              */
             type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#forged-request";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+        };
+        /**
+         * CampaignArchived
+         * @description A change in an archived campaign, other than bringing it back. Nothing is saved.
+         */
+        CampaignArchived: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#campaign-archived";
             /** Title */
             title: string;
             /** Status */
@@ -1656,6 +2461,102 @@ export interface operations {
             };
         };
     };
+    make_campaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampaignToMake"];
+            };
+        };
+        responses: {
+            /** @description The same request made it before; this is the campaign as it was then */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer_Campaign_"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer_Campaign_"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["NotLoggedIn"];
+                };
+            };
+            /** @description Forged request, or: Not an admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ForgedRequest"] | components["schemas"]["NotAnAdmin"];
+                };
+            };
+            /** @description There is no such user to link; nothing is saved */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["NoSuchUser"];
+                };
+            };
+            /** @description Another request with this request_id was saved before, and this is the campaign it made, or null when it made none or one the user is not part of; nothing is saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["RequestIdReused_Campaign_"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidRequest"];
+                };
+            };
+            /** @description The notebook cannot save this right now; send the same request again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+        };
+    };
     read_campaign: {
         parameters: {
             query?: never;
@@ -1701,6 +2602,95 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["InvalidRequest"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+        };
+    };
+    correct_campaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampaignToCorrect"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer_CorrectedCampaign_"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["NotLoggedIn"];
+                };
+            };
+            /** @description Forged request */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ForgedRequest"];
+                };
+            };
+            /** @description There is no such campaign */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+            /** @description The campaign is archived, or: A field to correct was changed after based_on; nothing is saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CampaignArchived"] | components["schemas"]["ChangedSince_RefusedCampaignFields_"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidRequest"];
+                };
+            };
+            /** @description The notebook cannot save this right now; send the same request again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
             /** @description Any other error */
@@ -1772,7 +2762,7 @@ export interface operations {
             };
         };
     };
-    read_members: {
+    add_list: {
         parameters: {
             query?: never;
             header?: never;
@@ -1781,15 +2771,28 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListToAdd"];
+            };
+        };
         responses: {
-            /** @description Successful Response */
+            /** @description The same request added it before; this is the list as it is now */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Answer_list_Member__"];
+                    "application/json": components["schemas"]["Answer_List_"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer_List_"];
                 };
             };
             /** @description Not logged in */
@@ -1801,6 +2804,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["NotLoggedIn"];
                 };
             };
+            /** @description Forged request */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ForgedRequest"];
+                };
+            };
             /** @description There is no such campaign */
             404: {
                 headers: {
@@ -1810,6 +2822,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
+            /** @description The campaign is archived, or: Another request with this request_id was saved before, and this is the list it added, or null when it added none or one in a campaign the user is not part of; or another list in use has the name, and this is that list; nothing is saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CampaignArchived"] | components["schemas"]["RequestIdReused_List_"] | components["schemas"]["ListNameTaken"];
+                };
+            };
             /** @description Invalid request */
             422: {
                 headers: {
@@ -1817,6 +2838,105 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["InvalidRequest"];
+                };
+            };
+            /** @description The notebook cannot save this right now; send the same request again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+        };
+    };
+    correct_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                list_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListToCorrect"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer_List_"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["NotLoggedIn"];
+                };
+            };
+            /** @description Forged request */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ForgedRequest"];
+                };
+            };
+            /** @description There is no such campaign, or no such list */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+            /** @description The campaign is archived, or: A field to correct was changed after based_on; or the list to archive is the only one in use; or another list in use has the name, and this is that list; nothing is saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CampaignArchived"] | components["schemas"]["ChangedSince_RefusedListFields_"] | components["schemas"]["LastListInUse"] | components["schemas"]["ListNameTaken"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidRequest"];
+                };
+            };
+            /** @description The notebook cannot save this right now; send the same request again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
             /** @description Any other error */
@@ -1948,13 +3068,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
-            /** @description Another request with this request_id was saved before, and this is the entity it added or wrote about, or null when that is in a campaign the user is not part of; or nobody can tell which session the start means, or it means one about which a new entry asks, and nothing is saved */
+            /** @description The campaign is archived, or: Another request with this request_id was saved before, and this is the entity it added or wrote about, or null when there is none or it is in a campaign the user is not part of; or nobody can tell which session the start means, or it means one about which a new entry asks; or a list to add an entity to is archived, and this is that list; nothing is saved */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["RequestIdReused_EntityWithJournal_"] | components["schemas"]["SessionMovedOn"];
+                    "application/problem+json": components["schemas"]["CampaignArchived"] | components["schemas"]["RequestIdReused_EntityWithJournal_"] | components["schemas"]["SessionMovedOn"] | components["schemas"]["ListArchived"];
                 };
             };
             /** @description Invalid request */
@@ -2097,13 +3217,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
-            /** @description A field to correct was changed after based_on; nothing is saved */
+            /** @description The campaign is archived, or: A field to correct was changed after based_on; or the list to move to is archived, and this is that list; nothing is saved */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ChangedSince_RefusedEntityFields_"];
+                    "application/problem+json": components["schemas"]["CampaignArchived"] | components["schemas"]["ChangedSince_RefusedEntityFields_"] | components["schemas"]["ListArchived"];
                 };
             };
             /** @description Invalid request */
@@ -2196,13 +3316,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
-            /** @description Another request with this request_id was saved before, and this is the entity it added or wrote about, or null when that is in a campaign the user is not part of; or nobody can tell which session the start means, or it means one about which a new entry asks, and nothing is saved */
+            /** @description The campaign is archived, or: Another request with this request_id was saved before, and this is the entity it added or wrote about, or null when there is none or it is in a campaign the user is not part of; or nobody can tell which session the start means, or it means one about which a new entry asks; or a list to add an entity to is archived, and this is that list; nothing is saved */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["RequestIdReused_EntityWithJournal_"] | components["schemas"]["SessionMovedOn"];
+                    "application/problem+json": components["schemas"]["CampaignArchived"] | components["schemas"]["RequestIdReused_EntityWithJournal_"] | components["schemas"]["SessionMovedOn"] | components["schemas"]["ListArchived"];
                 };
             };
             /** @description The same request added it before, and its entry was emptied since */
@@ -2295,13 +3415,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
-            /** @description The text was changed after based_on; or another request with this request_id was saved before, and this is the entity it added or wrote about, or null when that is in a campaign the user is not part of. Nothing is saved */
+            /** @description The campaign is archived, or: The text was changed after based_on; or another request with this request_id was saved before, and this is the entity it added or wrote about, or null when there is none or it is in a campaign the user is not part of; or a list to add a new entity to is archived, and this is that list. Nothing is saved */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ChangedSince_RefusedEntryFields_"] | components["schemas"]["RequestIdReused_EntityWithJournal_"];
+                    "application/problem+json": components["schemas"]["CampaignArchived"] | components["schemas"]["ChangedSince_RefusedEntryFields_"] | components["schemas"]["RequestIdReused_EntityWithJournal_"] | components["schemas"]["ListArchived"];
                 };
             };
             /** @description The same request corrected it before, and the entry was emptied since */
@@ -2666,13 +3786,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
-            /** @description Nobody can tell which session it means; none is started */
+            /** @description The campaign is archived, or: Nobody can tell which session it means; none is started */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["SessionMovedOn"];
+                    "application/problem+json": components["schemas"]["CampaignArchived"] | components["schemas"]["SessionMovedOn"];
                 };
             };
             /** @description Invalid request */
@@ -2691,6 +3811,425 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+        };
+    };
+    read_members: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer_list_Member__"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["NotLoggedIn"];
+                };
+            };
+            /** @description There is no such campaign */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidRequest"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+        };
+    };
+    add_member: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberToAdd"];
+            };
+        };
+        responses: {
+            /** @description The same request added them before; this is the member as they are now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer_Member_"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer_Member_"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["NotLoggedIn"];
+                };
+            };
+            /** @description Forged request */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ForgedRequest"];
+                };
+            };
+            /** @description There is no such campaign, or no such user to link; nothing is saved */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"] | components["schemas"]["NoSuchUser"];
+                };
+            };
+            /** @description The campaign is archived, or: Another request with this request_id was saved before, and this is the member it added, or null when it added none or one in a campaign the user is not part of; or the user to link has a member in the campaign, or another member waits for the same name, and this is that member; nothing is saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CampaignArchived"] | components["schemas"]["RequestIdReused_Member_"] | components["schemas"]["UserHasAMember"] | components["schemas"]["UsernameWaitedFor"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidRequest"];
+                };
+            };
+            /** @description The notebook cannot save this right now; send the same request again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+        };
+    };
+    correct_member: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                member_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberToCorrect"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer_Member_"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["NotLoggedIn"];
+                };
+            };
+            /** @description Forged request */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ForgedRequest"];
+                };
+            };
+            /** @description There is no such campaign, no such member, or no such user to link; nothing is saved */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"] | components["schemas"]["NoSuchUser"];
+                };
+            };
+            /** @description The campaign is archived, or: A field to correct was changed after based_on; or the user to link has a member in the campaign, or another member waits for the same name, and this is that member; or the member is linked to another user, to unlink first; nothing is saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["CampaignArchived"] | components["schemas"]["ChangedSince_RefusedMemberFields_"] | components["schemas"]["UserHasAMember"] | components["schemas"]["UsernameWaitedFor"] | components["schemas"]["MemberIsLinked"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidRequest"];
+                };
+            };
+            /** @description The notebook cannot save this right now; send the same request again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+        };
+    };
+    read_users_to_link: {
+        parameters: {
+            query?: {
+                /** @description Give only the user who has exactly this preferred_username, whoever they are, or an empty list. Capitals and the spaces around it make no difference */
+                preferred_username?: string | null;
+            };
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer_list_UserToLink__"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["NotLoggedIn"];
+                };
+            };
+            /** @description There is no such campaign */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidRequest"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+        };
+    };
+    read_every_user: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer_list_UserWithName__"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["NotLoggedIn"];
+                };
+            };
+            /** @description Not an admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["NotAnAdmin"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidRequest"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+        };
+    };
+    read_every_campaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer_list_CampaignForAdmin__"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["NotLoggedIn"];
+                };
+            };
+            /** @description Not an admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["NotAnAdmin"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidRequest"];
                 };
             };
             /** @description Any other error */

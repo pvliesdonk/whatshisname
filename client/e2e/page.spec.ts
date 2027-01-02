@@ -5,20 +5,27 @@ import { randomUUID } from 'node:crypto';
 import { newMention, withMade } from '#lib/new-mentions.ts';
 import { m } from '#lib/paraglide/messages.js';
 import type { components } from '#lib/api/generated/schema.ts';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { entry } from '../tests/support/campaign.ts';
 import { NOT_LOGGED_IN } from '../tests/support/problems.ts';
 import {
+	addressOf,
+	answerCampaignCorrection,
 	answerCorrection,
 	answerEntryCorrection,
 	answerStart,
 	answerText,
+	bringBack,
+	giveArchived,
+	giveCampaigns,
 	giveEntities,
 	giveJournal,
 	giveLists,
+	giveLowTide,
 	giveMatches,
 	giveNoCampaign,
 	giveSessions,
+	giveUser,
 	haveSession,
 	latestSession,
 	loseFirstAnswer,
@@ -27,7 +34,6 @@ import {
 	refuseToKeep,
 	returnToPage,
 	servedCampaign,
-	servedUser,
 	TESTS_USER
 } from './campaign.ts';
 import { allowCopying } from './clipboard.ts';
@@ -35,7 +41,7 @@ import { settled } from './floor.ts';
 
 type Schemas = components['schemas'];
 
-/** Opens the top bar's menu, which holds who is logged in, the version and Log out. */
+/** Opens the top bar's menu. */
 async function openMenu(page: Page): Promise<void> {
 	await page.getByRole('button', { name: m.menu() }).click();
 }
@@ -243,7 +249,8 @@ test(
 
 		await page.goto(PREFIXED_PAGE.slice(0, -1));
 
-		expect(page.url()).toBe(PREFIXED_PAGE);
+		// The campaign's address is under the prefix too.
+		await expect(page).toHaveURL(new RegExp(`^${PREFIXED_PAGE}#/[^/]+$`));
 		await openMenu(page);
 		await expect(page.getByRole('status')).toHaveText(m.server_version(answer));
 		await expect(page.getByText(m.me_logged_in({ name: TESTS_USER }))).toBeVisible();
@@ -658,7 +665,7 @@ test(
 	}
 );
 
-// On the real server, in one go. src/routes/[[entity]]/page-new-mention.svelte.test.ts checks each step by itself.
+// On the real server, in one go. src/routes/[[campaign]]/[[entity]]/page-new-mention.svelte.test.ts checks each step by itself.
 test(
 	'a name typed after an @ becomes an entity in the list tapped, once, though the page was loaded again and the first answer lost, and its mention opens it',
 	{ tag: '@large' },
@@ -799,7 +806,7 @@ async function watchForRows(page: Page): Promise<() => Promise<boolean>> {
 	return () => page.evaluate(() => 'rowsSeen' in document.documentElement.dataset);
 }
 
-// Where it opens in each case, and where not: src/routes/[[entity]]/page-opening.svelte.test.ts.
+// Where it opens in each case, and where not: src/routes/[[campaign]]/[[entity]]/page-opening.svelte.test.ts.
 test(
 	'the notebook opens on the text typed last, never on the lists first, and Back leads to them',
 	{ tag: '@large' },
@@ -818,7 +825,7 @@ test(
 		const field = barField(next);
 		await expect(field).toBeFocused();
 		await expect(field).toHaveValue(text);
-		expect(new URL(next.url()).hash).toBe('#/old-mill');
+		expect(new URL(next.url()).hash).toBe(await addressOf(next, 'old-mill'));
 		await expect(mill(next)).toBeInViewport();
 		// The end of the text is in sight, where typing goes on.
 		expect(
@@ -873,7 +880,7 @@ test(
 		await logInAgain();
 
 		await expect(panel).toBeFocused();
-		expect(new URL(page.url()).hash).toBe('#/ferry');
+		expect(new URL(page.url()).hash).toBe(await addressOf(page, 'ferry'));
 
 		await panel.getByRole('button', { name: m.panel_back({ list: list.name }) }).click();
 		await expect(page.getByText(m.text_not_saved({ title: 'The Old Mill' }))).toBeVisible();
@@ -922,13 +929,143 @@ test(
 	}
 );
 
+// What each address opens: src/routes/[[campaign]]/[[entity]]/page-address.svelte.test.ts.
+test(
+	"the front page's address gives way to the campaign's without a step in the history, and Back and Forward follow the addresses",
+	{ tag: '@large' },
+	async ({ page }) => {
+		await giveOldMill(page);
+		await page.goto('/#/');
+		const row = page.getByRole('link', { name: /^The Old Mill/ });
+		await expect(row).toBeVisible();
+		await expect(page).toHaveURL(new RegExp(`${await addressOf(page)}$`));
+		// A new tab's own entry, and the page's, which it still is.
+		expect(await page.evaluate(() => history.length)).toBe(2);
+
+		await row.click();
+		await expect(mill(page)).toBeFocused();
+		await page.goBack();
+		await expect(mill(page)).toHaveCount(0);
+		await expect(row).toBeFocused();
+		expect(new URL(page.url()).hash).toBe(await addressOf(page));
+		await page.goForward();
+		await expect(mill(page)).toBeVisible();
+		await page.goBack();
+		await expect(mill(page)).toHaveCount(0);
+		await page.goBack();
+
+		await expect(page).toHaveURL('about:blank');
+	}
+);
+
+test(
+	'an address of the old form opens its entity and becomes the one that names the campaign, in its place in the history',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await giveOldMill(page);
+		await page.goto('/#/old-mill');
+
+		await expect(mill(page)).toBeFocused();
+
+		expect(new URL(page.url()).hash).toBe(await addressOf(page, 'old-mill'));
+		expect(await page.evaluate(() => history.length)).toBe(2);
+	}
+);
+
+test(
+	"another campaign's address opens it, on a reload too, and Back and Forward go between the two, each with its own text",
+	{ tag: '@large' },
+	async ({ page }) => {
+		await giveOldMill(page);
+		const { address, title } = await giveLowTide(page);
+		await page.goto(`/${await addressOf(page, 'old-mill')}`);
+		await barField(page).fill('Empty.');
+		const lighthouse = page.getByRole('article', { name: title });
+
+		// The choice in the top bar leads to a campaign's lists, and this link to an entity's panel.
+		await page.evaluate((to) => {
+			const link = Object.assign(document.createElement('a'), { href: to, textContent: 'There' });
+			document.querySelector('.window')?.append(link);
+		}, address);
+		await page.getByRole('link', { name: 'There' }).click();
+
+		await expect(lighthouse).toBeFocused();
+		await expect(mill(page)).toHaveCount(0);
+		await expect(lighthouse.getByRole('textbox')).toHaveValue('');
+		await page.goBack();
+		await expect(mill(page)).toBeVisible();
+		await expect(barField(page)).toHaveValue('Empty.');
+		await page.goForward();
+		await expect(lighthouse).toBeVisible();
+		await page.reload();
+		await expect(lighthouse).toBeVisible();
+		expect(new URL(page.url()).hash).toBe(address);
+	}
+);
+
+test(
+	"the campaign's name opens the choice, with focus on the open one, which gives way to the one that is chosen",
+	{ tag: '@large' },
+	async ({ page }) => {
+		const { name } = await servedCampaign(page.request);
+		await giveLowTide(page);
+		await page.goto(`/${await addressOf(page)}`);
+		const button = page.getByRole('button', { name: m.campaign_choose({ name }) });
+		const sheet = page.getByRole('dialog', { name: m.campaigns_heading() });
+		const open = sheet.getByRole('link', { name: m.campaigns_open_now() });
+
+		await button.focus();
+		await page.keyboard.press('Enter');
+		await expect(open).toBeFocused();
+		await page.keyboard.press('Enter');
+		await expect(sheet).toHaveCount(0);
+		await expect(button).toBeFocused();
+		await button.click();
+		await sheet.getByRole('button', { name: m.campaigns_close() }).click();
+		await expect(sheet).toHaveCount(0);
+		await expect(button).toBeFocused();
+		await button.click();
+		await sheet.getByRole('link', { name: 'Low Tide' }).click();
+
+		await expect(page.getByRole('heading', { level: 1, name: 'Low Tide' })).toBeVisible();
+		await expect(sheet).toHaveCount(0);
+		await expect(page.getByRole('main')).toBeFocused();
+		expect(new URL(page.url()).hash).toBe('#/low-tide');
+	}
+);
+
+test(
+	'the open choice keeps the focus when the campaign that had it leaves, and gives it to the page as it goes',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const { name } = await servedCampaign(page.request);
+		const other = { archived: false, first_session_number: 1, next_session_number: 1 };
+		const fog = { ...other, id: 'fog', name: 'Fog' };
+		await giveCampaigns(page, [{ ...other, id: 'low-tide', name: 'Low Tide' }, fog]);
+		await page.goto(`/${await addressOf(page)}`);
+		await page.getByRole('button', { name: m.campaign_choose({ name }) }).click();
+		const sheet = page.getByRole('dialog', { name: m.campaigns_heading() });
+		await sheet.getByRole('link', { name: 'Low Tide' }).focus();
+		await giveCampaigns(page, [fog]);
+
+		await returnToPage(page);
+
+		await expect(sheet.getByRole('link', { name: 'Low Tide' })).toHaveCount(0);
+		await expect(sheet.getByRole('link', { name: m.campaigns_open_now() })).toBeFocused();
+		await giveCampaigns(page, []);
+		await returnToPage(page);
+		await expect(sheet).toHaveCount(0);
+		await expect(page.getByRole('main')).toBeFocused();
+	}
+);
+
 // How Back and the browser's history go together is screens.spec.ts's.
 test(
 	"a row opens its entity's panel at an address of its own, which a reload keeps, and Back leads to the lists",
 	{ tag: '@large' },
 	async ({ page }) => {
 		const list = await giveOldMill(page);
-		// Only the page's load asks for the version. Who is logged in (/api/me) is asked with each
+		// Only the load of the layout above the page asks for the version. Who is logged in (/api/me) is asked with each
 		// read of the campaign too, and opening an entity is one.
 		let asked = 0;
 		page.on('request', (request) => {
@@ -940,9 +1077,10 @@ test(
 
 		const panel = page.getByRole('article', { name: 'The Old Mill' });
 		await expect(panel).toBeFocused();
-		expect(new URL(page.url()).hash).toBe('#/old-mill');
+		expect(new URL(page.url()).hash).toBe(await addressOf(page, 'old-mill'));
 		await expect(page).toHaveTitle('The Old Mill · Whatshisname');
-		// The page stayed: its own load did not ask again.
+		// Nothing was loaded afresh: that load did not ask again. That the page itself stayed is
+		// screens.spec.ts's, by its list and how far that was scrolled.
 		expect(asked).toBe(1);
 
 		await page.reload();
@@ -951,7 +1089,7 @@ test(
 
 		await panel.getByRole('button', { name: m.panel_back({ list: list.name }) }).click();
 		await expect(panel).toBeHidden();
-		expect(new URL(page.url()).hash).toBe('#/');
+		expect(new URL(page.url()).hash).toBe(await addressOf(page));
 		await expect(page).toHaveTitle('Whatshisname');
 		await expect(page.getByRole('link', { name: /^The Old Mill/ })).toBeFocused();
 	}
@@ -980,13 +1118,58 @@ test(
 		// A click a panel over the link would catch; the page then loads afresh at the front page.
 		await again.click();
 
-		await expect(page).toHaveURL(/#\/old-mill$/);
+		await expect(page).toHaveURL(new RegExp(`${await addressOf(page, 'old-mill')}$`));
 		await expect(panel).toBeVisible();
 		await expect(again).toHaveCount(0);
 		// Forgotten once used; SvelteKit keeps entries of its own beside it.
 		expect(
 			await page.evaluate(() => sessionStorage.getItem('whatshisname.place-before-login'))
 		).toBeNull();
+	}
+);
+
+test(
+	'an address of three parts says that it names nothing, asks the server nothing, and leads back to the campaign by keyboard',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const { id } = await servedCampaign(page.request);
+		const asked: string[] = [];
+		page.on('request', (request) => {
+			const { pathname } = new URL(request.url());
+			if (pathname.startsWith('/api/')) asked.push(pathname);
+		});
+		await page.goto(`/#/${id}/old-mill/more`);
+		await expect(page.getByText(m.address_not_there())).toBeVisible();
+		expect(asked).toEqual([]);
+
+		await page.keyboard.press('Tab');
+		await expect(page.getByRole('link', { name: m.open_notebook() })).toBeFocused();
+		await page.keyboard.press('Enter');
+
+		await expect(page).toHaveURL(new RegExp(`${await addressOf(page)}$`));
+		await expect(page.getByRole('radio').first()).toBeVisible();
+	}
+);
+
+test(
+	'an address of three parts says when the login has ended, and logging in again leads to the campaign',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.goto('/#/a/b/c');
+		await expect(page.getByText(m.address_not_there())).toBeVisible();
+		await page.route('**/api/me', (route) => route.fulfill(NOT_LOGGED_IN));
+		await returnToPage(page);
+		const again = page.getByRole('link', { name: m.login_again() });
+		await expect(again).toBeVisible();
+		await page.unroute('**/api/me');
+		const failed: string[] = [];
+		page.on('pageerror', ({ message }) => failed.push(message));
+
+		await again.click();
+
+		await expect(page).toHaveURL(new RegExp(`${await addressOf(page)}$`));
+		await expect(page.getByRole('radio').first()).toBeVisible();
+		expect(failed).toEqual([]);
 	}
 );
 
@@ -1387,7 +1570,7 @@ for (const width of [412, 1280])
 			await mill(page).getByRole('link', { name: 'The ferry' }).last().click();
 
 			await expect(ferryPanel(page)).toBeFocused();
-			expect(new URL(page.url()).hash).toBe('#/ferry');
+			expect(new URL(page.url()).hash).toBe(await addressOf(page, 'ferry'));
 			await expect(page).toHaveTitle('The ferry · Whatshisname');
 			await expect(ferryPanel(page).getByText(second.name, { exact: true })).toBeVisible();
 			// Each list slides into view under the panel, or beside it. The next step waits
@@ -2219,7 +2402,7 @@ async function chooseEdit(page: Page) {
 }
 
 // On the real server. What each refusal says: src/lib/not-saved.test.ts; that the page says it:
-// src/routes/[[entity]]/page-correcting-entity.svelte.test.ts.
+// src/routes/[[campaign]]/[[entity]]/page-correcting-entity.svelte.test.ts.
 test(
 	'a corrected title and summary show in the panel, its row and the window title at once, with focus back on Edit',
 	{ tag: '@large' },
@@ -2434,7 +2617,7 @@ async function openWithEntry(page: Page, text: string) {
 }
 
 // On the real server. What each refusal says: src/lib/not-saved.test.ts; that the page says it:
-// src/routes/[[entity]]/page-correcting-entry.svelte.test.ts.
+// src/routes/[[campaign]]/[[entity]]/page-correcting-entry.svelte.test.ts.
 test(
 	'a corrected entry shows in the journal at once, beside a text in the bar for the same entry, with focus back on its Correct',
 	{ tag: '@large' },
@@ -2793,7 +2976,7 @@ async function twoLists(page: Page) {
 }
 
 // On the real server. What each refusal says: src/lib/not-saved.test.ts; that the page says it:
-// src/routes/[[entity]]/page-moving.svelte.test.ts.
+// src/routes/[[campaign]]/[[entity]]/page-moving.svelte.test.ts.
 test(
 	'an entity moves to another list from the keyboard, and Back leads to its row in that list',
 	{ tag: '@large' },
@@ -2926,12 +3109,20 @@ for (const { where, size } of [
 /** As long as a login service may make a subject: 255 characters (OpenID Connect Core, section 2). */
 const LONG_SUBJECT = 'Zq7-'.repeat(64).slice(0, 255);
 
-/** Has the login service know the page's user by `LONG_SUBJECT`. */
-async function withLongSubject(page: Page): Promise<void> {
-	const user = await servedUser(page.request);
-	await page.route('**/api/me', (route) =>
-		route.fulfill({ json: { ...user, subject: LONG_SUBJECT } })
-	);
+/** A long username without a place to break; nothing says how long one may be. */
+const LONG_USERNAME = 'anna'.repeat(64);
+
+/**
+ * Has the login service know the page's user by `LONG_SUBJECT` and call them `LONG_USERNAME`, in a
+ * notebook without an admin, which shows them both.
+ */
+async function withLongNames(page: Page): Promise<void> {
+	await giveUser(page, {
+		subject: LONG_SUBJECT,
+		preferred_username: LONG_USERNAME,
+		is_admin: false,
+		notebook_has_admin: false
+	});
 }
 
 test(
@@ -2940,7 +3131,7 @@ test(
 	async ({ page }) => {
 		await allowCopying(page);
 		await giveNoCampaign(page);
-		await withLongSubject(page);
+		await withLongNames(page);
 		await page.goto('/');
 
 		await page.getByText(LONG_SUBJECT).click();
@@ -2962,7 +3153,7 @@ for (const { where, size } of [
 		async ({ page }) => {
 			if (size) await page.setViewportSize(size);
 			await giveNoCampaign(page);
-			await withLongSubject(page);
+			await withLongNames(page);
 			await page.goto('/');
 			const told = page.getByRole('region', { name: m.in_no_campaign() });
 			await expect(told).toBeVisible();
@@ -2970,10 +3161,11 @@ for (const { where, size } of [
 			const [bar, block] = [await page.getByRole('banner').boundingBox(), await told.boundingBox()];
 			if (!bar || !block) throw new Error('the top bar or what it tells has no box');
 			expect(block.y).toBeCloseTo(bar.y + bar.height, 0);
-			// The identifier wraps, so that nothing has to be scrolled sideways for it.
-			expect(
-				await told.getByText(LONG_SUBJECT).evaluate((code) => code.scrollWidth <= code.clientWidth)
-			).toBe(true);
+			// Both wrap, so that nothing has to be scrolled sideways for them.
+			for (const long of [LONG_USERNAME, LONG_SUBJECT])
+				expect(
+					await told.getByText(long).evaluate((wraps) => wraps.scrollWidth <= wraps.clientWidth)
+				).toBe(true);
 			const copy = told.getByRole('button', { name: m.not_in_roster_copy_label() });
 			await copy.scrollIntoViewIfNeeded();
 			await expect(copy).toBeInViewport({ ratio: 1 });
@@ -2996,7 +3188,7 @@ for (const { where, size } of [
 		async ({ page }) => {
 			const { id, title } = await haveEntity(page);
 			await giveSessions(page, [latestSession(3)]);
-			await withLongSubject(page);
+			await withLongNames(page);
 			await page.goto(`/#/${id}`);
 			await page.getByRole('textbox', { name: m.bar_label() }).fill('He left his cloak.');
 			if (size) await page.setViewportSize(size);
@@ -3026,3 +3218,229 @@ for (const { where, size } of [
 			).toBe(true);
 		}
 	);
+
+test(
+	'the list of a user whose campaigns are all archived leads to one, and Back leads to the list, also after a reload',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const { name } = await servedCampaign(page.request);
+		await giveArchived(page, [{ id: 'winter', name: 'Winter at Karst' }]);
+		await page.goto('/');
+		const told = page.getByRole('region', { name: m.none_in_use() });
+		await told.getByRole('link', { name }).focus();
+
+		await page.keyboard.press('Enter');
+
+		await expect(archivedLine(page)).toBeVisible();
+		expect(new URL(page.url()).hash).toBe(await addressOf(page));
+		await expect(page.getByRole('main')).toBeFocused();
+		await page.goBack();
+		await expect(told).toBeVisible();
+		await expect(archivedLine(page)).toHaveCount(0);
+		await expect(page.getByRole('main')).toBeFocused();
+		// Though that one was open last.
+		await page.reload();
+		await expect(told.getByRole('link')).toHaveCount(2);
+		expect(new URL(page.url()).hash).toBe('');
+	}
+);
+
+for (const { where, size } of [
+	{ where: 'on a phone', size: undefined },
+	{ where: 'in a low window', size: { width: 640, height: 200 } },
+	{ where: 'on a tablet', size: { width: 1280, height: 800 } }
+])
+	test(
+		`what a user reads whose campaigns are all archived stands under the top bar ${where}, and each can be reached`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			if (size) await page.setViewportSize(size);
+			const others = Array.from({ length: 20 }, (_, at) => ({
+				id: `winter-${String(at)}`,
+				name: `Winter${'winter'.repeat(at)}`
+			}));
+			await giveArchived(page, others);
+			await page.goto('/');
+			const told = page.getByRole('region', { name: m.none_in_use() });
+			await expect(told).toBeVisible();
+
+			const [bar, block] = [await page.getByRole('banner').boundingBox(), await told.boundingBox()];
+			if (!bar || !block) throw new Error('the top bar or what it tells has no box');
+			expect(block.y).toBeCloseTo(bar.y + bar.height, 0);
+			// The server's own is the oldest, and so the last.
+			const last = told.getByRole('link').last();
+			await last.scrollIntoViewIfNeeded();
+			await expect(last).toBeInViewport({ ratio: 1 });
+			expect(
+				await page.evaluate(() => {
+					const { scrollWidth, scrollHeight, clientWidth, clientHeight } = document.documentElement;
+					const main = document.querySelector('main');
+					const fits = main !== null && main.scrollWidth <= main.clientWidth;
+					return fits && scrollWidth <= clientWidth && scrollHeight <= clientHeight;
+				})
+			).toBe(true);
+		}
+	);
+
+/** The line that says that the campaign is archived, with its button, where `within` has it. */
+const archivedLine = (within: Page | Locator) =>
+	within.getByText(m.campaign_archived()).locator('../..');
+
+/** Opens the panel of an entity with a journal too long for the window, during session 40. */
+async function openLongJournal(page: Page): Promise<Locator> {
+	const [list] = (await servedCampaign(page.request)).lists;
+	const [id, title] = ['ferryman', 'The Ferryman'];
+	const entity = { id, list_id: list.id, title, summary: '', latest_session_number: 40 };
+	const journal = Array.from({ length: 40 }, (_, at) => entry(at + 1, 'He waited at the ford.'));
+	await giveEntities(page, [entity]);
+	await giveJournal(page, entity, journal);
+	await giveSessions(page, [latestSession(40)]);
+	await page.goto(`/#/${id}`);
+	await expect(page.getByRole('textbox', { name: m.bar_label() })).toBeVisible();
+	return page.getByRole('article', { name: title });
+}
+
+test(
+	'the line of an archived campaign stands where the entry bar was, however far the journal is scrolled',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const panel = await openLongJournal(page);
+		await giveArchived(page);
+		await returnToPage(page);
+		const line = archivedLine(panel);
+		const height = page.viewportSize()?.height ?? 0;
+		const foot = async () => {
+			const box = await line.boundingBox();
+			return (box?.y ?? 0) + (box?.height ?? 0);
+		};
+
+		for (const to of [0, 1_000_000]) {
+			await panel.evaluate((element, top) => {
+				element.scrollTop = top;
+			}, to);
+			await expect(line).toBeInViewport({ ratio: 1 });
+			await expect.poll(foot).toBeCloseTo(height, 0);
+		}
+		const last = await panel.getByText('He waited at the ford.').last().boundingBox();
+		if (!last) throw new Error('the last entry has no box');
+		expect(last.y + last.height).toBeLessThanOrEqual((await line.boundingBox())?.y ?? 0);
+	}
+);
+
+for (const { where, size } of [
+	{ where: 'on a phone', size: undefined },
+	{ where: 'on a tablet', size: { width: 1280, height: 800 } }
+])
+	test(
+		`the line of an archived campaign stands under the top bar, across the window, ${where}`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			if (size) await page.setViewportSize(size);
+			await giveSessions(page, [latestSession(3)]);
+			await giveArchived(page);
+			await page.goto(`/${await addressOf(page)}`);
+			const line = archivedLine(page);
+			await expect(line).toBeVisible();
+
+			const [bar, box] = [await page.getByRole('banner').boundingBox(), await line.boundingBox()];
+			if (!bar || !box) throw new Error('the top bar or the line has no box');
+			expect(box.y).toBeCloseTo(bar.y + bar.height, 0);
+			expect([box.x, box.width]).toEqual([bar.x, bar.width]);
+		}
+	);
+
+test(
+	'the sheet that corrects an entity goes as a read finds the campaign archived, and gives its focus to the panel',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const panel = await openLongJournal(page);
+		await page.getByRole('button', { name: m.panel_edit() }).click();
+		const sheet = page.getByRole('dialog', { name: m.correct_heading() });
+		await expect(sheet).toBeVisible();
+		await giveArchived(page);
+
+		await returnToPage(page);
+
+		await expect(sheet).toBeHidden();
+		await expect(panel).toBeFocused();
+	}
+);
+
+test(
+	'the entry bar goes as a read finds the campaign archived, and gives its focus to the panel',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const panel = await openLongJournal(page);
+		const field = page.getByRole('textbox', { name: m.bar_label() });
+		await field.focus();
+		await giveArchived(page);
+
+		await returnToPage(page);
+
+		await expect(field).toHaveCount(0);
+		await expect(panel).toBeFocused();
+	}
+);
+
+for (const { where, entity, shows } of [
+	{ where: 'on the lists', entity: undefined, shows: (page: Page) => page.getByRole('main') },
+	{
+		where: 'in the panel over them',
+		entity: 'ferryman',
+		shows: (page: Page) => page.getByRole('article')
+	}
+])
+	test(
+		`Bring back ${where} gives its focus to what the page shows`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await openLongJournal(page);
+			await giveArchived(page);
+			await answerCampaignCorrection(page, (route) => bringBack(page, route));
+			await page.goto('about:blank');
+			await page.goto(`/${await addressOf(page, entity)}`);
+			// The panel has the line of the lists behind it, out of reach.
+			const button = page.getByRole('button', { name: m.campaign_bring_back() });
+			await button.focus();
+
+			await page.keyboard.press('Enter');
+
+			await expect(page.getByText(m.campaign_archived())).toHaveCount(0);
+			await expect(shows(page)).toBeFocused();
+			await expect(
+				page.getByText(m.campaign_brought_back()).filter({ visible: true })
+			).toBeVisible();
+		}
+	);
+
+test(
+	'what is typed in the entry bar keeps its focus and its caret as the campaign is brought back',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await openLongJournal(page);
+		const field = page.getByRole('textbox', { name: m.bar_label() });
+		await field.fill('He asked for silver.');
+		await giveArchived(page);
+		await returnToPage(page);
+		const asked = Promise.withResolvers<Route>();
+		await answerCampaignCorrection(page, (route) => {
+			asked.resolve(route);
+		});
+		await page.getByRole('button', { name: m.campaign_bring_back() }).click();
+		const route = await asked.promise;
+		// While it is under way the user goes on in the text.
+		await field.focus();
+		await field.press('Home');
+		for (let at = 0; at < 3; at += 1) await field.press('ArrowRight');
+
+		await bringBack(page, route);
+
+		await expect(page.getByText(m.campaign_archived())).toHaveCount(0);
+		await expect(field).toBeFocused();
+		await expect(field).toHaveValue('He asked for silver.');
+		expect(await field.evaluate((element) => (element as HTMLTextAreaElement).selectionStart)).toBe(
+			3
+		);
+	}
+);

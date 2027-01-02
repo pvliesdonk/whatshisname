@@ -117,11 +117,13 @@ carries `{ tag: '@large' }`; nothing checks that it does ([#108](https://github.
   The server's refusals (a request without a login, no such campaign, no
   such list, a repeated `request_id`) are each written once, with the generated
   type, in `client/tests/support/problems.ts`, for the browser tests too.
-- The main page's tests are in files beside it, each named after what it
-  checks: `page.svelte.test.ts` has the page as it is read and shown,
-  `page-moving.svelte.test.ts` the move to another list. They share their
+- The main page's tests, those of `src/lib/CampaignPage.svelte` among them,
+  are in files beside the route and render it at an address. Each is named
+  after what it checks: `page.svelte.test.ts` has the page as it is read and
+  shown, `page-moving.svelte.test.ts` the move to another list. They share their
   set-up and clean-up in `client/tests/support/page.ts`, and what the files on
   one subject share is in a module beside it, such as `page-writing.ts`.
+  Those of the roster are beside its own route, in `roster.svelte.test.ts`, in `adding-member.svelte.test.ts` and `correcting-member.svelte.test.ts` for the sheets that add a member and correct one, in `adding-member-with-user.svelte.test.ts` for adding one with their user, in `adding-member-who-waits.svelte.test.ts` for adding one who waits for a username, in `linking-user.svelte.test.ts` for linking a user to one, in `unlinking-user.svelte.test.ts` for unlinking them, the user themselves too, in `waiting-for-username.svelte.test.ts` for a member on the roster who waits for one, in `archiving-member.svelte.test.ts` for archiving one and bringing them back, in `archiving-yourself.svelte.test.ts` for the user's own, and in `sheets-beside.svelte.test.ts` for where all their sheets stand in the page. Those of Campaign setup are beside its route, in `setup.svelte.test.ts`, in `correcting-campaign.svelte.test.ts` for the sheet that corrects the campaign's name, in `correcting-first-session.svelte.test.ts` for the number of its first session in that sheet, in `adding-list.svelte.test.ts` for the sheet that adds a list, in `correcting-list.svelte.test.ts` for the one that corrects a list, in `moving-list.svelte.test.ts` for moving one, in `archiving-list.svelte.test.ts` for archiving one, in `bringing-list-back.svelte.test.ts` for bringing one back, and in `archiving-campaign.svelte.test.ts` for archiving the campaign.
   The small tests of the modules behind the page get the campaign as the page
   has it once it was read from `client/tests/support/read-campaign.ts`.
 - Each shared fake passes the same contract suite as the real
@@ -225,7 +227,10 @@ tests. How the tool behaves, and what it reports wrongly, is in its
 - **A new operation is asked by itself.** One that names something in its
   request needs that something to exist: its identifiers go in
   `tests/support/known_notebook.py`, and in the test's configuration under the
-  parameter's name.
+  parameter's name, or for that operation alone in `_PARAMETERS_OF_ITS_OWN`.
+- **They ask as Alice, who has a member in the campaign.** She is an admin for
+  the operations that are the admin's, which are told by the `not-an-admin`
+  their description lists, and for no other.
 - **An operation that hardly ever succeeds fails**: at least one answer in
   twenty has to be a 2xx, since a run of nothing but 404s passes every check
   and says nothing. The log has the count of each status.
@@ -235,18 +240,21 @@ tests. How the tool behaves, and what it reports wrongly, is in its
   `default` answer, which takes any status, so a check of the project's own
   looks for the number. Two are not listed: the 405 to a method the operation
   does not have, and FastAPI's 400 to a body whose bytes are not text
+  or that has a number of more digits than Python reads
   ([Errors](errors.md)).
 - **A check is left out only for the answer that needs it**, with the reason
-  beside it: a 410 for an unknown position, in the history. Three kinds of
+  beside it: a 410 for an unknown position, in the history, and a 422 for a
+  correction of a list with a place, since the description does not know how
+  many lists are in use, nor whether that one is. Three kinds of
   request are not sent, since the description cannot say whether they fit:
-  `after` together with `cursor`, a title of nothing but characters that
+  `after` together with `cursor`, a title or a name, one to look for or to wait for too, of nothing but characters that
   JavaScript and the server do not agree are spaces, and one key for two of
   `new_entities`.
 - **A text is made to mention its `new_entities`** before it is sent, which the
   description asks in words only. Those requests then reach a success.
 - **They do not reach everything**: a made-up request never repeats an earlier
-  one whole, so the 200 for a repeated save is held by
-  `tests/api/test_entities.py` alone.
+  one whole, so the 200 for a repeated save is held by the tests of each route
+  alone, such as `tests/api/test_entities.py`.
 
 ## Coverage
 

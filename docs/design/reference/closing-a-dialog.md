@@ -41,7 +41,7 @@ sources:
 
 - Covers: what the user can close a modal dialog with, which of it a page can stop, where focus goes as it closes, and a `fetch` that is never answered.
 - Does not cover: a popover ([its own page](popover-menu.md)), a dialog opened with `show()`, a dialog as a form's result.
-- Depended on by: `client/src/lib/view/Sheet.svelte` (`held`) and `addEntity` and `startSession` in `client/src/lib/api/client.ts` ([The look](../look.md), The sheet and The session sheet).
+- Depended on by: `client/src/lib/view/Sheet.svelte` (`held`, and what it does as it leaves the page) and `addEntity` and `startSession` in `client/src/lib/api/client.ts` ([The look](../look.md), The sheet and The session sheet).
 
 ## Claims
 
@@ -59,6 +59,7 @@ sources:
 ### Focus
 
 - A modal dialog closed by a close request or by `close()` gives focus to the element that had it when it opened. [source: html-dialog] Held in both engines by `client/e2e/page.spec.ts`, "an entity added from the sheet is in the notebook, and focus is back on ＋".
+- **A modal dialog that is taken out of the page while it is open** gives focus to nothing: `document.activeElement` is then the body. In WebKit a `focus()` right after that did nothing on an element that came into the page while the dialog was still there, as another campaign's page does when it takes the place of the first; once `getComputedStyle` or a measurement had made the browser work out the styles, it did. An element that was in the page before took it at once in both engines, and so did the new one in Chromium. [observed: the notebook's page, headless Chromium 161 and WebKit 27.2, 2026-12-30] A small page of a dialog and a new element did not show it, so what else it takes is not known. Held in both engines by `client/e2e/page.spec.ts`, "the campaign's name opens the choice, with focus on the open one, which gives way to the one that is chosen".
 
 ### A request without an answer
 
@@ -69,7 +70,7 @@ sources:
 
 ## Where this project departs from the subject
 
-Nowhere. The sheet prevents Esc's `keydown` and `cancel` while it is held, and does not use `closedby`, because of Back.
+Nowhere. The sheet prevents Esc's `keydown` and `cancel` while it is held, and does not use `closedby`, because of Back. As it leaves the page it measures it, so that what comes in its place can take focus.
 
 ## Not covered
 

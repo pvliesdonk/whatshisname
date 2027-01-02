@@ -21,14 +21,14 @@ import pytest
 from sqlalchemy.exc import IntegrityError
 
 from tests.fakes.clock import FakeWallClock
-from tests.support.campaigns import add_entry, add_session
+from tests.support.campaigns import add_campaign_with_lists, add_entry, add_session, set_archived
 from tests.support.database import a_request, rows, statements
-from whatshisname.storage.campaigns import make_first_campaign
 from whatshisname.storage.changes import RequestIdReusedError, SentRequest, record_change
 from whatshisname.storage.engines import open_database
 from whatshisname.storage.entities import (
     ChangedSinceError,
     EntityCorrection,
+    ListArchivedError,
     NewEntity,
     NoSuchEntityError,
     NoSuchListError,
@@ -54,8 +54,8 @@ TONIGHT = date(2026, 12, 23)
 
 @pytest.fixture
 def quests(database: Database) -> dict[str, Any]:
-    """The list Quests of the first campaign, The Salt Road."""
-    make_first_campaign(database, "The Salt Road")
+    """The list Quests of the campaign The Salt Road."""
+    add_campaign_with_lists(database)
     return next(each for each in rows(database, LIST) if each["name"] == "Quests")
 
 
@@ -136,7 +136,9 @@ def test_what_another_request_added_can_be_found_from_the_refusal(
         )
 
     with database.reader.connect() as connection:
-        assert find_entity_written_by(connection, refused.value.number)["id"] == first.entity_id
+        entity = find_entity_written_by(connection, refused.value.number)
+    assert entity is not None
+    assert entity["id"] == first.entity_id
     assert len(rows(database, ENTITY)) == 1
 
 
@@ -235,6 +237,23 @@ def test_a_database_from_before_requests_were_kept_goes_on(tmp_path: Path) -> No
         added = add_entity(database, new, user_id=anna, request=a_request())
         assert kept == [(None, None)] * 2
         assert [each["id"] for each in rows(database, ENTITY)] == [added.entity_id]
+
+
+def test_an_archived_list_takes_no_new_entity_until_it_is_back(
+    database: Database, quests: dict[str, Any], anna: UUID
+) -> None:
+    new, request = stranger(quests), a_request()
+    archived = set_archived(database, quests["id"])
+
+    with pytest.raises(ListArchivedError) as refused:
+        add_entity(database, new, user_id=anna, request=request)
+
+    assert dict(refused.value.archived_list) == archived
+    assert refused.value.position == position(database)
+    assert rows(database, ENTITY) == []
+    set_archived(database, quests["id"], archived=0)
+    # The refusal has not used up the request.
+    assert not add_entity(database, new, user_id=anna, request=request).already_saved
 
 
 def position(database: Database) -> Position:
@@ -519,6 +538,57 @@ def test_a_list_of_no_or_another_campaign_takes_no_entity_of_this_one(
                 correct_entity(database, replace(move, based_on=based_on), user_id=anna)
 
     assert rows(database, CHANGE) == before
+
+
+def test_an_archived_list_takes_no_entity_from_another_whatever_was_read(
+    database: Database, places: UUID, aldric: EntityCorrection, anna: UUID
+) -> None:
+    archived = set_archived(database, places)
+    before = rows(database, CHANGE)
+    move = also(aldric, title="Aldric", list_id=places)
+
+    # Also with a position that would have it refused as changed since.
+    for based_on in (aldric.based_on, None):
+        with pytest.raises(ListArchivedError) as refused:
+            correct_entity(database, replace(move, based_on=based_on), user_id=anna)
+        assert dict(refused.value.archived_list) == archived
+
+    assert rows(database, CHANGE) == before
+
+
+def test_a_move_that_arrives_again_after_its_list_was_archived_changes_nothing(
+    database: Database, places: UUID, aldric: EntityCorrection, anna: UUID
+) -> None:
+    move = also(aldric, list_id=places)
+    correct_entity(database, move, user_id=anna)
+    set_archived(database, places)
+    before = rows(database, CHANGE)
+
+    correct_entity(database, move, user_id=anna)
+
+    assert rows(database, CHANGE) == before
+
+
+def test_an_entity_in_an_archived_list_is_corrected_also_with_its_own_list_beside_it(
+    database: Database, quests: dict[str, Any], aldric: EntityCorrection, anna: UUID
+) -> None:
+    set_archived(database, quests["id"])
+
+    # Only what comes into the list is refused, and it is in there already.
+    correct_entity(database, also(aldric, title="Aldric", list_id=quests["id"]), user_id=anna)
+
+    [entity] = rows(database, ENTITY)
+    assert (entity["title"], entity["list_id"]) == ("Aldric", quests["id"])
+
+
+def test_an_entity_is_moved_out_of_an_archived_list(
+    database: Database, quests: dict[str, Any], places: UUID, aldric: EntityCorrection, anna: UUID
+) -> None:
+    set_archived(database, quests["id"])
+
+    correct_entity(database, also(aldric, list_id=places), user_id=anna)
+
+    assert [each["list_id"] for each in rows(database, ENTITY)] == [places]
 
 
 def titles_in_order(database: Database, campaign_id: UUID) -> list[str]:

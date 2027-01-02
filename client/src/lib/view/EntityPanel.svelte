@@ -11,6 +11,7 @@ SPDX-License-Identifier: MIT
 	import type { Entity } from '#lib/api/client.ts';
 	import type { UnsavedText } from '#lib/journal.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
+	import type { Renumbered } from '#lib/session-choice.svelte.ts';
 	import EntryBar from './EntryBar.svelte';
 	import { paragraphs } from './entry.ts';
 	import MentionedText from './MentionedText.svelte';
@@ -24,10 +25,12 @@ SPDX-License-Identifier: MIT
 	 * session, who wrote it, its text and Correct. A mention in the text shows in
 	 * the accent and links to its entity's panel. At its foot, a bar adds to
 	 * tonight's entry. More opens a menu with its one choice, "Move to another
-	 * list", a popover as the top bar's is (docs/design/reference/popover-menu.md).
+	 * list", a popover as the top bar's is (docs/design/reference/popover-menu.md). When its
+	 * list is archived it says so under the summary, with Move, which does the same.
 	 *
 	 * What its caller cannot do it does not offer: without a control's callback
-	 * there is no such control, and without what the bar needs there is no bar.
+	 * there is no such control, and without what the bar needs there is no bar. In the bar's
+	 * place, on a phone, stands what its caller has to say there.
 	 */
 	let {
 		entity,
@@ -35,6 +38,7 @@ SPDX-License-Identifier: MIT
 		aboutJournal,
 		href,
 		listName,
+		isListArchived = false,
 		entities,
 		onedit,
 		onmove,
@@ -42,6 +46,7 @@ SPDX-License-Identifier: MIT
 		oncorrect,
 		beside,
 		onback,
+		foot,
 		...bar
 	}: {
 		/** The entity, for its title and its summary. */
@@ -54,13 +59,15 @@ SPDX-License-Identifier: MIT
 		href: (entity: string) => string;
 		/** The name of the list the entity is in. */
 		listName: string;
+		/** Whether that list is archived, so that the main screen does not show it. */
+		isListArchived?: boolean;
 		/** The campaign's entities, for the titles of those that a text in the bar mentions. */
 		entities: readonly Entity[];
 		/** Called when Edit is chosen. */
 		onedit?: () => void;
-		/** Called when "Move to another list" is chosen under More; without it there is no More. */
+		/** Called when "Move to another list" is chosen under More, or Move where the panel says that the list is archived; without it there is neither. */
 		onmove?: (() => void) | undefined;
-		/** What became of the last move of this entity, or that an entry of its journal was removed, if there is something to say of it. */
+		/** What became of the last move of this entity, that an entry of its journal was removed, or that the campaign is in use again, if there is something to say of it. */
 		done?: string | undefined;
 		/** Called with the number of its session when an entry's Correct is chosen; without it there is no Correct. */
 		oncorrect?: ((session: number) => void) | undefined;
@@ -68,6 +75,8 @@ SPDX-License-Identifier: MIT
 		beside: boolean;
 		/** Called when Back is chosen. */
 		onback: () => void;
+		/** What to say at its foot where there is no bar; it is announced as it comes. Not beside the list, where the page says it in sight. */
+		foot?: Snippet | undefined;
 	} & (
 		| {
 				/** What is typed in the bar, which the caller saves and keeps. */
@@ -76,6 +85,8 @@ SPDX-License-Identifier: MIT
 				notSaved?: string | undefined;
 				/** The number of the session a new entry goes into, while that is known. */
 				session: number | undefined;
+				/** The session new entries go into by the user's answer, once it has another number than they know it by. */
+				renumbered?: Renumbered | undefined;
 				/** The latest session and the next one's number, when a new entry asks which it goes into. */
 				asks: { latest: SessionView; next: number } | undefined;
 				/** Called with the session new entries go into once the question is answered. */
@@ -88,6 +99,7 @@ SPDX-License-Identifier: MIT
 				text?: undefined;
 				notSaved?: undefined;
 				session?: undefined;
+				renumbered?: undefined;
 				asks?: undefined;
 				onanswer?: undefined;
 				onsave?: undefined;
@@ -96,6 +108,9 @@ SPDX-License-Identifier: MIT
 
 	const titleId = $props.id();
 	const menuId = `${titleId}-menu`;
+
+	/** What stands at its foot in the bar's place, if anything does. */
+	const atFoot = $derived(beside || bar.text ? undefined : foot);
 
 	let panel: HTMLElement | undefined;
 	let menu: HTMLElement | undefined = $state();
@@ -152,7 +167,7 @@ SPDX-License-Identifier: MIT
      and a keyboard could then not scroll a long journal. -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <article
-	class={{ panel: true, 'with-bar': bar.text !== undefined, beside, given }}
+	class={{ panel: true, 'with-bar': bar.text !== undefined || atFoot !== undefined, beside, given }}
 	aria-labelledby={titleId}
 	tabindex={beside ? 0 : -1}
 	onblur={() => {
@@ -166,7 +181,7 @@ SPDX-License-Identifier: MIT
 				<Button
 					variant="text"
 					iconType="full"
-					aria-label={m.panel_back({ list: listName })}
+					aria-label={isListArchived ? m.screen_back() : m.panel_back({ list: listName })}
 					onclick={onback}
 				>
 					<Icon icon={iconBack} />
@@ -216,6 +231,17 @@ SPDX-License-Identifier: MIT
 		{#if entity.summary}
 			<p class="summary type-body-large">{entity.summary}</p>
 		{/if}
+		<!-- Kept while it is empty, so that what it says is announced. -->
+		<div aria-live="polite">
+			{#if isListArchived}
+				<div class="list-archived">
+					<p class="type-body-medium">{m.panel_list_archived({ list: listName })}</p>
+					{#if onmove}
+						<Button variant="text" onclick={onmove}>{m.panel_move()}</Button>
+					{/if}
+				</div>
+			{/if}
+		</div>
 	</div>
 
 	<section class="journal" aria-label={m.panel_journal()}>
@@ -256,6 +282,10 @@ SPDX-License-Identifier: MIT
 	</section>
 	{#if bar.text}
 		<EntryBar {...bar} {entities} />
+	{/if}
+	{#if !beside}
+		<!-- Kept while it is empty, so that what it says is announced. -->
+		<div class={{ foot: atFoot }} aria-live="polite">{@render atFoot?.()}</div>
 	{/if}
 </article>
 
@@ -299,13 +329,23 @@ SPDX-License-Identifier: MIT
 		outline-offset: -3px;
 	}
 
-	/* With the bar, the panel is a column the bar ends: at the window's foot
-	   when the journal is short, and held there when it is long. The bar keeps
-	   clear of the home bar itself. */
+	/* With the bar, or what stands in its place, the panel is a column that ends
+	   in it: at the window's foot when the journal is short, and held there when
+	   it is long. Either keeps clear of the home bar itself. */
 	.with-bar {
 		display: flex;
 		flex-direction: column;
 		padding-block-end: 0;
+	}
+
+	/* Held there while the journal scrolls under it, clear of the home bar, as the bar is. */
+	.foot {
+		position: sticky;
+		inset-block-end: 0;
+		flex-shrink: 0;
+		margin-block-start: auto;
+		padding-block-end: env(safe-area-inset-bottom);
+		background-color: var(--m3c-surface-container);
 	}
 
 	/* Back at the leading edge, Edit and More at the trailing edge. */
@@ -364,6 +404,28 @@ SPDX-License-Identifier: MIT
 	h1 {
 		margin-block: 0.25rem 0.5rem;
 		overflow-wrap: anywhere;
+	}
+
+	/* As on the canvas: the button stays on one line, and the text beside it wraps. */
+	.list-archived {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		box-sizing: border-box;
+		min-height: 3.75rem;
+		margin-block-start: 1rem;
+		padding: 0.5rem 0.25rem 0.5rem 1rem;
+		border-radius: var(--m3-shape-medium);
+		background-color: var(--m3c-surface-container-high);
+		white-space: nowrap;
+	}
+
+	.list-archived p {
+		flex: 1;
+		min-width: 0;
+		margin: 0;
+		overflow-wrap: anywhere;
+		white-space: normal;
 	}
 
 	/* A divider inset from both edges, as on the canvas. */

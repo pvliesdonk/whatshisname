@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { entry, saltRoad, serving } from '../../tests/support/campaign.ts';
 import {
+	campaignArchived,
 	noSuchList,
 	noSuchMention,
 	noSuchSession,
@@ -190,6 +191,19 @@ describe('a text that is not saved yet', { tags: ['small'] }, () => {
 
 		expect(sent[1]).toEqual(sent[0]);
 		expect(unsaved.repeats).toBe(false);
+	});
+
+	it('sends the very same request again once the campaign that refused it is brought back', async () => {
+		const { unsaved, sent, save } = typed('Closed.', lost, campaignArchived, () => added());
+		await save();
+
+		await save();
+		expect(unsaved.problem).toMatchObject({ reason: 'campaign-archived' });
+		expect([unsaved.text, unsaved.retries]).toEqual(['Closed.', true]);
+		await save(into('fourth'));
+
+		expect(sent[2]).toEqual(sent[0]);
+		expect(unsaved.text).toBe('');
 	});
 
 	it('keeps its request_id when it is edited, until it learns that the first try was saved', async () => {

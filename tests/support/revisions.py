@@ -31,14 +31,5 @@ class Revisions:
 
     def add_generation(self) -> None:
         """Add the notebook's own revision that opening its database cannot do without."""
-        self._add_own("r0003_generation")
-
-    def add_campaigns(self) -> None:
-        """Add the notebook's own revisions that the first campaign is written to."""
-        self._add_own("r0002_change_and_user")
-        self._add_own("r0005_campaign_and_list")
-        self._add_own("r0007_request")
-
-    def _add_own(self, name: str) -> None:
-        """Add one of the notebook's own revisions."""
+        name = "r0003_generation"
         self.add(f"from whatshisname.storage.migrations.versions import {name}\n{name}.upgrade()")

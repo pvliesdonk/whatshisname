@@ -9,8 +9,8 @@
 // right after a wait and where nothing follows it.
 
 import type { Session, SessionOfText } from '#lib/api/client.ts';
-import type { CampaignContent, CampaignReader } from '#lib/campaign.svelte.ts';
-import { SessionChoice } from '#lib/session-choice.svelte.ts';
+import type { CampaignContent } from '#lib/campaign.svelte.ts';
+import { SessionChoice, type Renumbered } from '#lib/session-choice.svelte.ts';
 import { dateOn } from '#lib/view/dates.ts';
 
 /** How long a text or a first entry waits for the read of the campaign before it starts a session, in milliseconds. A start sent without it still finds the session another user started. */
@@ -32,10 +32,20 @@ interface SessionsNow {
 	readonly next: number | undefined;
 }
 
+/** The campaign that the page has open. */
+export interface CampaignOfSessions {
+	/** The campaign as it was read last. */
+	readonly content: CampaignContent | undefined;
+	/** Reads it again. */
+	readonly read: () => Promise<void>;
+}
+
 /** What the page knows beside the campaign that was read. */
 export interface PageNow {
 	/** Whether the page shows what was read. It does not before it has opened, nor once the user has logged out. */
 	readonly shows: boolean;
+	/** Whether it has gone, so that nothing shows what a save that ends after that tells. */
+	readonly isGone: boolean;
 	/** Whether the login has ended, so that a read could only fail. */
 	readonly loginEnded: boolean;
 }
@@ -49,26 +59,23 @@ export class CampaignSessions {
 	#now: Date = $state.raw(rightNow());
 	/** What a start's answer said of the latest session, until the campaign is read again. */
 	#latestFromStart: LatestFromStart | undefined = $state.raw();
-	readonly #reader: Pick<CampaignReader, 'content' | 'read'>;
+	readonly #campaign: CampaignOfSessions;
 	readonly #page: () => PageNow;
 	/** Which session a new entry goes into, by the user's answer if it has to be asked. */
 	readonly #choice: SessionChoice;
 
 	/**
-	 * @param reader - Holds the campaign as it was read last, and reads it again.
+	 * @param campaign - The campaign that is open.
 	 * @param page - What the page knows, asked each time, so that what is read here
 	 *     follows it.
 	 * @param storage - Gives the browser's storage, for the user's answer. It may throw.
 	 */
-	constructor(
-		reader: Pick<CampaignReader, 'content' | 'read'>,
-		page: () => PageNow,
-		storage: () => Storage
-	) {
-		this.#reader = reader;
+	constructor(campaign: CampaignOfSessions, page: () => PageNow, storage: () => Storage) {
+		this.#campaign = campaign;
 		this.#page = page;
 		this.#choice = new SessionChoice(
 			() => ({
+				campaign: this.#shown?.campaign.id,
 				user: this.#shown?.user.id,
 				latest: this.latest,
 				next: this.next,
@@ -103,6 +110,11 @@ export class CampaignSessions {
 		return this.#choice.asks;
 	}
 
+	/** The session the user chose for new entries, once it has another number than they know it by. */
+	get renumbered(): Renumbered | undefined {
+		return this.#choice.renumbered;
+	}
+
 	/** Look at the clock: what is asked from now on is true at this moment. */
 	lookAtClock(): void {
 		this.#now = rightNow();
@@ -120,14 +132,21 @@ export class CampaignSessions {
 
 	/** Take this as the campaign's latest session, or that there is none, until the campaign is read again. */
 	showLatest(latest: Session | undefined): void {
-		const { content } = this.#reader;
-		if (content) this.#latestFromStart = { content, latest };
+		const { content } = this.#campaign;
+		if (content && !this.#page().isGone) this.#latestFromStart = { content, latest };
 	}
 
-	/** Take the session a text or a first entry went into as the latest one, when it started that session or found it started. */
+	/**
+	 * Take the session a text or a first entry went into, which the page names with it, as the latest
+	 * one when it started that session or found it started, and with the number it turned out to have.
+	 */
 	showWritten(session: Session): void {
+		// What the page said of the number before this has done its work.
+		this.#choice.settleNumber();
+		const { latest } = this;
+		const isKnown = session.id === latest?.id && session.number === latest.number;
 		// One that is over has no `asks_from`.
-		if (session.asks_from !== null && session.id !== this.latest?.id) this.showLatest(session);
+		if (session.asks_from !== null && !isKnown) this.showLatest(session);
 	}
 
 	/**
@@ -139,7 +158,7 @@ export class CampaignSessions {
 		const starts = this.forEntry !== undefined && this.forEntry !== this.latest?.number;
 		if (starts && !this.#page().loginEnded) {
 			const waited = new Promise((resolve) => setTimeout(resolve, READ_BEFORE_START));
-			await Promise.race([this.#reader.read(), waited]);
+			await Promise.race([this.#campaign.read(), waited]);
 		}
 		// Asked for again: the read may have changed them.
 		const { forEntry, latest } = this;
@@ -157,7 +176,7 @@ export class CampaignSessions {
 
 	/** The campaign as it was read, while the page shows it. */
 	get #shown() {
-		return this.#page().shows ? this.#reader.content : undefined;
+		return this.#page().shows ? this.#campaign.content : undefined;
 	}
 
 	get #sessions(): SessionsNow | undefined {
