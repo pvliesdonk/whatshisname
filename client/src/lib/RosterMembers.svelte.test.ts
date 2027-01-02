@@ -4,9 +4,10 @@
 // @vitest-environment jsdom
 
 // What a roster's members and the rest of their campaign wait for of each other: that they tell
-// whether anything of them is being saved, and do nothing while they are told to wait. No screen tells
-// them to yet. What they do otherwise is in the tests of the screens that show them, in
-// src/routes/[[campaign]]/roster/ and src/routes/[[campaign]]/campaigns/[[shown]]/.
+// whether anything of them is being saved, and do nothing while they are told to wait. An admin's screen
+// of any campaign tells them to while it archives the campaign: archiving-any-campaign.svelte.test.ts in
+// src/routes/[[campaign]]/campaigns/[[shown]]/. What they do otherwise is in the tests of the screens that
+// show them, there and in src/routes/[[campaign]]/roster/.
 
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

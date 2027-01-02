@@ -10,7 +10,7 @@ SPDX-License-Identifier: MIT
 
 	/**
 	 * What an admin sees of one campaign, under its name: that it is archived, with Bring back,
-	 * whether they are part of it, and its roster, whose rows it is given. On a tablet it stands
+	 * whether they are part of it, and its roster, whose rows it is given with what archives it. On a tablet it stands
 	 * beside the list of campaigns, and in a narrower window in a column in the middle.
 	 */
 	let {
@@ -27,7 +27,7 @@ SPDX-License-Identifier: MIT
 		members: readonly Member[] | undefined;
 		/** The admin's id. */
 		user: string;
-		/** The members' rows, the archived ones apart, with what changes them (RosterMembers.svelte), once they are there. */
+		/** The members' rows, the archived ones apart, with what changes them (RosterMembers.svelte), and under them what archives the campaign, once they are there. */
 		rows: Snippet | undefined;
 		/** Bringing it back: whether that is under way, why it failed, and what does it. None until that can be done. */
 		bringBack: { saving: boolean; whyNot: string | undefined; onbringback: () => void } | undefined;
