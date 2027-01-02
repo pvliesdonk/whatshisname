@@ -127,7 +127,9 @@ async def _make_a_campaign(app: FastAPI) -> None:
     """
     async with httpx2.AsyncClient(
         transport=httpx2.ASGITransport(app=app),
-        base_url=f"http://{HOST}",
+        # SonarQube takes this for a connection without encryption (python:S5332).
+        # The transport hands each request to the application; none goes over a network.
+        base_url=f"http://{HOST}",  # NOSONAR
         headers={REQUEST_HEADER: "developer_server"},
     ) as client:
         campaigns = (await client.get("/api/admin/campaigns")).raise_for_status().json()
