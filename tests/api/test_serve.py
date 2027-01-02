@@ -4,31 +4,24 @@
 
 import logging
 import re
-import sqlite3
 from contextlib import closing
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
-from uuid import uuid7
 
 import httpx2
 import pytest
 
-from tests.support.campaigns import add_another_campaign
+from tests.support.campaigns import add_another_campaign, add_campaign_with_lists, let_in
 from tests.support.database import read_generation, rows
 from whatshisname.api.admins import ADMINS_VARIABLE, Admins
 from whatshisname.api.app import CLIENT_DIR_VARIABLE
 from whatshisname.api.serve import (
     DATA_DIR_VARIABLE,
-    FIRST_CAMPAIGN_VARIABLE,
     ROOT_PATH_VARIABLE,
-    TEMPORARY_ROSTER_VARIABLE,
     main,
 )
-from whatshisname.storage.changes import record_change
 from whatshisname.storage.engines import open_database
-from whatshisname.storage.revisions import make_database
-from whatshisname.storage.tables import CAMPAIGN, CHANGE, MEMBER
-from whatshisname.storage.users import find_or_add_user
+from whatshisname.storage.tables import CAMPAIGN, CHANGE, LIST, MEMBER
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -39,17 +32,15 @@ pytestmark = pytest.mark.medium
 
 @pytest.fixture(autouse=True)
 def _required_settings_only(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Set a login, an empty data folder and a name, and keep the shell's settings out."""
+    """Set a login and an empty data folder, and keep the shell's settings out."""
     monkeypatch.delenv(CLIENT_DIR_VARIABLE, raising=False)
     monkeypatch.delenv(ROOT_PATH_VARIABLE, raising=False)
     monkeypatch.delenv(ADMINS_VARIABLE, raising=False)
-    monkeypatch.delenv(TEMPORARY_ROSTER_VARIABLE, raising=False)
     monkeypatch.setenv("WHATSHISNAME_OIDC_ISSUER", "https://login.example.org")
     monkeypatch.setenv("WHATSHISNAME_OIDC_CLIENT_ID", "whatshisname")
     monkeypatch.setenv("WHATSHISNAME_OIDC_CLIENT_SECRET", "s3cret")
     monkeypatch.setenv("WHATSHISNAME_PUBLIC_URL", "https://dnd.example.org")
     monkeypatch.setenv(DATA_DIR_VARIABLE, str(tmp_path))
-    monkeypatch.setenv(FIRST_CAMPAIGN_VARIABLE, "The Salt Road")
 
 
 def test_the_command_starts_uvicorn_with_proxy_headers_and_server_header_off() -> None:
@@ -179,218 +170,34 @@ def test_an_admin_is_named_by_their_subject_at_the_logins_own_service(
     )
 
 
-def campaign_names(folder: Path) -> list[str]:
-    """What the campaigns in a folder's database are called."""
+TABLES = (CHANGE, CAMPAIGN, LIST, MEMBER)
+"""What a start could make or change of a campaign, and the record of it."""
+
+
+def notebook_in(folder: Path) -> list[list[dict[str, Any]]]:
+    """Everything of the campaigns in a folder's database, and every change."""
     with closing(open_database(folder / "notebook.db")) as database:
-        return [campaign["name"] for campaign in rows(database, CAMPAIGN)]
+        return [rows(database, table) for table in TABLES]
 
 
-def test_a_first_start_makes_the_campaign_before_it_serves(tmp_path: Path) -> None:
-    while_serving: list[str] = []
-    main([], run=lambda _app, **_kwargs: while_serving.extend(campaign_names(tmp_path)))
-    assert while_serving == ["The Salt Road"]
+def test_a_first_start_makes_a_notebook_without_a_campaign_and_serves_it(tmp_path: Path) -> None:
+    while_serving: list[list[dict[str, Any]]] = []
+    main([], run=lambda _app, **_kwargs: while_serving.extend(notebook_in(tmp_path)))
+    assert while_serving == [[]] * len(TABLES)
 
 
-def archive_the_campaign(folder: Path) -> None:
-    """Archive the first campaign in a folder's database."""
-    with closing(open_database(folder / "notebook.db")) as database:
-        campaign_id = rows(database, CAMPAIGN)[0]["id"]
-        with record_change(database, user_id=None, campaign_id=campaign_id) as write:
-            write.change(CAMPAIGN, {"id": campaign_id, "archived": 1})
-
-
-def changes(folder: Path) -> list[dict[str, Any]]:
-    """The changes in a folder's database."""
-    with closing(open_database(folder / "notebook.db")) as database:
-        return rows(database, CHANGE)
-
-
-@pytest.mark.parametrize("others", [0, 1], ids=["the only one", "beside one in use"])
-def test_a_start_changes_nothing_in_an_archived_campaign_and_makes_no_other(
-    tmp_path: Path, others: int
-) -> None:
+def test_a_start_keeps_every_campaign_with_its_members_as_it_is(tmp_path: Path) -> None:
     main([], run=lambda _app, **_kwargs: None)
-    archive_the_campaign(tmp_path)
     with closing(open_database(tmp_path / "notebook.db")) as database:
-        for _ in range(others):
-            add_another_campaign(database)
-    before = changes(tmp_path)
+        let_in(database, add_campaign_with_lists(database, "The Salt Road"))
+        let_in(database, add_campaign_with_lists(database, "Low Tide"))
+        let_in(database, add_another_campaign(database, 1, archived=1))
+    before = notebook_in(tmp_path)
 
-    calls: list[object] = []
-    main([], run=lambda app, **_kwargs: calls.append(app))
+    while_serving: list[list[dict[str, Any]]] = []
+    main([], run=lambda _app, **_kwargs: while_serving.extend(notebook_in(tmp_path)))
 
-    assert len(calls) == 1
-    assert changes(tmp_path) == before
-
-
-@pytest.mark.parametrize("name", [None, "Another"])
-def test_once_there_is_a_campaign_the_setting_does_nothing(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, name: str | None
-) -> None:
-    main([], run=lambda _app, **_kwargs: None)
-    monkeypatch.delenv(FIRST_CAMPAIGN_VARIABLE)
-    if name is not None:
-        monkeypatch.setenv(FIRST_CAMPAIGN_VARIABLE, name)
-    main([], run=lambda _app, **_kwargs: None)
-    assert campaign_names(tmp_path) == ["The Salt Road"]
-
-
-@pytest.mark.parametrize("value", [None, "", " "], ids=["unset", "empty", "blank"])
-def test_the_command_does_not_start_without_a_campaign_or_a_name_for_one(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, value: str | None
-) -> None:
-    # As a database of an earlier build is: whole, and without a campaign.
-    make_database(tmp_path / "notebook.db")
-    monkeypatch.delenv(FIRST_CAMPAIGN_VARIABLE)
-    if value is not None:
-        monkeypatch.setenv(FIRST_CAMPAIGN_VARIABLE, value)
-    calls: list[object] = []
-    with pytest.raises(SystemExit, match=rf"^whatshisname: {FIRST_CAMPAIGN_VARIABLE} is not set"):
-        main([], run=lambda app, **_kwargs: calls.append(app))
-    assert calls == []
-
-    monkeypatch.setenv(FIRST_CAMPAIGN_VARIABLE, " The Salt Road ")
-    main([], run=lambda _app, **_kwargs: None)
-    assert campaign_names(tmp_path) == ["The Salt Road"]
-
-
-def test_the_command_does_not_start_when_the_campaign_cannot_be_written(tmp_path: Path) -> None:
-    make_database(tmp_path / "notebook.db")
-    with closing(sqlite3.connect(tmp_path / "notebook.db")) as connection, connection:
-        connection.execute(
-            "CREATE TRIGGER refuse BEFORE INSERT ON list"
-            " BEGIN SELECT RAISE(ABORT, 'the disk is full'); END"
-        )
-    calls: list[object] = []
-    with pytest.raises(
-        SystemExit, match=rf"^whatshisname: {DATA_DIR_VARIABLE}: .*campaign: the disk is full$"
-    ):
-        main([], run=lambda app, **_kwargs: calls.append(app))
-    assert calls == []
-
-
-# Temporary, up to the next line like this one: these go with the roster file (#488).
-
-
-@pytest.fixture
-def roster_file(monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """A roster file that lists Anna, outside the data folder, which the setting names."""
-    file = tmp_path_factory.mktemp("roster") / "roster.toml"
-    file.write_text('[[member]]\nname = "Anna"\nsubject = "subject-a"\n', "utf-8")
-    monkeypatch.setenv(TEMPORARY_ROSTER_VARIABLE, str(file))
-    return file
-
-
-def let_anna_log_in(folder: Path) -> None:
-    """Record Anna as her first login at the settings' login service does."""
-    with closing(open_database(folder / "notebook.db")) as database:
-        find_or_add_user(database, issuer="https://login.example.org", subject="subject-a")
-
-
-def member_names(folder: Path) -> list[str]:
-    """What the members in a folder's database are called."""
-    with closing(open_database(folder / "notebook.db")) as database:
-        return [member["name"] for member in rows(database, MEMBER)]
-
-
-@pytest.mark.usefixtures("roster_file")
-def test_a_start_after_their_first_login_makes_someone_a_member_before_it_serves(
-    tmp_path: Path,
-) -> None:
-    main([], run=lambda _app, **_kwargs: None)
-    assert member_names(tmp_path) == []
-    let_anna_log_in(tmp_path)
-
-    while_serving: list[str] = []
-    main([], run=lambda _app, **_kwargs: while_serving.extend(member_names(tmp_path)))
-
-    assert while_serving == ["Anna"]
-
-
-@pytest.mark.usefixtures("roster_file")
-def test_a_start_with_a_roster_file_changes_nothing_in_an_archived_campaign(
-    tmp_path: Path,
-) -> None:
-    main([], run=lambda _app, **_kwargs: None)
-    let_anna_log_in(tmp_path)
-    archive_the_campaign(tmp_path)
-    before = changes(tmp_path)
-
-    calls: list[object] = []
-    main([], run=lambda app, **_kwargs: calls.append(app))
-
-    assert len(calls) == 1
-    assert changes(tmp_path) == before
-
-
-@pytest.mark.usefixtures("roster_file")
-@pytest.mark.parametrize("value", [None, "", " "], ids=["unset", "empty", "blank"])
-def test_without_a_roster_file_the_roster_stays_as_it_is(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, value: str | None
-) -> None:
-    # compose passes a variable that is not set as an empty one.
-    main([], run=lambda _app, **_kwargs: None)
-    let_anna_log_in(tmp_path)
-    main([], run=lambda _app, **_kwargs: None)
-    monkeypatch.delenv(TEMPORARY_ROSTER_VARIABLE)
-    if value is not None:
-        monkeypatch.setenv(TEMPORARY_ROSTER_VARIABLE, value)
-
-    main([], run=lambda _app, **_kwargs: None)
-
-    assert member_names(tmp_path) == ["Anna"]
-
-
-def test_a_mistake_in_the_roster_file_ends_the_start_before_it_does_anything(
-    tmp_path: Path, roster_file: Path
-) -> None:
-    roster_file.write_text("[[member]]", "utf-8")
-    calls: list[object] = []
-    with pytest.raises(SystemExit) as refused:
-        main([], run=lambda app, **_kwargs: calls.append(app))
-    assert refused.value.code == (
-        f"whatshisname: {TEMPORARY_ROSTER_VARIABLE}: {roster_file}: member 1 has no name"
-    )
-    assert calls == []
-    assert list(tmp_path.iterdir()) == []
-
-
-@pytest.mark.usefixtures("roster_file")
-def test_the_command_does_not_start_when_the_roster_file_may_be_for_another_campaign(
-    tmp_path: Path,
-) -> None:
-    main([], run=lambda _app, **_kwargs: None)
-    campaign_id = uuid7()
-    with (
-        closing(open_database(tmp_path / "notebook.db")) as database,
-        record_change(database, user_id=None, campaign_id=campaign_id) as write,
-    ):
-        second = {"id": campaign_id, "name": "Another", "first_session_number": 1}
-        write.add(CAMPAIGN, {**second, "archived": 0})
-    calls: list[object] = []
-    with pytest.raises(SystemExit, match=rf"^whatshisname: {TEMPORARY_ROSTER_VARIABLE}: .* are 2$"):
-        main([], run=lambda app, **_kwargs: calls.append(app))
-    assert calls == []
-
-
-@pytest.mark.usefixtures("roster_file")
-def test_the_command_does_not_start_when_the_members_cannot_be_written(tmp_path: Path) -> None:
-    main([], run=lambda _app, **_kwargs: None)
-    let_anna_log_in(tmp_path)
-    with closing(sqlite3.connect(tmp_path / "notebook.db")) as connection, connection:
-        connection.execute(
-            "CREATE TRIGGER refuse BEFORE INSERT ON member"
-            " BEGIN SELECT RAISE(ABORT, 'the disk is full'); END"
-        )
-    calls: list[object] = []
-    with pytest.raises(
-        SystemExit, match=rf"^whatshisname: {DATA_DIR_VARIABLE}: .*members: the disk is full$"
-    ):
-        main([], run=lambda app, **_kwargs: calls.append(app))
-    assert calls == []
-
-
-# The end of what is temporary (#488).
+    assert while_serving == before
 
 
 def test_the_command_has_its_database_open_while_it_serves(tmp_path: Path) -> None:

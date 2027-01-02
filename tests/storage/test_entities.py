@@ -21,9 +21,8 @@ import pytest
 from sqlalchemy.exc import IntegrityError
 
 from tests.fakes.clock import FakeWallClock
-from tests.support.campaigns import add_entry, add_session, set_archived
+from tests.support.campaigns import add_campaign_with_lists, add_entry, add_session, set_archived
 from tests.support.database import a_request, rows, statements
-from whatshisname.storage.campaigns import make_first_campaign
 from whatshisname.storage.changes import RequestIdReusedError, SentRequest, record_change
 from whatshisname.storage.engines import open_database
 from whatshisname.storage.entities import (
@@ -55,8 +54,8 @@ TONIGHT = date(2026, 12, 23)
 
 @pytest.fixture
 def quests(database: Database) -> dict[str, Any]:
-    """The list Quests of the first campaign, The Salt Road."""
-    make_first_campaign(database, "The Salt Road")
+    """The list Quests of the campaign The Salt Road."""
+    add_campaign_with_lists(database)
     return next(each for each in rows(database, LIST) if each["name"] == "Quests")
 
 

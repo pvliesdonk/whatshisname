@@ -52,7 +52,7 @@ The server will keep its database in a folder on a volume the operator binds. Th
 
 - Covers: the folder as a program sees it, Docker's and compose's handling of a missing source, what four applications check, and a lock on the folder between containers.
 - Does not cover: Podman, Kubernetes, rootless Docker, or who owns a new named volume.
-- Depended on by: [#443](https://github.com/pvliesdonk/whatshisname/issues/443), the server's database: `whatshisname.storage.data_folder`, `whatshisname.storage.folder_lock` ([#448](https://github.com/pvliesdonk/whatshisname/issues/448)), `compose.yaml`, `image-check` in the `Makefile`, and the README, The data folder. The claim on a single bound file: the README, Temporary: the campaign's members ([#450](https://github.com/pvliesdonk/whatshisname/issues/450)).
+- Depended on by: [#443](https://github.com/pvliesdonk/whatshisname/issues/443), the server's database: `whatshisname.storage.data_folder`, `whatshisname.storage.folder_lock` ([#448](https://github.com/pvliesdonk/whatshisname/issues/448)), `compose.yaml`, `image-check` in the `Makefile`, and the README, The data folder.
 
 ## Claims
 

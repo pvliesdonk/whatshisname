@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""The campaigns, those an admin makes and the one the notebook makes itself.
+"""The campaigns: making one, correcting one and finding them.
 
 What a campaign starts with, and why, is in ``docs/design/storage.md``, A new
 campaign.
@@ -50,10 +50,6 @@ _FIRST_LISTS: Final = (
 Written once. From then on they are the campaign's own, and no other code
 knows a list by its name.
 """
-
-
-class NoCampaignNameError(Exception):
-    """There is no campaign yet, and nothing says what to call the first one."""
 
 
 class NoSuchCampaignError(Exception):
@@ -111,31 +107,6 @@ class CampaignCorrection:
     campaign_id: UUID
     fields: Mapping[Correctable, str | int | bool]
     based_on: Position | None
-
-
-def make_first_campaign(database: Database, name: str | None) -> None:
-    """Make a campaign with its lists when the notebook has none.
-
-    All of it is one change that the notebook itself makes, in the campaign's
-    own history: a server killed meanwhile leaves none of it. Where there is a
-    campaign already nothing happens, and the name is not looked at.
-
-    Args:
-        database: The open database.
-        name: What to call the campaign; None when nothing says.
-
-    Raises:
-        NoCampaignNameError: There is no campaign, and no name for one.
-        sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
-    """
-    campaign_id = uuid7()
-    with record_change(database, user_id=None, campaign_id=campaign_id) as write:
-        if write.connection.scalar(select(CAMPAIGN.c.id).limit(1)) is not None:
-            return
-        if name is None:
-            message = "there is no campaign yet, and no name for the first one"
-            raise NoCampaignNameError(message)
-        write_new_campaign(write, campaign_id, name)
 
 
 def make_campaign(
@@ -256,18 +227,6 @@ def correct_campaign(database: Database, correction: CampaignCorrection, *, user
         write.change(CAMPAIGN, {"id": campaign_id, **differing})
         if present["archived"]:
             link_all_who_wait(write, campaign_id)
-
-
-def find_campaigns(connection: Connection) -> Sequence[RowMapping]:
-    """Find every campaign.
-
-    Args:
-        connection: What to read with.
-
-    Returns:
-        The campaigns in the order they were made, which their identifiers have.
-    """
-    return connection.execute(select(CAMPAIGN).order_by(CAMPAIGN.c.id)).mappings().all()
 
 
 def find_campaigns_with_member_counts(connection: Connection) -> Sequence[RowMapping]:

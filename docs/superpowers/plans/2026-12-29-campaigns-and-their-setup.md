@@ -91,7 +91,6 @@ Branch `feat/727-add-member`. Refs #727. Done: [#750](https://github.com/pvliesd
 - **For section 13:** the description of `Addition.request_id` speaks of "the text it has not saved yet": word it for anything that is added.
 - **For sections 13 and 17:** the generated tests leave out a `name` that is blank to only one of the description and the server, as they do a title.
 - **For section 17:** `find_member_added_by` finds any member that a requested change touched, so a change that makes a campaign with its first member would be shown as that member.
-- **For section 43:** while the roster file exists, someone who is added without a user and then listed in the file gets a second member, since the file matches by user only.
 
 ### 3. feat(api): correct a member
 
@@ -104,7 +103,6 @@ Branch `feat/727-correct-member`. Refs #727. Done: [#752](https://github.com/pvl
 - **For section 4:** [the API page](../../design/api.md) (Adding a member, Correcting a member, Who may read and change a campaign), the ontology (Member, Open) and the threat model say that nothing links a user.
 - **For sections 11 and 14:** `correct_member` is the pattern. A correction with no field is a 422 for a member, said by `minProperties`, since an `anyOf` makes the client's type `unknown`; for an entity it is a 200, and the API page says that they differ. A campaign and a list do as a member does.
 - **For section 19:** the API page and the threat model say that nothing in the notebook brings back the last member who was put out, until #731. Correct both there.
-- **For section 43:** until the roster file goes, each start gives a member it lists the file's name again.
 
 ### 4. feat(api): link a user to a member
 
@@ -121,7 +119,6 @@ Branch `feat/727-link-user`. Closes #727. Done: [#753](https://github.com/pvlies
 - **For section 7:** the threat model says there that a member can also learn whether a user identifier they hold exists here, from `no-such-user`.
 - **For section 7 and every later section with a route:** a route with a typed 404 replaces the 404 of the campaign's router, so its model is a union with `PlainProblem`, as `_NOT_THERE` is. For the generated tests, `USER_IDS` in `known_notebook.py` has 20 users without a member.
 - **For section 19:** the API page and the threat model cover unlinking the last user too, with the roster file as the exception. Correct both there.
-- **For section 43:** until the roster file goes, a user who was unlinked and is still listed gets a new linked member at the next start.
 
 ## Users found by name (#743)
 
@@ -199,7 +196,6 @@ Branch `feat/745-wait`. Refs #745. Done: [#759](https://github.com/pvliesdonk/wh
 - **For section 10:** a member can still wait for a name whose user has since been linked to another member there, so the login handles `UserHasAMemberError`.
 - **For section 17:** `checked_link(write, campaign_id, find_link(write.connection, user_id, waits_for))`.
 - **For sections 28 and 32:** `waits_for` is in every member answer. After taking a name away, look at the answer, since it may show a `user_id`.
-- **For section 43:** until the roster file goes, a user it lists gets a second member beside one who waits for them. Section 10 leaves that only for a user whom a login has not linked by then.
 
 ### 10. feat(login): link the member who waits for a user
 
@@ -218,7 +214,6 @@ After a login has written the names, every member who waits for that name is lin
 - **For section 12, bringing back:** `link_who_waits` opens its own change, made by the notebook, so it cannot be used within the change that brings a campaign back. Use `checked_link(write, campaign_id, Link(user_id=...), member_id=...)` there, and pass over on `UserHasAMemberError`.
 - **For section 12, the API page:** it says that a login's link is recognised by `made_by` null with `user_id` and `waits_for` in `changed`; a link made by bringing a campaign back has a user instead.
 - **For sections 28 and 32:** a member can go from `waits_for` to `user_id` between two reads without any member doing it.
-- **For section 43:** the bullet "A member who waits is not recognised" in `storage.md` goes with the roster file.
 
 ## A campaign renamed and archived (#728)
 
@@ -335,12 +330,10 @@ Branch `feat/730-make-campaign`. Closes #730. Done: [#783](https://github.com/pv
 
 `POST /api/campaigns` on `admin_router`, with `request_id`, `name` and `first_member`: a `name` and exactly one of `user_id` and `waits_for`, a 422 otherwise. The issue's "identifier of a user at the login service" is older than decision 0021. All of it is one change, and section 4's refusals refuse all of it.
 
-- **The five lists** come from one function in `storage/campaigns.py` that takes an open `Write`. `make_first_campaign` and the test support use it, so that section 43 can take the first away.
+- **The five lists** come from one function in `storage/campaigns.py` that takes an open `Write`. `make_campaign` and the test support use it.
 - **The answer** is the campaign, also to an admin who is not part of it: they just wrote all that is in it.
 - **For section 18:** follow `every_user_router`. The log test in `test_admin_routes.py` keeps its made-up read.
 - **For sections 19 and 20:** neither the answer to a repeat nor `request-id-reused` tells an admin who is not part of the campaign its present state. Keep it so.
-- **For section 43, the tests:** `write_new_campaign`, and `add_campaign_with_lists` in `tests/support/campaigns.py`, are ready. The storage tests still use `make_first_campaign`.
-- **For section 43, the documents:** the warnings about the roster file and a second campaign in `README.md`, `storage.md` and `compose.yaml` go then.
 
 ### 18. feat(api): list every campaign for an admin
 
@@ -564,7 +557,6 @@ Branch `feat/733-in-none`. Refs #733. Done: [#821](https://github.com/pvliesdonk
 - **The identifier is the subject,** which `WHATSHISNAME_ADMINS` takes, and not the notebook's own identifier of the user.
 - **The words over it and the layout** are the canvas's (`CampNone`, `CampNoAdmin`).
 - **For sections 29 to 32:** the page sends a user to someone in the campaign, who can add them only through the API until these are there. The README (Temporary: the campaign's members) and the look (Part of no campaign, "through the API so far") say so, and `login.md` (Telling the client) says that no screen shows others' usernames: correct each in the section that makes it untrue.
-- **For section 43:** the README explains how to find a subject in the part on the roster file, step 2, and `WHATSHISNAME_ADMINS` points there: keep that text when the part goes.
 
 ### 28a. refactor(client): keep what a campaign's screens share above them
 
@@ -1753,7 +1745,6 @@ Branch `chore/735-developer-admin`. Refs #735. Done: [#886](https://github.com/p
 - **By name and without an option** (Proposal), as the roster file beside the script makes `dev` the one member. So each kind of user can be looked at: `make serve-api` is an admin who is part of the campaign, `make serve-api DEV_USER=zoë` someone who is neither, beside an admin once `dev` has run in the same folder, and before that in a notebook without one. An admin who is part of no campaign is `dev` after archiving themselves on the roster.
 - **The browser tests' user is an admin** from here on, since they run as `dev`. Those that read the identifier on the page of a user who is part of no campaign need a notebook without an admin, and now say so.
 - **For section 40, the tests:** `giveUser(page, { is_admin: false })` in `client/e2e/campaign.ts` makes the page's user no admin. Only the page is told: the server goes on answering what an admin may read. What it refuses anyone else has its tests in `tests/api/`.
-- **For section 43:** the script makes the campaign through the API as an admin, so a new folder that is first started under another name has nobody to make it.
 
 ### 40b. feat(client): read every campaign for an admin
 
@@ -2061,7 +2052,7 @@ The sheet that section 42's button opens, `view/MakeCampaignSheet.svelte`, on wh
 
 ### 42. feat(client): make a campaign
 
-Branch `feat/735-make-button`. Closes #735.
+Branch `feat/735-make-button`. Closes #735. Done: [#914](https://github.com/pvliesdonk/whatshisname/pull/914).
 
 "Make a campaign" on the list and in the empty notebook opens the sheet of section 42e, and the campaign that is made opens from the list, beside it on a tablet.
 
@@ -2079,10 +2070,6 @@ What later sections need to know of it:
 
 | Section | What it finds |
 |---|---|
-| 43 | By hand, a developer's run makes its campaign in the app: as `dev`, All campaigns, Make a campaign, with `dev` as the first member's user, or through `POST /api/campaigns` with a `request_id`, a `name` and a `first_member` with a `name` and either a `user_id` or a `waits_for`. A user has an id only once they have logged in, and `GET /api/me` gives their own; `waits_for: "dev"` needs none |
-| 43 | The browser tests can send that same request before the first test, by `request` of Playwright. A fixed `request_id` with the same names makes no second campaign when it is sent again. `makeCampaigns` in `client/e2e/campaign.ts` is not for that: it answers in the server's place, so that no campaign of one test is there for the others |
-| 43 | The notebook without a campaign: at `#/` an admin reads that they are part of no campaign, and under it "You are an admin of this notebook. You can make a campaign, or add yourself to one.", with All campaigns. That leads to "This notebook has no campaign yet" with "Make a campaign". Anyone else reads the first of these alone, and is not told that there is no campaign. So no screen has to change for it |
-| 43 | `giveNoCampaign` of the browser tests answers the making of a campaign too, as a read, so a test that makes one calls `makeCampaigns` after it |
 | 44 | Until an admin is named, nobody has "Make a campaign", and the page of a user who is part of no campaign gives them the identifier to name. So the README's steps can end with All campaigns, Make a campaign, and the admin as the first member |
 
 ## The end of the roster file (#488)
@@ -2091,11 +2078,17 @@ What later sections need to know of it:
 
 Branch `feat/488-no-first-campaign`. Refs #488.
 
-`storage/temporary_roster.py`, `make_first_campaign`, both settings and what reads them go, with `scripts/developer_roster.toml` and what `compose.yaml`, the README, the storage and login pages and the threat model (T20) say of them. Nothing is built for a setting that is left over.
+`storage/temporary_roster.py`, `make_first_campaign`, both settings and what reads them go, with `scripts/developer_roster.toml` and what the documents say of them. Nothing is built for a setting that is left over. A start makes no campaign and changes none, however many there are.
 
-- **A developer's run and the browser tests** have an admin since section 40a, the user called `dev`, and make their campaign and its first member through the API, at the start of the run (Proposal), since every browser test shares one database.
-- **`make image-check`** looks for a campaign's name in the backup: it looks for something else that the first start wrote.
-- **The tests' own campaigns** come from section 17's function. If the tests alone pass the size limit, they move in a pull request before this one.
+- **`scripts/developer_server.py` makes the campaign** for a developer's run and for the browser tests, through the API, when it runs as `dev` and the notebook has none, archived ones counted. It asks the application in process before it hands it to uvicorn, so nothing waits for a server to listen, and it is one place for `make serve-api` and for both servers of the browser tests, before any test runs. It looks for a campaign first and does not go by a fixed `request_id`, which would make a second one in a folder that has a campaign of an earlier build.
+- **`make image-check`** compares the row of `generation` in the backup with that of the database: random bytes that no other database has, and the marker that the start set.
+- **Threat T20 is gone** with the file, and its number is not used again.
+
+What section 44 needs to know of it:
+
+- **Where the start knows both:** `serve` in `src/whatshisname/api/serve.py` has the open database, after `open_data_folder`, and `notebook.admins`, whose `subjects` are empty when the setting names nobody. No function asks any more whether there is a campaign at all: `find_campaigns` went, since nothing used it. `_log_to_standard_error` has run by then, so a warning of the package's log shows. A developer's run as another name than `dev` names `dev` as an admin, so it is not told.
+- **A test that it touches:** `test_an_upgrade_is_told_on_standard_error` in `tests/api/test_serve_process.py` starts on a database that has the table `generation` alone. Once a start reads `campaign`, it needs that table too (revisions `0002` and `0005`), and its count of lines in the log is exact.
+- **The README's steps** are in "The first campaign": log in and copy the identifier, set `WHATSHISNAME_ADMINS`, load the page again and make the campaign. What the log says at a start comes before the first. "Running the image" and the comment at the top of `compose.yaml` lead there, and storage.md has the start under "A new campaign".
 
 ### 44. feat: say in the log how to name an admin
 

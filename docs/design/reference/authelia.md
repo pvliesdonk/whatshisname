@@ -167,7 +167,7 @@ re-run here.
 
 - Covers: the release line; the forward-auth (`/api/authz/forward-auth`) answers to an unauthenticated request; its authentication strategies (cookie, `Authorization` header); the session cookie's scope, lifetime and inactivity accounting; the OpenID Connect provider's flows, client types, tokens, claims, endpoints and CORS; how forward-auth and the provider share a session.
 - Does not cover: the `ExtAuthz`, `AuthRequest` and `Legacy` implementations beyond their names; second-factor methods; Redis or database configuration; Authelia's own REST API; browser behaviour (`fetch`, `EventSource`, cookies on home-screen apps).
-- Depended on by: research issue #267 (how the notebook authenticates behind Authelia); `docs/design/login.md`; the README, Temporary: the campaign's members (#450). The labels and access rules of the README's example are in [Authelia as the login behind Traefik's ForwardAuth](authelia-forward-auth.md).
+- Depended on by: research issue #267 (how the notebook authenticates behind Authelia); `docs/design/login.md`; the README, The first campaign. The labels and access rules of the README's example are in [Authelia as the login behind Traefik's ForwardAuth](authelia-forward-auth.md).
 
 ## Claims
 

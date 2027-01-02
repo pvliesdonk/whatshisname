@@ -17,16 +17,16 @@ import {
 	savedBefore
 } from '../tests/support/problems.ts';
 
-/** The developer's fixed name the tests' servers run with: a member by scripts/developer_roster.toml, and an admin. */
+/** The developer's fixed name the tests' servers run with: an admin, and a member of the campaign that scripts/developer_server.py makes. */
 export const TESTS_USER = 'dev';
 
 type Schemas = components['schemas'];
 
-/** The campaign the server made at its start, with its lists in order. */
+/** The campaign that the script made before the server listened, with its lists in order. */
 export interface ServedCampaign {
 	id: string;
 	name: string;
-	/** Never empty: the server makes the first campaign with its lists. */
+	/** Never empty: a campaign starts with five lists. */
 	lists: [Schemas['List'], ...Schemas['List'][]];
 }
 

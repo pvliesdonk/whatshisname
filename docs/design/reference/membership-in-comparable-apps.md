@@ -198,15 +198,10 @@ without a user is part of the domain; as built, having a member in a campaign
 is what lets a user read and change it, an admin has its roster, its name and
 its archiving besides, and "**DM** (or GM) is not a concept"
 ([ontology](../ontology.md), The group). A member of the campaign links a user
-to a member in the app, and for the first of them the operator writes who has a user in a file, each with a name
-and a `subject`, "her identifier at the login service, never a username or an email address"
-([storage](../storage.md), Temporary: the roster from a file). That file leaves
-out a member whose user has never logged in, until the first start after that
-login, so none that the file gives exists before a first login (the same
-section); one added in the app has the user chosen for them, who has logged in,
-or none.
-Who links a
-user to a member and who may make a campaign, the owner answered on
+to a member in the app, and for the first of them the admin who makes the
+campaign ([API](../api.md), Making a campaign). A member has the user chosen
+for them, who has logged in, waits for a username, or has neither.
+Who links a user to a member and who may make a campaign, the owner answered on
 27 December 2026 ([ontology](../ontology.md), Admin and Member; research issue
 [#328](https://github.com/pvliesdonk/whatshisname/issues/328)): any member or
 an admin links a user, and an admin makes a campaign. That is

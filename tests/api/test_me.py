@@ -19,7 +19,6 @@ from tests.support.campaigns import add_member
 from tests.support.login import HEADER_ISSUER, HeaderLogin
 from whatshisname.api.admins import Admins
 from whatshisname.api.app import CLIENT_DIR_VARIABLE, create_app
-from whatshisname.storage.temporary_roster import ListedMember, TemporaryRoster, fill_roster
 from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
@@ -156,15 +155,3 @@ async def test_the_id_is_the_one_on_the_users_member(
     members = (await notebook_client.get(f"/api/campaigns/{campaign_id}/members")).json()["data"]
 
     assert [member["name"] for member in members if member["user_id"] == me["id"]] == ["Alice"]
-
-
-async def test_the_subject_is_what_the_roster_file_needs(
-    notebook: Database, campaign_id: UUID, browser: Browser
-) -> None:
-    # Temporary: it goes with the roster file (#488).
-    await browser.log_in()
-    me = (await browser.http.get("/api/me")).json()
-    fill_roster(notebook, TemporaryRoster(ISSUER, (ListedMember("Anna", me["subject"]),)))
-    members = (await browser.http.get(f"/api/campaigns/{campaign_id}/members")).json()["data"]
-
-    assert [(member["name"], member["user_id"]) for member in members] == [("Anna", me["id"])]

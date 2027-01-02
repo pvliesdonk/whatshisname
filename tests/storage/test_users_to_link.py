@@ -6,11 +6,13 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from tests.support.campaigns import add_another_campaign, add_member, user_named
-from tests.support.database import rows
-from whatshisname.storage.campaigns import make_first_campaign
+from tests.support.campaigns import (
+    add_another_campaign,
+    add_campaign_with_lists,
+    add_member,
+    user_named,
+)
 from whatshisname.storage.members import users_to_link
-from whatshisname.storage.tables import CAMPAIGN
 
 if TYPE_CHECKING:
     from uuid import UUID
@@ -23,8 +25,7 @@ pytestmark = pytest.mark.medium
 @pytest.fixture
 def here(database: Database) -> UUID:
     """The campaign to link someone in, in use, which Anna is part of."""
-    make_first_campaign(database, "The Salt Road")
-    campaign_id: UUID = rows(database, CAMPAIGN)[0]["id"]
+    campaign_id = add_campaign_with_lists(database)
     add_member(database, campaign_id, name="Anna", user_id=user_named(database, "anna"), archived=0)
     # A member without a user, whom no part of the question may trip over.
     add_member(database, campaign_id, name="Nobody", user_id=None, archived=0)

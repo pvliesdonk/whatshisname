@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Tests of the script that starts the server for a developer."""
 
+import asyncio
 from contextlib import closing
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
@@ -10,7 +11,8 @@ import httpx2
 import pytest
 
 from scripts import developer_server
-from scripts.developer_server import CAMPAIGN_NAME, DEVELOPER_ISSUER, main
+from scripts.developer_server import CAMPAIGN_NAME, DEVELOPER_ISSUER, MEMBER_NAME, main
+from tests.support.campaigns import add_another_campaign
 from tests.support.database import rows
 from whatshisname.api.app import CLIENT_DIR_VARIABLE
 from whatshisname.api.login import LoginSettingsError
@@ -23,7 +25,7 @@ from whatshisname.api.oidc import (
 )
 from whatshisname.api.serve import ROOT_PATH_VARIABLE
 from whatshisname.storage.engines import open_database
-from whatshisname.storage.tables import CAMPAIGN, MEMBER, USER, USER_CLAIMS
+from whatshisname.storage.tables import CAMPAIGN, CHANGE, MEMBER, USER, USER_CLAIMS
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -44,14 +46,24 @@ def data_folder(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     return folder
 
 
-async def _who_asks(app: FastAPI) -> dict[str, Any]:
+def _who_asks(app: FastAPI) -> dict[str, Any]:
     """What an application the script made says of whoever asks."""
-    transport = httpx2.ASGITransport(app=app)
-    # The script closed the database when it stopped serving; the request opens it again.
-    with closing(app.state.database):
+
+    async def ask() -> dict[str, Any]:
+        transport = httpx2.ASGITransport(app=app)
         async with httpx2.AsyncClient(transport=transport, base_url="http://test") as client:
             answer: dict[str, Any] = (await client.get("/api/me")).json()
-    return answer
+        return answer
+
+    # The script closed the database when it stopped serving; the request opens it again.
+    with closing(app.state.database):
+        return asyncio.run(ask())
+
+
+def _notebook_in(folder: Path) -> dict[str, list[dict[str, Any]]]:
+    """The users, campaigns, members and changes in a folder's database."""
+    with closing(open_database(folder / "notebook.db")) as database:
+        return {table.name: rows(database, table) for table in (USER, CAMPAIGN, MEMBER, CHANGE)}
 
 
 def test_the_script_serves_on_loopback_with_the_options_of_the_package() -> None:
@@ -87,25 +99,55 @@ def test_the_script_takes_no_blank_name(name: str, capsys: pytest.CaptureFixture
     assert calls == []
 
 
-def test_the_script_makes_the_developers_folder_and_a_database_with_a_campaign(
+def test_the_developer_is_in_a_campaign_before_the_server_listens(data_folder: Path) -> None:
+    while_serving: dict[str, list[dict[str, Any]]] = {}
+    main([], run=lambda _app, **_kwargs: while_serving.update(_notebook_in(data_folder)))
+
+    [user] = while_serving["user"]
+    [campaign] = while_serving["campaign"]
+    [member] = while_serving["member"]
+    assert (campaign["name"], campaign["archived"]) == (CAMPAIGN_NAME, 0)
+    assert (member["campaign_id"], member["user_id"]) == (campaign["id"], user["id"])
+    assert (member["name"], member["archived"]) == (MEMBER_NAME, 0)
+    # As the API records it: made by the developer, not by the notebook itself.
+    made = while_serving["change"][-1]
+    assert (made["campaign_id"], made["user_id"]) == (campaign["id"], user["id"])
+
+
+def test_a_second_start_changes_nothing(data_folder: Path) -> None:
+    main([], run=lambda _app, **_kwargs: None)
+    before = _notebook_in(data_folder)
+    main([], run=lambda _app, **_kwargs: None)
+    assert _notebook_in(data_folder) == before
+
+
+def test_a_notebook_that_has_a_campaign_gets_no_other(data_folder: Path) -> None:
+    # Made by another way than this script's, archived, and without the developer.
+    main(["--name", "zoë"], run=lambda _app, **_kwargs: None)
+    with closing(open_database(data_folder / "notebook.db")) as database:
+        campaign_id = add_another_campaign(database, 1, archived=1)
+    main([], run=lambda _app, **_kwargs: None)
+    notebook = _notebook_in(data_folder)
+    assert [each["id"] for each in notebook["campaign"]] == [campaign_id]
+    assert notebook["member"] == []
+
+
+def test_another_name_starts_a_notebook_without_a_campaign_until_the_developer_does(
     data_folder: Path,
 ) -> None:
+    main(["--name", "zoë"], run=lambda _app, **_kwargs: None)
+    assert _notebook_in(data_folder)["campaign"] == []
     main([], run=lambda _app, **_kwargs: None)
-    assert [path.name for path in data_folder.iterdir()] == ["notebook.db"]
-    with closing(open_database(data_folder / "notebook.db")) as database:
-        assert [campaign["name"] for campaign in rows(database, CAMPAIGN)] == [CAMPAIGN_NAME]
+    assert [each["name"] for each in _notebook_in(data_folder)["campaign"]] == [CAMPAIGN_NAME]
 
 
-@pytest.mark.parametrize(("argv", "names"), [([], ["Dev"]), (["--name", "zoë"], [])])
-def test_the_developer_is_in_the_campaign_from_the_first_start_and_another_name_is_not(
-    data_folder: Path, argv: list[str], names: list[str]
-) -> None:
-    main(argv, run=lambda _app, **_kwargs: None)
-    with closing(open_database(data_folder / "notebook.db")) as database:
-        [user] = rows(database, USER)
-        members = rows(database, MEMBER)
-    assert [member["name"] for member in members] == names
-    assert all(member["user_id"] == user["id"] for member in members)
+def test_the_start_ends_when_the_api_refuses_the_campaign(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The name is the script's own and no argument gives it, so there is no seam.
+    monkeypatch.setattr(developer_server, "CAMPAIGN_NAME", " ")
+    calls: list[object] = []
+    with pytest.raises(httpx2.HTTPStatusError, match="422"):
+        main([], run=lambda app, **_kwargs: calls.append(app))
+    assert calls == []
 
 
 def test_the_developers_name_is_kept_as_both_names_a_login_service_gives(
@@ -117,25 +159,6 @@ def test_the_developers_name_is_kept_as_both_names_a_login_service_gives(
         [names] = rows(database, USER_CLAIMS)
     assert names["user_id"] == user["id"]
     assert (names["name"], names["preferred_username"]) == ("zoë", "zoë")
-
-
-def test_a_mistake_in_the_roster_file_is_refused_with_a_message(
-    data_folder: Path,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    # The file is the script's own and no argument names it, so there is no seam.
-    broken = tmp_path / "broken_roster.toml"
-    broken.write_text("[[member]]", "utf-8")
-    monkeypatch.setattr("scripts.developer_server.ROSTER_FILE", broken)
-    calls: list[object] = []
-    with pytest.raises(SystemExit):
-        main([], run=lambda app, **_kwargs: calls.append(app))
-    assert "the roster of a developer's run: " in (said := capsys.readouterr().err)
-    assert "member 1 has no name" in said
-    assert calls == []
-    assert not (data_folder / "notebook.db").exists()
 
 
 def test_the_script_keeps_its_database_in_the_folder_it_is_given(
@@ -160,28 +183,25 @@ def test_a_folder_the_script_cannot_use_is_named_by_its_option(
     assert calls == []
 
 
-@pytest.mark.anyio
 @pytest.mark.parametrize(("argv", "name"), [([], "dev"), (["--name", " zoë "], "zoë")])
-async def test_every_request_is_from_the_fixed_name(argv: list[str], name: str) -> None:
+def test_every_request_is_from_the_fixed_name(argv: list[str], name: str) -> None:
     apps: list[FastAPI] = []
     main(argv, run=lambda app, **_kwargs: apps.append(app))
-    assert (await _who_asks(apps[0]))["name"] == name
+    assert _who_asks(apps[0])["name"] == name
 
 
-@pytest.mark.anyio
-async def test_the_developer_is_an_admin_and_another_name_is_not() -> None:
+def test_the_developer_is_an_admin_and_another_name_is_not() -> None:
     apps: list[FastAPI] = []
     answers: list[tuple[bool, bool]] = []
     for name in ["zoë", "dev", "zoë"]:
         main(["--name", name], run=lambda app, **_kwargs: apps.append(app))
-        answer = await _who_asks(apps[-1])
+        answer = _who_asks(apps[-1])
         answers.append((answer["is_admin"], answer["notebook_has_admin"]))
     # The notebook has no admin until dev is in its database.
     assert answers == [(False, False), (True, True), (False, True)]
 
 
-@pytest.mark.anyio
-async def test_the_script_records_its_user_once_and_says_who_each_request_is_from(
+def test_the_script_records_its_user_once_and_says_who_each_request_is_from(
     data_folder: Path,
 ) -> None:
     apps: list[FastAPI] = []
@@ -191,7 +211,7 @@ async def test_the_script_records_its_user_once_and_says_who_each_request_is_fro
     with closing(open_database(data_folder / "notebook.db")) as database:
         users = {user["id"]: (user["issuer"], user["subject"]) for user in rows(database, USER)}
     assert sorted(users.values()) == [(DEVELOPER_ISSUER, "dev"), (DEVELOPER_ISSUER, "zoë")]
-    asking = await _who_asks(apps[1])
+    asking = _who_asks(apps[1])
     assert users[UUID(asking["id"])] == (DEVELOPER_ISSUER, asking["subject"])
     assert asking["subject"] == "zoë"
 

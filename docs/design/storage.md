@@ -2,7 +2,7 @@
 
 How the server keeps its data: one SQLite database (decision [0007](../decisions/0007-sqlite.md)), reached through SQLAlchemy Core, synchronously (decision [0011](../decisions/0011-database-access.md)). The [storage design](../superpowers/specs/2026-12-22-storage-design.md) is the plan for what is not built yet.
 
-Built today: finding the database in the operator's folder, keeping a second server off it, making it at a first start, bringing it up to date, opening it, noticing that the last stop was not clean, backing it up, putting a backup back, one way to write to it and one to read it, and the login sessions and the names of its users it keeps beside that. The server does all but the last six at its start ([Architecture](architecture.md), Server); a backup and a restore are each a command of their own, and the server makes one itself before it brings a database up to date. The tables are those of the history, of users and of campaigns with their lists, members, entities, sessions and entries (Writing, below), the generation's, that of the login sessions and that of the names of users (both below). What writes to the history today is a start that finds no campaign, which makes one (The first campaign, below), a start with a roster file that says something new (Temporary: the roster from a file, below), a login, which adds the user at their first one ([Login](login.md), The user behind a login), and a member who adds or corrects an entity, adds text to its journal, corrects an entry there, starts a session, by itself or with such a text, adds or corrects a member, adds or corrects a list, or corrects the campaign, and an admin who makes a campaign (A new campaign, below), adds or corrects a member of any campaign, or renames, archives or brings back any. The member and the admin do so through the API ([API](api.md), A route that writes).
+Built today: finding the database in the operator's folder, keeping a second server off it, making it at a first start, bringing it up to date, opening it, noticing that the last stop was not clean, backing it up, putting a backup back, one way to write to it and one to read it, and the login sessions and the names of its users it keeps beside that. The server does all but the last six at its start ([Architecture](architecture.md), Server); a backup and a restore are each a command of their own, and the server makes one itself before it brings a database up to date. The tables are those of the history, of users and of campaigns with their lists, members, entities, sessions and entries (Writing, below), the generation's, that of the login sessions and that of the names of users (both below). What writes to the history today is a login, which adds the user at their first one ([Login](login.md), The user behind a login), and a member who adds or corrects an entity, adds text to its journal, corrects an entry there, starts a session, by itself or with such a text, adds or corrects a member, adds or corrects a list, or corrects the campaign, and an admin who makes a campaign (A new campaign, below), adds or corrects a member of any campaign, or renames, archives or brings back any. The member and the admin do so through the API ([API](api.md), A route that writes).
 
 ## The data folder
 
@@ -331,52 +331,11 @@ A text for an entry holds a mention ([ontology](ontology.md), Mention) as `@[e:<
 
 ### A new campaign
 
-`write_new_campaign` in `whatshisname.storage.campaigns` writes a campaign as each one starts ([flow page](../superpowers/specs/2026-12-20-capture-flow.md), section 6): with session number 1 and five lists, in this order: Quests, Places, People & things, Lore & rumours, and Loot. Quests and Loot have a checkbox. They are data the notebook writes once for each campaign; no other code knows a list by its name. It takes an open `Write`, so that what makes the campaign can add to the same change.
+`write_new_campaign` in `whatshisname.storage.campaigns` writes a campaign as each one starts ([flow page](../superpowers/specs/2026-12-20-capture-flow.md), section 6): with session number 1 and five lists, in this order: Quests, Places, People & things, Lore & rumours, and Loot. Quests and Loot have a checkbox. They are data the notebook writes once for each campaign; no other code knows a list by its name. It takes an open `Write`, so that what makes the campaign can add to the same change. **The server's start makes none** ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)): a new notebook has no campaign until an admin makes one, and a start changes nothing in the campaigns that are there, however many.
 
-`make_campaign` adds the campaign's first member in that change, which an admin makes ([#730](https://github.com/pvliesdonk/whatshisname/issues/730); [API](api.md), Making a campaign). The member is written as any other is (`write_new_member` in `whatshisname.storage.members`), and a link that cannot be made leaves no campaign. **What such a request added is the campaign**, and neither the member nor the lists: `find_member_added_by` and `find_list_added_by` give None for its change. `find_campaign_as_made` gives the campaign as that change left it, which is the answer to a repeat ([API](api.md), Making a campaign).
-
-### The first campaign
-
-`make_first_campaign(database, name)` in `whatshisname.storage.campaigns` makes a campaign when the notebook has none ([#449](https://github.com/pvliesdonk/whatshisname/issues/449)), without a member.
-
-- **It is one change, which the notebook itself makes**, in the campaign's own history. So a server that is killed meanwhile leaves no campaign at all, and the next one makes it whole.
-- **Where there is a campaign, nothing happens**, whatever the name. It looks and writes in one database transaction.
-- **`serve` calls it at every start**, once the database is open and before uvicorn runs. So a database an earlier build left without a campaign gets one, and so does a backup of such a database that was put back.
-- **The name is the operator's**, `WHATSHISNAME_FIRST_CAMPAIGN_NAME`, without the spaces around it. A developer's run has one of its own ([Login](login.md), Developer's run). Whoever is part of the campaign can change it later (A correction that meets another, above).
-- **Without a name and without a campaign** it raises `NoCampaignNameError` and writes nothing, and the start is refused with a message that names the setting. A name made up by the server would stay, and nobody would have been asked. By then a first start has made its database and an upgrade is done; both are kept, and the next start with a name goes on from there.
-- **Once there is a campaign the setting is not looked at.** The README advises to remove it: a start that wrongly finds an empty folder, as when a disk is not mounted, is then refused instead of answered with a new campaign.
+`make_campaign` adds the campaign's first member in that change, which an admin makes ([#730](https://github.com/pvliesdonk/whatshisname/issues/730); [API](api.md), Making a campaign). A server that is killed meanwhile leaves no campaign at all. The member is written as any other is (`write_new_member` in `whatshisname.storage.members`), and a link that cannot be made leaves no campaign. **What such a request added is the campaign**, and neither the member nor the lists: `find_member_added_by` and `find_list_added_by` give None for its change. `find_campaign_as_made` gives the campaign as that change left it, which is the answer to a repeat ([API](api.md), Making a campaign).
 
 `tests/storage/test_campaigns.py` and `tests/api/test_serve.py` have these.
-
-### Temporary: the roster from a file
-
-**This is not design, and goes.** The roster's home is the database. Members get there from a small file that the operator writes (the owner, 20 December 2026; [flow page](../superpowers/specs/2026-12-20-capture-flow.md), section 6) for as long as a notebook starts with a campaign that nobody is part of. Everyone after the first is let in on the roster's screen, which adds a member, links them to a user or has them wait for one ([The look](look.md), The roster); the file is still there for that first one, whom nobody in the campaign can let in, and [#488](https://github.com/pvliesdonk/whatshisname/issues/488) removes the file and all that reads it. Nothing is to be built on it: `whatshisname.storage.temporary_roster` is a module that can be deleted whole, with this section and its tests.
-
-The operator names the file with `WHATSHISNAME_TEMPORARY_ROSTER_FILE`; the README, "Temporary: the campaign's members", says how to write it and bind it. Without the setting, or with a blank one, the roster stays as it is.
-
-- **The file is read before the database is opened**, so a mistake in it ends the start with a message that names the setting, and no database is made or upgraded. Only that there is not exactly one campaign shows later; no member is written then either.
-- **`serve` fills the roster at every start**, after the first campaign is made and the login is put in front of the application, and before uvicorn runs. A developer's run records its user when its login is put in front, and so has its member from the first start ([Login](login.md), Developer's run).
-- **As long as the file is there it has the last word on names**: each start gives a member the name in the file again.
-
-The file is TOML, which Python reads itself:
-
-```toml
-[[member]]
-name = "Anna"
-subject = "4f1c3f0e-…"  # her identifier at the login service, never a username or an email address
-```
-
-- **`read_temporary_roster(path, issuer=...)` takes all of the file or none of it.** It refuses, with a `TemporaryRosterError`, a file it cannot read, text that is not TOML, anything but members, a member with anything but a name and a subject or without one of the two, one that is blank or no text, and a subject that is there twice. The message says where, by the line when the text is no TOML and by the member's place in the file otherwise, and repeats no name or subject, since it goes to the log. Spaces around a name or a subject are left out. Two members may have the same name.
-- **The issuer is not in the file**: it is the login's own, `WHATSHISNAME_OIDC_ISSUER`, or that of a developer's run.
-- **`fill_roster(database, roster)` writes what differs, as one change** that the notebook itself makes, in the campaign's history; when nothing differs there is no change. It never removes or archives a member: one who is no longer in the file stays, and keeps what being a member allows. An archived member who is in the file is renamed and stays archived.
-- **An archived campaign is passed over**, since nothing in one changes ([API](api.md), An archived campaign). The start succeeds and writes nothing in it, and a line in the log says that the file was passed over. The first start after the campaign is brought back fills the roster.
-- **A member is recognised by the user they are linked to**, so another name for the same subject is a rename. Another subject names another user, and gives a second member beside the first.
-- **A member whose user has never logged in is left out**, and the log says so at each start, by the member's place in the file. A user is made by a login only ([Login](login.md), The user behind a login), so there is nobody to link the member to, and a member without a user could not be recognised at the next start. The first start after that login adds them.
-- **A user who was unlinked and is still in the file gets a new member at the next start**, and so is part of the campaign again: nothing else tells the file's member from one who was never added. Archiving their member keeps them out.
-- **A member who waits is not recognised**: the file has a subject and no `preferred_username`. The login of the user they wait for links them ([Login](login.md), The user behind a login), and from then on they are recognised by that user. A user in the file whom no login has linked by the next start gets a second member then, and the first goes on waiting: one who last logged in before the names were kept, or whose link failed.
-- **It is for the one campaign a notebook has**, which it does not name. With none or with several it refuses rather than guess: once an admin has made a second campaign ([API](api.md), Making a campaign), the server does not start while the file is set.
-
-`tests/storage/test_temporary_roster.py` and `tests/api/test_serve.py` have each of these.
 
 ## Reading
 

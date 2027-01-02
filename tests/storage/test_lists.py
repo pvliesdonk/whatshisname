@@ -13,9 +13,8 @@ from uuid import uuid7
 
 import pytest
 
-from tests.support.campaigns import add_another_campaign, add_entity_in
+from tests.support.campaigns import add_another_campaign, add_campaign_with_lists, add_entity_in
 from tests.support.database import a_request, rows
-from whatshisname.storage.campaigns import make_first_campaign
 from whatshisname.storage.changes import RequestIdReusedError, SentRequest, record_change
 from whatshisname.storage.entities import (
     ChangedSinceError,
@@ -37,7 +36,6 @@ from whatshisname.storage.lists import (
 from whatshisname.storage.members import NewMember, add_member
 from whatshisname.storage.reading import read_notebook, read_position
 from whatshisname.storage.tables import (
-    CAMPAIGN,
     CHANGE,
     ENTITY,
     ENTITY_VERSION,
@@ -63,9 +61,7 @@ def anna(database: Database) -> UUID:
 @pytest.fixture
 def campaign_id(database: Database) -> UUID:
     """The one campaign, with its five lists in use."""
-    make_first_campaign(database, "The Salt Road")
-    found: UUID = rows(database, CAMPAIGN)[0]["id"]
-    return found
+    return add_campaign_with_lists(database)
 
 
 def names_in_order(database: Database, campaign_id: UUID) -> list[tuple[int, str]]:

@@ -7,13 +7,13 @@ stays outside the package and the image, and listens on 127.0.0.1 only, with
 no option to change that: whoever reaches it is that user
 (``docs/design/login.md``, Developer's run).
 
-The user is recorded in the database at the start, and a new database gets a
-campaign with a name of the script's own. Its members are those of
-``developer_roster.toml`` beside the script. The user whose name is ``dev``,
-as it is when none is given, is an admin; a user with another name is not. The
-database is in a folder of its own, ``.data`` in the repository, which git
-ignores and the script makes; remove the folder to start with an empty
-notebook.
+The user is recorded in the database at the start. The user whose name is
+``dev``, as it is when none is given, is an admin; a user with another name is
+not. As ``dev`` the script also makes a campaign when the notebook has none,
+with ``dev`` as its first member, through the API and before the server
+listens. The database is in a folder of its own, ``.data`` in the repository,
+which git ignores and the script makes; remove the folder to start with an
+empty notebook.
 
 Usage: ``python -m scripts.developer_server [--port PORT] [--name NAME]
 [--data-folder FOLDER]``;
@@ -21,20 +21,22 @@ Usage: ``python -m scripts.developer_server [--port PORT] [--name NAME]
 """
 
 import argparse
+import asyncio
 from pathlib import Path
 from typing import TYPE_CHECKING, Final
 from uuid import uuid7
 
+import httpx2
 import uvicorn
 from starlette.authentication import AuthCredentials, AuthenticationBackend
 from starlette.middleware.authentication import AuthenticationMiddleware
 
 from whatshisname.api.admins import Admins
+from whatshisname.api.forgery import REQUEST_HEADER
 from whatshisname.api.login import OPEN_PATHS, RequireLogin
 from whatshisname.api.login_sessions import LoggedInUser
 from whatshisname.api.serve import DEFAULT_PORT, NotebookSettings, serve
 from whatshisname.storage.data_folder import DataFolderError
-from whatshisname.storage.temporary_roster import TemporaryRosterError, read_temporary_roster
 from whatshisname.storage.users import UserClaims, find_or_add_user, keep_claims
 
 if TYPE_CHECKING:
@@ -66,14 +68,10 @@ Only this user is an admin, so that another name shows what everyone else sees.
 """
 
 CAMPAIGN_NAME: Final = "Developer's campaign"
-"""What the campaign in a new developer's database is called."""
+"""What the campaign made for the developer is called."""
 
-ROSTER_FILE: Final = Path(__file__).with_name("developer_roster.toml")
-"""Who is in that campaign.
-
-Temporary: it is read as the operator's roster file is, and goes with it
-(https://github.com/pvliesdonk/whatshisname/issues/488).
-"""
+MEMBER_NAME: Final = "Dev"
+"""What its first member, the developer, is called."""
 
 
 class FixedNameLogin:
@@ -121,6 +119,31 @@ class _OneUser(AuthenticationBackend):
         return AuthCredentials(["authenticated"]), self.user
 
 
+async def _make_a_campaign(app: FastAPI) -> None:
+    """Make a campaign with the developer in it through the API, when the notebook has none.
+
+    The application is asked in process, so nothing has to wait for the server
+    to listen, and nobody is served a notebook without the campaign.
+    """
+    async with httpx2.AsyncClient(
+        transport=httpx2.ASGITransport(app=app),
+        # SonarQube takes this for a connection without encryption (python:S5332).
+        # The transport hands each request to the application; none goes over a network.
+        base_url=f"http://{HOST}",  # NOSONAR
+        headers={REQUEST_HEADER: "developer_server"},
+    ) as client:
+        campaigns = (await client.get("/api/admin/campaigns")).raise_for_status().json()
+        if campaigns["data"]:
+            return
+        new = {
+            "request_id": str(uuid7()),
+            "name": CAMPAIGN_NAME,
+            # The developer is a user already, so the member is linked to them at once.
+            "first_member": {"name": MEMBER_NAME, "waits_for": DEVELOPER},
+        }
+        (await client.post("/api/campaigns", json=new)).raise_for_status()
+
+
 def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.run) -> None:
     """Start the server on this machine only, with every request from one name.
 
@@ -130,8 +153,8 @@ def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.r
 
     Raises:
         SystemExit: An argument is unknown or unusable, such as a blank name
-            or a data folder without its database, or the roster file has a
-            mistake or the database several campaigns.
+            or a data folder without its database.
+        httpx2.HTTPStatusError: The API refused to make the campaign.
     """
     parser = argparse.ArgumentParser(
         prog="python -m scripts.developer_server",
@@ -151,24 +174,27 @@ def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.r
     name = arguments.name.strip()
     if not name:
         parser.error("--name must not be blank: it is who every request is from")
+
+    def run_with_a_campaign(app: FastAPI, **options: object) -> None:
+        # Only an admin can make one.
+        if name == DEVELOPER:
+            asyncio.run(_make_a_campaign(app))
+        run(app, **options)
+
     arguments.data_folder.mkdir(parents=True, exist_ok=True)
     try:
         serve(
             FixedNameLogin(name),
             NotebookSettings(
                 data_folder=arguments.data_folder,
-                first_campaign_name=CAMPAIGN_NAME,
-                temporary_roster=read_temporary_roster(ROSTER_FILE, issuer=DEVELOPER_ISSUER),
                 admins=Admins(DEVELOPER_ISSUER, frozenset({DEVELOPER})),
             ),
             host=HOST,
             port=arguments.port,
-            run=run,
+            run=run_with_a_campaign,
         )
     except DataFolderError as error:
         parser.error(f"--data-folder: {error}")
-    except TemporaryRosterError as error:
-        parser.error(f"the roster of a developer's run: {error}")
 
 
 if __name__ == "__main__":
