@@ -18,7 +18,7 @@ import {
 	type UserToLink
 } from '#lib/api/client.ts';
 import { notTheirs } from '#lib/journal.svelte.ts';
-import { isSameUsername } from '#lib/link-member.svelte.ts';
+import { isSameUsername } from '#lib/users-to-link.svelte.ts';
 
 /** The user who was chosen for a member to add, with the names that tell a person who it is. */
 export type ChosenUser = Readonly<Pick<UserToLink, 'id' | 'name' | 'preferred_username'>>;

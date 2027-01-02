@@ -147,6 +147,7 @@
 	"server_asking": "Asking the server which version it runs…",
 	"server_version": "Server: {name} {version}",
 	"server_unreachable": "The server did not answer.",
+	"only_an_admin": "Only an admin may do this.",
 	"server_error": "The server answered with error {status}.",
 	"server_unreadable": "The server's answer could not be read.",
 	"me_logged_in": "Logged in as {name}",

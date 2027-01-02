@@ -31,6 +31,7 @@ describe('what is said of anything that is not saved', { tags: ['small'] }, () =
 	it.each([
 		['the login has ended', { reason: 'login-ended' }, m.login_ended()],
 		['someone else is logged in', { reason: 'another-user' }, m.not_saved_another_user()],
+		['the user is no admin', { reason: 'not-an-admin' }, m.only_an_admin()],
 		['the entity is gone', { reason: 'no-such-entity' }, m.not_saved_no_entity()],
 		['that list is gone', { reason: 'no-such-list' }, m.not_saved_no_list()],
 		['it mentions what is not there', { reason: 'no-such-mention' }, m.not_saved_no_mention()],

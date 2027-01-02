@@ -27,12 +27,13 @@ export function whyFailed(failure: Failure): string | undefined {
 	}
 }
 
-/** What to say of anything that is not saved, unless the place where it is made has words of its own for the reason. */
+/** What to say of anything that is not saved, or that only an admin may read, unless the place where it is made has words of its own for the reason. */
 export function whyRefused(
 	problem:
 		| Failure
 		| {
-				readonly reason: 'another-user' | 'no-such-entity' | 'no-such-list' | 'no-such-mention';
+				readonly reason:
+					'another-user' | 'not-an-admin' | 'no-such-entity' | 'no-such-list' | 'no-such-mention';
 		  }
 ): string | undefined {
 	switch (problem.reason) {
@@ -40,6 +41,8 @@ export function whyRefused(
 			return m.login_ended();
 		case 'another-user':
 			return m.not_saved_another_user();
+		case 'not-an-admin':
+			return m.only_an_admin();
 		case 'no-such-entity':
 			return m.not_saved_no_entity();
 		case 'no-such-list':

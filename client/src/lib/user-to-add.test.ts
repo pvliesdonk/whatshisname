@@ -11,7 +11,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MEILIN, SANNE } from '../../tests/support/adding-members.ts';
 import { link, saltRoad, serving, type Notebook } from '../../tests/support/campaign.ts';
+import { adminsNotebook } from '../../tests/support/making-campaigns.ts';
 import { createApi } from './api/client.ts';
+import { UnsavedCampaign } from './new-campaign.svelte.ts';
 import { UnsavedMember, type ChosenUser } from './new-member.svelte.ts';
 import { m } from './paraglide/messages.js';
 import { UserToAdd } from './user-to-add.svelte.ts';
@@ -438,5 +440,90 @@ describe('the username that a member to add is to wait for', { tags: ['small'] }
 		typed.take({ name: 'Noor', waitsFor: 'noor', requestId: 'a-request' });
 
 		expect(adding.line).toMatchObject({ heading: 'noor', whyNot: undefined });
+	});
+});
+
+describe('the user of the first member of a campaign to make', { tags: ['small'] }, () => {
+	beforeEach(() => {
+		vi.useFakeTimers();
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	/** The open sheet of a campaign to make, with this user kept by the browser for its first member, and what it asked of the server. */
+	function sheetToMake(user?: ChosenUser, notebook = adminsNotebook()) {
+		const asked: string[] = [];
+		const server = serving(notebook);
+		const api = createApi({
+			baseUrl: 'http://api.test',
+			fetch: (request) => {
+				asked.push(request.url.replace('http://api.test', ''));
+				return server(request);
+			}
+		});
+		const campaign = new UnsavedCampaign(undefined, {
+			name: 'Lanterns of Vey',
+			firstMember: { name: 'Noor', user },
+			requestId: 'a-request'
+		});
+		const adding = new UserToAdd(api, { content: undefined, typed: campaign.firstMember });
+		adding.enter();
+		return { adding, asked, campaign };
+	}
+
+	it('is chosen from every user, also one who has a member in a campaign', async () => {
+		const { adding, asked, campaign } = sheetToMake();
+		expect(adding.line).toMatchObject({ heading: m.member_no_user(), canChoose: true });
+
+		adding.ask();
+		await vi.advanceTimersByTimeAsync(0);
+		const zoe = adding.picking?.users.found.find(({ name }) => name === 'Zoë');
+		if (zoe) adding.choose(zoe);
+
+		expect(asked).toEqual(['/api/admin/users']);
+		expect(adding.picking).toBeUndefined();
+		expect(adding.line?.heading).toBe('Zoë');
+		expect([campaign.firstMember.user?.id, campaign.isReady]).toEqual(['user-zoe', true]);
+	});
+
+	it('can be a username to wait for in their place', () => {
+		const { adding, campaign } = sheetToMake();
+
+		adding.wait('noor');
+
+		expect(adding.line?.heading).toBe('noor');
+		expect([campaign.firstMember.waitsFor, campaign.isReady]).toEqual(['noor', true]);
+	});
+
+	it('is sent, when only the browser kept them, once the list of every user has them, by its names', async () => {
+		const { adding, asked, campaign } = sheetToMake(FORGED);
+		expect(adding.unknown).toBe(SANNE.id);
+		expect(campaign.isReady).toBe(false);
+
+		await adding.recognise();
+
+		expect(asked).toEqual(['/api/admin/users']);
+		expect(adding.line?.heading).toBe('Sanne Vos');
+		expect(campaign.isReady).toBe(true);
+	});
+
+	it('is nobody any more when the list of every user does not have them, without a question for their username', async () => {
+		const { adding, asked, campaign } = sheetToMake({ ...MEILIN, id: 'user-gone' });
+
+		await adding.recognise();
+
+		expect(asked).toEqual(['/api/admin/users']);
+		expect(campaign.firstMember.user).toBeUndefined();
+		expect(adding.line?.whyNot).toBe(m.member_user_lost({ user: 'Mei-Lin' }));
+	});
+
+	it('stays unknown when the user of the page is no admin, which the line says', async () => {
+		const { adding, campaign } = sheetToMake(SANNE, saltRoad());
+
+		await adding.recognise();
+
+		expect(adding.line).toMatchObject({ whyNot: m.only_an_admin(), canTryAgain: true });
+		expect(campaign.isReady).toBe(false);
 	});
 });

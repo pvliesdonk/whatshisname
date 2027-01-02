@@ -26,6 +26,8 @@ export type Entry = components['schemas']['Entry'];
 export type Member = components['schemas']['Member'];
 /** A user whom a member can be linked to, with the member they are in the campaign already, if any. */
 export type UserToLink = components['schemas']['UserToLink'];
+/** A user of the notebook as an admin sees them: by the names that the login service gave at their last login. */
+export type UserWithName = components['schemas']['UserWithName'];
 export type Session = components['schemas']['Session'];
 export type SessionToStart = components['schemas']['SessionToStart'];
 /** What a write of text answers: the entity with its journal, and which session the text went into. */
@@ -163,6 +165,9 @@ export type Answer<T, F = Failure> = { ok: true; value: T } | ({ ok: false } & F
  * is not an admin, or not any more (docs/design/errors.md, not-an-admin).
  */
 export type ReadEveryCampaignFailure = Failure | { reason: 'not-an-admin' };
+
+/** Why the users of the whole notebook were not given: as for its campaigns. */
+export type ReadEveryUserFailure = ReadEveryCampaignFailure;
 
 /**
  * Why no session was started: a failure any call can have, or nobody can tell
@@ -497,6 +502,11 @@ export function readCampaigns(api: Api): Promise<Answer<Read<Campaign[]>>> {
 const NOT_AN_ADMIN: components['schemas']['NotAnAdmin']['type'] =
 	'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#not-an-admin';
 
+/** The refusal that what only an admin may read has beside those of any call. */
+function refusalToAdmin(error: unknown): { reason: 'not-an-admin' } | undefined {
+	return isProblem(error, NOT_AN_ADMIN) ? { reason: 'not-an-admin' } : undefined;
+}
+
 /**
  * Ask the server for every campaign of the notebook, the oldest first, which it gives to an admin
  * alone, part of them or not (docs/design/api.md, What only an admin may do).
@@ -506,8 +516,22 @@ export function readEveryCampaign(
 ): Promise<Answer<Read<CampaignForAdmin[]>, ReadEveryCampaignFailure>> {
 	return answerOf(
 		api.GET('/api/admin/campaigns', { signal: AbortSignal.timeout(SAVE_TIMEOUT) }),
-		(error) => (isProblem(error, NOT_AN_ADMIN) ? { reason: 'not-an-admin' as const } : undefined)
+		refusalToAdmin
 	);
+}
+
+/**
+ * Ask the server for every user of the notebook who has a name, by name, which it gives to an admin
+ * alone (docs/design/api.md, What only an admin may do). As for the users to link, ask again rather
+ * than keep them by the `position`.
+ *
+ * @param signal - Aborted when the answer is no longer wanted.
+ */
+export function readEveryUser(
+	api: Api,
+	signal: AbortSignal
+): Promise<Answer<Read<UserWithName[]>, ReadEveryUserFailure>> {
+	return answerOf(api.GET('/api/admin/users', { signal }), refusalToAdmin);
 }
 
 /** Ask the server for a campaign's lists, in their order, the archived ones too. */

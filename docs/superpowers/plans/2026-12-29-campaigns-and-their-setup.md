@@ -1004,7 +1004,7 @@ As built, with the proposals open to the owner:
 
 For the sections after this one:
 
-- **`UserPicker.svelte`** always has `onwait` now, and `users_nobody` is gone. `UserToAdd` finds the users of one campaign (`UsersToLink`); section 42, which has none yet, needs another source for it.
+- **`UserPicker.svelte`** always has `onwait` now, and `users_nobody` is gone.
 - **`LastDone.sayMemberAdded(name, link?)`** takes what gives a second sentence, which goes once it is no longer so.
 - **The roster file** goes in section 43, and what the README says of it with it.
 
@@ -2036,7 +2036,7 @@ What later sections need to know of it:
 
 ### 42a. feat(client): send a campaign to make
 
-Branch `feat/735-send-campaign`. Refs #735.
+Branch `feat/735-send-campaign`. Refs #735. Done: [#907](https://github.com/pvliesdonk/whatshisname/pull/907).
 
 `makeCampaign` in `client.ts`, with its refusals, and what is typed of a campaign to make, `UnsavedCampaign`: the two names, the first member's user or username, the `request_id`, and what becomes of a try. No screen uses it yet.
 
@@ -2049,12 +2049,10 @@ What later sections need to know of it:
 
 | Section | What it finds |
 |---|---|
-| 42b | `firstMember` has what `UserToAdd` uses of a member to add, but not the type: `UserToAdd` and its sheet ask for an `UnsavedMember`. The type to ask for instead is `FirstMember` of `new-campaign.svelte.ts`, which both are |
-| 42b | `recognise` with the users that the server gave is what lets a user whom the browser kept be sent, as for a member to add |
 | 42 | `toMake.ofUser(user)` of `KeptCampaigns` gives what that user typed. Take it once, as the sheet opens: it is a new one each time while nothing is typed |
 | 42 | `KeptCampaigns.refresh` leaves it alone, since it runs when a campaign's screen was read. Call `toMake.refresh(user)` once a read says who is logged in: that ends `another-user` |
 | 42 | `isReady` says whether Make is possible, and `save` does nothing before. It gives the campaign as it was made, whose `id` opens it once the list is read again |
-| 42 | `problem` is a failure of any write, `not-an-admin`, `no-such-user` with the user, `saved-before` or `another-user`; there are no words for them yet. `retries` says whether the next try is the same request. After `no-such-user` the names stay and the user is gone |
+| 42 | `problem` is a failure of any write, `not-an-admin`, `no-such-user` with the user, `saved-before` or `another-user`. `whyRefused` has words for `not-an-admin` since section 42b, "Only an admin may do this."; there are none yet for `no-such-user` and `saved-before`, which it does not take. `retries` says whether the next try is the same request. After `no-such-user` the names stay and the user is gone |
 | 42 | `arrived` is null, not undefined, for a campaign that was made and whose name the server does not give. The list has it after a read. `mayHaveArrived` asks for that read before `discard()`, which forgets it |
 | 42 | `serving()` of the tests makes campaigns, and `making-campaigns.ts` has an admin's notebook |
 
@@ -2062,7 +2060,28 @@ What later sections need to know of it:
 
 Branch `feat/735-any-user`. Refs #735.
 
-`UsersToLink` asks for the users of one campaign. For a campaign that is still to be made the list is that of `GET /api/admin/users`, which has every user, so an exact username needs no request of its own.
+`UsersToLink` asks for the users of one campaign. For a campaign that is still to be made the list is that of `GET /api/admin/users`, which has every user, so an exact username needs no request of its own. No screen uses it yet.
+
+- **One picker and one state:** `UsersToLink` and `UserToAdd` take `undefined` for the campaign, and then ask for every user. `UserPicker.svelte` does not change. With a campaign, as on the roster, nothing changes.
+- **Who is in the list,** by the server's code: each user with a name or a `preferred_username` from their last login, whatever they are part of. Nobody in it is said to be in a campaign, so the picker offers everyone.
+- **An exact username that is in the list** (Proposal) is that user's, and nobody can be waited for by it. Of several who have it all are offered, to be told apart by their names, since the list does not say who logged in last.
+- **One that is not in it** can be waited for, from the same pause in typing on as elsewhere. It is compared as the server does, without capitals and the spaces around it, and accents count: for "zoë" the user `zoe` is offered, and so is waiting. Only a few rare letters differ: a dotless ı counts as an i here (`isSameUsername`, as before), so with a user `ismail` nobody can be waited for as `ısmail`. Who logged in with it after the list was read is linked at once by the server, which the line of a username to wait for says already.
+- **A user without any name** cannot be chosen or found. Their username can be waited for, and their next login links them, as it does a user the notebook knew already.
+- **Nothing is said of a username while the list was not read,** or its last read failed, unlike in a campaign, where the username is asked for apart. Try again reads the list, and then says it of what is typed by then.
+- **`not-an-admin`** is a reason of its own, with words of its own (Proposal): "Only an admin may do this." The users who were read go at once, as every campaign does then.
+- **A user whom the browser kept** is known by this list alone. When it does not have them, nobody is chosen any more; their username is not asked for.
+- **The files with changed logic:** `client.ts`, `users-to-link.svelte.ts`, `user-to-add.svelte.ts` and `not-saved.ts`. `isSameUsername` moved from `link-member.svelte.ts` to `users-to-link.svelte.ts`.
+
+What section 42 needs to know of it:
+
+| Section | What it finds |
+|---|---|
+| 42 | `new UserToAdd(api, sheet)` with a `content` of `undefined` and, as `typed`, the `firstMember` of the open `UnsavedCampaign`, or `undefined` while the sheet is closed. Its `line` is for the user's line, and its `picking` for `UserPicker.svelte`, with `choose` and `wait`, as `RosterMembers.svelte` has them |
+| 42 | The sheet calls `enter` and `leave`, `recognise` each time that `unknown` is another, and `show` while `unseen` is there and the page is visible. The effects that do this are in `RosterMembers.svelte` |
+| 42 | Make waits for `isReady` of both the `UnsavedCampaign` and the `UserToAdd`: the second has the half second in which the names of a kept user can be seen |
+| 42 | After `no-such-user` call `readAgain()`, as `AddMemberState` does. After `not-an-admin`, from this list too, have the campaigns read, which says who the user is, as `EveryCampaign` does: `UsersToLink` tells nobody but by its `failure` |
+| 42 | The words of `line` are about a member to add: "… once the member is added" (`member_user_on_add`, `member_waits_on_add`), "The member can be added once …" (`member_user_unknown_about`), "… or add the member without a user" (`member_user_lost`) and "A name in the roster, until you link one." (`member_no_user_about`). The last two are not true of a first member, who needs a user or a username. The canvas has Change for who is chosen, where the line has Choose and Nobody |
+| 42 | `serving()` gives an admin every user, in `making-campaigns.ts` too: `usersToLink` and `otherUsers` together |
 
 ### 42. feat(client): make a campaign
 

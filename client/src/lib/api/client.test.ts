@@ -62,6 +62,7 @@ import {
 	readEntities,
 	readEntity,
 	readEveryCampaign,
+	readEveryUser,
 	readLists,
 	readMembers,
 	readSessions,
@@ -317,6 +318,35 @@ describe('the reads of the users to link', { tags: ['small'] }, () => {
 			expect(server.requests[0]?.signal.aborted).toBe(true);
 		}
 	);
+});
+
+describe('readEveryUser', { tags: ['small'] }, () => {
+	const readingFrom = (fetch: (request: Request) => Promise<Response>, signal: AbortSignal) =>
+		readEveryUser(createApi({ baseUrl: BASE, fetch }), signal);
+
+	it('asks the address that only an admin may ask, gives the users, and gives the request up when told to', async () => {
+		const body = {
+			position: 'p',
+			data: [{ id: 'user-sanne', name: 'Sanne Vos', preferred_username: 'sanne' }]
+		};
+		const server = answering(() => Response.json(body));
+		const wanted = new AbortController();
+
+		const answer = await readingFrom(server.fetch, wanted.signal);
+
+		expect(server.requests.map((request) => [request.method, request.url])).toEqual([
+			['GET', 'http://api.test/api/admin/users']
+		]);
+		expect(answer).toEqual({ ok: true, value: body });
+		wanted.abort();
+		expect(server.requests[0]?.signal.aborted).toBe(true);
+	});
+
+	it('tells that the user is no admin', async () => {
+		const answer = await readingFrom(answering(notAnAdmin).fetch, new AbortController().signal);
+
+		expect(answer).toEqual({ ok: false, reason: 'not-an-admin' });
+	});
 });
 
 describe('createApi with onLoginEnded', { tags: ['small'] }, () => {

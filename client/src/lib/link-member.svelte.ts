@@ -22,7 +22,7 @@ import type { RosterContent } from '#lib/campaign.svelte.ts';
 import { notTheirs } from '#lib/journal.svelte.ts';
 import { whyRefused } from '#lib/not-saved.ts';
 import { m } from '#lib/paraglide/messages.js';
-import { shownNameOf } from '#lib/users-to-link.svelte.ts';
+import { isSameUsername, shownNameOf } from '#lib/users-to-link.svelte.ts';
 
 /** What the roster's screen knows and does for it. */
 export interface LinkMemberPage {
@@ -86,14 +86,6 @@ interface KnownLink {
 /** Whether a member can be linked: they have no user, and wait for none, whose name a link would take away. */
 export function canBeLinked({ user_id, waits_for }: LinkedTo): boolean {
 	return user_id === null && waits_for === null;
-}
-
-/** A username in the form in which the server tells it from others: capitals and the spaces around it make no difference. In capitals, small letters first, for ß. */
-const comparable = (username: string) => username.trim().toLowerCase().toUpperCase();
-
-/** Whether two usernames are one to the server. */
-export function isSameUsername(one: string, other: string): boolean {
-	return comparable(one) === comparable(other);
 }
 
 /** Whether a member's link is what a try was to make of it. */

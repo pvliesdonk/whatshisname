@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// The user's line in the sheet that adds a member to the roster, and the picker behind its Choose:
+// The user's line in the sheet that adds a member to the roster, or has the first member of a campaign
+// to make, and the picker behind its Choose:
 // whom the member is to be linked to once they are added, and who that is by the names that the
 // server gives, or which username they are to wait for. Nothing is linked and nobody waits here:
 // what is chosen is kept with the name that is typed (new-member.svelte.ts), and goes with it. The
@@ -9,17 +10,18 @@
 
 import {
 	readUserByUsername,
-	readUsersToLink,
 	type Answer,
 	type Api,
+	type ReadEveryUserFailure,
 	type UserToLink
 } from '#lib/api/client.ts';
 import type { CampaignContent } from '#lib/campaign.svelte.ts';
 import { wordsForUser, type UserLine } from '#lib/choose-user.svelte.ts';
-import type { ChosenUser, UnsavedMember } from '#lib/new-member.svelte.ts';
+import type { FirstMember } from '#lib/new-campaign.svelte.ts';
+import type { ChosenUser } from '#lib/new-member.svelte.ts';
 import { whyRefused } from '#lib/not-saved.ts';
 import { m } from '#lib/paraglide/messages.js';
-import { shownNameOf, UsersToLink } from '#lib/users-to-link.svelte.ts';
+import { readUsers, shownNameOf, UsersToLink } from '#lib/users-to-link.svelte.ts';
 
 /**
  * How long the names of a user whom the browser kept, or a username that it kept, stand in the sheet
@@ -30,12 +32,11 @@ const TIME_TO_SEE = 500;
 
 /** What the sheet knows. */
 export interface UserToAddSheet {
-	/** The campaign as it was last read. */
-	readonly content: {
-		readonly campaign: Pick<CampaignContent['campaign'], 'id' | 'archived'>;
-	};
-	/** What the sheet holds, while it is open. */
-	readonly typed: UnsavedMember | undefined;
+	/** The campaign as it was last read; `undefined` for one that is still to be made, whose first member can have any user of the notebook. */
+	readonly content:
+		{ readonly campaign: Pick<CampaignContent['campaign'], 'id' | 'archived'> } | undefined;
+	/** What the sheet holds of the member, while it is open: an `UnsavedMember`, or the first member of a campaign to make. */
+	readonly typed: FirstMember | undefined;
 }
 
 /** What the picker is of, while it is open. */
@@ -46,23 +47,25 @@ export interface PickingToAdd {
 }
 
 /** Whether a user is chosen for a member, or a username to wait for. */
-const hasLink = ({ user, waitsFor }: UnsavedMember) => (user ?? waitsFor) !== undefined;
+const hasLink = ({ user, waitsFor }: FirstMember) => (user ?? waitsFor) !== undefined;
 
 /**
- * Asks the server for a user by their id: in the list of users to link, or else by their username,
- * by which one is found who is not in it. The value is `undefined` when neither has them.
+ * Asks the server for a user by their id: in the list of users to choose from, or else by their
+ * username, by which one is found who is not in it. Of a campaign that is still to be made the list
+ * has everyone. The value is `undefined` when they are not found.
  */
 async function findUser(
 	api: Api,
-	campaign: string,
+	campaign: string | undefined,
 	{ id, preferred_username }: ChosenUser,
 	signal: AbortSignal
-): Promise<Answer<UserToLink | undefined>> {
+): Promise<Answer<UserToLink | undefined, ReadEveryUserFailure>> {
 	const isThem = (user: UserToLink) => user.id === id;
-	const list = await readUsersToLink(api, campaign, signal);
+	const list = await readUsers(api, campaign, signal);
 	if (!list.ok) return list;
-	const listed = list.value.data.find(isThem);
-	if (listed || !preferred_username?.trim()) return { ok: true, value: listed };
+	const listed = list.value.find(isThem);
+	if (listed || campaign === undefined || !preferred_username?.trim())
+		return { ok: true, value: listed };
 	const exact = await readUserByUsername(api, campaign, preferred_username, signal);
 	return exact.ok ? { ok: true, value: exact.value.data.find(isThem) } : exact;
 }
@@ -164,7 +167,7 @@ export class UserToAdd {
 	/** Take note that the sheet opened. */
 	enter(): void {
 		this.leave();
-		this.#users = new UsersToLink(this.#api, this.#sheet.content.campaign.id);
+		this.#users = new UsersToLink(this.#api, this.#sheet.content?.campaign.id);
 	}
 
 	/** Take note that the sheet is off the page, and the picker with it. */
@@ -220,7 +223,7 @@ export class UserToAdd {
 		this.#giveUp = () => {
 			given.abort();
 		};
-		const answer = await findUser(this.#api, content.campaign.id, user, given.signal);
+		const answer = await findUser(this.#api, content?.campaign.id, user, given.signal);
 		// Someone else can be chosen by now, here or in another tab.
 		if (given.signal.aborted || this.unknown !== user.id) return;
 		this.#notRead = answer.ok ? undefined : { id: user.id, why: whyRefused(answer) };
@@ -245,7 +248,7 @@ export class UserToAdd {
 	}
 
 	get #isInUse(): boolean {
-		return !this.#sheet.content.campaign.archived;
+		return !this.#sheet.content?.campaign.archived;
 	}
 
 	/** Whether someone else or nobody can be chosen now. */
@@ -272,7 +275,7 @@ export class UserToAdd {
 	 * the username they are to wait for, exactly as it is sent, of which nobody knows whether someone
 	 * has it by now.
 	 */
-	#wordsOf(typed: UnsavedMember): Pick<UserLine, 'heading' | 'about' | 'said'> {
+	#wordsOf(typed: FirstMember): Pick<UserLine, 'heading' | 'about' | 'said'> {
 		const { user, isUserKnown, waitsFor } = typed;
 		const isInUse = this.#isInUse;
 		if (waitsFor !== undefined)
@@ -316,7 +319,7 @@ export class UserToAdd {
 	}
 
 	/** Changes what is chosen, if it can be, and is done with the picker and with who was chosen earlier. */
-	#change(change: (typed: UnsavedMember) => void): void {
+	#change(change: (typed: FirstMember) => void): void {
 		const { typed } = this.#sheet;
 		if (!typed || !this.#canChange) return;
 		change(typed);

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 // A server that has a campaign, for tests that read one: a stand-in for the
-// routes under /api/campaigns, for /api/me and for every campaign, which it gives to an admin
+// routes under /api/campaigns, for /api/me and for every campaign and every user, which it gives to an admin
 // alone (docs/design/api.md). It adds every
 // entity, with its first entry, and every text it is asked to; it starts a session, adds a
 // member with a user or without one, adds a list, corrects an entity, an entry or a member's name, archives a
@@ -70,7 +70,7 @@ export interface Notebook {
 	othersMembers: Record<string, Schemas['Member'][]>;
 	/** The users to choose from when a member is linked, in their order: who of them has a member here follows from `members`. */
 	usersToLink: UserNames[];
-	/** Users whom only their exact `preferred_username` finds. */
+	/** Users whom only their exact `preferred_username` finds in a campaign; the list of every user has them too. */
 	otherUsers: UserNames[];
 	user: Schemas['User'];
 	/** Every correction of a campaign so far, the oldest first: which one, and its name, the number of its first session, whether it is archived, or several of these. The position of the list of campaigns says how many there were. */
@@ -109,7 +109,7 @@ export const POSITIONS = {
 /**
  * A campaign with two lists in use, an archived one between them, and an entity
  * in each. It has no session yet. The user, Zoë, is one of its two members; the
- * other never logs in. Of the users to link Sanne has no member, and Mei-Lin is found by her
+ * other never logs in. Of the users to link Sanne has no member, and Mei-Lin is found there by her
  * exact username alone.
  */
 export function saltRoad(): Notebook {
@@ -977,6 +977,19 @@ function countsOf({ members }: Notebook) {
 	return { members: inUse.length, linked_members: linked.length };
 }
 
+/** Every user who has a name, to an admin, by name: those whom only their username finds elsewhere too. The refusal to anyone else. */
+function everyUser({ user, usersToLink, otherUsers }: Notebook): Response {
+	if (!user.is_admin) return notAnAdmin();
+	const shown = ({ name, preferred_username }: UserNames) => name ?? preferred_username ?? '';
+	const body: Schemas['Answer_list_UserWithName__'] = {
+		position: POSITIONS.campaigns,
+		data: [...usersToLink, ...otherUsers].toSorted((one, other) =>
+			shown(one).localeCompare(shown(other))
+		)
+	};
+	return Response.json(body);
+}
+
 /** Takes a campaign that the user left from theirs: an admin still has it, among the others. */
 function letGoOf(id: string, notebook: Notebook): void {
 	const left = notebook.campaigns.find((each) => each.id === id);
@@ -1012,6 +1025,7 @@ function answerTo({ pathname: path, searchParams }: URL, notebook: Notebook): Re
 	}
 	if (path === '/api/me') return Response.json(notebook.user);
 	if (path === '/api/admin/campaigns') return everyCampaign(notebook);
+	if (path === '/api/admin/users') return everyUser(notebook);
 	const campaign = campaignIn(path);
 	if (campaign === undefined) return undefined;
 	const part = path.split('/').slice(4).join('/');
