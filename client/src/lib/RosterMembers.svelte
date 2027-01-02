@@ -4,7 +4,7 @@ SPDX-License-Identifier: MIT
 -->
 <script lang="ts">
 	import { Button } from 'm3-svelte';
-	import { onDestroy, tick, untrack, type Snippet } from 'svelte';
+	import { onDestroy, onMount, tick, untrack, type Snippet } from 'svelte';
 	import ChooseVersion from '#lib/ChooseVersion.svelte';
 	import MemberSheet from '#lib/view/MemberSheet.svelte';
 	import Roster from '#lib/view/Roster.svelte';
@@ -25,8 +25,8 @@ SPDX-License-Identifier: MIT
 	 * each of the others for the sheet that corrects their name, links a user to them or unlinks
 	 * theirs, has them wait for a username, and archives them, Bring back at each archived one, and a
 	 * button to add one (docs/design/look.md, The roster). In an archived campaign they can only be
-	 * read. It renders the screen that it is given, with the rows in it, and the sheets after that,
-	 * since they stand beside the screen's `main` and not in it.
+	 * read. It stands after the screen and shows the sheets there, since they stand beside the screen's
+	 * `main` and not in it. The rows it gives to that screen, to render in its `main` (`rowsForScreen`).
 	 */
 	let {
 		content,
@@ -35,8 +35,7 @@ SPDX-License-Identifier: MIT
 		lastDone,
 		frame,
 		startLeaving,
-		leaveCampaign,
-		screen
+		leaveCampaign
 	}: {
 		/** The campaign as it was last read: always the same one, for the same user. */
 		content: RosterContent;
@@ -52,8 +51,6 @@ SPDX-License-Identifier: MIT
 		startLeaving: () => void;
 		/** Lets go of the campaign, once the user is no part of it any more, and goes on elsewhere. */
 		leaveCampaign: () => Promise<void>;
-		/** The screen around the rows, given these, whether a sheet lies over it, and what it calls as it opens and after each read. */
-		screen: Snippet<[rows: Snippet, isCovered: boolean, onread: () => void]>;
 	} = $props();
 
 	const { api, readAgain, read, seeThrough } = untrack(() => reads);
@@ -109,6 +106,8 @@ SPDX-License-Identifier: MIT
 		}
 	);
 	let sheet: { close: () => void; takeFocusBack: () => void } | undefined = $state();
+	// As it opens, before the effects below. The screen asks for it only after later reads, since it opens first.
+	onMount(lookAgain);
 	// Whom the browser kept with the member to add, or another tab chose, the server has to name first.
 	const unknownUser = $derived(adding.user.unknown);
 	$effect(() => {
@@ -164,8 +163,8 @@ SPDX-License-Identifier: MIT
 		};
 	});
 
-	/** After each read: what it made untrue is no longer said, and a sheet with nothing typed in it goes once the campaign is archived. */
-	function lookAgain(): void {
+	/** Takes note that the roster was read again: what that made untrue is no longer said, and a sheet with nothing typed in it goes once the campaign is archived. To be called after each read, from an effect and untracked. */
+	export function lookAgain(): void {
 		archiving.look();
 		choosing.look();
 		const [addingWent, correctingWent] = [adding.look(), correcting.look()];
@@ -286,6 +285,16 @@ SPDX-License-Identifier: MIT
 			void tick().then(() => (sheet ?? correctSheet)?.takeFocusBack());
 		};
 	});
+
+	/** The rows, with the button that adds a member, for the screen to render in its `main`. */
+	export function rowsForScreen(): Snippet {
+		return members;
+	}
+
+	/** Whether a sheet lies over the screen. */
+	export function isCovering(): boolean {
+		return (adding.inSheet ?? correcting.inSheet) !== undefined;
+	}
 </script>
 
 <svelte:document
@@ -330,8 +339,6 @@ SPDX-License-Identifier: MIT
 		/>
 	{/if}
 {/snippet}
-
-{@render screen(members, (adding.inSheet ?? correcting.inSheet) !== undefined, lookAgain)}
 
 {#if adding.inSheet}
 	<MemberSheet

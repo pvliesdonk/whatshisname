@@ -44,27 +44,39 @@ SPDX-License-Identifier: MIT
 	const lastDone = new LastDone(() => content);
 	/** What the roster has in common with the campaign's other screens, which can take the focus. */
 	let frame: { takeFocus: () => void; isFocusFree: () => boolean } | undefined = $state();
+	/** The members, which give the screen their rows once they are there. */
+	let members:
+		{ rowsForScreen: () => Snippet; isCovering: () => boolean; lookAgain: () => void } | undefined =
+		$state();
+	const rows = $derived(members?.rowsForScreen());
 </script>
 
-<RosterMembers {content} {kept} {reads} {lastDone} {frame} {startLeaving} {leaveCampaign}>
-	{#snippet screen(members: Snippet, isCovered: boolean, onread: () => void)}
-		<CampaignScreen
-			bind:this={frame}
-			title={m.roster()}
-			{reader}
-			{content}
-			{kept}
-			{onback}
-			{reads}
-			{lastDone}
-			{isCovered}
-			{onread}
-		>
-			<p class="type-body-medium">{m.roster_about()}</p>
-			{@render members()}
-		</CampaignScreen>
-	{/snippet}
-</RosterMembers>
+<CampaignScreen
+	bind:this={frame}
+	title={m.roster()}
+	{reader}
+	{content}
+	{kept}
+	{onback}
+	{reads}
+	{lastDone}
+	isCovered={members?.isCovering() ?? false}
+	onread={() => members?.lookAgain()}
+>
+	<p class="type-body-medium">{m.roster_about()}</p>
+	{@render rows?.()}
+</CampaignScreen>
+
+<RosterMembers
+	bind:this={members}
+	{content}
+	{kept}
+	{reads}
+	{lastDone}
+	{frame}
+	{startLeaving}
+	{leaveCampaign}
+/>
 
 <style>
 	p {
