@@ -15,8 +15,8 @@ from uuid import UUID, uuid7
 import pytest
 from sqlalchemy.exc import IntegrityError
 
+from tests.support.campaigns import add_campaign_with_lists
 from tests.support.database import a_request, rows
-from whatshisname.storage.campaigns import make_first_campaign
 from whatshisname.storage.changes import record_change
 from whatshisname.storage.entities import (
     ChangedSinceError,
@@ -57,7 +57,7 @@ def add_two_members(database: Database, user_id: UUID | None) -> None:
 
 
 def test_a_user_has_at_most_one_member_in_a_campaign(database: Database) -> None:
-    make_first_campaign(database, "The Salt Road")
+    add_campaign_with_lists(database)
     anna = find_or_add_user(database, issuer="https://login.example.org", subject="a")
 
     with pytest.raises(IntegrityError, match=r"member\.campaign_id, member\.user_id"):
@@ -67,7 +67,7 @@ def test_a_user_has_at_most_one_member_in_a_campaign(database: Database) -> None
 
 
 def test_any_number_of_members_have_no_user(database: Database) -> None:
-    make_first_campaign(database, "The Salt Road")
+    add_campaign_with_lists(database)
 
     add_two_members(database, None)
 
@@ -77,9 +77,7 @@ def test_any_number_of_members_have_no_user(database: Database) -> None:
 @pytest.fixture
 def campaign_id(database: Database) -> UUID:
     """The one campaign, which has no members."""
-    make_first_campaign(database, "The Salt Road")
-    found: UUID = rows(database, CAMPAIGN)[0]["id"]
-    return found
+    return add_campaign_with_lists(database)
 
 
 def test_a_member_is_added_without_a_user_as_one_change_of_the_campaigns(

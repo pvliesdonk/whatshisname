@@ -159,7 +159,7 @@ Every read of what the notebook records answers this:
 ```
 
 - **`position` is the change's own**: up to it, and with it, the history is as it was just after the change.
-- **`made_by` is null when the notebook itself made the change**, such as the one by which the server's start made the first campaign and its lists, and the one by which a login links a member who waited for its user (Waiting for a user, below). Bringing a campaign back can link such members too, and that change has the user who brings it back. `name` is what the member that user had in the campaign just before the change is called now, an archived one too, or null when they had none there (the owner, 29 December 2026, [#727](https://github.com/pvliesdonk/whatshisname/issues/727)). So a rename shows on every change, and a change keeps its name when its user is unlinked or linked to another member later. It is the one part of a change that can differ between two readings.
+- **`made_by` is null when the notebook itself made the change**, such as the one by which a login links a member who waited for its user (Waiting for a user, below). Bringing a campaign back can link such members too, and that change has the user who brings it back. `name` is what the member that user had in the campaign just before the change is called now, an archived one too, or null when they had none there (the owner, 29 December 2026, [#727](https://github.com/pvliesdonk/whatshisname/issues/727)). So a rename shows on every change, and a change keeps its name when its user is unlinked or linked to another member later. It is the one part of a change that can differ between two readings.
 - **A change without a member's name reads as an admin's.** Four cases follow from "just before":
   - The change that made a campaign has no name when an admin made it, also when they are its first member.
   - The change by which a user links themselves to a member has no name.
@@ -247,7 +247,7 @@ An archived campaign is kept and no longer in use ([ontology](ontology.md), Arch
 - **It comes before whether the body fits**, on every route but that one: a body of another shape gets `campaign-archived`. The correction of the campaign answers it with the 422. A body that is no JSON is a 422 on both, since FastAPI reads the body before any dependency runs.
 - **A request that is sent again after the archiving is refused also when its first arrival was saved**: the refusal comes before the `request_id` is looked at. The correction that archived the campaign is refused in the same way when it is sent again, as after a lost answer. In both cases a client reads the campaign again to know.
 - **The check and the write are two database transactions**, as for a user who was put out (above). So a change that was let through just before the campaign was archived still arrives. The correction of the campaign is the exception, being decided within its write.
-- **The notebook itself changes nothing in it either**: a login links nobody there (Waiting for a user, below), and the server's start passes the operator's roster file over ([Storage](storage.md), Temporary: the roster from a file).
+- **The notebook itself changes nothing in it either**: a login links nobody there (Waiting for a user, below).
 - **`tests/api/test_who_may_ask.py` tries every route in an archived campaign**: each change is refused to everyone it is for, each read is not, and nobody else can tell the campaign from one that is not there.
 
 ### What only an admin may do
@@ -448,12 +448,12 @@ An entity whose list is archived stays in it and is an entity like any other ([o
 
 - **It is answered with the member** as the campaign's members have them, with 200.
 - **A correction with none of the four is a 422**, with the place `["body"]`. The description says so with `minProperties`; the client's generated type has each as optional and does not hold it. Null for a `name` or for `archived` is a 422 too, and so is an `archived` that is not true or false.
-- **A `name` is as for an addition**, and shows everywhere at once, also at what the member's user wrote before (A journal, above). While the operator's temporary roster file lists that user, the server's next start gives the member the name in the file again ([Storage](storage.md), Temporary: the roster from a file).
+- **A `name` is as for an addition**, and shows everywhere at once, also at what the member's user wrote before (A journal, above).
 - **`user_id` links the member to that user, and null unlinks the user they have** (Linking a user, below). A user is out of the campaign from their next request on when they are unlinked, and what they wrote keeps the member's name (A change, above).
 - **`waits_for` has the member wait for that `preferred_username`**, or links them to the user who has it, and null has them wait for nobody (Waiting for a user, below). With a `user_id` beside it, at most one of the two is not null, or the correction is a 422.
 - **`archived` true puts the member's user out from their next request on**, and false lets them in again. The member stays on the roster, with their name and their user, and what the user wrote stays as it was.
 - **A user can put themselves out**, by archiving their member or unlinking themselves. That request is answered like any other, with the member, and the next one as for a campaign there is not, so they cannot bring themselves back unless they are an admin.
-- **The last member with a user can be archived or unlinked too**, by that user. Nobody is then part of the campaign, and an admin lets someone in again, by bringing the member back, linking their user or adding another (An admin and any campaign, above). In a notebook without an admin only the roster file does, which gives an unlinked user it lists a new member and does not bring back an archived one ([Storage](storage.md), Temporary: the roster from a file).
+- **The last member with a user can be archived or unlinked too**, by that user. Nobody is then part of the campaign, and an admin lets someone in again, by bringing the member back, linking their user or adding another (An admin and any campaign, above). In a notebook without an admin nobody can, until the operator names one ([Login](login.md), Who is an admin).
 - **An archived member is corrected like any other**, renamed too, without being brought back.
 - **A member the campaign does not have is a 404** with the `detail` "There is no such member in this campaign", the same for one of another campaign.
 

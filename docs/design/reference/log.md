@@ -1,5 +1,9 @@
 # Reference research log
 
+## 2027-01-02
+
+- For #488: [who may do what in comparable applications](membership-in-comparable-apps.md) says that the admin who makes a campaign chooses the user of its first member. [Authelia 4.39](authelia.md) and [the data folder in a container](container-data-folder.md) no longer name a part of the README that is gone. No claim about a subject was read again, so the `verified` dates stay.
+
 ## 2026-12-31
 
 - For #734: added to [looking at home on iPhone, Android and tablets](cross-platform-look.md) what m3-svelte's `Switch` measures and how it turns, from the source of m3-svelte 7.3.0; it was not run. Its other claims were not read again, so its `verified` date stays.

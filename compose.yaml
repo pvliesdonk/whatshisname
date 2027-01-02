@@ -6,11 +6,11 @@
 # operator's reverse proxy, which terminates TLS, on a network the two share
 # (docs/design/threat-model.md, T10). The notebook logs users in itself,
 # through your OpenID Connect login service (WHATSHISNAME_OIDC_*), and keeps its
-# database in a folder of yours; it does not start without either, nor the first
-# time without a name for the campaign. Make the folder first (README.md, "The
-# data folder"). Join that network
-# here; the proxy then reaches the notebook at http://notebook:8000. For a
-# quick look on this machine alone, see README.md, "Running the image".
+# database in a folder of yours; it does not start without either. Make the
+# folder first (README.md, "The data folder"). Join that network here; the proxy
+# then reaches the notebook at http://notebook:8000. For a quick look on this
+# machine alone, see README.md, "Running the image". A new notebook has no
+# campaign: an admin makes it in the app (README.md, "The first campaign").
 services:
   notebook:
     # The image CI checked and published from main. Update to the newest with
@@ -40,16 +40,6 @@ services:
       WHATSHISNAME_ROOT_PATH: ${WHATSHISNAME_ROOT_PATH:-}
       # Where the server finds its database: the folder bound below.
       WHATSHISNAME_DATA_DIR: /data
-      # What to call the campaign the server makes at its first start. Needed
-      # until there is one, and does nothing after that (README.md, "The first
-      # campaign").
-      WHATSHISNAME_FIRST_CAMPAIGN_NAME: ${WHATSHISNAME_FIRST_CAMPAIGN_NAME:-}
-      # Temporary, for the first member, whom nobody in the campaign can let in
-      # (issue #488); Roster in the app lets in the others: the file that says
-      # who the members are, bound below (README.md, "Temporary: the
-      # campaign's members"). Switch on both or neither, and neither once an
-      # admin has made a second campaign: the server would not start.
-      # WHATSHISNAME_TEMPORARY_ROSTER_FILE: /roster.toml
     volumes:
       # The folder on this machine that holds the database: `data` beside this
       # file, or the one WHATSHISNAME_DATA_FOLDER names. It must exist, be on a
@@ -61,14 +51,6 @@ services:
           # Docker would otherwise make a missing folder, and a new, empty
           # database in it would hide that yours is somewhere else.
           create_host_path: false
-      # The temporary file above, switched on together with its setting:
-      # `roster.toml` beside this file. Make it first.
-      # - type: bind
-      #   source: ./roster.toml
-      #   target: /roster.toml
-      #   read_only: true
-      #   bind:
-      #     create_host_path: false
     restart: unless-stopped
     # One container, one server process: live updates will be held in its
     # memory (docs/decisions/0003-single-server-process.md). Do not scale it.

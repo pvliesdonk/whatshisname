@@ -14,12 +14,17 @@ from uuid import UUID, uuid7
 
 import pytest
 
-from tests.support.campaigns import add_another_campaign, add_entry, add_member, add_session
+from tests.support.campaigns import (
+    add_another_campaign,
+    add_campaign_with_lists,
+    add_entry,
+    add_member,
+    add_session,
+)
 from tests.support.database import rows, statements
-from whatshisname.storage.campaigns import make_first_campaign
 from whatshisname.storage.changes import record_change
 from whatshisname.storage.history import Change, Stretch, read_changes
-from whatshisname.storage.tables import CAMPAIGN, CHANGE, ENTITY, ENTRY, LIST, MEMBER
+from whatshisname.storage.tables import CHANGE, ENTITY, ENTRY, LIST, MEMBER
 from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
@@ -37,10 +42,7 @@ ENTITY_FIELDS = ["list_id", "title", "summary", "parent_id", "deleted"]
 @pytest.fixture
 def campaign_id(database: Database) -> UUID:
     """The campaign The Salt Road, whose making is the first change."""
-    make_first_campaign(database, "The Salt Road")
-    [campaign] = rows(database, CAMPAIGN)
-    found: UUID = campaign["id"]
-    return found
+    return add_campaign_with_lists(database)
 
 
 @pytest.fixture
