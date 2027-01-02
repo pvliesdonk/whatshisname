@@ -271,6 +271,30 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 			expect(choices()).toEqual([m.correct_heading(), inn, morning]);
 		});
 
+		it('leaves out what else changes something, and tells what it is given to say that the user is choosing', async () => {
+			const onchoosing = vi.fn();
+			const aboutJournal = createRawSnippet<[boolean]>((isChoosing) => ({
+				render: () => '<p></p>',
+				setup: (element) => {
+					$effect.root(() => {
+						$effect(() => {
+							element.textContent = isChoosing() ? 'choosing' : 'reading';
+						});
+					});
+				}
+			}));
+			open({ aboutJournal, onchoosing, onmove: vi.fn(), isListArchived: true });
+			expect(screen.getByText('reading')).toBeTruthy();
+			expect(onchoosing).not.toHaveBeenCalled();
+
+			await fireEvent.click(edit());
+
+			expect(onchoosing).toHaveBeenCalledOnce();
+			expect(choices()).toEqual([m.correct_heading(), inn, morning]);
+			expect(screen.getByText(m.panel_list_archived({ list: given.listName }))).toBeTruthy();
+			expect(screen.getByText('choosing')).toBeTruthy();
+		});
+
 		it('goes back to reading when there is no Edit any more, also once it is there again', async () => {
 			const { rerender } = open();
 			await fireEvent.click(edit());

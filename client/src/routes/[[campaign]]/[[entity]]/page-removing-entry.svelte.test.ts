@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { m } from '#lib/paraglide/messages.js';
 import { correctText, entry } from '../../../../tests/support/campaign.ts';
 import { inSaltRoad, leaveFor } from '../../../../tests/support/navigation.ts';
-import { chooseToChange, keptKeys, loadAt, withJournal } from '../../../../tests/support/page.ts';
+import { keptKeys, loadAt, withJournal } from '../../../../tests/support/page.ts';
 import {
 	bothOf,
 	chooseCorrect,
@@ -93,8 +93,9 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 			// A browser's dialog gives it back to Edit; where nothing has it, as here, the panel does.
 			expect(document.activeElement).toBe(screen.getByRole('article'));
 			expect(keptKeys()).toHaveLength(0);
-			// Until the user goes on.
-			await chooseToChange(m.entry_correct_session({ number: 1 }));
+			// Until the user goes on, also when they then change nothing.
+			await fireEvent.click(screen.getByRole('button', { name: m.panel_edit() }));
+			await fireEvent.click(screen.getByRole('button', { name: m.panel_edit_stop() }));
 			expect(await said()).toBe('');
 		});
 

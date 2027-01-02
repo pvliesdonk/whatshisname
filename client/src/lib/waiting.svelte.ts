@@ -31,7 +31,7 @@ export interface OpenPanel {
 	/** The id of its entity; none while no panel is open. */
 	readonly entity: string | undefined;
 	readonly journal: Pick<JournalReader, 'entries' | 'failed'> | undefined;
-	/** Whether its entries have Correct. */
+	/** Whether its entries can be chosen to correct. */
 	readonly correctsEntries: boolean;
 }
 
@@ -236,11 +236,11 @@ export class Waiting {
 	}
 
 	/**
-	 * The corrected entries of the open journal without a Correct to go on by: their entry was
+	 * The corrected entries of the open journal that cannot be chosen to go on with: their entry was
 	 * removed, or the journal cannot be read. One stays while it is in the open sheet, so that
 	 * focus can go back to it.
 	 */
-	get withoutCorrect(): ReturnType<KeptEntryCorrections['waitingOf']> {
+	get outOfReach(): ReturnType<KeptEntryCorrections['waitingOf']> {
 		const { entity: open, journal, correctsEntries } = this.#panel;
 		if (this.#isArchived) return [];
 		return this.#keptEntries.filter(({ entity, entry, text }) => {

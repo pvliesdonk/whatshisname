@@ -45,6 +45,7 @@ SPDX-License-Identifier: MIT
 		isListArchived = false,
 		entities,
 		onedit,
+		onchoosing,
 		onmove,
 		done,
 		oncorrect,
@@ -57,8 +58,8 @@ SPDX-License-Identifier: MIT
 		entity: Entity;
 		/** Its journal's entries, in session order; none given while they are not known. */
 		entries?: readonly EntryView[] | undefined;
-		/** What to say over the entries, or in their place, of reading them; it is announced when it changes. */
-		aboutJournal: Snippet;
+		/** What to say over the entries, or in their place, of reading them; it is announced when it changes. It offers nothing else to change while the user is choosing that. */
+		aboutJournal: Snippet<[isChoosing: boolean]>;
 		/** The address of an entity's panel, given the entity's id. */
 		href: (entity: string) => string;
 		/** The name of the list the entity is in. */
@@ -69,6 +70,8 @@ SPDX-License-Identifier: MIT
 		entities: readonly Entity[];
 		/** Called when the title and the summary are chosen to change; without it there is no Edit. */
 		onedit?: (() => void) | undefined;
+		/** Called when Edit asks the user what to change. */
+		onchoosing?: (() => void) | undefined;
 		/** Called when "Move to another list" is chosen under More, or Move where the panel says that the list is archived; without it there is neither. */
 		onmove?: (() => void) | undefined;
 		/** What became of the last move of this entity, that an entry of its journal was removed, or that the campaign is in use again, if there is something to say of it. */
@@ -131,6 +134,8 @@ SPDX-License-Identifier: MIT
 	/** Whether the entries are among what the user can choose. */
 	const canCorrect = $derived(isChoosing && oncorrect !== undefined);
 	let question: HTMLElement | undefined = $state();
+	/** The bar at its foot, which is away while the user is choosing. */
+	const shownBar = $derived(bar.text && !isChoosing ? bar : undefined);
 
 	/** Has the user choose what to change, or goes to the title and the summary when there is nothing else. */
 	async function edit(): Promise<void> {
@@ -140,6 +145,7 @@ SPDX-License-Identifier: MIT
 			return;
 		}
 		choice.isOpen = true;
+		onchoosing?.();
 		await tick();
 		question?.focus({ preventScroll: true });
 	}
@@ -154,12 +160,14 @@ SPDX-License-Identifier: MIT
 
 	/**
 	 * Goes back to reading and on to what was chosen, which stays where it was on the screen
-	 * though what stands above it takes less room now.
+	 * though what stands above it takes other room now. A panel that is at its top stays there,
+	 * with the whole of its bar in sight.
 	 */
 	async function choose(chosen: HTMLElement, go: () => void): Promise<void> {
 		const before = chosen.getBoundingClientRect().top;
 		await stopChoosing();
-		if (panel) panel.scrollTop += chosen.getBoundingClientRect().top - before;
+		if (panel && panel.scrollTop > 0)
+			panel.scrollTop += chosen.getBoundingClientRect().top - before;
 		go();
 	}
 
@@ -213,7 +221,7 @@ SPDX-License-Identifier: MIT
      and a keyboard could then not scroll a long journal. -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <article
-	class={{ panel: true, 'with-bar': bar.text !== undefined || atFoot !== undefined, beside, given }}
+	class={{ panel: true, 'with-bar': shownBar !== undefined || atFoot !== undefined, beside, given }}
 	aria-labelledby={titleId}
 	tabindex={beside ? 0 : -1}
 	onblur={() => {
@@ -312,7 +320,7 @@ SPDX-License-Identifier: MIT
 			{#if isListArchived}
 				<div class="list-archived">
 					<p class="type-body-medium">{m.panel_list_archived({ list: listName })}</p>
-					{#if onmove}
+					{#if onmove && !isChoosing}
 						<Button variant="text" onclick={onmove}>{m.panel_move()}</Button>
 					{/if}
 				</div>
@@ -323,7 +331,7 @@ SPDX-License-Identifier: MIT
 	<section class={{ journal: true, apart: !isChoosing }} aria-label={m.panel_journal()}>
 		<h2 class="type-title-small">{m.panel_journal()}</h2>
 		<!-- Kept while it is empty, so that what it says is announced. -->
-		<div aria-live="polite">{@render aboutJournal()}</div>
+		<div aria-live="polite">{@render aboutJournal(isChoosing)}</div>
 		{#each entries ?? [] as entry (entry.session)}
 			<div class={{ entry: true, card: canCorrect }}>
 				<h3 class="type-title-small">
@@ -348,8 +356,8 @@ SPDX-License-Identifier: MIT
 			<p class="empty type-body-large">{m.panel_no_entries()}</p>
 		{/if}
 	</section>
-	{#if bar.text && !isChoosing}
-		<EntryBar {...bar} {entities} />
+	{#if shownBar}
+		<EntryBar {...shownBar} {entities} />
 	{/if}
 	{#if !beside}
 		<!-- Kept while it is empty, so that what it says is announced. -->

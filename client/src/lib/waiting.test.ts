@@ -159,7 +159,7 @@ describe('what is typed in a campaign that is archived', { tags: ['small'] }, ()
 		expect(waiting.notSaved).toEqual([]);
 		expect(waiting.leftOver).toEqual([]);
 		expect(waiting.leftInSheet).toBeUndefined();
-		expect(waiting.withoutCorrect).toEqual([]);
+		expect(waiting.outOfReach).toEqual([]);
 	});
 });
 
@@ -321,17 +321,17 @@ describe('a corrected entry of the open journal', { tags: ['small'] }, () => {
 
 	it.each<[string, boolean, Partial<OpenPanel>]>([
 		['does once its entry was removed', true, { journal: { entries: [], failed: false } }],
-		['does while its entry has no Correct', true, { journal: there, correctsEntries: false }],
+		['does while its entry cannot be chosen', true, { journal: there, correctsEntries: false }],
 		['does when the journal cannot be read', true, { journal: { ...none(), failed: true } }],
 		['does not while the journal is read', false, { journal: none() }],
-		['does not with a Correct at its entry', false, { journal: there }],
+		['does not while its entry can be chosen', false, { journal: there }],
 		['does not when the panel is of another entity', false, { entity: 'ferryman' }]
 	])('stands above the journal, or not: %s', async (_, stands, panel) => {
 		const opened = { entity: 'inn', journal: { entries: [], failed: false }, ...panel };
 		const { waiting, correctEntry } = await waitingFor({ panel: opened });
 		correctEntry(inn);
 
-		expect(waiting.withoutCorrect).toHaveLength(stands ? 1 : 0);
+		expect(waiting.outOfReach).toHaveLength(stands ? 1 : 0);
 	});
 
 	it('stands above it no more while it is on its way, unless the open sheet has it', async () => {
@@ -340,11 +340,11 @@ describe('a corrected entry of the open journal', { tags: ['small'] }, () => {
 		const { waiting, correctEntry } = await waitingFor({ panel, sheets: { correct } });
 		const typed = correctEntry(inn);
 		typed.saving = true;
-		expect(waiting.withoutCorrect).toEqual([]);
+		expect(waiting.outOfReach).toEqual([]);
 
 		correct.inSheet = { typed } as TypingSheets['correct']['inSheet'];
 
-		expect(waiting.withoutCorrect).toHaveLength(1);
+		expect(waiting.outOfReach).toHaveLength(1);
 		typed.saving = false;
 		expect(waiting.notSaved).toEqual([]);
 	});

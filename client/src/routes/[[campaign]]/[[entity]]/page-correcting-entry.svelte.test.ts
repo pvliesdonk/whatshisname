@@ -467,7 +467,7 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 		expect(document.activeElement).toBe(screen.getByRole('article'));
 	});
 
-	it('is offered above a journal that cannot be read', async () => {
+	it('is offered above a journal that cannot be read, but not while the user chooses what to change there', async () => {
 		let down = false;
 		await typeDark(withJournal(), ({ url }) =>
 			down && url.endsWith('/entities/inn') ? new Response(null, { status: 503 }) : undefined
@@ -477,6 +477,11 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 		renderAt('inn');
 		(await entrySheet()).close();
 		await noEntrySheet();
+		await screen.findByRole('button', goOnButton);
+		await fireEvent.click(screen.getByRole('button', { name: m.panel_edit() }));
+		expect(screen.queryByRole('button', goOnButton)).toBeNull();
+		expect(screen.getByText(m.entry_correction_waits({ number: 2 }))).toBeTruthy();
+		await fireEvent.click(screen.getByRole('button', { name: m.panel_edit_stop() }));
 
 		await fireEvent.click(await screen.findByRole('button', goOnButton));
 
@@ -487,7 +492,7 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 		const notebook = withJournal();
 		const answer = Promise.withResolvers<Response>();
 		await typeDark(notebook, ({ method }) => (method === 'PATCH' ? answer.promise : undefined));
-		// Its entry was removed meanwhile, so it has no Correct.
+		// Its entry was removed meanwhile, so it cannot be chosen.
 		notebook.journals = { inn: [] };
 		returnToThePage();
 		await screen.findByRole('button', goOnButton);
@@ -500,7 +505,7 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 		expect(await refused()).toBe(notSaved(m.server_error({ status: 503 })));
 	});
 
-	it('is named on the lists once the sheet closes without Cancel, and Correct goes on with it', async () => {
+	it('is named on the lists once the sheet closes without Cancel, and choosing the entry again goes on with it', async () => {
 		await typeDark(withJournal());
 		expect(screen.queryByText(m.entry_correction_not_saved(named))).toBeNull();
 

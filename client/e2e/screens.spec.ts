@@ -598,9 +598,10 @@ test(
 		await panel.evaluate((element) => {
 			element.scrollTop = element.scrollHeight;
 		});
-		const last = panel.getByRole('button', { name: /^Correct/ }).last();
+		const journal = panel.getByRole('region', { name: m.panel_journal() });
+		const last = journal.getByRole('paragraph').last();
 		const clear = await last.boundingBox();
-		if (!clear) throw new Error('the last entry has no Correct');
+		if (!clear) throw new Error('the last entry has no box');
 		expect(clear.y + clear.height).toBeLessThanOrEqual(atFoot.y);
 
 		// Five lines typed: the bar grows, its foot stays, and the journal still ends above it.

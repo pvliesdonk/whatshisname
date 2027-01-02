@@ -232,7 +232,7 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 			expect(keptKeys()).toHaveLength(0);
 		});
 
-		it('leaves the screen with Back, after which it waits for Correct and Save', async () => {
+		it('leaves the screen with Back, after which it waits for the entry to be chosen again and for Save', async () => {
 			const notebook = withJournal();
 			const page = await refuseDark(notebook);
 			leaveFor();

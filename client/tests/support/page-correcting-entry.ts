@@ -69,7 +69,7 @@ export const textOf = (notebook: Notebook, session = 2) =>
 /** Waits until the inn's panel shows a text. */
 export const showsText = async (text: string) =>
 	within(await screen.findByRole('article', { name: cup.title })).findByText(text);
-/** The button above the journal that goes on with a correction that has no Correct. */
+/** The button above the journal that goes on with a correction whose entry cannot be chosen. */
 export const goOnButton = { name: m.entry_correction_go_on_session({ number: 2 }) };
 /** An answer that never comes. */
 export const losing = () => Promise.reject(new TypeError());

@@ -10,7 +10,7 @@ SPDX-License-Identifier: MIT
 	import SheetEntry from './SheetEntry.svelte';
 
 	/**
-	 * The sheet that Edit in an entity's panel opens, as the canvas draws "Edit title and
+	 * The sheet that corrects an entity's title and summary, as the canvas draws "Edit title and
 	 * summary": a field for each, and Save, which waits while there is no title. It opens
 	 * with the title focused, and calls onclose when it closes: by Cancel, Esc, a tap on
 	 * the scrim, or its caller once what is typed is saved. While it is being saved the

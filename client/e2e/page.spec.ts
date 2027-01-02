@@ -3379,6 +3379,21 @@ test(
 	}
 );
 
+test(
+	"the title chosen at the panel's top leaves it there, with the whole of its bar in sight",
+	{ tag: '@large' },
+	async ({ page }) => {
+		const panel = await openLongJournal(page);
+
+		await chooseToChange(page);
+
+		await expect(page.getByRole('dialog', { name: m.correct_heading() })).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(panel.getByRole('button', { name: m.panel_edit() })).toBeFocused();
+		expect(await panel.evaluate((element) => element.scrollTop)).toBe(0);
+	}
+);
+
 for (const { layout, width, height } of [
 	{ layout: 'on a phone', width: 412, height: 780 },
 	{ layout: 'beside the list', width: 1280, height: 800 }

@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+// SPDX-FileCopyrightText: 2027 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
 // How a user asks their device to leave what they opened, for something on the page that is no

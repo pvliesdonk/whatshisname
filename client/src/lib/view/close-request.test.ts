@@ -1,34 +1,17 @@
-// SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+// SPDX-FileCopyrightText: 2027 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
 // @vitest-environment jsdom
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { FakeCloseWatcher } from '../../../tests/support/close-watcher.ts';
 import { onCloseRequest } from './close-request.ts';
-
-/** A browser's CloseWatcher, as far as it is used, which jsdom lacks. */
-class FakeCloseWatcher extends EventTarget {
-	static active: FakeCloseWatcher[] = [];
-	constructor() {
-		super();
-		FakeCloseWatcher.active.push(this);
-	}
-	destroy(): void {
-		FakeCloseWatcher.active = FakeCloseWatcher.active.filter((each) => each !== this);
-	}
-	/** What Esc and Android's Back come down to. */
-	request(): void {
-		this.destroy();
-		this.dispatchEvent(new Event('close'));
-	}
-}
 
 const press = (on: Element, key: string) =>
 	on.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
 
 describe('leaving what is open as the device has it', { tags: ['medium'] }, () => {
 	afterEach(() => {
-		FakeCloseWatcher.active = [];
 		vi.unstubAllGlobals();
 		document.body.replaceChildren();
 	});
@@ -51,7 +34,7 @@ describe('leaving what is open as the device has it', { tags: ['medium'] }, () =
 
 		press(inside, 'Escape');
 		expect(leave).not.toHaveBeenCalled();
-		FakeCloseWatcher.active[0]?.request();
+		FakeCloseWatcher.request();
 
 		expect(leave).toHaveBeenCalledOnce();
 	});
@@ -62,7 +45,7 @@ describe('leaving what is open as the device has it', { tags: ['medium'] }, () =
 
 		onCloseRequest(vi.fn())(open)();
 
-		expect(FakeCloseWatcher.active).toEqual([]);
+		expect(FakeCloseWatcher.request()).toBe(false);
 	});
 
 	it('leaves it by Esc in it where the browser has nothing for that, until it is left', () => {
