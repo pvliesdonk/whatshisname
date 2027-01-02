@@ -102,6 +102,7 @@ async def test_the_lists_come_with_what_each_has(
         "name": "Quests",
         "place": 1,
         "has_checkbox": True,
+        "has_nesting": True,
         "archived": False,
     }
     assert len(answer["data"]) == 5

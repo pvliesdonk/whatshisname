@@ -28,7 +28,7 @@ They have `about:blank`:
 
 | Status | When |
 |---|---|
-| 404 | No such address under `/api`, to a user who is logged in: a browser opening it gets the 404 too, never the client's page. Without a login it is the 401 `not-logged-in`, as for an address there is. Or no such campaign, or one the user is not part of, both with the `detail` "There is no such campaign", on every route in one, but for an admin on those of its roster and on the correction of the campaign, unless that has the number of the first session in it ([API](api.md), Who may read and change a campaign), by which words the client knows to read the list of campaigns again ([The look](look.md), Part of no campaign), or no such entity in the campaign, to read, to correct or to add text to, with the `detail` "There is no such entity in this campaign", or no such entry to correct, with "There is no such entry in this campaign", or no such list there to add one to or to move one to, or for a new entity that a text mentions, with "There is no such list in this campaign", or no such session there to add text for, with "There is no such session in this campaign", or no such entity there as a text for an entry mentions, with "The text mentions an entity that this campaign does not have", which says neither which one nor whether another campaign has it. Also logging out under a login that has no logout, with the `detail` "This login has no logout" ([Login](login.md), Logging out) |
+| 404 | No such address under `/api`, to a user who is logged in: a browser opening it gets the 404 too, never the client's page. Without a login it is the 401 `not-logged-in`, as for an address there is. Or no such campaign, or one the user is not part of, both with the `detail` "There is no such campaign", on every route in one, but for an admin on those of its roster and on the correction of the campaign, unless that has the number of the first session in it ([API](api.md), Who may read and change a campaign), by which words the client knows to read the list of campaigns again ([The look](look.md), Part of no campaign), or no such entity in the campaign, to read, to correct or to add text to, with the `detail` "There is no such entity in this campaign", or no such entry to correct, with "There is no such entry in this campaign", or no such list there to add one to or to move one to, or for a new entity that a text mentions, with "There is no such list in this campaign", or no such entity there to put one below, with "The entity to put this one below is not in this campaign", which does not say whether another campaign has it, or no such session there to add text for, with "There is no such session in this campaign", or no such entity there as a text for an entry mentions, with "The text mentions an entity that this campaign does not have", which says neither which one nor whether another campaign has it. Also logging out under a login that has no logout, with the `detail` "This login has no logout" ([Login](login.md), Logging out) |
 | 405 | The address does not take this method; `Allow` names one it does |
 | 500 | The server failed. A login session that cannot be looked up, since the database cannot be read, is one: nobody knows then whether the login has ended |
 | 503 | The notebook cannot save right now, mostly because another write holds the database for longer than ten seconds, or its disk is full: nothing was wrong with the request, and the same one can be sent again. For a write in a campaign the `detail` is "The notebook cannot save this right now; send the same request again" ([API](api.md), A route that writes). When logging out failed, the user is still logged in, and the `detail` says so ([Login](login.md), Logging out) |
@@ -80,7 +80,7 @@ The client can offer the edited text as a correction of what is there, or as a n
 
 `https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#changed-since`, status 409. The request corrects something, and a field it would make different was changed after its `based_on`, or its `based_on` is an unknown position and nobody can tell ([API](api.md), Changing: `based_on`). Nothing of the request is saved, also not a field that nobody else changed.
 
-Two more members show what is there: `data` has each refused field with its value now, and no other field, an entity's list by its `id` as `list_id`, and `position` says up to which change that is true.
+Two more members show what is there: `data` has each refused field with its value now, and no other field, an entity's list by its `id` as `list_id` and its parent as `parent_id`, null when it has none now, which a move can be refused for too, and `position` says up to which change that is true.
 
 ```json
 {
@@ -92,7 +92,7 @@ Two more members show what is there: `data` has each refused field with its valu
 }
 ```
 
-For a campaign `data` has those of `name`, `first_session_number` and `archived` that were refused ([API](api.md), Correcting a campaign). For a list it has those of `name`, `place`, `has_checkbox` and `archived` that were refused; its place also changes when another list is moved, archived or brought back, or when a list is added ([API](api.md), Correcting a list). For a member it has those of `name`, `user_id`, `waits_for` and `archived` that were refused ([API](api.md), Correcting a member); a `user_id` of null says that the member has no user now, and a `waits_for` of null that they wait for nobody. A link and a name to wait for take each other's place, so `data` can have one of these two that the correction did not name ([API](api.md), Waiting for a user). For an entry it has the `text`, always, which is empty when the entry was emptied since ([API](api.md), Correcting an entry), and beside it `mentioned_entities`, the entities that this text mentions with their titles now ([API](api.md), A journal).
+For a campaign `data` has those of `name`, `first_session_number` and `archived` that were refused ([API](api.md), Correcting a campaign). For a list it has those of `name`, `place`, `has_checkbox`, `has_nesting` and `archived` that were refused; its place also changes when another list is moved, archived or brought back, or when a list is added ([API](api.md), Correcting a list). For a member it has those of `name`, `user_id`, `waits_for` and `archived` that were refused ([API](api.md), Correcting a member); a `user_id` of null says that the member has no user now, and a `waits_for` of null that they wait for nobody. A link and a name to wait for take each other's place, so `data` can have one of these two that the correction did not name ([API](api.md), Waiting for a user). For an entry it has the `text`, always, which is empty when the entry was emptied since ([API](api.md), Correcting an entry), and beside it `mentioned_entities`, the entities that this text mentions with their titles now ([API](api.md), A journal).
 
 A client shows its user both texts and sends what they choose, with every field that is still to change, based on the `position` of the refusal: if someone changed a refused field once more in between, that is refused again. A field that was not refused can go with it: nobody had changed it up to that position, or it already had the value sent.
 
@@ -148,7 +148,7 @@ Two more fields show the list that has the name: `data`, as the campaign's lists
   "title": "Another list in use has that name",
   "status": 409,
   "position": "AAECAwQFBgcICQoLDA0ODwAAAAAAAAAH",
-  "data": { "id": "…", "name": "Loot", "place": 5, "has_checkbox": true, "archived": false }
+  "data": { "id": "…", "name": "Loot", "place": 5, "has_checkbox": true, "has_nesting": false, "archived": false }
 }
 ```
 
@@ -166,7 +166,7 @@ Two more fields show the list: `data`, as the campaign's lists have it, and `pos
   "title": "Nothing is added to an archived list or moved into it",
   "status": 409,
   "position": "AAECAwQFBgcICQoLDA0ODwAAAAAAAAAH",
-  "data": { "id": "…", "name": "Loot", "place": 5, "has_checkbox": true, "archived": true }
+  "data": { "id": "…", "name": "Loot", "place": 5, "has_checkbox": true, "has_nesting": false, "archived": true }
 }
 ```
 
@@ -175,6 +175,28 @@ It is shown because one request can name several lists, and `data` says which of
 ### last-list-in-use
 
 `https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#last-list-in-use`, status 409. The request archives the one list of the campaign that is in use, and a campaign keeps at least one ([API](api.md), Correcting a list). Nothing of the request is saved. A client can say that another list has to be added or brought back first, and reads the lists again, since someone else can have archived the others. The notebook's client says that it is the last list in use and reads the campaign again; once a read finds another list in use, it says that the lists were changed instead (`client/src/lib/archive-list.svelte.ts`).
+
+### not-possible
+
+`https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#not-possible`, status 409. A rule of the notebook does not allow what the request asks, with what the notebook has now. Nothing of the request is saved. Today only a correction that puts an entity below another answers it ([API](api.md), Changing: `based_on`).
+
+One more member, `rule`, names the rule:
+
+| `rule` | Says |
+|---|---|
+| `parent-in-another-list` | A parent is in the same list as the entity |
+| `parent-in-a-cycle` | No entity is below itself, so a parent is neither the entity nor anywhere below it |
+
+```json
+{
+  "type": "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#not-possible",
+  "title": "A rule of the notebook does not allow it",
+  "status": 409,
+  "rule": "parent-in-a-cycle"
+}
+```
+
+It can come to a client that offered only what was possible when it read: someone else moved one of the two entities since, or put one below the other. The client reads the entities again, and its user chooses anew. A client treats a `rule` it does not know as the type alone.
 
 ### saved-and-removed
 

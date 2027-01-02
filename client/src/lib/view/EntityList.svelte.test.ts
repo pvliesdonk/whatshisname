@@ -14,6 +14,7 @@ const places: List = {
 	name: 'Places',
 	place: 2,
 	has_checkbox: false,
+	has_nesting: false,
 	archived: false
 };
 
@@ -23,6 +24,7 @@ const entities: Entity[] = [
 		list_id: 'places',
 		title: 'The Bitter Cup',
 		summary: 'The only inn.',
+		parent_id: null,
 		latest_session_number: 3
 	},
 	{
@@ -30,6 +32,7 @@ const entities: Entity[] = [
 		list_id: 'places',
 		title: 'The ferry landing',
 		summary: '',
+		parent_id: null,
 		latest_session_number: null
 	},
 	{
@@ -37,6 +40,7 @@ const entities: Entity[] = [
 		list_id: 'places',
 		title: 'Brackwater',
 		summary: 'A salt-mining village.',
+		parent_id: null,
 		latest_session_number: 1
 	}
 ];
@@ -128,6 +132,7 @@ describe("a list's rows", { tags: ['medium'] }, () => {
 		const plans: Entity = {
 			id: 'plans',
 			list_id: 'places',
+			parent_id: null,
 			latest_session_number: null,
 			...written
 		};

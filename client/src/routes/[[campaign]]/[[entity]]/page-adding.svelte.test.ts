@@ -136,6 +136,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 				list_id: 'places',
 				title: 'The Cupboard',
 				summary: '',
+				parent_id: null,
 				latest_session_number: null
 			},
 			...notebook.entities
@@ -352,6 +353,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 					list_id: 'quests',
 					title: 'The Mill',
 					summary: '',
+					parent_id: null,
 					latest_session_number: null,
 					journal: []
 				}),
@@ -379,7 +381,13 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 
 	it('says which mention in the first entry is plain text once two entities fit it', async () => {
 		const notebook = saltRoad();
-		const dam = { list_id: 'places', title: 'The Dam', summary: '', latest_session_number: null };
+		const dam = {
+			list_id: 'places',
+			title: 'The Dam',
+			summary: '',
+			parent_id: null,
+			latest_session_number: null
+		};
 		notebook.entities.push({ ...dam, id: 'one' }, { ...dam, id: 'other' });
 		const mill = { ...dam, id: 'mill', list_id: 'quests', title: 'The Mill', journal: [] };
 		answeringAdd(notebook, () => savedBefore(mill));

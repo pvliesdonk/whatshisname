@@ -60,6 +60,7 @@ async function giveFerryman(page: Page) {
 			list_id: list.id,
 			title: 'Find the missing ferryman',
 			summary: 'Nobody has crossed the river since he vanished.',
+			parent_id: null,
 			latest_session_number: null
 		}
 	]);
@@ -187,7 +188,7 @@ test(
 		const { id: list_id } = await giveFerryman(page);
 		const journal = Array.from({ length: 30 }, (_, at) => entry(at + 1, 'Gone by morning.'));
 		const ferryman = { id: 'ferryman', list_id, title: 'Find the missing ferryman', summary: '' };
-		await giveJournal(page, { ...ferryman, latest_session_number: 30 }, journal);
+		await giveJournal(page, { ...ferryman, parent_id: null, latest_session_number: 30 }, journal);
 		await page.goto('/#/ferryman');
 		await withSafeAreas(page, PORTRAIT);
 		const panel = page.getByRole('article');

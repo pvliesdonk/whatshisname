@@ -73,6 +73,7 @@ test(
 				list_id: first.id,
 				title: `Entity ${String(index)}`,
 				summary: 'Somebody said so.',
+				parent_id: null,
 				latest_session_number: null
 			}))
 		);
@@ -300,6 +301,7 @@ async function giveOldMill(page: Page, journal: ReturnType<typeof entry>[] = [])
 		list_id: first.id,
 		title: 'The Old Mill',
 		summary: 'Empty since the flood.',
+		parent_id: null,
 		latest_session_number: null
 	};
 	await giveEntities(page, [mill]);
@@ -424,6 +426,7 @@ test(
 						list_id: list.id,
 						title: 'The Old Mill',
 						summary: '',
+						parent_id: null,
 						latest_session_number: 20,
 						journal
 					},
@@ -856,6 +859,7 @@ test(
 			list_id: list.id,
 			title: 'The Ferry',
 			summary: '',
+			parent_id: null,
 			latest_session_number: null
 		};
 		await giveEntities(page, [{ ...ferry, id: 'old-mill', title: 'The Old Mill' }, ferry]);
@@ -1239,6 +1243,7 @@ test(
 			list_id: second.id,
 			title: `Entity ${String(index)}`,
 			summary: '',
+			parent_id: null,
 			latest_session_number: null
 		}));
 		await giveEntities(page, entities);
@@ -1535,7 +1540,7 @@ test(
 async function giveMentions(page: Page) {
 	const [first, second] = (await servedCampaign(page.request)).lists;
 	if (!second) throw new Error('the campaign has one list');
-	const about = { summary: '', latest_session_number: 1 };
+	const about = { summary: '', parent_id: null, latest_session_number: 1 };
 	const mill = { ...about, id: 'old-mill', list_id: first.id, title: 'The Old Mill' };
 	const ferry = { ...about, id: 'ferry', list_id: second.id, title: 'The ferry' };
 	await giveEntities(page, [mill, ferry]);
@@ -1687,7 +1692,14 @@ for (const { width, height } of WINDOWS)
 			const [list] = (await servedCampaign(page.request)).lists;
 			const title = 'Kraghenvorsteldunnemarkerwaldenstein, the ferryman nobody has seen';
 			await giveMatches(page, [
-				{ id: 'ferryman', list_id: list.id, title, summary: '', latest_session_number: 12 }
+				{
+					id: 'ferryman',
+					list_id: list.id,
+					title,
+					summary: '',
+					parent_id: null,
+					latest_session_number: 12
+				}
 			]);
 			await answerText(page, (route) => route.abort('connectionrefused'));
 			await typeEntity(page, 'the ferryman');
@@ -1771,6 +1783,7 @@ async function giveTwentyMatches(page: Page): Promise<void> {
 			list_id: list.id,
 			title,
 			summary: '',
+			parent_id: null,
 			latest_session_number: 123
 		}))
 	);
@@ -2028,6 +2041,7 @@ test(
 			list_id: list.id,
 			title: 'Kraghenvorsteldunnemarkerwaldenstein, the ferryman nobody has seen since the storm',
 			summary: 'Somebody said so.',
+			parent_id: null,
 			latest_session_number: 123
 		};
 		const short = { ...long, id: 'short', title: 'Ann' };
@@ -2092,6 +2106,7 @@ test(
 			list_id,
 			title: id,
 			summary: '',
+			parent_id: null,
 			latest_session_number: null
 		});
 		const before = [
@@ -2339,6 +2354,7 @@ test(
 				list_id: list.id,
 				title: 'The Ferry',
 				summary: '',
+				parent_id: null,
 				latest_session_number: null,
 				journal: []
 			};
@@ -2519,6 +2535,7 @@ for (const { width, height } of WINDOWS)
 				list_id: list.id,
 				title: long.repeat(2).trim(),
 				summary: long.repeat(6).trim(),
+				parent_id: null,
 				latest_session_number: null
 			};
 			await giveEntities(page, [entity]);
@@ -3078,6 +3095,7 @@ for (const { where, size } of [
 				list_id: list.id,
 				title: 'The Ferryman',
 				summary: 'He waits. '.repeat(200).trim(),
+				parent_id: null,
 				latest_session_number: null
 			};
 			await giveEntities(page, [entity]);
@@ -3293,7 +3311,14 @@ const archivedLine = (within: Page | Locator) =>
 async function openLongJournal(page: Page): Promise<Locator> {
 	const [list] = (await servedCampaign(page.request)).lists;
 	const [id, title] = ['ferryman', 'The Ferryman'];
-	const entity = { id, list_id: list.id, title, summary: '', latest_session_number: 40 };
+	const entity = {
+		id,
+		list_id: list.id,
+		title,
+		summary: '',
+		parent_id: null,
+		latest_session_number: 40
+	};
 	const journal = Array.from({ length: 40 }, (_, at) => entry(at + 1, 'He waited at the ford.'));
 	await giveEntities(page, [entity]);
 	await giveJournal(page, entity, journal);

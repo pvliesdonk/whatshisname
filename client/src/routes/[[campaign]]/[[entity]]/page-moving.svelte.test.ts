@@ -166,6 +166,7 @@ describe('moving an entity to another list on the page', { tags: ['medium'] }, (
 			name: 'Loot',
 			place: 4,
 			has_checkbox: false,
+			has_nesting: false,
 			archived: false
 		});
 		let isDown = false;

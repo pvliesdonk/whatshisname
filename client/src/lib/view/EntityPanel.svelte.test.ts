@@ -17,6 +17,7 @@ const stranger: Entity = {
 	list_id: 'people',
 	title: 'The hooded stranger',
 	summary: 'Tall, grey cloak, pays in old coins.',
+	parent_id: null,
 	latest_session_number: null
 };
 

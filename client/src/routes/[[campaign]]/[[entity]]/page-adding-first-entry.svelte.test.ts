@@ -134,6 +134,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 				list_id: 'quests',
 				title: 'The Old Mill',
 				summary: '',
+				parent_id: null,
 				latest_session_number: null
 			};
 			const answers = [

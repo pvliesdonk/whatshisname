@@ -16,8 +16,22 @@ import NewEntitySheet from './NewEntitySheet.svelte';
 import type { SessionView } from './types.ts';
 
 const lists: List[] = [
-	{ id: 'quests', name: 'Quests', place: 1, has_checkbox: true, archived: false },
-	{ id: 'places', name: 'Places', place: 2, has_checkbox: false, archived: false }
+	{
+		id: 'quests',
+		name: 'Quests',
+		place: 1,
+		has_checkbox: true,
+		has_nesting: false,
+		archived: false
+	},
+	{
+		id: 'places',
+		name: 'Places',
+		place: 2,
+		has_checkbox: false,
+		has_nesting: false,
+		archived: false
+	}
 ];
 
 describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
@@ -263,6 +277,7 @@ describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
 		list_id: 'quests',
 		title: 'The hooded stranger',
 		summary: '',
+		parent_id: null,
 		latest_session_number: null
 	};
 	const inn = {
@@ -270,6 +285,7 @@ describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
 		list_id: 'places',
 		title: 'The hooded stranger',
 		summary: '',
+		parent_id: null,
 		latest_session_number: 12
 	};
 	/** The buttons of the entities that match. */

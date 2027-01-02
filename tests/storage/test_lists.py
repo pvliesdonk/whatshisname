@@ -7,6 +7,8 @@ The lists a campaign begins with are in ``test_campaigns.py``.
 
 from __future__ import annotations
 
+import sqlite3
+from contextlib import closing
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 from uuid import uuid7
@@ -16,6 +18,7 @@ import pytest
 from tests.support.campaigns import add_another_campaign, add_campaign_with_lists, add_entity_in
 from tests.support.database import a_request, rows
 from whatshisname.storage.changes import RequestIdReusedError, SentRequest, record_change
+from whatshisname.storage.engines import open_database
 from whatshisname.storage.entities import (
     ChangedSinceError,
     NewEntity,
@@ -35,6 +38,7 @@ from whatshisname.storage.lists import (
 )
 from whatshisname.storage.members import NewMember, add_member
 from whatshisname.storage.reading import read_notebook, read_position
+from whatshisname.storage.revisions import apply_revisions
 from whatshisname.storage.tables import (
     CHANGE,
     ENTITY,
@@ -45,6 +49,7 @@ from whatshisname.storage.tables import (
 from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
+    from pathlib import Path
     from uuid import UUID
 
     from whatshisname.storage.engines import Database
@@ -78,15 +83,42 @@ def archive_the_last_two(database: Database, campaign_id: UUID) -> None:
                 write.change(LIST, {"id": each["id"], "archived": 1})
 
 
-@pytest.mark.parametrize("has_checkbox", [True, False])
+def test_lists_from_before_nesting_have_it_off_in_every_version(tmp_path: Path) -> None:
+    path = tmp_path / "older.db"
+    apply_revisions(path, up_to="0013")
+    campaign_id, list_id = uuid7(), uuid7()
+    with closing(sqlite3.connect(path)) as older, older:
+        older.execute("INSERT INTO campaign VALUES (?, 'Salt', 0, 1)", (campaign_id.bytes,))
+        older.execute(
+            "INSERT INTO change (number, campaign_id, moment)"
+            " VALUES (1, ?1, '2026-12-23T20:14:07.312Z'), (2, ?1, '2026-12-23T20:15:07.312Z')",
+            (campaign_id.bytes,),
+        )
+        places = (list_id.bytes, campaign_id.bytes, "Places", 1, 1, 0)
+        older.execute("INSERT INTO list VALUES (?, ?, ?, ?, ?, ?)", places)
+        for number in (1, 2):
+            older.execute(
+                "INSERT INTO list_version VALUES (?, ?, ?, ?, ?, ?, ?, 0)", (*places, number)
+            )
+
+    apply_revisions(path)
+
+    with closing(open_database(path)) as database:
+        for table, count in ((LIST, 1), (LIST_VERSION, 2)):
+            found = [
+                (each["id"], each["name"], each["has_nesting"]) for each in rows(database, table)
+            ]
+            assert found == [(list_id, "Places", 0)] * count
+
+
+@pytest.mark.parametrize(("has_checkbox", "has_nesting"), [(True, False), (False, True)])
 def test_a_list_is_added_after_the_others_as_one_change_of_the_users(
-    database: Database, campaign_id: UUID, anna: UUID, *, has_checkbox: bool
+    database: Database, campaign_id: UUID, anna: UUID, *, has_checkbox: bool, has_nesting: bool
 ) -> None:
     before = rows(database, LIST_VERSION)
 
-    added = add_list(
-        database, NewList(campaign_id, " Ships ", has_checkbox), user_id=anna, request=a_request()
-    )
+    new = NewList(campaign_id, " Ships ", has_checkbox, has_nesting)
+    added = add_list(database, new, user_id=anna, request=a_request())
 
     ships = {
         "id": added.list_id,
@@ -94,6 +126,7 @@ def test_a_list_is_added_after_the_others_as_one_change_of_the_users(
         "name": " Ships ",
         "place": 6,
         "has_checkbox": int(has_checkbox),
+        "has_nesting": int(has_nesting),
         "archived": 0,
     }
     assert not added.already_saved
@@ -111,7 +144,7 @@ def test_it_stands_before_the_archived_lists_which_make_room_in_the_same_change(
 
     add_list(
         database,
-        NewList(campaign_id, "Ships", has_checkbox=False),
+        NewList(campaign_id, "Ships", has_checkbox=False, has_nesting=False),
         user_id=anna,
         request=a_request(),
     )
@@ -136,7 +169,7 @@ def test_the_first_list_in_use_stands_first(database: Database, anna: UUID) -> N
     for campaign_id in (all_archived, without_lists):
         add_list(
             database,
-            NewList(campaign_id, "Ships", has_checkbox=False),
+            NewList(campaign_id, "Ships", has_checkbox=False, has_nesting=False),
             user_id=anna,
             request=a_request(),
         )
@@ -154,7 +187,10 @@ def test_a_name_of_a_list_in_use_is_refused_with_that_list(
 
     with pytest.raises(ListNameTakenError) as refused:
         add_list(
-            database, NewList(campaign_id, name, has_checkbox=False), user_id=anna, request=request
+            database,
+            NewList(campaign_id, name, has_checkbox=False, has_nesting=False),
+            user_id=anna,
+            request=request,
         )
 
     [quests] = [each for each in rows(database, LIST) if each["name"] == "Quests"]
@@ -163,7 +199,7 @@ def test_a_name_of_a_list_in_use_is_refused_with_that_list(
         assert refused.value.position == read_position(connection)
     assert rows(database, CHANGE) == before
     # The request was not saved, so it can be sent with another name.
-    ships = NewList(campaign_id, "Ships", has_checkbox=False)
+    ships = NewList(campaign_id, "Ships", has_checkbox=False, has_nesting=False)
     assert not add_list(database, ships, user_id=anna, request=request).already_saved
 
 
@@ -175,7 +211,10 @@ def test_the_name_of_an_archived_list_or_of_one_elsewhere_is_free(
 
     for where, name in ((campaign_id, "Loot"), (another, "Quests")):
         add_list(
-            database, NewList(where, name, has_checkbox=True), user_id=anna, request=a_request()
+            database,
+            NewList(where, name, has_checkbox=True, has_nesting=False),
+            user_id=anna,
+            request=a_request(),
         )
 
     names = [name for _, name in names_in_order(database, campaign_id)]
@@ -187,7 +226,10 @@ def test_a_repeat_finds_the_list_also_when_others_made_room_for_it(
     database: Database, campaign_id: UUID, anna: UUID
 ) -> None:
     archive_the_last_two(database, campaign_id)
-    ships, request = NewList(campaign_id, "Ships", has_checkbox=False), a_request()
+    ships, request = (
+        NewList(campaign_id, "Ships", has_checkbox=False, has_nesting=False),
+        a_request(),
+    )
     first = add_list(database, ships, user_id=anna, request=request)
     before = rows(database, CHANGE)
 
@@ -198,7 +240,7 @@ def test_a_repeat_finds_the_list_also_when_others_made_room_for_it(
     with pytest.raises(RequestIdReusedError) as refused:
         add_list(
             database,
-            NewList(campaign_id, "Boats", has_checkbox=False),
+            NewList(campaign_id, "Boats", has_checkbox=False, has_nesting=False),
             user_id=anna,
             request=SentRequest(request.request_id, b"b" * 32),
         )
@@ -268,19 +310,20 @@ def test_a_correction_changes_only_the_field_it_names_as_one_change(
     ]
 
 
-def test_a_checkbox_that_goes_and_comes_back_leaves_the_entities_as_they_were(
-    database: Database, campaign_id: UUID, anna: UUID
+@pytest.mark.parametrize("setting", ["has_checkbox", "has_nesting"])
+def test_a_setting_that_goes_and_comes_back_leaves_the_entities_as_they_were(
+    database: Database, campaign_id: UUID, anna: UUID, setting: str
 ) -> None:
-    mill = add_entity_in(database, campaign_id)
+    mill, cellar = (add_entity_in(database, campaign_id) for _ in range(2))
+    with record_change(database, user_id=None, campaign_id=campaign_id) as write:
+        write.change(ENTITY, {"id": cellar, "parent_id": mill})
     [of] = [each["list_id"] for each in rows(database, ENTITY) if each["id"] == mill]
     assert of == list_named(database, "Quests")["id"]
     before = rows(database, ENTITY), rows(database, ENTITY_VERSION)
 
-    for has_checkbox in (False, True):
-        correct_list(
-            database, read_now(database, "Quests", has_checkbox=has_checkbox), user_id=anna
-        )
-        assert list_named(database, "Quests")["has_checkbox"] == int(has_checkbox)
+    for is_on in (True, False, True):
+        correct_list(database, read_now(database, "Quests", **{setting: is_on}), user_id=anna)
+        assert list_named(database, "Quests")[setting] == int(is_on)
         assert (rows(database, ENTITY), rows(database, ENTITY_VERSION)) == before
 
 
@@ -355,7 +398,7 @@ def test_a_list_that_made_room_for_another_since_can_still_be_renamed(
 ) -> None:
     archive_the_last_two(database, campaign_id)
     renaming = read_now(database, "Loot", name="Treasure")
-    ships = NewList(campaign_id, "Ships", has_checkbox=False)
+    ships = NewList(campaign_id, "Ships", has_checkbox=False, has_nesting=False)
     add_list(database, ships, user_id=anna, request=a_request())
 
     correct_list(database, renaming, user_id=anna)

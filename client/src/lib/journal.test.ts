@@ -127,6 +127,7 @@ const inn = {
 	list_id: 'places',
 	title: 'The Bitter Cup',
 	summary: '',
+	parent_id: null,
 	latest_session_number: 3,
 	journal: [entry(3, 'Closed.')]
 };
@@ -513,6 +514,7 @@ describe('a text that makes the entity it mentions', { tags: ['small'] }, () => 
 		list_id: 'places',
 		title: 'The Dam',
 		summary: '',
+		parent_id: null,
 		latest_session_number: null
 	});
 

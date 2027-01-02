@@ -188,7 +188,13 @@ describe("the page's address", { tags: ['medium'] }, () => {
 		await screen.findByText(m.address_not_there());
 		await tapPlus();
 		await fireEvent.input(title(), { target: { value: 'The Old Mill' } });
-		const lamp = { list_id: 'places', title: 'The Lamp', summary: '', latest_session_number: null };
+		const lamp = {
+			list_id: 'places',
+			title: 'The Lamp',
+			summary: '',
+			parent_id: null,
+			latest_session_number: null
+		};
 		notebook.entities = [{ ...lamp, id: 'lamp' }, ...notebook.entities];
 
 		returnToThePage();

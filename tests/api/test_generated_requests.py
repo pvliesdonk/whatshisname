@@ -95,6 +95,8 @@ _CONFIG: Final[dict[str, Any]] = {
         "path.entry_id": {"dictionary": "entries", "probability": 0.9},
         "path.member_id": {"dictionary": "members", "probability": 0.9},
         "body.list_id": {"dictionary": "lists", "probability": 0.9},
+        # Half of them, so that null, which takes an entity out, comes too.
+        "body.parent_id": {"dictionary": "entities", "probability": 0.5},
         # Half of them, so that null, which unlinks, comes too.
         "body.user_id": {"dictionary": "users", "probability": 0.5},
         # Else a made-up name, which nobody has: the member waits for it.
@@ -126,6 +128,8 @@ _PARAMETERS_OF_ITS_OWN: Final = {
     "correct_campaign": {
         "path.campaign_id": {"dictionary": "campaigns_to_correct", "probability": 0.9}
     },
+    # Any list of the campaign, since an entity moves only to another than its own.
+    "correct_entity": {"body.list_id": {"dictionary": "lists_to_correct", "probability": 0.9}},
     "correct_list": {
         "path.list_id": {"dictionary": "lists_to_correct", "probability": 0.9},
         # Now and then a place no list ever has, for its 422.

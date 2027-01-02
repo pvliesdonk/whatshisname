@@ -123,12 +123,17 @@ class CampaignForAdmin(BaseModel):
 
 
 class List(BaseModel):
-    """A list of a campaign's. The lists come in the order of their ``place``."""
+    """A list of a campaign's. The lists come in the order of their ``place``.
+
+    ``has_nesting`` says whether a client shows which of its entities is below
+    which.
+    """
 
     id: UUID
     name: str
     place: int
     has_checkbox: bool
+    has_nesting: bool
     archived: bool
 
 
@@ -177,6 +182,8 @@ class Entity(BaseModel):
     """An entity of a campaign's.
 
     ``summary`` is one line that says what it is now, empty when nobody wrote one.
+    ``parent_id`` is the entity of the same list that it is directly below, null
+    when it is below none.
     ``latest_session_number`` is the present number of the latest session its
     journal has an entry for, null when nobody wrote about it.
     """
@@ -185,6 +192,7 @@ class Entity(BaseModel):
     list_id: UUID
     title: str
     summary: str
+    parent_id: UUID | None
     latest_session_number: int | None
 
 
@@ -297,6 +305,7 @@ class ListValue(BaseModel):
     name: str
     place: int
     has_checkbox: bool
+    has_nesting: bool
     archived: bool
 
 
@@ -534,7 +543,17 @@ class Correction(RequestBody):
 
 
 class EntityToCorrect(Correction):
-    """What to correct about an entity. A field left out stays as it is, and none can be null."""
+    """What to correct about an entity. A field left out stays as it is.
+
+    ``parent_id`` puts it below that entity, one of its own list that is neither
+    the entity itself nor below it, and null takes it out from below its parent.
+    No other field can be null. ``list_id`` moves it with everything below it,
+    and ``parent_id`` does not go together with that: a moved entity has no
+    parent in its new list.
+    """
+
+    # As the check below has it.
+    model_config = ConfigDict(json_schema_extra={"not": {"required": ["list_id", "parent_id"]}})
 
     # The defaults are never read: only what was sent is corrected.
     title: Title = Field(default="", json_schema_extra=_without_default)
@@ -544,6 +563,19 @@ class EntityToCorrect(Correction):
         description="One of the campaign's lists, which the entity moves to",
         json_schema_extra=_without_default,
     )
+    parent_id: UUID | None = Field(
+        default=None,
+        description="The entity to put this one below, or null for none",
+        json_schema_extra=_without_default,
+    )
+
+    @model_validator(mode="after")
+    def _has_no_parent_when_moved(self) -> Self:
+        """Refuse a correction that names a list and a parent."""
+        if {"list_id", "parent_id"} <= self.model_fields_set:
+            message = "both list_id and parent_id"
+            raise ValueError(message)
+        return self
 
 
 class MemberToCorrect(Correction):
@@ -638,10 +670,11 @@ class ListToCorrect(Correction):
     of the lists in use, from 1 to as many as there are with this one, and the
     lists between move along; an archived list cannot be given another than it
     has.
-    ``has_checkbox`` false changes nothing about the entities in the list.
+    Neither ``has_checkbox`` nor ``has_nesting`` changes anything about the
+    entities in the list.
     ``archived`` true puts the list after those in use, so it goes without a
     ``place``, and false brings it back, at ``place`` or else last of those in
-    use. None of the four can be null.
+    use. None of the five can be null.
     """
 
     # Something beside based_on, as for a member.
@@ -660,13 +693,14 @@ class ListToCorrect(Correction):
     place: ListPlace = Field(default=1, json_schema_extra=_without_default)
     # Strict, as whether a member is archived.
     has_checkbox: bool = Field(default=False, strict=True, json_schema_extra=_without_default)
+    has_nesting: bool = Field(default=False, strict=True, json_schema_extra=_without_default)
     archived: bool = Field(default=False, strict=True, json_schema_extra=_without_default)
 
     @model_validator(mode="after")
     def _has_something_to_correct(self) -> Self:
         """Refuse a correction that names no field."""
         if self.model_fields_set <= {"based_on"}:
-            message = "none of name, place, has_checkbox and archived"
+            message = "none of name, place, has_checkbox, has_nesting and archived"
             raise ValueError(message)
         return self
 
@@ -892,6 +926,14 @@ class ListToAdd(Addition):
     name: ListName
     # Strict, as whether a member is archived.
     has_checkbox: bool = Field(strict=True)
+    # May be left out, as by a client from before there was nesting.
+    has_nesting: bool = Field(
+        default=False,
+        strict=True,
+        description="Whether a client shows which of its entities is below which. Left out, "
+        "it does not",
+        json_schema_extra=_without_default,
+    )
 
 
 class EntityToAdd(Addition):
@@ -975,12 +1017,15 @@ class RequestIdReused[Data](Problem):
 class RefusedEntityFields(BaseModel):
     """The fields of an entity that a correction was refused for, each as it is now.
 
-    A field that is left out was not refused.
+    A field that is left out was not refused. A ``parent_id`` of null says that
+    the entity is below none now. A move can be refused for it as well, since it
+    takes the entity out from below its parent.
     """
 
     title: str = Field(default="", json_schema_extra=_without_default)
     summary: str = Field(default="", json_schema_extra=_without_default)
     list_id: UUID = Field(default=UUID(int=0), json_schema_extra=_without_default)
+    parent_id: UUID | None = Field(default=None, json_schema_extra=_without_default)
 
 
 class RefusedMemberFields(BaseModel):
@@ -1015,6 +1060,7 @@ class RefusedListFields(BaseModel):
     name: str = Field(default="", json_schema_extra=_without_default)
     place: int = Field(default=0, json_schema_extra=_without_default)
     has_checkbox: bool = Field(default=False, json_schema_extra=_without_default)
+    has_nesting: bool = Field(default=False, json_schema_extra=_without_default)
     archived: bool = Field(default=False, json_schema_extra=_without_default)
 
 
@@ -1134,6 +1180,19 @@ class LastListInUse(Problem):
     type: Literal[
         "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#last-list-in-use"
     ]
+
+
+class NotPossible(Problem):
+    """What a rule of the notebook does not allow. Nothing is saved.
+
+    ``rule`` names the rule. ``parent-in-another-list``: a parent is in the
+    same list as the entity. ``parent-in-a-cycle``: no entity is below itself.
+    """
+
+    type: Literal[
+        "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#not-possible"
+    ]
+    rule: Literal["parent-in-another-list", "parent-in-a-cycle"]
 
 
 class SavedAndRemoved(Problem):

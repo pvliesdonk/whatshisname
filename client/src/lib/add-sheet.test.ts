@@ -25,6 +25,7 @@ const inn = {
 	list_id: 'places',
 	title: 'The Bitter Cup',
 	summary: '',
+	parent_id: null,
 	latest_session_number: null
 };
 const lost = () => Promise.reject(new TypeError('connection lost'));

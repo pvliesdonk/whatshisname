@@ -109,7 +109,7 @@ def add_list(
         with saving():
             added = save_list(
                 database,
-                NewList(campaign_id, new.name, new.has_checkbox),
+                NewList(campaign_id, new.name, new.has_checkbox, new.has_nesting),
                 user_id=user_id,
                 request=sent_request(f"/campaigns/{campaign_id}/lists", new),
             )
@@ -151,7 +151,7 @@ def correct_list(
     request: Request,
     database: DatabaseDep,
 ) -> Answer[List]:
-    """Rename a list, move it, set whether it has a checkbox, archive it or bring it back.
+    """Rename a list, move it, set its checkbox and its nesting, archive it or bring it back.
 
     A move takes the lists between along. An archived list keeps its entities.
     Nothing is saved when someone else changed one of the fields since the user

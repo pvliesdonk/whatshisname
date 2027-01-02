@@ -44,7 +44,10 @@ def lists(campaign_id: UUID) -> str:
 
 @pytest.fixture
 def ships() -> dict[str, Any]:
-    """The body of a request that adds Ships, with spaces that are not to be touched."""
+    """The body of a request that adds Ships, with spaces that are not to be touched.
+
+    It says nothing of nesting, as a client from before there was any.
+    """
     return {"request_id": str(uuid7()), "name": " Ships ", "has_checkbox": True}
 
 
@@ -63,10 +66,23 @@ async def test_a_list_is_added_as_it_was_sent_and_comes_last(
         "name": " Ships ",
         "place": 6,
         "has_checkbox": True,
+        "has_nesting": False,
         "archived": False,
     }
     [change] = rows(notebook, CHANGE)[before:]
     assert change["user_id"] == user_named(notebook, "alice")
+
+
+async def test_a_list_is_added_with_nesting_and_keeps_it_when_a_correction_leaves_it_out(
+    writer: httpx2.AsyncClient, lists: str, ships: dict[str, Any]
+) -> None:
+    added = (await writer.post(lists, json={**ships, "has_nesting": True})).json()
+    assert added["data"]["has_nesting"] is True
+
+    said = {"based_on": added["position"], "has_checkbox": False}
+    corrected = await writer.patch(f"{lists}/{added['data']['id']}", json=said)
+
+    assert corrected.json()["data"] == {**added["data"], "has_checkbox": False}
 
 
 async def test_the_same_request_again_gives_the_list_as_it_is_now(
@@ -170,6 +186,8 @@ async def test_a_list_added_to_a_campaign_the_user_was_put_out_of_is_not_shown(
         ({"name": " \u001c\u001f"}, "name"),
         ({"has_checkbox": "true"}, "has_checkbox"),
         ({"has_checkbox": None}, "has_checkbox"),
+        ({"has_nesting": "true"}, "has_nesting"),
+        ({"has_nesting": None}, "has_nesting"),
         ({"place": 1}, "place"),
     ],
     ids=[
@@ -177,6 +195,8 @@ async def test_a_list_added_to_a_campaign_the_user_was_put_out_of_is_not_shown(
         "a name of control characters",
         "a checkbox as a text",
         "a checkbox null",
+        "nesting as a text",
+        "nesting null",
         "a place",
     ],
 )
@@ -205,7 +225,7 @@ async def read(writer: httpx2.AsyncClient, lists: str) -> dict[str, Any]:
 
 @pytest.fixture
 def quests(lists: str, read: dict[str, Any]) -> str:
-    """The address of Quests, which has a checkbox."""
+    """The address of Quests, which has a checkbox and nesting."""
     return f"{lists}/{read['data'][0]['id']}"
 
 
@@ -216,12 +236,13 @@ async def test_a_correction_is_answered_with_the_list_as_it_now_is(
     read: dict[str, Any],
     quests: str,
 ) -> None:
-    said = {"based_on": read["position"], "name": " Errands ", "has_checkbox": False}
+    fields = {"name": " Errands ", "has_checkbox": False, "has_nesting": False}
+    said = {"based_on": read["position"], **fields}
 
     corrected = await writer.patch(quests, json=said)
 
     assert corrected.status_code == 200
-    now = {**read["data"][0], "name": " Errands ", "has_checkbox": False}
+    now = {**read["data"][0], **fields}
     assert corrected.json()["data"] == now
     assert (await writer.get(lists)).json() == {
         "position": corrected.json()["position"],
@@ -233,10 +254,11 @@ async def test_a_correction_is_answered_with_the_list_as_it_now_is(
 async def test_a_correction_of_what_was_changed_since_is_refused_with_only_that(
     writer: httpx2.AsyncClient, lists: str, read: dict[str, Any], quests: str
 ) -> None:
-    said = {"based_on": read["position"], "has_checkbox": False}
+    said = {"based_on": read["position"], "has_checkbox": False, "has_nesting": False}
     now = (await writer.patch(quests, json=said)).json()
 
-    refused = await writer.patch(quests, json={**said, "name": "Errands", "has_checkbox": True})
+    others = {"name": "Errands", "has_checkbox": True, "has_nesting": True}
+    refused = await writer.patch(quests, json={**said, **others})
 
     assert refused.status_code == 409
     assert refused.headers["content-type"] == PROBLEM_MEDIA_TYPE
@@ -245,7 +267,7 @@ async def test_a_correction_of_what_was_changed_since_is_refused_with_only_that(
         "title": "What the correction would overwrite was changed after based_on",
         "status": 409,
         "position": now["position"],
-        "data": {"has_checkbox": False},
+        "data": {"has_checkbox": False, "has_nesting": False},
     }
     assert (await writer.get(lists)).json()["data"][0] == now["data"]
 
@@ -372,6 +394,8 @@ async def test_a_list_that_is_not_there_is_a_404(
         ({"name": " "}, ["name"]),
         ({"has_checkbox": None}, ["has_checkbox"]),
         ({"has_checkbox": 1}, ["has_checkbox"]),
+        ({"has_nesting": None}, ["has_nesting"]),
+        ({"has_nesting": 1}, ["has_nesting"]),
         ({"place": None}, ["place"]),
         ({"place": "2"}, ["place"]),
         ({"place": True}, ["place"]),
@@ -389,6 +413,8 @@ async def test_a_list_that_is_not_there_is_a_404(
         "a blank name",
         "neither with a checkbox nor without",
         "a checkbox as a number",
+        "neither with nesting nor without",
+        "nesting as a number",
         "no place",
         "a place as text",
         "a place as true",

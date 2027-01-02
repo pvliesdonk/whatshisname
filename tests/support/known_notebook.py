@@ -64,7 +64,11 @@ Many, as of the entries: moving, archiving or bringing back one changes the plac
 """
 
 ENTITY_IDS: Final = tuple(_known(3, number) for number in range(1, 61))
-"""Entities of ``CAMPAIGN_ID``: enough for a second page of its history."""
+"""Entities of ``CAMPAIGN_ID``: enough for a second page of its history.
+
+They are one branch, at most two directly below each, so that whichever a request moves
+has a parent, is one, or both.
+"""
 
 CORRECTED_ENTITY_ID: Final = ENTITY_IDS[-1]
 """The one of them whose title and summary Alice has corrected since."""
@@ -210,13 +214,14 @@ def _add_list(write: Write, campaign_id: UUID, list_id: UUID, *, place: int = 1)
             "name": "Quests" if place == 1 else f"List {place}",
             "place": place,
             "has_checkbox": 1,
+            "has_nesting": 0,
             "archived": 0,
         },
     )
 
 
 def _add_entities(database: Database, alice: UUID) -> None:
-    for entity_id in ENTITY_IDS:
+    for number, entity_id in enumerate(ENTITY_IDS, start=1):
         request = SentRequest(USED_REQUEST_ID, bytes(32)) if entity_id == ENTITY_IDS[0] else None
         with record_change(
             database, user_id=alice, campaign_id=CAMPAIGN_ID, request=request
@@ -229,7 +234,7 @@ def _add_entities(database: Database, alice: UUID) -> None:
                     "list_id": LIST_ID,
                     "title": "The hooded stranger",
                     "summary": "",
-                    "parent_id": None,
+                    "parent_id": None if number == 1 else ENTITY_IDS[number // 2 - 1],
                     "deleted": 0,
                 },
             )

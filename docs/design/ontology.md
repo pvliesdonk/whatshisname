@@ -50,7 +50,7 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 
 - Belongs to: one campaign.
 - Holds: entities.
-- Has nesting on or off: whether the app shows which of its entities is below which, and lets users change that. Nesting changes no entity: a parent stays recorded while it is off, and shows again once it is on. Nesting is not built yet.
+- Has nesting on or off: whether the app shows which of its entities is below which, and lets users change that. Nesting changes no entity: a parent stays recorded while it is off, and shows again once it is on. The notebook records whether it is on, and the API sets it; the app does not show it or set it yet.
 - The same one: it stays itself through a rename.
 - Avoid: category, type, kind.
 

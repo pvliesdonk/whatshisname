@@ -190,7 +190,7 @@ export interface paths {
         head?: never;
         /**
          * Correct List
-         * @description Rename a list, move it, set whether it has a checkbox, archive it or bring it back.
+         * @description Rename a list, move it, set its checkbox and its nesting, archive it or bring it back.
          *
          *     A move takes the lists between along. An archived list keeps its entities.
          *     Nothing is saved when someone else changed one of the fields since the user
@@ -245,8 +245,9 @@ export interface paths {
         head?: never;
         /**
          * Correct Entity
-         * @description Correct an entity's title or summary, or move it to another list of the campaign.
+         * @description Correct an entity's title or summary, move it to another list, or put it below another.
          *
+         *     A move takes everything below the entity along, and leaves the entity itself below none.
          *     Nothing is saved when someone else changed one of the fields since the user read it.
          */
         patch: operations["correct_entity"];
@@ -919,6 +920,8 @@ export interface components {
          * @description An entity of a campaign's.
          *
          *     ``summary`` is one line that says what it is now, empty when nobody wrote one.
+         *     ``parent_id`` is the entity of the same list that it is directly below, null
+         *     when it is below none.
          *     ``latest_session_number`` is the present number of the latest session its
          *     journal has an entry for, null when nobody wrote about it.
          */
@@ -937,6 +940,8 @@ export interface components {
             title: string;
             /** Summary */
             summary: string;
+            /** Parent Id */
+            parent_id: string | null;
             /** Latest Session Number */
             latest_session_number: number | null;
         };
@@ -967,7 +972,13 @@ export interface components {
         };
         /**
          * EntityToCorrect
-         * @description What to correct about an entity. A field left out stays as it is, and none can be null.
+         * @description What to correct about an entity. A field left out stays as it is.
+         *
+         *     ``parent_id`` puts it below that entity, one of its own list that is neither
+         *     the entity itself nor below it, and null takes it out from below its parent.
+         *     No other field can be null. ``list_id`` moves it with everything below it,
+         *     and ``parent_id`` does not go together with that: a moved entity has no
+         *     parent in its new list.
          */
         EntityToCorrect: {
             /**
@@ -985,6 +996,11 @@ export interface components {
              * @description One of the campaign's lists, which the entity moves to
              */
             list_id?: string;
+            /**
+             * Parent Id
+             * @description The entity to put this one below, or null for none
+             */
+            parent_id?: string | null;
         };
         /**
          * EntityToMention
@@ -1048,6 +1064,8 @@ export interface components {
             title: string;
             /** Summary */
             summary: string;
+            /** Parent Id */
+            parent_id: string | null;
             /** Latest Session Number */
             latest_session_number: number | null;
             /** Journal */
@@ -1182,6 +1200,9 @@ export interface components {
         /**
          * List
          * @description A list of a campaign's. The lists come in the order of their ``place``.
+         *
+         *     ``has_nesting`` says whether a client shows which of its entities is below
+         *     which.
          */
         List: {
             /**
@@ -1195,6 +1216,8 @@ export interface components {
             place: number;
             /** Has Checkbox */
             has_checkbox: boolean;
+            /** Has Nesting */
+            has_nesting: boolean;
             /** Archived */
             archived: boolean;
         };
@@ -1264,6 +1287,11 @@ export interface components {
             name: string;
             /** Has Checkbox */
             has_checkbox: boolean;
+            /**
+             * Has Nesting
+             * @description Whether a client shows which of its entities is below which. Left out, it does not
+             */
+            has_nesting?: boolean;
         };
         /**
          * ListToCorrect
@@ -1274,10 +1302,11 @@ export interface components {
          *     of the lists in use, from 1 to as many as there are with this one, and the
          *     lists between move along; an archived list cannot be given another than it
          *     has.
-         *     ``has_checkbox`` false changes nothing about the entities in the list.
+         *     Neither ``has_checkbox`` nor ``has_nesting`` changes anything about the
+         *     entities in the list.
          *     ``archived`` true puts the list after those in use, so it goes without a
          *     ``place``, and false brings it back, at ``place`` or else last of those in
-         *     use. None of the four can be null.
+         *     use. None of the five can be null.
          */
         ListToCorrect: {
             /**
@@ -1291,6 +1320,8 @@ export interface components {
             place?: number;
             /** Has Checkbox */
             has_checkbox?: boolean;
+            /** Has Nesting */
+            has_nesting?: boolean;
             /** Archived */
             archived?: boolean;
         };
@@ -1305,6 +1336,8 @@ export interface components {
             place: number;
             /** Has Checkbox */
             has_checkbox: boolean;
+            /** Has Nesting */
+            has_nesting: boolean;
             /** Archived */
             archived: boolean;
         };
@@ -1495,6 +1528,31 @@ export interface components {
             /** Detail */
             detail?: string;
         };
+        /**
+         * NotPossible
+         * @description What a rule of the notebook does not allow. Nothing is saved.
+         *
+         *     ``rule`` names the rule. ``parent-in-another-list``: a parent is in the
+         *     same list as the entity. ``parent-in-a-cycle``: no entity is below itself.
+         */
+        NotPossible: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#not-possible";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+            /**
+             * Rule
+             * @enum {string}
+             */
+            rule: "parent-in-another-list" | "parent-in-a-cycle";
+        };
         /** Page[Change] */
         Page_Change_: {
             /**
@@ -1562,7 +1620,9 @@ export interface components {
          * RefusedEntityFields
          * @description The fields of an entity that a correction was refused for, each as it is now.
          *
-         *     A field that is left out was not refused.
+         *     A field that is left out was not refused. A ``parent_id`` of null says that
+         *     the entity is below none now. A move can be refused for it as well, since it
+         *     takes the entity out from below its parent.
          */
         RefusedEntityFields: {
             /** Title */
@@ -1574,6 +1634,8 @@ export interface components {
              * Format: uuid
              */
             list_id?: string;
+            /** Parent Id */
+            parent_id?: string | null;
         };
         /**
          * RefusedEntryFields
@@ -1601,6 +1663,8 @@ export interface components {
             place?: number;
             /** Has Checkbox */
             has_checkbox?: boolean;
+            /** Has Nesting */
+            has_nesting?: boolean;
             /** Archived */
             archived?: boolean;
         };
@@ -3208,7 +3272,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ForgedRequest"];
                 };
             };
-            /** @description There is no such campaign, no such entity, or no such list */
+            /** @description There is no such campaign, no such entity, no such list, or no such entity to put this one below */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3217,13 +3281,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
-            /** @description The campaign is archived, or: A field to correct was changed after based_on; or the list to move to is archived, and this is that list; nothing is saved */
+            /** @description The campaign is archived, or: A field to correct was changed after based_on; or the list to move to is archived, and this is that list; or the entity cannot be below the one given, by the rule named; nothing is saved */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["CampaignArchived"] | components["schemas"]["ChangedSince_RefusedEntityFields_"] | components["schemas"]["ListArchived"];
+                    "application/problem+json": components["schemas"]["CampaignArchived"] | components["schemas"]["ChangedSince_RefusedEntityFields_"] | components["schemas"]["ListArchived"] | components["schemas"]["NotPossible"];
                 };
             };
             /** @description Invalid request */

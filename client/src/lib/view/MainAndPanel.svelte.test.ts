@@ -37,6 +37,7 @@ const inn: Entity = {
 	list_id: 'places',
 	title: 'The Bitter Cup',
 	summary: 'The only inn.',
+	parent_id: null,
 	latest_session_number: null
 };
 const mill: Entity = {
@@ -44,6 +45,7 @@ const mill: Entity = {
 	list_id: 'places',
 	title: 'The Old Mill',
 	summary: '',
+	parent_id: null,
 	latest_session_number: null
 };
 const places: List = {
@@ -51,6 +53,7 @@ const places: List = {
 	name: 'Places',
 	place: 1,
 	has_checkbox: false,
+	has_nesting: false,
 	archived: false
 };
 const archivedPlaces: List = { ...places, archived: true };

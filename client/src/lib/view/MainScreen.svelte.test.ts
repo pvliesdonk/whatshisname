@@ -12,8 +12,22 @@ import { FakeResizeObserver } from '../../../tests/support/resize.ts';
 import MainScreen, { HIGHLIGHT_TIME } from './MainScreen.svelte';
 
 const lists: List[] = [
-	{ id: 'quests', name: 'Quests', place: 1, has_checkbox: true, archived: false },
-	{ id: 'places', name: 'Places', place: 2, has_checkbox: false, archived: false }
+	{
+		id: 'quests',
+		name: 'Quests',
+		place: 1,
+		has_checkbox: true,
+		has_nesting: false,
+		archived: false
+	},
+	{
+		id: 'places',
+		name: 'Places',
+		place: 2,
+		has_checkbox: false,
+		has_nesting: false,
+		archived: false
+	}
 ];
 
 // Of both lists together, most recently changed first, as the API gives them.
@@ -23,6 +37,7 @@ const entities: Entity[] = [
 		list_id: 'places',
 		title: 'The Bitter Cup',
 		summary: '',
+		parent_id: null,
 		latest_session_number: null
 	},
 	{
@@ -30,6 +45,7 @@ const entities: Entity[] = [
 		list_id: 'quests',
 		title: 'Find the ferryman',
 		summary: '',
+		parent_id: null,
 		latest_session_number: null
 	},
 	{
@@ -37,6 +53,7 @@ const entities: Entity[] = [
 		list_id: 'places',
 		title: 'The ferry landing',
 		summary: '',
+		parent_id: null,
 		latest_session_number: null
 	}
 ];
@@ -251,7 +268,14 @@ describe('the main screen', { tags: ['medium'] }, () => {
 		['keeps the chosen list in view when one before it is gone', ['places', 'loot'], 'Places', 0],
 		['keeps it in view when it moves', ['quests', 'loot', 'places'], 'Places', 800]
 	])('%s', async (_, left, name, scrolledTo) => {
-		const loot: List = { id: 'loot', name: 'Loot', place: 3, has_checkbox: true, archived: false };
+		const loot: List = {
+			id: 'loot',
+			name: 'Loot',
+			place: 3,
+			has_checkbox: true,
+			has_nesting: false,
+			archived: false
+		};
 		const three = [...lists, loot];
 		const { rerender } = render(MainScreen, { href, lists: three, entities, current: undefined });
 		const row = panelOf('Quests')?.parentElement;
@@ -277,7 +301,14 @@ describe('the main screen', { tags: ['medium'] }, () => {
 		await fireEvent.click(screen.getByRole('radio', { name: 'Quests' }));
 
 		// Read again, with the entity in view in another list than before.
-		const loot: List = { id: 'loot', name: 'Loot', place: 3, has_checkbox: true, archived: false };
+		const loot: List = {
+			id: 'loot',
+			name: 'Loot',
+			place: 3,
+			has_checkbox: true,
+			has_nesting: false,
+			archived: false
+		};
 		await rerender({
 			lists: [...lists, loot],
 			entities: entities.map((each) => (each.id === 'inn' ? { ...each, list_id: 'loot' } : each))
@@ -398,6 +429,7 @@ describe('the main screen', { tags: ['medium'] }, () => {
 			list_id: 'places',
 			title: 'The Old Mill',
 			summary: '',
+			parent_id: null,
 			latest_session_number: null
 		};
 		const ferry: Entity = {
@@ -405,6 +437,7 @@ describe('the main screen', { tags: ['medium'] }, () => {
 			list_id: 'places',
 			title: 'The Ferry',
 			summary: '',
+			parent_id: null,
 			latest_session_number: null
 		};
 

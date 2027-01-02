@@ -40,6 +40,7 @@ const answered = (): Response => {
 			list_id: 'places',
 			title: 'The Bitter Cup',
 			summary: '',
+			parent_id: null,
 			latest_session_number: 3,
 			journal: [entry(3, 'Closed.')]
 		},
@@ -145,6 +146,7 @@ describe('KeptTexts', { tags: ['small'] }, () => {
 				list_id: 'places',
 				title: 'The Bitter Cup',
 				summary: '',
+				parent_id: null,
 				latest_session_number: 3,
 				journal: [entry(3, 'Dark by nine.')]
 			})

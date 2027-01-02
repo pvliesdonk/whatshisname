@@ -28,6 +28,7 @@ from whatshisname.api.problems import (
     NO_SUCH_USER,
     NOT_AN_ADMIN,
     NOT_LOGGED_IN,
+    NOT_POSSIBLE,
     PROBLEM_MEDIA_TYPE,
     REQUEST_ID_REUSED,
     SAVED_AND_REMOVED,
@@ -441,6 +442,7 @@ def test_describing_the_problems_again_changes_nothing() -> None:
         LIST_NAME_TAKEN,
         LIST_ARCHIVED,
         LAST_LIST_IN_USE,
+        NOT_POSSIBLE,
     ],
 )
 def test_every_problem_type_leads_to_its_section_of_the_documentation(problem_type: str) -> None:

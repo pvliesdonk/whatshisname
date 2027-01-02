@@ -34,6 +34,7 @@ const notebookWith = (names: readonly string[]): Notebook => ({
 		name,
 		place: at + 1,
 		has_checkbox: false,
+		has_nesting: false,
 		archived: false
 	}))
 });

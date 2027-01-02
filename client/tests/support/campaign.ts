@@ -7,7 +7,7 @@
 // entity, with its first entry, and every text it is asked to; it starts a session, adds a
 // member with a user or without one, adds a list, corrects an entity, an entry or a member's name, archives a
 // member and brings one back, links a user to a member and unlinks one, has a member wait for a
-// username or stop that, corrects a list's name and whether it has a checkbox, moves it, archives it or brings it back, corrects a campaign's name and the number of its first session, and
+// username or stop that, corrects a list's name, its checkbox and its nesting, moves it, archives it or brings it back, corrects a campaign's name and the number of its first session, and
 // archives a campaign or brings it back, and makes a campaign with its first member for an admin, or refuses to, as the server does. It makes the entities that any of these texts mentions as new ones. Of the requests that arrive again it knows
 // only a member, a list, a campaign to make and a correction with those; `losingFirstAnswer` knows the first one that adds something,
 // and `losingFirstCorrection` loses the answer to the first correction.
@@ -49,7 +49,7 @@ type CampaignFields = Schemas['RefusedCampaignFields'];
 /** The name of a member, whether they are archived, whom they are linked to or wait for, or several of these. */
 type MemberFields = Schemas['RefusedMemberFields'];
 
-/** The name of a list, its place, whether it has a checkbox, whether it is archived, or several of these. */
+/** The name of a list, its place, whether it has a checkbox, whether it has nesting, whether it is archived, or several of these. */
 type ListFields = Schemas['RefusedListFields'];
 
 /** A user as others see them. */
@@ -124,9 +124,30 @@ export function saltRoad(): Notebook {
 			}
 		],
 		lists: [
-			{ id: 'quests', name: 'Quests', place: 1, has_checkbox: true, archived: false },
-			{ id: 'rumours', name: 'Rumours', place: 2, has_checkbox: false, archived: true },
-			{ id: 'places', name: 'Places', place: 3, has_checkbox: false, archived: false }
+			{
+				id: 'quests',
+				name: 'Quests',
+				place: 1,
+				has_checkbox: true,
+				has_nesting: false,
+				archived: false
+			},
+			{
+				id: 'rumours',
+				name: 'Rumours',
+				place: 2,
+				has_checkbox: false,
+				has_nesting: false,
+				archived: true
+			},
+			{
+				id: 'places',
+				name: 'Places',
+				place: 3,
+				has_checkbox: false,
+				has_nesting: false,
+				archived: false
+			}
 		],
 		entities: [
 			{
@@ -134,6 +155,7 @@ export function saltRoad(): Notebook {
 				list_id: 'places',
 				title: 'The Bitter Cup',
 				summary: 'The only inn.',
+				parent_id: null,
 				latest_session_number: null
 			},
 			{
@@ -141,6 +163,7 @@ export function saltRoad(): Notebook {
 				list_id: 'rumours',
 				title: 'The well sings',
 				summary: '',
+				parent_id: null,
 				latest_session_number: null
 			},
 			{
@@ -148,6 +171,7 @@ export function saltRoad(): Notebook {
 				list_id: 'quests',
 				title: 'Find the ferryman',
 				summary: '',
+				parent_id: null,
 				latest_session_number: null
 			}
 		],
@@ -215,13 +239,23 @@ export function leaveForLowTide(notebook: Notebook): void {
 				next_session_number: 1
 			}
 		],
-		lists: [{ id: 'wrecks', name: 'Wrecks', place: 1, has_checkbox: false, archived: false }],
+		lists: [
+			{
+				id: 'wrecks',
+				name: 'Wrecks',
+				place: 1,
+				has_checkbox: false,
+				has_nesting: false,
+				archived: false
+			}
+		],
 		entities: [
 			{
 				id: 'lighthouse',
 				list_id: 'wrecks',
 				title: 'The dark lighthouse',
 				summary: '',
+				parent_id: null,
 				latest_session_number: null
 			}
 		],
@@ -340,6 +374,7 @@ async function add(request: Request, notebook: Notebook): Promise<Response> {
 		list_id,
 		title,
 		summary,
+		parent_id: null,
 		latest_session_number: written.session?.number ?? null
 	};
 	const { session, started } = written;
@@ -619,7 +654,7 @@ function withNewEntities(
 ): string {
 	return new_entities.reduce((sofar, { key, list_id, title }) => {
 		const id = `made-${String(notebook.entities.length)}`;
-		const made = { id, list_id, title, summary: '', latest_session_number: null };
+		const made = { id, list_id, title, summary: '', parent_id: null, latest_session_number: null };
 		notebook.entities = [made, ...notebook.entities];
 		return sofar.replaceAll(`@[new:${key}]`, `@[e:${id}]`);
 	}, text);
@@ -1205,6 +1240,8 @@ export function changeList(
 	notebook.lists = notebook.lists.map((each) => (each.id === id ? { ...each, ...of } : each));
 }
 
+const YES_OR_NO = { takes: (value: unknown) => typeof value === 'boolean', what: 'a boolean' };
+
 /** What the server takes for each field of a list to correct. */
 const LIST_FIELDS: Record<keyof ListFields, { takes: (value: unknown) => boolean; what: string }> =
 	{
@@ -1213,8 +1250,9 @@ const LIST_FIELDS: Record<keyof ListFields, { takes: (value: unknown) => boolean
 			takes: (value) => Number.isInteger(value) && Number(value) >= 1,
 			what: 'a whole number from 1'
 		},
-		has_checkbox: { takes: (value) => typeof value === 'boolean', what: 'a boolean' },
-		archived: { takes: (value) => typeof value === 'boolean', what: 'a boolean' }
+		has_checkbox: YES_OR_NO,
+		has_nesting: YES_OR_NO,
+		archived: YES_OR_NO
 	};
 
 /** What a request corrects of a list, unless the server does not take that or this one does not know it. */
@@ -1268,7 +1306,7 @@ function refusalOfList(
 }
 
 /**
- * Corrects a list's name and whether it has a checkbox, moves it, archives it or brings it back, or
+ * Corrects a list's name, its checkbox and its nesting, moves it, archives it or brings it back, or
  * refuses each that would become different and was corrected after `based_on`, and then what
  * `refusalOfList` does (docs/design/api.md, Correcting a list).
  */
@@ -1310,7 +1348,7 @@ function answerAddedList(list: Schemas['List'], status: 200 | 201): Response {
 	return Response.json(body, { status });
 }
 
-/** What a request has of a list to add, unless the server does not take that. */
+/** What a request has of a list to add, unless the server does not take that or this one does not know it. */
 async function additionOfList(request: Request): Promise<Schemas['ListToAdd']> {
 	const addition = (await request.json()) as Schemas['ListToAdd'];
 	if (Object.keys(addition).toSorted().join() !== 'has_checkbox,name,request_id')
@@ -1349,7 +1387,7 @@ async function addList(request: Request, notebook: Notebook): Promise<Response> 
 	if (taken) return listNameTaken(taken);
 	const id = `added-list-${String(notebook.lists.length)}`;
 	const place = (inUse.at(-1)?.place ?? 0) + 1;
-	const added = { id, name, place, has_checkbox, archived: false };
+	const added = { id, name, place, has_checkbox, has_nesting: false, archived: false };
 	notebook.lists = withListAdded(inUse, added, notebook);
 	notebook.addedLists[request_id] = { id, sent };
 	return answerAddedList(added, 201);
