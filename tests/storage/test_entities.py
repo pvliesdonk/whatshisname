@@ -795,11 +795,13 @@ def test_a_move_takes_everything_below_along_and_nothing_else(
     before = {each["id"]: each for each in rows(database, ENTITY)}
     last = rows(database, CHANGE)[-1]["number"]
 
-    correct_entity(database, moving(quests, harbour, places, position(database)), user_id=anna)
+    its_own = {"title": "The harbour", "summary": "Silted up"}
+    move = also(moving(quests, harbour, places, position(database)), list_id=places, **its_own)
+    correct_entity(database, move, user_id=anna)
 
-    # What moved is below what it was below, but for the harbour itself.
+    # What moved is below what it was below, but for the harbour itself, which alone has the texts.
     moved = {
-        harbour: {**before[harbour], "list_id": places, "parent_id": None},
+        harbour: {**before[harbour], **its_own, "list_id": places, "parent_id": None},
         **{each: {**before[each], "list_id": places} for each in (inn, mill, cellar)},
     }
     assert {each["id"]: each for each in rows(database, ENTITY)} == {**before, **moved}

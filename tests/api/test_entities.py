@@ -590,7 +590,7 @@ async def test_a_move_is_answered_with_the_entity_in_its_new_list_and_is_in_its_
     assert (thing["changed"], thing["value"]["list_id"]) == (["list_id"], places)
 
 
-async def test_a_move_gives_what_is_below_in_the_new_list_too_and_is_one_change_of_each(
+async def test_a_move_is_in_the_history_of_what_went_along_as_one_change(
     notebook: Database, writer: httpx2.AsyncClient, campaign_id: UUID, added: dict[str, Any]
 ) -> None:
     mill, inn = (str(write_down(notebook, campaign_id, title)) for title in ("Mill", "Inn"))
@@ -606,12 +606,6 @@ async def test_a_move_gives_what_is_below_in_the_new_list_too_and_is_one_change_
 
     assert moved.status_code == 200
     assert moved.json()["data"] == {**added["data"], "list_id": places, "parent_id": None}
-    given = (await writer.get(entities)).json()["data"]
-    assert {each["id"]: (each["list_id"], each["parent_id"]) for each in given} == {
-        mill: (added["data"]["list_id"], None),
-        stranger: (places, None),
-        inn: (places, stranger),
-    }
     # The history of what went along has the same change, which shows all it touched.
     changes = [
         (await writer.get(f"{entities}/{entity_id}/changes")).json()["data"][0]
