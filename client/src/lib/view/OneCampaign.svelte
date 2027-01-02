@@ -3,19 +3,20 @@ SPDX-FileCopyrightText: 2027 Peter van Liesdonk
 SPDX-License-Identifier: MIT
 -->
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import type { CampaignForAdmin, Member } from '#lib/api/client.ts';
 	import { m } from '#lib/paraglide/messages.js';
-	import Roster from './Roster.svelte';
 
 	/**
 	 * What an admin sees of one campaign, under its name: whether it is archived, whether they are
-	 * part of it, and its roster, to read, the archived members apart. On a tablet it stands
-	 * beside the list of campaigns, and in a narrower window in a column in the middle.
+	 * part of it, and its roster, whose rows it is given. On a tablet it stands beside the list of
+	 * campaigns, and in a narrower window in a column in the middle.
 	 */
 	let {
 		campaign,
 		members,
 		user,
+		rows,
 		beside
 	}: {
 		/** The campaign, of which it shows whether it is archived. */
@@ -24,20 +25,15 @@ SPDX-License-Identifier: MIT
 		members: readonly Member[] | undefined;
 		/** The admin's id. */
 		user: string;
+		/** The members' rows, the archived ones apart, with what changes them (RosterMembers.svelte), once they are there. */
+		rows: Snippet | undefined;
 		/** Whether it stands in a pane beside the list, under a name that is a heading of level 2, and not under the page's own. */
 		beside: boolean;
 	} = $props();
 
 	const inUse = $derived(members?.filter(({ archived }) => !archived) ?? []);
-	const archived = $derived(members?.filter((each) => each.archived) ?? []);
 	const isPartOfIt = $derived(inUse.some(({ user_id }) => user_id === user));
 </script>
-
-{#snippet heading(text: string)}
-	<svelte:element this={beside ? 'h3' : 'h2'} class="heading type-title-small">
-		{text}
-	</svelte:element>
-{/snippet}
 
 {#if campaign.archived}
 	<p class={{ 'archived type-body-medium': true, beside }}>{m.campaign_archived()}</p>
@@ -45,16 +41,13 @@ SPDX-License-Identifier: MIT
 {#if members}
 	<div class={{ column: !beside }}>
 		{#if !isPartOfIt}<p class="type-body-medium">{m.one_campaign_not_part()}</p>{/if}
-		{@render heading(m.roster())}
-		{#if inUse.length > 0}
-			<Roster members={inUse} {user} />
-		{:else}
+		<svelte:element this={beside ? 'h3' : 'h2'} class="heading type-title-small">
+			{m.roster()}
+		</svelte:element>
+		{#if inUse.length === 0}
 			<p class="type-body-medium">{m.all_campaigns_no_members()}</p>
 		{/if}
-		{#if archived.length > 0}
-			{@render heading(m.one_campaign_archived_members())}
-			<Roster members={archived} {user} />
-		{/if}
+		{@render rows?.()}
 	</div>
 {/if}
 

@@ -7,9 +7,10 @@ SPDX-License-Identifier: MIT
 	import { onMount, untrack, type Snippet } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
-	import type { Api, Failure, ReadEveryCampaignFailure } from '#lib/api/client.ts';
+	import AnyRosterMembers from '#lib/AnyRosterMembers.svelte';
+	import type { Api, Failure, Member, ReadEveryCampaignFailure } from '#lib/api/client.ts';
 	import { AnyRoster } from '#lib/any-roster.svelte.ts';
-	import type { CampaignReader } from '#lib/campaign.svelte.ts';
+	import type { CampaignReader, RosterContent } from '#lib/campaign.svelte.ts';
 	import { EveryCampaign } from '#lib/every-campaign.svelte.ts';
 	import type { KeptCampaigns } from '#lib/kept-campaigns.svelte.ts';
 	import { login, onShownAgain } from '#lib/login.svelte.ts';
@@ -26,9 +27,10 @@ SPDX-License-Identifier: MIT
 
 	/**
 	 * Every campaign of the notebook, for an admin, part of them or not, and the one that the address
-	 * names, with its roster: in the list's place on a phone, and beside it from 840 px
-	 * (docs/design/look.md, All campaigns and One campaign). It reads these as it opens them and as the
-	 * page is shown again, and nothing of what a group wrote. Its route shows it to an admin alone.
+	 * names, with its roster, which they change here (AnyRosterMembers.svelte): in the list's place on a
+	 * phone, and beside it from 840 px (docs/design/look.md, All campaigns and One campaign). It reads
+	 * these as it opens them, after each change and as the page is shown again, and nothing of what a
+	 * group wrote. Its route shows it to an admin alone.
 	 */
 	let {
 		api,
@@ -44,7 +46,7 @@ SPDX-License-Identifier: MIT
 		api: Api;
 		/** Reads the user's own campaigns, and who they are. The same one for as long as the screen is there. */
 		reader: CampaignReader;
-		/** What the user typed and has not saved, on the other screens. */
+		/** What the user typed and has not saved, here and on the other screens. */
 		kept: KeptCampaigns;
 		/** The admin's id. The same one for as long as the screen is there. */
 		user: string;
@@ -79,18 +81,24 @@ SPDX-License-Identifier: MIT
 		campaignId === undefined ? undefined : new AnyRoster(api, campaignId, readList)
 	);
 
-	/** Read what shows, with the same exception. */
-	function read(): void {
-		if (login.ended) return;
-		void every.read();
-		void roster?.read();
+	/** Read what shows, and wait for it, with the same exception. */
+	async function readShown(): Promise<void> {
+		if (!login.ended) await Promise.all([every.read(), roster?.read()]);
 	}
+	const read = () => void readShown();
 	onMount(readList);
 	$effect(() => {
 		const opened = roster;
 		untrack(() => {
 			if (!login.ended) void opened?.read();
 		});
+	});
+	// Also once a change ended that was sent before the screen with it went.
+	let endedUnseen = untrack(() => reader.endedUnseen);
+	$effect(() => {
+		if (reader.endedUnseen === endedUnseen) return;
+		({ endedUnseen } = reader);
+		untrack(read);
 	});
 	onMount(() =>
 		onShownAgain(document, () => {
@@ -135,16 +143,43 @@ SPDX-License-Identifier: MIT
 		return [m.all_campaigns_behind(), whyOf(notReadAgain)].filter(Boolean).join(' ');
 	});
 
-	let frame: { takeFocus: () => void } | undefined = $state();
+	/** What the roster's sheets and controls need of the campaign, once all of it was read. */
+	const content = $derived.by((): RosterContent | undefined => {
+		const [members, admin] = [roster?.members, reader.user];
+		return campaign && members && admin?.id === user
+			? { campaign, members, user: admin }
+			: undefined;
+	});
+	let members:
+		| {
+				rowsForScreen: () => Snippet | undefined;
+				membersNow: () => readonly Member[] | undefined;
+				isCovering: () => boolean;
+				done: () => string | undefined;
+		  }
+		| undefined = $state();
+	/** The same while that is of the campaign that is open: it is bound a moment longer. */
+	const changing = $derived(content && members);
+	const memberRows = $derived(changing?.rowsForScreen());
+	/** The members for what is said over the rows, which goes by the same ones. */
+	const membersNow = $derived(changing?.membersNow() ?? roster?.members?.data);
+	/** Whether a sheet lies over the screen. */
+	const isCovered = $derived(changing?.isCovering() ?? false);
+	const done = $derived(changing?.done());
+
+	let frame: { takeFocus: () => void; isFocusFree: () => boolean } | undefined = $state();
 	// Try again goes once a read went well, and its focus with it: for good, or for the one at the foot.
 	takeFocusAsLinesGo(() => [notRead !== undefined, notReadAgain !== undefined], takeFocus);
 
-	let beside: { takeFocus: () => void } | undefined = $state();
-	/** Gives focus to the campaign that is open, or to the list without one, unless something has it. */
+	let beside: { takeFocus: () => void; hasFocus: () => boolean } | undefined = $state();
+	/** Gives focus to the campaign that is open, or to the list without one, unless something has it or a sheet lies over it. */
 	export function takeFocus(): void {
 		beside?.takeFocus();
 		frame?.takeFocus();
 	}
+
+	/** Whether no control has the focus. */
+	const isFocusFree = () => (beside?.hasFocus() ?? false) || (frame?.isFocusFree() ?? false);
 
 	/** Whether no campaign has an id, as far as the list was read. */
 	export function isNothing(id: string): boolean {
@@ -200,9 +235,9 @@ SPDX-License-Identifier: MIT
 				title={campaign.name}
 				backTo={m.one_campaign_back()}
 				onback={onbacktolist}
-				isCovered={false}
+				{isCovered}
 			>
-				<OneCampaign {campaign} members={roster?.members?.data} {user} beside={false} />
+				<OneCampaign {campaign} members={membersNow} {user} rows={memberRows} beside={false} />
 				{#if !isRead}{@render unread()}{/if}
 			</ScreenFrame>
 		{/key}
@@ -213,13 +248,13 @@ SPDX-License-Identifier: MIT
 			title={m.all_campaigns()}
 			opened={campaign?.name}
 			{onback}
-			isCovered={false}
+			{isCovered}
 			scrollsInParts={isBeside}
 		>
 			{#if isBeside}
 				<ListAndPane bind:this={beside} list={rows} opened={campaign}>
 					{#if campaign}
-						<OneCampaign {campaign} members={roster?.members?.data} {user} beside />
+						<OneCampaign {campaign} members={membersNow} {user} rows={memberRows} beside />
 						{#if !isRead}{@render unread()}{/if}
 					{/if}
 				</ListAndPane>
@@ -233,9 +268,30 @@ SPDX-License-Identifier: MIT
 	<!-- At the window's foot, under the part that scrolls, so that no row moves under a finger as it
 	     comes. -->
 	{#if hasFoot}
-		<div class={{ foot: true, says: saidAtFoot !== undefined }}>
-			{@render lines(saidAtFoot, notReadAgain, true)}
+		<div class={{ foot: true, says: (done ?? saidAtFoot) !== undefined }}>
+			<!-- Kept while it is empty, so that what it says is announced. -->
+			<div aria-live="polite">
+				{#if done}<p class="done type-body-medium">{done}</p>{/if}
+			</div>
+			<div class={{ behind: saidAtFoot !== undefined }}>
+				{@render lines(saidAtFoot, notReadAgain, true)}
+			</div>
 		</div>
+	{/if}
+	<!-- After the screen, which it lays its sheets over, and apart from the choice of its width, so
+	     that a sheet stays as it is when that changes. -->
+	{#if content}
+		{#key content.campaign.id}
+			<AnyRosterMembers
+				bind:this={members}
+				{content}
+				{kept}
+				{reader}
+				{readShown}
+				frame={{ takeFocus, isFocusFree }}
+				isBeside={wide.current}
+			/>
+		{/key}
 	{/if}
 {/if}
 
@@ -253,18 +309,29 @@ SPDX-License-Identifier: MIT
 		margin-inline: 1rem;
 	}
 
-	/* Clear of the phone's home bar. With large text on a narrow phone Try again goes under the text. */
+	/* Clear of the phone's home bar. */
 	.foot.says {
+		padding: 0.25rem 0.25rem calc(0.25rem + env(safe-area-inset-bottom)) 1rem;
+		background-color: var(--m3c-surface-container);
+	}
+
+	/* With large text on a narrow phone Try again goes under the text. */
+	.behind {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: end;
 		gap: 0.5rem;
-		padding: 0.25rem 0.25rem calc(0.25rem + env(safe-area-inset-bottom)) 1rem;
-		background-color: var(--m3c-surface-container);
 	}
 
-	.foot.says div {
+	.behind div {
 		flex: 1 1 10rem;
+	}
+
+	/* A username is spelled as it was typed, also with more spaces than one in it. */
+	.done {
+		padding: 0.75rem 0.75rem 0.75rem 0;
+		overflow-wrap: anywhere;
+		white-space: pre-wrap;
 	}
 </style>

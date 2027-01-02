@@ -5,7 +5,8 @@
 
 // One campaign of the notebook at its address, for an admin: what it says of it and of who is in it,
 // what it asks the server, what shows while that is read, when it fails and when the address names
-// nothing, and where Back leads. Who sees it, and what anyone else sees: every-campaign.svelte.test.ts;
+// nothing, and where Back leads. What an admin changes there: changing-any-roster.svelte.test.ts. Who
+// sees it, and what anyone else sees: every-campaign.svelte.test.ts;
 // how the reads follow each other: src/lib/any-roster.test.ts; the focus and where all of it stands:
 // client/e2e/one-campaign.spec.ts.
 
@@ -68,6 +69,8 @@ const rosters = () =>
 			.getAllByRole('listitem')
 			.map((row) => row.textContent.replaceAll(/\s+/g, ' ').trim())
 	);
+/** What a button is called. */
+const nameOf = (button: HTMLElement) => button.ariaLabel ?? button.textContent.trim();
 const again = () => screen.findByRole('button', { name: m.campaign_try_again() });
 const down = () => new Response(null, { status: 503 });
 const whyDown = m.server_error({ status: 503 });
@@ -84,7 +87,7 @@ describe('one campaign of the notebook', { tags: ['medium'] }, () => {
 		expect(await shown.findByText(m.one_campaign_not_part())).toBeTruthy();
 		expect(rosters()).toEqual([
 			['Bram', `Mei · ${m.member_not_logged_in()}`, `Tijn · ${m.member_no_user()}`],
-			['Koen · No user linked']
+			[`Koen · ${m.member_no_user()} ${m.member_bring_back()}`]
 		]);
 		expect(shown.getAllByRole('heading').map((each) => each.textContent)).toEqual([
 			'Ember Coast',
@@ -93,12 +96,25 @@ describe('one campaign of the notebook', { tags: ['medium'] }, () => {
 		]);
 		expect(document.title).toBe('Ember Coast · Whatshisname');
 		expect(shown.queryByText(m.campaign_archived())).toBeNull();
-		// It is only to read, and opens nothing.
-		expect(shown.getAllByRole('button').map((each) => each.ariaLabel)).toEqual([
-			m.one_campaign_back()
+		expect(shown.getAllByRole('button').map(nameOf)).toEqual([
+			m.one_campaign_back(),
+			...['Bram', 'Mei', 'Tijn'].map((name) => m.member_edit({ name })),
+			m.member_add(),
+			m.member_bring_back_name({ name: 'Koen' })
 		]);
 		expect(shown.queryByRole('link')).toBeNull();
 		expect(document.body.textContent).not.toContain('mei.lin');
+	});
+
+	it('can only be read while it is archived', async () => {
+		const notebook = withOthers();
+		notebook.othersMembers['karst'] = [member('Farah'), member('Koen', { archived: true })];
+		openOne('karst', undefined, notebook);
+
+		const shown = await theCampaign('Winter at Karst');
+
+		await shown.findByText(/Koen/);
+		expect(shown.getAllByRole('button').map(nameOf)).toEqual([m.one_campaign_back()]);
 	});
 
 	it('says that one is archived, and who the admin is in one that they are part of', async () => {

@@ -66,7 +66,7 @@ export interface Notebook {
 	members: Schemas['Member'][];
 	/** What an admin sees of the campaigns that the user is not part of, which come after those in `campaigns`. */
 	othersCampaigns: Schemas['CampaignForAdmin'][];
-	/** By the id of one of those, its members; one without an entry has none. */
+	/** By the id of one of those, its members, also once the user is part of it; one without an entry has none. */
 	othersMembers: Record<string, Schemas['Member'][]>;
 	/** The users to choose from when a member is linked, in their order: who of them has a member here follows from `members`. */
 	usersToLink: UserNames[];
@@ -919,8 +919,6 @@ function entityOf(id: string, notebook: Notebook): Response | undefined {
  */
 function everyCampaign(notebook: Notebook): Response {
 	if (!notebook.user.is_admin) return notAnAdmin();
-	const inUse = notebook.members.filter(({ archived }) => !archived);
-	const linked = inUse.filter(({ user_id }) => user_id !== null);
 	const body: Schemas['Answer_list_CampaignForAdmin__'] = {
 		position: afterCampaignCorrections(POSITIONS.campaigns, notebook),
 		data: [
@@ -928,8 +926,7 @@ function everyCampaign(notebook: Notebook): Response {
 				id,
 				name,
 				archived,
-				members: inUse.length,
-				linked_members: linked.length
+				...countsOf(asIn(id, notebook))
 			})),
 			...notebook.othersCampaigns
 		]
@@ -937,18 +934,61 @@ function everyCampaign(notebook: Notebook): Response {
 	return Response.json(body);
 }
 
-/** The members of a campaign that the user is not part of, to an admin; `undefined` for any other read and anyone else. */
-function othersMembersAt(path: string, notebook: Notebook): Response | undefined {
-	if (!notebook.user.is_admin) return undefined;
-	const others = notebook.othersCampaigns.find(
-		({ id }) => path === `/api/campaigns/${encodeURIComponent(id)}/members`
-	);
-	if (!others) return undefined;
-	const body: Schemas['Answer_list_Member__'] = {
-		position: POSITIONS.members,
-		data: notebook.othersMembers[others.id] ?? []
+/** The id of the campaign that an address is in, if it is in one. */
+function campaignIn(path: string): string | undefined {
+	const id = /^\/api\/campaigns\/([^/]+)\//.exec(path)?.[1];
+	return id && decodeURIComponent(id);
+}
+
+/** The notebook as it is in one campaign: with that one's members, where `othersMembers` has them. */
+function asIn(campaign: string, notebook: Notebook): Notebook {
+	const { othersCampaigns, othersMembers } = notebook;
+	if (!othersMembers[campaign] && !othersCampaigns.some(({ id }) => id === campaign))
+		return notebook;
+	return {
+		...notebook,
+		get members() {
+			return othersMembers[campaign] ?? [];
+		},
+		set members(members) {
+			othersMembers[campaign] = members;
+		}
 	};
-	return Response.json(body);
+}
+
+/** Whether the user is part of the campaign that this notebook has the members of. */
+const isPartOf = ({ members, user }: Notebook) =>
+	members.some(({ user_id, archived }) => user_id === user.id && !archived);
+
+/** How many members of a campaign are in use, and how many of those have a user. */
+function countsOf({ members }: Notebook) {
+	const inUse = members.filter(({ archived }) => !archived);
+	const linked = inUse.filter(({ user_id }) => user_id !== null);
+	return { members: inUse.length, linked_members: linked.length };
+}
+
+/** Takes a campaign that the user left from theirs: an admin still has it, among the others. */
+function letGoOf(id: string, notebook: Notebook): void {
+	const left = notebook.campaigns.find((each) => each.id === id);
+	notebook.campaigns = notebook.campaigns.filter((each) => each !== left);
+	if (!left || !notebook.user.is_admin) return;
+	const there = asIn(id, notebook);
+	notebook.othersMembers[id] = there.members;
+	const { name, archived } = left;
+	notebook.othersCampaigns = [
+		...notebook.othersCampaigns,
+		{ id, name, archived, ...countsOf(there) }
+	];
+}
+
+/** Puts a campaign that an admin has made themselves part of among theirs. It has no session then. */
+function letInto(id: string, notebook: Notebook): void {
+	const joined = notebook.othersCampaigns.find((each) => each.id === id);
+	if (!joined) return;
+	notebook.othersCampaigns = notebook.othersCampaigns.filter((each) => each !== joined);
+	const { name, archived } = joined;
+	const numbers = { first_session_number: 1, next_session_number: 1 };
+	notebook.campaigns = [...notebook.campaigns, { id, name, archived, ...numbers }];
 }
 
 /** The answer to a read of an address, or `undefined` for one that is no campaign's. */
@@ -962,11 +1002,12 @@ function answerTo({ pathname: path, searchParams }: URL, notebook: Notebook): Re
 	}
 	if (path === '/api/me') return Response.json(notebook.user);
 	if (path === '/api/admin/campaigns') return everyCampaign(notebook);
-	const campaign = notebook.campaigns.find(({ id }) => path.startsWith(`/api/campaigns/${id}/`));
-	if (!campaign) return undefined;
-	const part = path.slice(`/api/campaigns/${campaign.id}/`.length);
+	const campaign = campaignIn(path);
+	if (campaign === undefined) return undefined;
+	const part = path.split('/').slice(4).join('/');
 	const entity = /^entities\/([^/]+)$/.exec(part)?.[1];
-	return entity === undefined ? partOf(part, searchParams, notebook) : entityOf(entity, notebook);
+	if (entity !== undefined) return entityOf(entity, notebook);
+	return partOf(part, searchParams, asIn(campaign, notebook));
 }
 
 /** The answer to a request that added this member, now or, for a repeat, before. */
@@ -1246,7 +1287,7 @@ async function write(
 	const about = /\/entities\/([^/]+)\/journal\/append$/.exec(path)?.[1];
 	if (about !== undefined) return append(about, request, notebook);
 	if (path.endsWith('/entities')) return add(request, notebook);
-	if (path.endsWith('/members')) return addMember(request, notebook);
+	if (path.endsWith('/members')) return changeMembers(path, request, notebook, addMember);
 	if (path.endsWith('/lists')) return addList(request, notebook);
 	return path.endsWith('/sessions/start') ? start(request, notebook) : undefined;
 }
@@ -1312,21 +1353,22 @@ function changeCampaign(id: string, fields: CampaignFields, notebook: Notebook):
 	if (first !== undefined) renumber(notebook, first);
 }
 
-/** Corrects a member, and gives the campaign no more to a user who has no member in use there by then. */
-async function correctMemberAt(
+/**
+ * Adds or corrects a member of the campaign at an address. A user who has no member in use there by
+ * then is not given the campaign any more, and one who has one from now on is.
+ */
+async function changeMembers(
 	path: string,
-	id: string,
 	request: Request,
-	notebook: Notebook
+	notebook: Notebook,
+	change: (request: Request, notebook: Notebook) => Promise<Response>
 ): Promise<Response> {
-	const isPartOf = () =>
-		notebook.members.some((each) => each.user_id === notebook.user.id && !each.archived);
-	const wasPartOf = isPartOf();
-	const answer = await correctMemberOf(id, request, notebook);
-	if (wasPartOf && !isPartOf())
-		notebook.campaigns = notebook.campaigns.filter(
-			(each) => !path.startsWith(`/api/campaigns/${each.id}/`)
-		);
+	const id = campaignIn(path) ?? '';
+	const there = asIn(id, notebook);
+	const wasPartOfIt = isPartOf(there);
+	const answer = await change(request, there);
+	if (wasPartOfIt && !isPartOf(there)) letGoOf(id, notebook);
+	if (!wasPartOfIt && isPartOf(there)) letInto(id, notebook);
 	return answer;
 }
 
@@ -1337,22 +1379,29 @@ async function correctAt(path: string, request: Request, notebook: Notebook): Pr
 	const [, what, id = ''] = /\/(entities|entries|members|lists)\/([^/]+)$/.exec(path) ?? [];
 	if (what === 'entities') return correctOne(id, request, notebook);
 	if (what === 'lists') return correctListOf(id, request, notebook);
-	if (what === 'members') return correctMemberAt(path, id, request, notebook);
+	if (what === 'members')
+		return changeMembers(path, request, notebook, (sent, there) =>
+			correctMemberOf(id, sent, there)
+		);
 	return what ? correctEntryOf(id, request, notebook) : new Response(null, { status: 404 });
 }
 
 /**
  * The refusal of a request in a campaign that the notebook does not give, as it is to a user who
- * was put out, or of a change in an archived one; `undefined` for any other request.
+ * was put out, or of a change in an archived one; `undefined` for any other request. Of the others'
+ * campaigns an admin is given the members and the users to link (docs/design/api.md, An admin and any
+ * campaign).
  */
 function refusalIn(
 	path: string,
 	{ method }: Request,
-	{ campaigns }: Notebook
+	{ campaigns, othersCampaigns, user }: Notebook
 ): Response | undefined {
-	const about = /^\/api\/campaigns\/([^/]+)\//.exec(path)?.[1];
+	const about = campaignIn(path);
 	if (about === undefined) return undefined;
-	const campaign = campaigns.find(({ id }) => id === about);
+	const isOfRoster = /^\/api\/campaigns\/[^/]+\/(members|users)(\/|$)/.test(path);
+	const given = user.is_admin && isOfRoster ? [...campaigns, ...othersCampaigns] : campaigns;
+	const campaign = given.find(({ id }) => id === about);
 	if (!campaign) return noSuchCampaign();
 	return campaign.archived && method !== 'GET' ? campaignArchived() : undefined;
 }
@@ -1384,8 +1433,6 @@ export function serving(
 		const path = url.pathname;
 		const first = instead(path, request);
 		if (first) return first;
-		const ofOthers = request.method === 'GET' ? othersMembersAt(path, notebook) : undefined;
-		if (ofOthers) return ofOthers;
 		const refusal = refusalIn(path, request, notebook);
 		if (refusal) return refusal;
 		if (request.method === 'PATCH') return correctAt(path, request, notebook);

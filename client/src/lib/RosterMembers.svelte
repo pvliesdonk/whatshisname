@@ -35,7 +35,8 @@ SPDX-License-Identifier: MIT
 		lastDone,
 		frame,
 		startLeaving,
-		leaveCampaign
+		leaveCampaign,
+		archivedHeading = { text: m.roster_archived(), element: 'h2' }
 	}: {
 		/** The campaign as it was last read: always the same one, for the same user. */
 		content: RosterContent;
@@ -49,8 +50,10 @@ SPDX-License-Identifier: MIT
 		frame: { takeFocus: () => void; isFocusFree: () => boolean } | undefined;
 		/** Takes note, before the server is asked, that the user asks to leave the campaign. */
 		startLeaving: () => void;
-		/** Lets go of the campaign, once the user is no part of it any more, and goes on elsewhere. */
-		leaveCampaign: () => Promise<void>;
+		/** Lets go of the campaign, once the user is no part of it any more, and goes on elsewhere, or here with what it is given. */
+		leaveCampaign: (goOn: () => Promise<void>) => Promise<void>;
+		/** What stands above the archived members, and the element that gives it its level on the screen. */
+		archivedHeading?: { text: string; element: 'h2' | 'h3' };
 	} = $props();
 
 	const { api, readAgain, read, seeThrough } = untrack(() => reads);
@@ -68,7 +71,7 @@ SPDX-License-Identifier: MIT
 			startLeaving: () => {
 				startLeaving();
 			},
-			leave: () => leaveCampaign()
+			leave: (goOn) => leaveCampaign(goOn)
 		}
 	);
 	/** The user of the member whose sheet is open, the sheet in which one is chosen, and the question before one is unlinked. */
@@ -83,7 +86,7 @@ SPDX-License-Identifier: MIT
 		startLeaving: () => {
 			startLeaving();
 		},
-		leave: () => leaveCampaign()
+		leave: (goOn) => leaveCampaign(goOn)
 	});
 	// What renders this takes note only after it that the screen is gone: neither of these asks for that.
 	onDestroy(() => {
@@ -291,6 +294,11 @@ SPDX-License-Identifier: MIT
 		return members;
 	}
 
+	/** The members as the rows have them: as they were read last, but for what the server said of one since. */
+	export function membersNow(): readonly Member[] {
+		return choosing.members;
+	}
+
 	/** Whether a sheet lies over the screen. */
 	export function isCovering(): boolean {
 		return (adding.inSheet ?? correcting.inSheet) !== undefined;
@@ -304,14 +312,16 @@ SPDX-License-Identifier: MIT
 />
 
 {#snippet members()}
-	<Roster
-		bind:this={rows}
-		members={inUse}
-		user={content.user.id}
-		onedit={content.campaign.archived ? undefined : correct}
-		saving={correcting.inSheet ? undefined : (archiving.saving ?? choosing.saving)}
-		{whyNot}
-	/>
+	{#if inUse.length > 0}
+		<Roster
+			bind:this={rows}
+			members={inUse}
+			user={content.user.id}
+			onedit={content.campaign.archived ? undefined : correct}
+			saving={correcting.inSheet ? undefined : (archiving.saving ?? choosing.saving)}
+			{whyNot}
+		/>
+	{/if}
 	{#if !content.campaign.archived}
 		<div class="add" bind:this={add}>
 			<Button
@@ -328,7 +338,9 @@ SPDX-License-Identifier: MIT
 		</div>
 	{/if}
 	{#if archivedMembers.length > 0}
-		<h2 class="type-title-small">{m.roster_archived()}</h2>
+		<svelte:element this={archivedHeading.element} class="heading type-title-small">
+			{archivedHeading.text}
+		</svelte:element>
 		<Roster
 			bind:this={archivedRows}
 			members={archivedMembers}
@@ -403,7 +415,7 @@ SPDX-License-Identifier: MIT
 <ChooseVersion {correcting} {seeThrough} takeFocus={() => correctSheet?.takeFocus()} />
 
 <style>
-	h2 {
+	.heading {
 		margin: 0;
 		padding: 1.25rem 1rem 0.25rem;
 		color: var(--m3c-on-surface-variant);

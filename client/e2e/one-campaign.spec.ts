@@ -199,6 +199,32 @@ test(
 	}
 );
 
+for (const { where, width } of [
+	{ where: 'on a phone', width: 412 },
+	{ where: 'on a tablet', width: 1280 }
+])
+	test(
+		`Back keeps the focus ${where} while the roster is read for the first time, and once it was`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.setViewportSize({ width, height: 800 });
+			const held = Promise.withResolvers<undefined>();
+			await page.route(MEMBERS_READ, async (route) => {
+				await held.promise;
+				await route.fallback();
+			});
+			await page.goto(`/${EMBER}`);
+			await expect(page.getByText(m.one_campaign_reading())).toBeVisible();
+			const back = page.getByRole('main').getByRole('button');
+			await back.focus();
+
+			held.resolve(undefined);
+
+			await expect(page.getByRole('listitem').getByText('Bram')).toBeVisible();
+			await expect(back.first()).toBeFocused();
+		}
+	);
+
 const MEMBERS_READ = '**/api/campaigns/ember-coast/members';
 const inPane = (page: Page, name = 'Ember Coast') => page.getByRole('region', { name });
 
@@ -280,6 +306,25 @@ test.describe('from 840 px wide', () => {
 				ratio: 1
 			});
 			expect(await boxesOf()).toEqual(before);
+		}
+	);
+
+	test(
+		'the list stays where it was scrolled to when another campaign is chosen in it',
+		{ tag: '@large' },
+		async ({ page }) => {
+			await giveOthersMembers(page, 'Campaign 20', [{ name: 'Farah' }]);
+			await page.goto(`/${EMBER}`);
+			await expect(inPane(page).getByRole('listitem')).toHaveCount(3);
+			const row = rowOf(page, 'Campaign 20');
+			await row.scrollIntoViewIfNeeded();
+			const before = await row.boundingBox();
+			await expect(rowOf(page, 'Campaign 1').first()).not.toBeInViewport();
+
+			await row.click();
+
+			await expect(inPane(page, 'Campaign 20').getByRole('listitem')).toHaveCount(1);
+			expect(await row.boundingBox()).toEqual(before);
 		}
 	);
 
