@@ -881,7 +881,8 @@ test(
 		});
 		await openAddSheet(page, guestsOf(30));
 
-		await doubleTap(page, chooseInAdd(page), /^Guest/);
+		// Either is a user whom the second tap would choose.
+		await doubleTap(page, chooseInAdd(page), /^(Guest|Sanne Vos)/);
 		await expect(picker(page, 'Noor')).toBeVisible();
 
 		// Add lies under the picker's Cancel, and the scrim under the users at the top.

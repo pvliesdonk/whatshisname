@@ -36,6 +36,11 @@ const PLAYWRIGHT_VERSION = (
 const WEBKIT_SERVER_PORT = 8792;
 // Absolute: Podman and some Docker clients read a relative source as a volume's name.
 const NODE_MODULES = fileURLToPath(new URL('node_modules', import.meta.url));
+// One typeface in both browsers and on every machine, a little wider than a phone's
+// (docs/design/reference/phone-typefaces.md). fontconfig, which reads this, is how
+// browsers on Linux find their fonts.
+const FONTS = fileURLToPath(new URL('e2e/fonts.conf', import.meta.url));
+process.env['FONTCONFIG_FILE'] = FONTS;
 // Made once, in the run's first process, so every worker it starts reads the same.
 process.env['WEBKIT_SERVER_PATH'] ??= randomUUID();
 const WEBKIT_SERVER_PATH = process.env['WEBKIT_SERVER_PATH'];
@@ -131,6 +136,8 @@ export default defineConfig({
 							`docker run --rm --init --name ${webkitContainer(WEBKIT_SERVER_PATH)} ` +
 							'--network host --user pwuser ' +
 							`--volume ${JSON.stringify(NODE_MODULES)}:/client/node_modules:ro ` +
+							`--volume ${JSON.stringify(FONTS)}:/client/e2e/fonts.conf:ro ` +
+							'--env FONTCONFIG_FILE=/client/e2e/fonts.conf ' +
 							`mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-noble ` +
 							'node /client/node_modules/playwright/cli.js run-server ' +
 							`--host 127.0.0.1 --port ${String(WEBKIT_SERVER_PORT)} --path /${WEBKIT_SERVER_PATH}`,

@@ -183,7 +183,7 @@ The client ships no typeface and asks for the device's own, `system-ui` ([The lo
 
 - Covers: what `system-ui` resolves to in Chromium on Android and on Linux and in Playwright's WebKit, the makers' settings as far as their firmware could be read, the widths, the licences, how fontconfig hands one typeface to both browsers, and how a handful of open-source projects test for Apple's devices.
 - Does not cover: which fonts a phone falls back to for other scripts, symbols and emoji; desktop browsers; whether the client should ship a typeface (decision 0008 says that it does not).
-- Depended on by: `client/src/lib/theme/theme.css` (`--m3-font`), `client/playwright.config.ts`, and the browser tests that measure layout (`client/e2e/`).
+- Depended on by: `client/src/lib/theme/theme.css` (`--m3-font`), `client/playwright.config.ts` and `client/e2e/fonts.conf`, and the browser tests that measure layout (`client/e2e/`).
 
 A firmware file here was unpacked and published by a third party: the content is the maker's, the hosting is not. "Width" is the sum over six of the client's texts at 14 and 16 px in weight 400 and at 14 px in weight 500, with Roboto set to 100. It was measured in Chromium 161 as a Pixel 7, unless a claim names another browser.
 
@@ -232,7 +232,7 @@ A firmware file here was unpacked and published by a third party: the content is
 
 | Typeface | Width | Any one text | Where |
 |---|---|---|---|
-| WenQuanYi Zen Hei (in WebKit) | 99.4 | 96.0 to 100.6 | WebKit in the tests |
+| WenQuanYi Zen Hei (in WebKit) | 99.4 | 96.0 to 100.6 | Playwright's image |
 | Roboto | 100 | | Android, and the Galaxy S25 |
 | Liberation Sans | 100.3 | 98.9 to 101.2 | installed in Playwright's image |
 | Google Sans Flex | 101.6 | 100.1 to 104.5 | not what `sans-serif` is on the Pixel that was read |
@@ -283,7 +283,7 @@ A handful of open-source projects, chosen by hand on 2 January 2027; what each d
 
 ## Where this project departs from the subject
 
-- The tests run in none of the typefaces that a phone was found to use (issue #925).
+- The browser tests run in Noto Sans, which no phone here was found to use, in both browsers and on every Linux machine: `client/e2e/fonts.conf` ([testing](../testing.md), issue #928). Before that they ran in what the machine had, which is what "the developer's machine" and "GitHub's runner" stand for on this page.
 
 ## Not covered
 

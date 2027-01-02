@@ -38,7 +38,7 @@ Two tests hold the colours:
 
 Log in again, in the layout's notice that a login has ended, is a filled m3-svelte `Button`: a link that loads the page afresh.
 
-`client/e2e/look.spec.ts` checks in Chromium and WebKit that, in light and in dark, the page's ground is `--m3c-surface` and its typeface starts with `system-ui`.
+`client/e2e/look.spec.ts` checks in Chromium and WebKit that, in light and in dark, the page's ground is `--m3c-surface` and its typeface starts with `system-ui`, and that the tests themselves draw in Noto Sans ([Testing](testing.md), The level a behaviour is tested at).
 
 ## Top bar
 

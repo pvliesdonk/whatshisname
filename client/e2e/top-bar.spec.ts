@@ -95,7 +95,8 @@ for (const { where, size, text } of [
 				page.getByRole('link', { name: m.roster() })
 			]) {
 				await each.scrollIntoViewIfNeeded();
-				await expect(each).toBeInViewport({ ratio: 1 });
+				// Not 1: a browser scrolls to a whole pixel, and a row need not end on one.
+				await expect(each).toBeInViewport({ ratio: 0.99 });
 			}
 		}
 	);
