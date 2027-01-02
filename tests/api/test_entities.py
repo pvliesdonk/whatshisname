@@ -28,11 +28,12 @@ from tests.support.campaigns import (
     set_archived,
 )
 from tests.support.database import a_request, another_writing, rows
-from whatshisname.api.entities import NO_SUCH_ENTITY, NO_SUCH_LIST
+from whatshisname.api.entities import NO_SUCH_ENTITY, NO_SUCH_LIST, NO_SUCH_PARENT
 from whatshisname.api.problems import (
     CHANGED_SINCE,
     INVALID_REQUEST,
     LIST_ARCHIVED,
+    NOT_POSSIBLE,
     PROBLEM_MEDIA_TYPE,
     REQUEST_ID_REUSED,
 )
@@ -96,6 +97,7 @@ async def test_the_entities_of_every_list_come_whole_with_the_latest_change_firs
                 "list_id": str(first),
                 "title": "The brass key",
                 "summary": "",
+                "parent_id": None,
                 "latest_session_number": None,
             },
             {
@@ -103,6 +105,7 @@ async def test_the_entities_of_every_list_come_whole_with_the_latest_change_firs
                 "list_id": str(second),
                 "title": "The Old Mill",
                 "summary": "",
+                "parent_id": None,
                 "latest_session_number": None,
             },
             {
@@ -110,6 +113,7 @@ async def test_the_entities_of_every_list_come_whole_with_the_latest_change_firs
                 "list_id": str(first),
                 "title": "The hooded stranger",
                 "summary": "Waits at the Old Mill",
+                "parent_id": None,
                 "latest_session_number": None,
             },
         ],
@@ -290,6 +294,7 @@ async def test_an_entity_is_added_as_it_was_sent(
     assert added["data"] == {
         "id": str(entity["id"]),
         **{field: stranger[field] for field in ("list_id", "title", "summary")},
+        "parent_id": None,
         "latest_session_number": None,
         "journal": [],
     }
@@ -670,7 +675,7 @@ async def test_an_entity_in_an_archived_list_is_written_about_like_any_other(
         ({"based_on": "A" * 101}, "based_on"),
         ({"list_id": None}, "list_id"),
         ({"list_id": "Places"}, "list_id"),
-        ({"parent_id": str(uuid7())}, "parent_id"),
+        ({"parent_id": "The Old Mill"}, "parent_id"),
     ],
     ids=[
         "no title",
@@ -681,7 +686,7 @@ async def test_an_entity_in_an_archived_list_is_written_about_like_any_other(
         "a position that is too long",
         "a list that is null",
         "a list by its name",
-        "a parent",
+        "a parent by its title",
     ],
 )
 async def test_a_correction_that_does_not_fit_is_refused(
@@ -690,3 +695,101 @@ async def test_a_correction_that_does_not_fit_is_refused(
     response = await writer.patch(added["address"], json={"based_on": added["position"], **said})
     assert response.json()["type"] == INVALID_REQUEST
     assert [mistake["place"] for mistake in response.json()["errors"]] == [["body", place]]
+
+
+@pytest.mark.parametrize("parent_id", [None, str(uuid7())], ids=["taken out", "put below"])
+async def test_a_correction_does_not_name_a_list_and_a_parent(
+    writer: httpx2.AsyncClient, added: dict[str, Any], parent_id: str | None
+) -> None:
+    said = {"list_id": added["data"]["list_id"], "parent_id": parent_id}
+
+    response = await writer.patch(added["address"], json={"based_on": added["position"], **said})
+
+    assert response.json()["type"] == INVALID_REQUEST
+    assert response.json()["errors"] == [{"place": ["body"], "kind": "value_error"}]
+
+
+async def test_an_entity_has_its_parent_wherever_it_is_given(
+    notebook: Database, writer: httpx2.AsyncClient, campaign_id: UUID, added: dict[str, Any]
+) -> None:
+    mill = str(write_down(notebook, campaign_id, "The Old Mill"))
+    campaign = f"/api/campaigns/{campaign_id}"
+
+    put_below = await writer.patch(
+        added["address"], json={"based_on": added["position"], "parent_id": mill}
+    )
+
+    assert put_below.status_code == 200
+    assert put_below.json()["data"] == {**added["data"], "parent_id": mill}
+    alone = await writer.get(added["address"])
+    assert alone.json() == put_below.json()
+    for several in (f"{campaign}/entities", f"{campaign}/title_matches?typed=the"):
+        given = (await writer.get(several)).json()["data"]
+        assert {each["id"]: each["parent_id"] for each in given} == {
+            added["data"]["id"]: mill,
+            mill: None,
+        }
+
+    # Null says something, and a field that is left out does not.
+    titled = {"based_on": put_below.json()["position"], "title": "Aldric"}
+    renamed = await writer.patch(added["address"], json=titled)
+    assert renamed.json()["data"]["parent_id"] == mill
+    taken_out = {"based_on": renamed.json()["position"], "parent_id": None}
+    out = await writer.patch(added["address"], json=taken_out)
+    assert out.json()["data"] == {**added["data"], "title": "Aldric"}
+
+
+async def test_a_parent_that_was_taken_away_since_is_shown_as_null(
+    notebook: Database, writer: httpx2.AsyncClient, campaign_id: UUID, added: dict[str, Any]
+) -> None:
+    mill, inn = (str(write_down(notebook, campaign_id, title)) for title in ("Mill", "Inn"))
+    first = {"based_on": added["position"], "parent_id": mill}
+    now = (await writer.patch(added["address"], json=first)).json()
+    await writer.patch(added["address"], json={"based_on": now["position"], "parent_id": None})
+
+    refused = await writer.patch(added["address"], json={**first, "parent_id": inn})
+
+    assert (refused.status_code, refused.json()["type"]) == (409, CHANGED_SINCE)
+    assert refused.json()["data"] == {"parent_id": None}
+
+
+async def test_an_entity_is_not_put_below_one_the_campaign_does_not_have(
+    notebook: Database, writer: httpx2.AsyncClient, added: dict[str, Any]
+) -> None:
+    elsewhere = add_entity_in(notebook, add_another_campaign(notebook, 1))
+
+    # One answer, which does not say whether another campaign has it.
+    for parent_id in (elsewhere, uuid7()):
+        response = await writer.patch(
+            added["address"], json={"based_on": added["position"], "parent_id": str(parent_id)}
+        )
+        assert response.status_code == 404
+        assert response.json() == {
+            "type": "about:blank",
+            "title": "Not Found",
+            "status": 404,
+            "detail": NO_SUCH_PARENT,
+        }
+
+
+async def test_a_parent_that_a_rule_forbids_is_refused_with_that_rule(
+    notebook: Database, writer: httpx2.AsyncClient, campaign_id: UUID, added: dict[str, Any]
+) -> None:
+    in_places = str(write_down(notebook, campaign_id, "The Old Mill", place=2))
+
+    for parent_id, rule in (
+        (in_places, "parent-in-another-list"),
+        (added["data"]["id"], "parent-in-a-cycle"),
+    ):
+        refused = await writer.patch(
+            added["address"], json={"based_on": added["position"], "parent_id": parent_id}
+        )
+        assert refused.status_code == 409
+        assert refused.headers["content-type"] == PROBLEM_MEDIA_TYPE
+        assert refused.json() == {
+            "type": NOT_POSSIBLE,
+            "title": "A rule of the notebook does not allow it",
+            "status": 409,
+            "rule": rule,
+        }
+    assert (await writer.get(added["address"])).json()["data"] == added["data"]

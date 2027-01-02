@@ -25,6 +25,7 @@ const entity = (id: string, title: string, list_id = 'places'): Entity => ({
 	title,
 	list_id,
 	summary: '',
+	parent_id: null,
 	latest_session_number: null
 });
 /** An entry with these words, which mention these entities. */

@@ -87,6 +87,7 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 			list_id: 'places',
 			title: 'Mill',
 			summary: '',
+			parent_id: null,
 			latest_session_number: null
 		});
 		returnToThePage();

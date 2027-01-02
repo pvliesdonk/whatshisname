@@ -28,11 +28,14 @@ if TYPE_CHECKING:
     from whatshisname.storage.engines import Database
     from whatshisname.storage.reading import Position
 
-type Correctable = Literal["title", "summary", "list_id"]
+type Correctable = Literal["title", "summary", "list_id", "parent_id"]
 """The name of a field of an entity that a correction may change."""
 
-CORRECTABLE: Final[tuple[Correctable, ...]] = ("title", "summary", "list_id")
+CORRECTABLE: Final[tuple[Correctable, ...]] = ("title", "summary", "list_id", "parent_id")
 """Each of those fields."""
+
+type ParentRule = Literal["parent-in-another-list", "parent-in-a-cycle"]
+"""The name of a rule about which entity can be the parent of which."""
 
 
 class NoSuchEntityError(Exception):
@@ -62,6 +65,27 @@ class ChangedSinceError(Exception):
 
 class NoSuchListError(Exception):
     """The campaign has no list with this identifier."""
+
+
+class NoSuchParentError(Exception):
+    """The campaign has no entity with the identifier that was given for a parent."""
+
+
+class ImpossibleParentError(Exception):
+    """An entity of the campaign cannot be the parent of this one.
+
+    Attributes:
+        rule: The rule that it would break.
+    """
+
+    def __init__(self, *, rule: ParentRule) -> None:
+        """Keep which rule it is.
+
+        Args:
+            rule: The rule that the parent would break.
+        """
+        super().__init__(rule)
+        self.rule = rule
 
 
 class ListArchivedError(Exception):
@@ -123,7 +147,10 @@ class EntityCorrection:
         campaign_id: The campaign it is in.
         entity_id: The entity.
         fields: The new value of each field to correct, stored as it is; of
-            ``list_id``, the identifier of the list the entity moves to.
+            ``list_id``, the identifier of the list the entity moves to, and of
+            ``parent_id``, that of the entity it is put below, None to take it
+            out. Not both of these: a moved entity has no parent in its new
+            list. That is for the caller to see to.
         based_on: The position of what the user had read; None when what they
             gave is no position this server can read. When it is unknown,
             nobody can tell what they had seen, and every field that differs
@@ -132,7 +159,7 @@ class EntityCorrection:
 
     campaign_id: UUID
     entity_id: UUID
-    fields: Mapping[Correctable, str | UUID]
+    fields: Mapping[Correctable, str | UUID | None]
     based_on: Position | None
 
 
@@ -222,14 +249,51 @@ def _check_list(connection: Connection, campaign_id: UUID, list_id: UUID) -> Non
         raise ListArchivedError(found, read_position(connection))
 
 
+def _check_parent(connection: Connection, entity: RowMapping, parent_id: UUID) -> None:
+    """Raise when an entity cannot be put below another.
+
+    The table refuses a parent in another list too, without saying so. It
+    takes one that is below the entity.
+
+    Raises:
+        NoSuchParentError: The entity's campaign has no such parent.
+        ImpossibleParentError: The parent is in another list than the entity,
+            or is the entity itself or anywhere below it.
+    """
+    parent = find_entity(connection, entity["campaign_id"], parent_id)
+    if parent is None:
+        message = "the campaign has no such entity to be a parent"
+        raise NoSuchParentError(message)
+    if parent["list_id"] != entity["list_id"]:
+        raise ImpossibleParentError(rule="parent-in-another-list")
+    if parent_id in {entity["id"], *find_all_below(connection, entity["id"])}:
+        raise ImpossibleParentError(rule="parent-in-a-cycle")
+
+
+def find_all_below(connection: Connection, entity_id: UUID) -> set[UUID]:
+    """Find what is below an entity, to any depth.
+
+    Args:
+        connection: What to read with.
+        entity_id: The entity.
+
+    Returns:
+        The identifiers of the entities below it, without its own.
+    """
+    below = select(ENTITY.c.id).where(ENTITY.c.parent_id == entity_id).cte("below", recursive=True)
+    # UNION and not UNION ALL, which would never end in a cycle.
+    below = below.union(select(ENTITY.c.id).join(below, ENTITY.c.parent_id == below.c.id))
+    return set(connection.scalars(select(below.c.id)))
+
+
 def correct_entity(database: Database, correction: EntityCorrection, *, user_id: UUID) -> None:
-    """Correct an entity's title, summary or list, or none when any of them was changed since.
+    """Correct an entity's title, summary, list or parent, or none when one was changed since.
 
     What is refused is decided in the database transaction of the write, so
     no other change comes between. A field that already has the value given is
     left at that, whoever gave it; when no other is left, no change is recorded.
     So an entity in an archived list is corrected like any other, also with its
-    own list among the fields.
+    own list among the fields, and is put below another there.
 
     Args:
         database: The open database.
@@ -240,7 +304,11 @@ def correct_entity(database: Database, correction: EntityCorrection, *, user_id:
         NoSuchEntityError: The campaign has no such entity.
         NoSuchListError: The campaign has no such list to move it to.
         ListArchivedError: The list to move it to is archived. Like the one
-            above, whatever was changed since the user read the entity.
+            above and the two below, whatever was changed since the user read
+            the entity.
+        NoSuchParentError: The campaign has no such entity to put it below.
+        ImpossibleParentError: It has, and that one is in another list, or is
+            the entity itself or below it.
         ChangedSinceError: A field that would become different was changed
             since the user read it, or nobody can tell. Nothing is written, of
             the other fields either.
@@ -259,6 +327,8 @@ def correct_entity(database: Database, correction: EntityCorrection, *, user_id:
             return
         if "list_id" in differing:
             _check_list(write.connection, campaign_id, differing["list_id"])
+        if differing.get("parent_id") is not None:
+            _check_parent(write.connection, present, differing["parent_id"])
         refuse_what_changed_since(
             write.connection, ENTITY_VERSION, present, differing.keys(), correction.based_on
         )

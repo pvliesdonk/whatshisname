@@ -20,7 +20,7 @@ from starlette.status import (
 )
 
 from whatshisname.api.campaigns import CampaignId, existing_campaign
-from whatshisname.api.problems import LIST_ARCHIVED, SAVED_AND_REMOVED, ProblemError
+from whatshisname.api.problems import LIST_ARCHIVED, NOT_POSSIBLE, SAVED_AND_REMOVED, ProblemError
 from whatshisname.api.reads import DatabaseDep, answer, position_from_text, position_text
 from whatshisname.api.schemas import (
     Answer,
@@ -33,6 +33,7 @@ from whatshisname.api.schemas import (
     EntityWithJournal,
     List,
     ListArchived,
+    NotPossible,
     RefusedEntityFields,
     RequestIdReused,
     SavedAndRemoved,
@@ -57,10 +58,12 @@ from whatshisname.storage.entities import (
     CORRECTABLE,
     ChangedSinceError,
     EntityCorrection,
+    ImpossibleParentError,
     ListArchivedError,
     NewEntity,
     NoSuchEntityError,
     NoSuchListError,
+    NoSuchParentError,
     find_entities,
     find_entity,
     find_entity_written_by,
@@ -92,6 +95,9 @@ NO_SUCH_SESSION: Final = "There is no such session in this campaign"
 
 NO_SUCH_MENTIONED_ENTITY: Final = "The text mentions an entity that this campaign does not have"
 """Not ``NO_SUCH_ENTITY``, by which a client knows that the entity it writes about is not there."""
+
+NO_SUCH_PARENT: Final = "The entity to put this one below is not in this campaign"
+"""Not ``NO_SUCH_ENTITY`` either, by which a client knows that the entity it corrects is gone."""
 
 EntityId = Annotated[UUID, Path()]
 """An entity's identifier, from the address only, as ``CampaignId`` is."""
@@ -219,14 +225,17 @@ def add_entity(
     "/{entity_id}",
     responses={
         HTTP_404_NOT_FOUND: {
-            "description": "There is no such campaign, no such entity, or no such list"
+            "description": "There is no such campaign, no such entity, no such list, or no "
+            "such entity to put this one below"
         },
         HTTP_409_CONFLICT: {
             "model": Annotated[
-                ChangedSince[RefusedEntityFields] | ListArchived, Field(discriminator="type")
+                ChangedSince[RefusedEntityFields] | ListArchived | NotPossible,
+                Field(discriminator="type"),
             ],
             "description": "A field to correct was changed after based_on; or the list to move "
-            "to is archived, and this is that list; nothing is saved",
+            "to is archived, and this is that list; or the entity cannot be below the one given, "
+            "by the rule named; nothing is saved",
         },
         HTTP_503_SERVICE_UNAVAILABLE: {"description": CANNOT_SAVE},
     },
@@ -238,11 +247,11 @@ def correct_entity(
     request: Request,
     database: DatabaseDep,
 ) -> Answer[EntityWithJournal]:
-    """Correct an entity's title or summary, or move it to another list of the campaign.
+    """Correct an entity's title or summary, move it to another list, or put it below another.
 
     Nothing is saved when someone else changed one of the fields since the user read it.
     """
-    fields: dict[Correctable, str | UUID] = {
+    fields: dict[Correctable, str | UUID | None] = {
         name: getattr(correction, name)
         for name in CORRECTABLE
         if name in correction.model_fields_set
@@ -261,6 +270,10 @@ def correct_entity(
         raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_LIST) from error
     except ListArchivedError as archived:
         raise _refusal_of_a_list(archived) from archived
+    except NoSuchParentError as error:
+        raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_PARENT) from error
+    except ImpossibleParentError as impossible:
+        raise _refusal_of_a_parent(impossible) from impossible
     except ChangedSinceError as changed:
         refused = RefusedEntityFields.model_validate(changed.present)
         raise refusal_to_overwrite(changed, refused) from changed
@@ -393,6 +406,18 @@ def _refusal_of_a_list(refused: ListArchivedError) -> ProblemError:
             status=HTTP_409_CONFLICT,
             position=position_text(refused.position),
             data=List.model_validate(refused.archived_list),
+        )
+    )
+
+
+def _refusal_of_a_parent(refused: ImpossibleParentError) -> ProblemError:
+    """Say by which rule an entity cannot be below another."""
+    return ProblemError(
+        NotPossible(
+            type=NOT_POSSIBLE,
+            title="A rule of the notebook does not allow it",
+            status=HTTP_409_CONFLICT,
+            rule=refused.rule,
         )
     )
 

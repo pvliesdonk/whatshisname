@@ -109,9 +109,16 @@ const TWO_ENTITIES = [
 		id: 'hooded-stranger',
 		title: 'The hooded stranger',
 		summary: 'Tall, grey cloak, pays in old coins.',
+		parent_id: null,
 		latest_session_number: 3
 	},
-	{ id: 'old-mill', title: 'The Old Mill', summary: '', latest_session_number: null }
+	{
+		id: 'old-mill',
+		title: 'The Old Mill',
+		summary: '',
+		parent_id: null,
+		latest_session_number: null
+	}
 ] as const;
 
 /** Opens the front page on the campaign, with two entities in its first list, by default while a new entry goes into session 3. */
@@ -1617,6 +1624,7 @@ async function seeAdded(
 		list_id: list.id,
 		title: 'The Ferry',
 		summary: 'By the inn.',
+		parent_id: null,
 		latest_session_number: journal.at(-1)?.session_number ?? null
 	};
 	await holdLongTimers(page);
@@ -1684,6 +1692,7 @@ async function giveSixMatches(page: Page): Promise<void> {
 			list_id: lists[at % lists.length]?.id ?? '',
 			title: 'The hooded stranger',
 			summary: '',
+			parent_id: null,
 			latest_session_number: at === 0 ? null : at
 		}))
 	);

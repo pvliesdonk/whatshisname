@@ -182,6 +182,8 @@ class Entity(BaseModel):
     """An entity of a campaign's.
 
     ``summary`` is one line that says what it is now, empty when nobody wrote one.
+    ``parent_id`` is the entity of the same list that it is directly below, null
+    when it is below none.
     ``latest_session_number`` is the present number of the latest session its
     journal has an entry for, null when nobody wrote about it.
     """
@@ -190,6 +192,7 @@ class Entity(BaseModel):
     list_id: UUID
     title: str
     summary: str
+    parent_id: UUID | None
     latest_session_number: int | None
 
 
@@ -540,7 +543,16 @@ class Correction(RequestBody):
 
 
 class EntityToCorrect(Correction):
-    """What to correct about an entity. A field left out stays as it is, and none can be null."""
+    """What to correct about an entity. A field left out stays as it is.
+
+    ``parent_id`` puts it below that entity, one of its own list that is neither
+    the entity itself nor below it, and null takes it out from below its parent.
+    No other field can be null. ``list_id`` and ``parent_id`` do not go
+    together: a moved entity has no parent in its new list.
+    """
+
+    # As the check below has it.
+    model_config = ConfigDict(json_schema_extra={"not": {"required": ["list_id", "parent_id"]}})
 
     # The defaults are never read: only what was sent is corrected.
     title: Title = Field(default="", json_schema_extra=_without_default)
@@ -550,6 +562,19 @@ class EntityToCorrect(Correction):
         description="One of the campaign's lists, which the entity moves to",
         json_schema_extra=_without_default,
     )
+    parent_id: UUID | None = Field(
+        default=None,
+        description="The entity to put this one below, or null for none",
+        json_schema_extra=_without_default,
+    )
+
+    @model_validator(mode="after")
+    def _has_no_parent_when_moved(self) -> Self:
+        """Refuse a correction that names a list and a parent."""
+        if {"list_id", "parent_id"} <= self.model_fields_set:
+            message = "both list_id and parent_id"
+            raise ValueError(message)
+        return self
 
 
 class MemberToCorrect(Correction):
@@ -991,12 +1016,14 @@ class RequestIdReused[Data](Problem):
 class RefusedEntityFields(BaseModel):
     """The fields of an entity that a correction was refused for, each as it is now.
 
-    A field that is left out was not refused.
+    A field that is left out was not refused. A ``parent_id`` of null says that
+    the entity is below none now.
     """
 
     title: str = Field(default="", json_schema_extra=_without_default)
     summary: str = Field(default="", json_schema_extra=_without_default)
     list_id: UUID = Field(default=UUID(int=0), json_schema_extra=_without_default)
+    parent_id: UUID | None = Field(default=None, json_schema_extra=_without_default)
 
 
 class RefusedMemberFields(BaseModel):
@@ -1151,6 +1178,19 @@ class LastListInUse(Problem):
     type: Literal[
         "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#last-list-in-use"
     ]
+
+
+class NotPossible(Problem):
+    """What a rule of the notebook does not allow. Nothing is saved.
+
+    ``rule`` names the rule. ``parent-in-another-list``: a parent is in the
+    same list as the entity. ``parent-in-a-cycle``: no entity is below itself.
+    """
+
+    type: Literal[
+        "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#not-possible"
+    ]
+    rule: Literal["parent-in-another-list", "parent-in-a-cycle"]
 
 
 class SavedAndRemoved(Problem):

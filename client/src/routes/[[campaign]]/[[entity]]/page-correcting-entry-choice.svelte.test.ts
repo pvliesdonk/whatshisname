@@ -116,6 +116,7 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 				list_id: 'quests',
 				title: 'The ferry',
 				summary: '',
+				parent_id: null,
 				latest_session_number: null
 			});
 			correctText(notebook, 'entry-2', `Sold at @[e:${id}].`);

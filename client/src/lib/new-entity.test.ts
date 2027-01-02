@@ -46,6 +46,7 @@ const mill = {
 	list_id: 'places',
 	title: 'The Old Mill',
 	summary: '',
+	parent_id: null,
 	latest_session_number: null,
 	journal: []
 };
@@ -417,6 +418,7 @@ describe('an entity that is not saved yet', { tags: ['small'] }, () => {
 			list_id: 'places',
 			title: 'The Dam',
 			summary: '',
+			parent_id: null,
 			latest_session_number: null
 		};
 		const written = {
@@ -501,6 +503,7 @@ describe('an entity that is not saved yet', { tags: ['small'] }, () => {
 			list_id: 'places',
 			title: 'The Bitter Cup',
 			summary: '',
+			parent_id: null,
 			latest_session_number: null
 		};
 		/** An entity typed with a first entry, turned into writing on the inn. */

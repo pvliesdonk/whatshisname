@@ -239,7 +239,13 @@ test(
 
 		// Wide enough to show the lists beside the panel.
 		await page.setViewportSize({ width: 1280, height: 800 });
-		const song = { id: 'song', title: 'The bell', summary: '', latest_session_number: null };
+		const song = {
+			id: 'song',
+			title: 'The bell',
+			summary: '',
+			parent_id: null,
+			latest_session_number: null
+		};
 		await giveEntities(page, [{ ...song, list_id: 'Songs' }]);
 		await page.goto(`/${await addressOf(page, 'song')}`);
 		await expect(page.getByRole('radio', { name: 'Songs' })).toBeChecked();
@@ -301,6 +307,7 @@ const entityIn = (list: string) => ({
 	list_id: list,
 	title: `One in ${list}`,
 	summary: '',
+	parent_id: null,
 	latest_session_number: null
 });
 

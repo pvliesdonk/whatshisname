@@ -12,6 +12,7 @@ const mill = {
 	list_id: 'places',
 	title: 'The Mill',
 	summary: '',
+	parent_id: null,
 	latest_session_number: 2,
 	journal: []
 };

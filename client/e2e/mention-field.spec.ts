@@ -25,7 +25,13 @@ import { settled } from './floor.ts';
 
 const LONG = 'The ferryman nobody at Kraghenvorsteldunnemarkerwaldenstein has seen';
 
-const ENTITY = { id: 'mill', title: 'The Old Mill', summary: '', latest_session_number: 3 };
+const ENTITY = {
+	id: 'mill',
+	title: 'The Old Mill',
+	summary: '',
+	parent_id: null,
+	latest_session_number: 3
+};
 
 /** The panel of the mill, whose journal has this text, in which `@[e:mill]` and `@[e:long]` are mentions. */
 async function openMill(page: Page, text: string): Promise<void> {

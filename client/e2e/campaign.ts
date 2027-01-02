@@ -690,6 +690,7 @@ export function loseFirstAnswer(
 		const saved = savedBefore({
 			title: first.title ?? '',
 			summary: '',
+			parent_id: null,
 			latest_session_number: 3,
 			...about,
 			journal: text === undefined ? [] : [entry(3, text)]

@@ -21,19 +21,28 @@ import pytest
 from sqlalchemy.exc import IntegrityError
 
 from tests.fakes.clock import FakeWallClock
-from tests.support.campaigns import add_campaign_with_lists, add_entry, add_session, set_archived
+from tests.support.campaigns import (
+    add_campaign_with_lists,
+    add_entity_in,
+    add_entry,
+    add_session,
+    set_archived,
+)
 from tests.support.database import a_request, rows, statements
 from whatshisname.storage.changes import RequestIdReusedError, SentRequest, record_change
 from whatshisname.storage.engines import open_database
 from whatshisname.storage.entities import (
     ChangedSinceError,
     EntityCorrection,
+    ImpossibleParentError,
     ListArchivedError,
     NewEntity,
     NoSuchEntityError,
     NoSuchListError,
+    NoSuchParentError,
     add_entity,
     correct_entity,
+    find_all_below,
     find_entities,
     find_entity_written_by,
 )
@@ -279,7 +288,7 @@ def also(
     list_id: UUID | None = None,
 ) -> EntityCorrection:
     """Another correction from the same read, of the fields that are given."""
-    fields: dict[Correctable, str | UUID] = {}
+    fields: dict[Correctable, str | UUID | None] = {}
     if title is not None:
         fields["title"] = title
     if summary is not None:
@@ -589,6 +598,173 @@ def test_an_entity_is_moved_out_of_an_archived_list(
     correct_entity(database, also(aldric, list_id=places), user_id=anna)
 
     assert [each["list_id"] for each in rows(database, ENTITY)] == [places]
+
+
+def added_below(database: Database, entity: NewEntity, parent_id: UUID | None, anna: UUID) -> UUID:
+    """Add an entity like this one, directly below another unless that is None."""
+    added = add_entity(database, entity, user_id=anna, request=a_request()).entity_id
+    put_below(database, entity.campaign_id, added, parent_id, anna)
+    return added
+
+
+def put_below(
+    database: Database, campaign_id: UUID, entity_id: UUID, parent_id: UUID | None, anna: UUID
+) -> None:
+    """Put an entity below another, or take it out with None, by who has read everything."""
+    fields: dict[Correctable, str | UUID | None] = {"parent_id": parent_id}
+    correction = EntityCorrection(campaign_id, entity_id, fields, position(database))
+    correct_entity(database, correction, user_id=anna)
+
+
+def parents(database: Database) -> dict[UUID, UUID | None]:
+    """The parent of each entity."""
+    return {each["id"]: each["parent_id"] for each in rows(database, ENTITY)}
+
+
+def test_an_entity_is_put_below_another_and_taken_out_again_each_as_one_change(
+    database: Database, quests: dict[str, Any], anna: UUID
+) -> None:
+    mill, cellar = (added_below(database, stranger(quests), None, anna) for _ in range(2))
+
+    put_below(database, quests["campaign_id"], cellar, mill, anna)
+
+    assert parents(database) == {mill: None, cellar: mill}
+    [_, version] = [each for each in rows(database, ENTITY_VERSION) if each["id"] == cellar]
+    last = rows(database, CHANGE)[-1]
+    assert (version["change_number"], version["parent_id"]) == (last["number"], mill)
+
+    put_below(database, quests["campaign_id"], cellar, None, anna)
+
+    assert parents(database) == {mill: None, cellar: None}
+    assert rows(database, CHANGE)[-1]["number"] == last["number"] + 1
+
+
+def test_a_correction_to_the_parent_it_has_changes_nothing_whatever_was_read(
+    database: Database, quests: dict[str, Any], anna: UUID
+) -> None:
+    mill = added_below(database, stranger(quests), None, anna)
+    cellar = added_below(database, stranger(quests), mill, anna)
+    before = rows(database, CHANGE)
+
+    # As when an answer was lost: a parent given again, and one taken away again.
+    for entity_id, parent_id in ((cellar, mill), (mill, None)):
+        correct_entity(
+            database,
+            EntityCorrection(quests["campaign_id"], entity_id, {"parent_id": parent_id}, None),
+            user_id=anna,
+        )
+
+    assert rows(database, CHANGE) == before
+
+
+def test_no_entity_is_put_below_itself_or_what_is_below_it_at_any_depth(
+    database: Database, quests: dict[str, Any], anna: UUID
+) -> None:
+    first = added_below(database, stranger(quests), None, anna)
+    branch = [first]
+    for _ in range(3):
+        branch.append(added_below(database, stranger(quests), branch[-1], anna))
+    beside = added_below(database, stranger(quests), first, anna)
+    before = rows(database, CHANGE)
+
+    for parent_id in (*branch, beside):
+        for based_on in (position(database), None):
+            correction = EntityCorrection(
+                quests["campaign_id"], first, {"title": "Aldric", "parent_id": parent_id}, based_on
+            )
+            with pytest.raises(ImpossibleParentError) as refused:
+                correct_entity(database, correction, user_id=anna)
+            assert refused.value.rule == "parent-in-a-cycle"
+    assert rows(database, CHANGE) == before
+
+    # A branch goes below an entity that is beside it, with all that is below it.
+    put_below(database, quests["campaign_id"], branch[1], beside, anna)
+    with database.reader.connect() as connection:
+        assert find_all_below(connection, first) == {*branch[1:], beside}
+        assert find_all_below(connection, beside) == set(branch[1:])
+        assert find_all_below(connection, branch[-1]) == set()
+
+
+def test_an_entity_is_put_below_one_of_its_own_list_and_campaign_only(
+    database: Database, quests: dict[str, Any], places: UUID, aldric: EntityCorrection, anna: UUID
+) -> None:
+    in_places = added_below(database, replace(stranger(quests), list_id=places), None, anna)
+    campaign_id = add_campaign_with_lists(database, "The Salt Sea")
+    elsewhere = add_entity_in(database, campaign_id)
+    before = rows(database, CHANGE)
+
+    for based_on in (position(database), None):
+        in_another_list = replace(aldric, fields={"parent_id": in_places}, based_on=based_on)
+        with pytest.raises(ImpossibleParentError) as refused:
+            correct_entity(database, in_another_list, user_id=anna)
+        assert refused.value.rule == "parent-in-another-list"
+        for parent_id in (elsewhere, uuid7()):
+            nowhere = replace(aldric, fields={"parent_id": parent_id}, based_on=based_on)
+            with pytest.raises(NoSuchParentError):
+                correct_entity(database, nowhere, user_id=anna)
+
+    assert rows(database, CHANGE) == before
+
+
+def test_a_parent_that_was_changed_since_is_not_overwritten_and_one_taken_away_shows(
+    database: Database, quests: dict[str, Any], aldric: EntityCorrection, anna: UUID
+) -> None:
+    mill, inn = (added_below(database, stranger(quests), None, anna) for _ in range(2))
+    campaign_id, entity_id = aldric.campaign_id, aldric.entity_id
+    read = replace(aldric, based_on=position(database))
+    put_below(database, campaign_id, entity_id, mill, anna)
+
+    with pytest.raises(ChangedSinceError) as refused:
+        correct_entity(database, replace(read, fields={"parent_id": inn}), user_id=anna)
+    assert refused.value.present == {"parent_id": mill}
+
+    put_below(database, campaign_id, entity_id, None, anna)
+    with pytest.raises(ChangedSinceError) as refused:
+        correct_entity(database, replace(read, fields={"parent_id": inn}), user_id=anna)
+    assert refused.value.present == {"parent_id": None}
+
+    # It meets no correction of another field.
+    correct_entity(database, read, user_id=anna)
+    assert parents(database)[entity_id] is None
+
+
+def test_of_two_entities_put_below_each_other_at_once_one_is_refused(
+    database: Database, quests: dict[str, Any], anna: UUID
+) -> None:
+    mill, cellar = (added_below(database, stranger(quests), None, anna) for _ in range(2))
+    read = position(database)
+    together = Barrier(2)
+
+    def arrive(way: tuple[UUID, UUID]) -> tuple[UUID, str | None]:
+        """Put the first below the second, and say by which rule when that is refused."""
+        entity_id, parent_id = way
+        correction = EntityCorrection(
+            quests["campaign_id"], entity_id, {"parent_id": parent_id}, read
+        )
+        together.wait(timeout=30)
+        try:
+            correct_entity(database, correction, user_id=anna)
+        except ImpossibleParentError as refused:
+            return entity_id, refused.rule
+        return entity_id, None
+
+    with ThreadPoolExecutor(2) as threads:
+        answers = dict(threads.map(arrive, ((mill, cellar), (cellar, mill))))
+
+    below, above = (mill, cellar) if answers[mill] is None else (cellar, mill)
+    assert answers == {below: None, above: "parent-in-a-cycle"}
+    assert parents(database) == {below: above, above: None}
+
+
+def test_an_entity_in_an_archived_list_is_put_below_another_there(
+    database: Database, quests: dict[str, Any], anna: UUID
+) -> None:
+    mill, cellar = (added_below(database, stranger(quests), None, anna) for _ in range(2))
+    set_archived(database, quests["id"])
+
+    put_below(database, quests["campaign_id"], cellar, mill, anna)
+
+    assert parents(database) == {mill: None, cellar: mill}
 
 
 def titles_in_order(database: Database, campaign_id: UUID) -> list[str]:

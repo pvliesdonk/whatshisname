@@ -277,6 +277,7 @@ describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
 		list_id: 'quests',
 		title: 'The hooded stranger',
 		summary: '',
+		parent_id: null,
 		latest_session_number: null
 	};
 	const inn = {
@@ -284,6 +285,7 @@ describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
 		list_id: 'places',
 		title: 'The hooded stranger',
 		summary: '',
+		parent_id: null,
 		latest_session_number: 12
 	};
 	/** The buttons of the entities that match. */

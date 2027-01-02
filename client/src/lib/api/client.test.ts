@@ -591,6 +591,7 @@ describe('addEntity', { tags: ['small'] }, () => {
 		list_id: 'places',
 		title: 'The Mill',
 		summary: '',
+		parent_id: null,
 		latest_session_number: null,
 		journal: []
 	};
@@ -1331,6 +1332,7 @@ describe('addText', { tags: ['small'] }, () => {
 		list_id: 'places',
 		title: 'The Mill',
 		summary: '',
+		parent_id: null,
 		latest_session_number: 4,
 		journal: []
 	};
@@ -1425,6 +1427,7 @@ describe('correctEntry', { tags: ['small'] }, () => {
 		list_id: 'places',
 		title: 'The Bitter Cup',
 		summary: '',
+		parent_id: null,
 		latest_session_number: null,
 		journal: []
 	};

@@ -142,7 +142,7 @@ describe("the bar that adds to tonight's entry", { tags: ['medium'] }, () => {
 		const text = new UnsavedText();
 		text.text = 'Ask @[e:mill].';
 		const mill = { id: 'mill', list_id: '', title: 'Old Mill', summary: '' };
-		const entities = [{ ...mill, latest_session_number: null }];
+		const entities = [{ ...mill, parent_id: null, latest_session_number: null }];
 		const others = { session: 13, asks: undefined, onanswer: vi.fn(), onsave: vi.fn() };
 		render(EntryBar, { text, entities, ...others });
 		expect(field().value).toBe('Ask @Old Mill.');
