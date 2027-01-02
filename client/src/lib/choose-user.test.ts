@@ -15,7 +15,7 @@ import {
 	type Notebook
 } from '../../tests/support/campaign.ts';
 import { rosterPage } from '../../tests/support/roster-sheet.ts';
-import { ChooseUserState } from './choose-user.svelte.ts';
+import { ChooseUserState, type ChooseUserPage } from './choose-user.svelte.ts';
 import { m } from './paraglide/messages.js';
 
 /** The Salt Road's roster as Zoë read it, where Joost has no user. `held` holds up what matches `holds`. */
@@ -33,6 +33,7 @@ async function openRoster(notebook: Notebook = saltRoad()) {
 		},
 		() => sessionStorage
 	);
+	const leave = vi.fn<ChooseUserPage['leave']>(() => Promise.resolve());
 	const choosing: ChooseUserState = new ChooseUserState(api, {
 		get content() {
 			return page.content;
@@ -42,7 +43,7 @@ async function openRoster(notebook: Notebook = saltRoad()) {
 		},
 		read: () => readPage(),
 		startLeaving: vi.fn<() => void>(),
-		leave: () => Promise.resolve()
+		leave
 	});
 	/** Reads the campaign, as when the page is shown again. */
 	const readPage = async () => {
@@ -63,7 +64,7 @@ async function openRoster(notebook: Notebook = saltRoad()) {
 		return user;
 	};
 	const countUsersRead = () => asked.filter((each) => each === 'GET users').length;
-	return { choosing, net, notebook, pickForJoost, readPage, userNamed, countUsersRead };
+	return { choosing, leave, net, notebook, pickForJoost, readPage, userNamed, countUsersRead };
 }
 
 /** The Salt Road with Joost linked to this user. */
@@ -561,6 +562,18 @@ describe('the question before a user is unlinked', { tags: ['small'] }, () => {
 			said: m.member_unlinked({ name: 'Joost' }),
 			canChoose: true,
 			canUnlink: false,
+			question: undefined
+		});
+	});
+
+	it('is over once you unlinked yourself where you stay, and the sheet says what was done', async () => {
+		const { choosing, leave } = await askOf(saltRoad(), 'zoe');
+		leave.mockImplementation((goOn) => goOn());
+
+		await choosing.unlink();
+
+		expect(choosing.line).toMatchObject({
+			said: m.member_unlinked({ name: 'Zoë' }),
 			question: undefined
 		});
 	});
