@@ -149,8 +149,8 @@ class EntityCorrection:
         fields: The new value of each field to correct, stored as it is; of
             ``list_id``, the identifier of the list the entity moves to, and of
             ``parent_id``, that of the entity it is put below, None to take it
-            out. Not both of these: a moved entity has no parent in its new
-            list. That is for the caller to see to.
+            out. Not both of these, since a move takes the entity out as well.
+            That is for the caller to see to.
         based_on: The position of what the user had read; None when what they
             gave is no position this server can read. When it is unknown,
             nobody can tell what they had seen, and every field that differs
@@ -295,6 +295,10 @@ def correct_entity(database: Database, correction: EntityCorrection, *, user_id:
     So an entity in an archived list is corrected like any other, also with its
     own list among the fields, and is put below another there.
 
+    A move to another list takes everything below the entity along, as it is
+    there at that moment, and what was below what stays so. The entity itself
+    has no parent in its new list.
+
     Args:
         database: The open database.
         correction: What to correct.
@@ -310,8 +314,9 @@ def correct_entity(database: Database, correction: EntityCorrection, *, user_id:
         ImpossibleParentError: It has, and that one is in another list, or is
             the entity itself or below it.
         ChangedSinceError: A field that would become different was changed
-            since the user read it, or nobody can tell. Nothing is written, of
-            the other fields either.
+            since the user read it, or nobody can tell. Of an entity that
+            moves, its parent counts as such a field, also when it has none.
+            Nothing is written, of the other fields either.
         sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
     """
     campaign_id, entity_id = correction.campaign_id, correction.entity_id
@@ -327,12 +332,17 @@ def correct_entity(database: Database, correction: EntityCorrection, *, user_id:
             return
         if "list_id" in differing:
             _check_list(write.connection, campaign_id, differing["list_id"])
+            # Also when it has none now, so that one that was taken away since shows.
+            differing["parent_id"] = None
         if differing.get("parent_id") is not None:
             _check_parent(write.connection, present, differing["parent_id"])
         refuse_what_changed_since(
             write.connection, ENTITY_VERSION, present, differing.keys(), correction.based_on
         )
         write.change(ENTITY, {"id": entity_id, **differing})
+        if "list_id" in differing:
+            for below_id in find_all_below(write.connection, entity_id):
+                write.change(ENTITY, {"id": below_id, "list_id": differing["list_id"]})
 
 
 def refuse_what_changed_since(

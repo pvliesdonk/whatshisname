@@ -547,8 +547,9 @@ class EntityToCorrect(Correction):
 
     ``parent_id`` puts it below that entity, one of its own list that is neither
     the entity itself nor below it, and null takes it out from below its parent.
-    No other field can be null. ``list_id`` and ``parent_id`` do not go
-    together: a moved entity has no parent in its new list.
+    No other field can be null. ``list_id`` moves it with everything below it,
+    and ``parent_id`` does not go together with that: a moved entity has no
+    parent in its new list.
     """
 
     # As the check below has it.
@@ -1017,7 +1018,8 @@ class RefusedEntityFields(BaseModel):
     """The fields of an entity that a correction was refused for, each as it is now.
 
     A field that is left out was not refused. A ``parent_id`` of null says that
-    the entity is below none now.
+    the entity is below none now. A move can be refused for it as well, since it
+    takes the entity out from below its parent.
     """
 
     title: str = Field(default="", json_schema_extra=_without_default)

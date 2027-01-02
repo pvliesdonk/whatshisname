@@ -249,6 +249,7 @@ def correct_entity(
 ) -> Answer[EntityWithJournal]:
     """Correct an entity's title or summary, move it to another list, or put it below another.
 
+    A move takes everything below the entity along, and leaves the entity itself below none.
     Nothing is saved when someone else changed one of the fields since the user read it.
     """
     fields: dict[Correctable, str | UUID | None] = {
