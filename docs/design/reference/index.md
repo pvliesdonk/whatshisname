@@ -251,8 +251,9 @@ frontmatter of every page and of this bundle.
 - [The typeface a phone shows a web page in, and the one a browser test gets](phone-typefaces.md):
   what `system-ui` is on stock Android, on Galaxy and other phones and on an
   iPhone, what Chromium on GitHub's runner and WebKit in Playwright's image
-  draw with instead, how wide each is beside Roboto, the licences, and how
-  fontconfig gives both browsers one typeface. Read it before changing the
+  draw with instead, how wide each is beside Roboto, the licences, how
+  fontconfig gives both browsers one typeface, and how other projects test for
+  Apple's devices. Read it before changing the
   fonts the browser tests run in, or the layout because a text wraps in CI.
 - [Swiping between lists](swipe-between-lists.md): CSS scroll snap
   (`mandatory`, `scroll-snap-stop`, re-snapping), `scroll`, `scrollend`
