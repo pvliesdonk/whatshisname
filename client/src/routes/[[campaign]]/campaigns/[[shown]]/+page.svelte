@@ -56,14 +56,18 @@ SPDX-License-Identifier: MIT
 			type === 'link' && params.shown !== undefined && hereBefore(from)?.shown === params.shown
 		);
 	}
+	/** Whether it led to a campaign that was made here: the only one that `goto` leads to from here. */
+	const leadsToMade = ({ type }: Arrival) => type === 'goto' && params.shown !== undefined;
 	/** How many entries back the notebook is after a navigation, given how many it was before. */
 	function stepsAfter(navigation: Arrival, before: number | undefined): number | undefined {
 		if (!hereBefore(navigation.from)) return isStepForward(navigation) ? 1 : undefined;
 		if (before === undefined) return undefined;
 		// What Back puts in an entry's place is no step.
-		const made =
-			navigation.type === 'popstate' ? navigation.delta : Number(navigation.type === 'link');
-		return before + made > 0 ? before + made : undefined;
+		const steps =
+			navigation.type === 'popstate'
+				? navigation.delta
+				: Number(navigation.type === 'link' || leadsToMade(navigation));
+		return before + steps > 0 ? before + steps : undefined;
 	}
 	afterNavigate((navigation) => {
 		if (leadsHere(navigation)) {
@@ -74,7 +78,8 @@ SPDX-License-Identifier: MIT
 		const here = hereBefore(navigation.from);
 		stepsFromNotebook = stepsAfter(navigation, stepsFromNotebook);
 		if (params.shown !== undefined)
-			isListBehind = isStepForward(navigation) && here !== undefined && !here.shown;
+			isListBehind =
+				(isStepForward(navigation) || leadsToMade(navigation)) && here !== undefined && !here.shown;
 		else if (here?.shown) screen?.focusRowOf(here.shown);
 	});
 
@@ -85,7 +90,12 @@ SPDX-License-Identifier: MIT
 		else void goto(resolve('/[[campaign]]/[[entity]]', {}), { replace: true });
 	}
 
-	/** The same from one campaign to the list. */
+	/** To a campaign that was made here, one step on from where the user is. */
+	function open(campaign: string): void {
+		void goto(resolve('/[[campaign]]/campaigns/[[shown]]', { shown: campaign }));
+	}
+
+	/** The same as Back from one campaign to the list. */
 	function backToList(): void {
 		if (isListBehind) history.back();
 		else void goto(resolve('/[[campaign]]/campaigns/[[shown]]', {}), { replace: true });
@@ -108,6 +118,7 @@ SPDX-License-Identifier: MIT
 			shown={params.shown}
 			onback={back}
 			onbacktolist={backToList}
+			onopen={open}
 			{nothing}
 		/>
 	{/key}

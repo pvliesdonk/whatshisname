@@ -8,6 +8,7 @@ SPDX-License-Identifier: MIT
 	import { MediaQuery } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
 	import AnyCampaignChanges from '#lib/AnyCampaignChanges.svelte';
+	import MakeCampaign from '#lib/MakeCampaign.svelte';
 	import type { Api, Failure, Member, ReadEveryCampaignFailure } from '#lib/api/client.ts';
 	import { AnyRoster } from '#lib/any-roster.svelte.ts';
 	import type { CampaignReader, SaidOfArchived } from '#lib/campaign.svelte.ts';
@@ -27,11 +28,12 @@ SPDX-License-Identifier: MIT
 	type Failed = Failure | ReadEveryCampaignFailure;
 
 	/**
-	 * Every campaign of the notebook, for an admin, part of them or not, and the one that the address
-	 * names, with its name and its roster, which they change here (AnyCampaignChanges.svelte): in the
-	 * list's place on a phone, and beside it from 840 px (docs/design/look.md, All campaigns and One
-	 * campaign). It reads these as it opens them, after each change and as the page is shown again, and
-	 * nothing of what a group wrote. Its route shows it to an admin alone.
+	 * Every campaign of the notebook, for an admin, part of them or not, with what makes another
+	 * (MakeCampaign.svelte), and the one that the address names, with its name and its roster, which
+	 * they change here (AnyCampaignChanges.svelte): in the list's place on a phone, and beside it from
+	 * 840 px (docs/design/look.md, All campaigns and One campaign). It reads these as it opens them,
+	 * after each change and as the page is shown again, and nothing of what a group wrote. Its route
+	 * shows it to an admin alone.
 	 */
 	let {
 		api,
@@ -41,6 +43,7 @@ SPDX-License-Identifier: MIT
 		shown,
 		onback,
 		onbacktolist,
+		onopen,
 		nothing
 	}: {
 		/** The server. The same one for as long as the screen is there. */
@@ -57,6 +60,8 @@ SPDX-License-Identifier: MIT
 		onback: () => void;
 		/** Called when Back is chosen on one campaign in the list's place. */
 		onbacktolist: () => void;
+		/** Called with the id of a campaign that was made here, to open it. */
+		onopen: (campaign: string) => void;
 		/** What an address shows that names nothing. */
 		nothing: Snippet;
 	} = $props();
@@ -195,15 +200,26 @@ SPDX-License-Identifier: MIT
 	const bringBack = $derived(changing?.bringBack());
 	/** The members for what is said over the rows, which goes by the same ones. */
 	const membersNow = $derived(changing?.membersNow() ?? roster?.members?.data);
+	let making:
+		| { open: () => void; isCovering: () => boolean; saysMade: () => string | undefined }
+		| undefined = $state();
 	/** Whether a sheet lies over the screen. */
-	const isCovered = $derived(changing?.isCovering() ?? false);
+	const isCovered = $derived((making?.isCovering() ?? false) || (changing?.isCovering() ?? false));
 	const done = $derived(changing?.done());
+	/** That a campaign was made, where the list could not be read after that. */
+	const madeSaid = $derived(every.failure && making?.saysMade());
 
 	let frame: { takeFocus: () => void; isFocusFree: () => boolean } | undefined = $state();
 	// Try again goes once a read went well, and its focus with it: for good, or for the one at the foot.
-	// Bring back goes with the line that it is in.
+	// Bring back goes with the line that it is in, and the button of the empty notebook once that has a
+	// campaign.
 	takeFocusAsLinesGo(
-		() => [notRead !== undefined, notReadAgain !== undefined, campaign?.archived ?? false],
+		() => [
+			notRead !== undefined,
+			notReadAgain !== undefined,
+			campaign?.archived ?? false,
+			every.campaigns?.data.length === 0
+		],
 		takeFocus
 	);
 
@@ -222,7 +238,9 @@ SPDX-License-Identifier: MIT
 		return every.campaigns !== undefined && !every.campaigns.data.some((each) => each.id === id);
 	}
 
-	let list: { focusRowOf: (campaign: string) => void } | undefined = $state();
+	let list:
+		| { focusRowOf: (campaign: string) => void; makeButton: () => HTMLElement | undefined }
+		| undefined = $state();
 	/** Gives focus to the row of a campaign, as once its Back led to the list. */
 	export function focusRowOf(left: string): void {
 		list?.focusRowOf(left);
@@ -252,6 +270,7 @@ SPDX-License-Identifier: MIT
 			campaigns={every.campaigns.data}
 			href={addressOf}
 			current={campaignId}
+			onmake={() => making?.open()}
 		/>
 	{/if}
 {/snippet}
@@ -313,10 +332,11 @@ SPDX-License-Identifier: MIT
 	<!-- At the window's foot, under the part that scrolls, so that no row moves under a finger as it
 	     comes. -->
 	{#if hasFoot}
-		<div class={{ foot: true, says: (done ?? saidAtFoot) !== undefined }}>
+		<div class={{ foot: true, says: (done ?? madeSaid ?? saidAtFoot) !== undefined }}>
 			<!-- Kept while it is empty, so that what it says is announced. -->
 			<div aria-live="polite">
 				{#if done}<p class="done type-body-medium">{done}</p>{/if}
+				{#if madeSaid}<p class="done type-body-medium">{madeSaid}</p>{/if}
 			</div>
 			<div class={{ behind: saidAtFoot !== undefined }}>
 				{@render lines(saidAtFoot, notReadAgain, true)}
@@ -325,6 +345,19 @@ SPDX-License-Identifier: MIT
 	{/if}
 	<!-- After the screen, which it lays its sheets over, and apart from the choice of its width, so
 	     that a sheet stays as it is when that changes. -->
+	<MakeCampaign
+		bind:this={making}
+		{api}
+		{kept}
+		{reader}
+		{user}
+		{shown}
+		has={(id) => every.campaigns?.data.some((each) => each.id === id) ?? false}
+		{readShown}
+		button={() => list?.makeButton()}
+		{takeFocus}
+		{onopen}
+	/>
 	{#if content && campaign && every.campaigns}
 		{#key content.campaign.id}
 			<AnyCampaignChanges

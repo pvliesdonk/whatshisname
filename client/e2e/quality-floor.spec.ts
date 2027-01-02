@@ -32,6 +32,7 @@ import {
 	giveCampaigns,
 	giveEntities,
 	giveEveryCampaign,
+	giveEveryUser,
 	giveJournal,
 	giveMatches,
 	giveLists,
@@ -44,6 +45,7 @@ import {
 	giveUsers,
 	latestSession,
 	leaveCampaignCorrectionUnanswered,
+	makeCampaigns,
 	leaveListCorrectionUnanswered,
 	leaveListUnanswered,
 	listNamed,
@@ -824,6 +826,16 @@ async function openEveryCampaign(
 	await expect(page.getByRole('listitem')).toHaveCount(campaigns.length);
 }
 
+/** Opens the sheet that makes a campaign, from the list of every one. */
+async function openMakeSheet(page: Page): Promise<Locator> {
+	await giveEveryUser(page);
+	await openEveryCampaign(page, [campaignNamed('Ember Coast')]);
+	await page.getByRole('button', { name: m.campaign_make() }).click();
+	const sheet = page.getByRole('dialog', { name: m.make_campaign_heading() });
+	await expect(sheet).toBeVisible();
+	return sheet;
+}
+
 /** One campaign of the notebook as an admin sees it who is not part of it, with members in use, one with a long name, and an archived one. */
 async function openOneCampaign(
 	page: Page,
@@ -959,6 +971,55 @@ const EVERY_CAMPAIGN: State[] = [
 		reach: async (page) => {
 			await openEveryCampaign(page, []);
 			await expect(page.getByText(m.all_campaigns_none())).toBeVisible();
+			await expect(page.getByRole('button', { name: m.campaign_make() })).toBeVisible();
+		}
+	},
+	{
+		name: 'the sheet that makes a campaign',
+		reach: async (page) => {
+			await openMakeSheet(page);
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet with a campaign that was not made and that the browser does not keep',
+		reach: async (page) => {
+			await refuseToKeep(page);
+			await page.route('**/api/campaigns', (route) =>
+				route.request().method() === 'POST' ? route.abort('connectionrefused') : route.fallback()
+			);
+			const sheet = await openMakeSheet(page);
+			await sheet.getByRole('textbox', { name: m.make_campaign_name() }).fill('Low Tide');
+			await sheet.getByRole('textbox', { name: m.member_name(), exact: true }).fill('Sanne');
+			await sheet.getByRole('button', { name: m.member_choose_user_name() }).click();
+			await page.getByRole('button', { name: /^Sanne Vos/ }).click();
+			await sheet.getByRole('button', { name: m.make_campaign_make(), exact: true }).click();
+			await expect(sheet.getByRole('button', { name: m.sheet_retry() })).toBeVisible();
+			await expect(sheet.getByText(m.text_not_kept())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the users to choose the first member of a campaign from, over the sheet that makes it',
+		reach: async (page) => {
+			const sheet = await openMakeSheet(page);
+			await sheet.getByRole('button', { name: m.member_choose_user_name() }).click();
+			await expect(page.getByRole('button', { name: /^Sanne Vos/ })).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'every campaign of the notebook, with one that was made, while it could not be read again',
+		reach: async (page) => {
+			await makeCampaigns(page, [campaignNamed('Ember Coast')], false);
+			const sheet = await openMakeSheet(page);
+			await sheet.getByRole('textbox', { name: m.make_campaign_name() }).fill('Low Tide');
+			await sheet.getByRole('textbox', { name: m.member_name(), exact: true }).fill('Sanne');
+			await sheet.getByRole('button', { name: m.member_choose_user_name() }).click();
+			await page.getByRole('button', { name: /^Sanne Vos/ }).click();
+			await sheet.getByRole('button', { name: m.make_campaign_make(), exact: true }).click();
+			await expect(page.getByText(m.campaign_made({ name: 'Low Tide' }))).toBeVisible();
+			await atRest(page);
 		}
 	}
 ];

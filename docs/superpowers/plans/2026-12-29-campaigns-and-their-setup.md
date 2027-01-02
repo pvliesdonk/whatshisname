@@ -181,7 +181,6 @@ Branch `feat/743-every-user`. Closes #743. Done: [#758](https://github.com/pvlie
 - **For section 17:** `admin_router` has no prefix, so `POST /api/campaigns` goes straight on it, named under `Kind.FOR_ADMINS` in `test_who_may_ask.py`. The generated tests make Alice an admin for every operation whose 403 lists `NotAnAdmin`. It is the admin's first change, so `test_admin_routes.py`, `test_route_errors.py` and `_add_routes_for_admins` in `test_who_may_ask.py` can lose their made-up POST; [the API page](../../design/api.md) (What only an admin may do) and [the errors page](../../design/errors.md) (the end of In the API's description) mention those.
 - **For section 18:** follow `every_user_router` in `api/users.py`: a router with the prefix `/admin/campaigns`, included on `admin_router`. The log test in `test_admin_routes.py` keeps its own read until an address of the admin's has a parameter.
 - **For sections 17 to 20:** the README (`WHATSHISNAME_ADMINS`), `login.md` (Who is an admin), the API page (What only an admin may do), the ontology (Member, Open) and the threat model (what users cannot expect; T28) say what an admin can do so far.
-- **For section 42:** the first member's user is chosen from `read_every_user`, which leaves out who has not logged in since #754 is deployed.
 - **For the final pull request:** `docs/design/roadmap.md` says in two places that making a campaign is the admin's first route; by this order it is the list of users.
 
 ## A member who waits (#745)
@@ -1811,7 +1810,7 @@ The screen at its address, `#/campaigns`, for an admin only: each campaign with 
 - **Who sees it** goes by `is_admin` of the user as last read (section 40b), and not by the `me` that the layout asked once. For anyone else, and while nobody is known, the route shows `CampaignRoute.svelte` with `{ campaign: 'campaigns' }`. A test holds that this is the same as at another word that names nothing.
 - **The rows** have no arrow and lead nowhere until section 41b. "Make a campaign" comes with section 42, here and in the empty notebook.
 - **The words:** "5 members", "1 member, no user linked: nobody can open it". With no member in use at all (Proposal): "No members: nobody can open it".
-- **The empty notebook** says "This notebook has no campaign yet" and "Make the first one and give it its first member. That can be you." The second promises what section 42 builds. The canvas's sentence stays without its button, since an admin can do it through the API by then and none of it reaches `main` before the whole does.
+- **The empty notebook** says "This notebook has no campaign yet" and "Make the first one and give it its first member. That can be you." The second promises what section 42 builds.
 - **On a tablet** the list stands at the start, 412 px wide with its rows in 12 px, as drawn, so that section 41b puts the campaign beside it without moving it. The drawing leaves out the line "Every campaign of this notebook. You read what a group writes only in a campaign you are part of." there.
 - **Back** is `history.back()` when the user came a step forward in the notebook, and otherwise goes to `#/` in this entry's place, as the other screens do. Until section 40 the one step forward is the browser's own Forward: an address typed in the bar loads the notebook anew.
 - **A read** as the screen opens and when the page is shown again, not once the login ended. The words for a read that fails are this screen's own, in the screen under its bar, which the canvas does not draw (Proposal): the ones there are say "the campaign" and "what others wrote".
@@ -1826,7 +1825,6 @@ What later sections need to know of it:
 | 41b | `#/campaigns/<id>` is an address of two parts, so until then it is taken for an entity in a campaign called `campaigns`: nothing is there |
 | 41b | The line that a read failed stands above the rows and moves them as it comes. Once a row leads somewhere, a tap can then land on another one ([#874](https://github.com/pvliesdonk/whatshisname/issues/874)): settle by the layout where that line goes, not by a guard |
 | 41b | The `EveryCampaign` belongs to `AllCampaignsPage.svelte`, one for each admin. A route with `[[shown]]` keeps that component, and so the list, from one campaign to the next |
-| 42 | "Make a campaign" goes between the campaigns in use and "Archived", and in the empty notebook under its text, filled, as the canvas draws it |
 
 ### 40. feat(client): lead an admin to every campaign
 
@@ -1849,8 +1847,6 @@ What later sections need to know of it:
 |---|---|
 | 41a | The question of archiving yourself goes by `user.is_admin`, so the `user` of the type that the sheets take has that too |
 | 41b | From an archived campaign All campaigns has the layout open what the front page leads to, as any address without a campaign does, and Back opens the archived one again, with the focus on `main` |
-| 42 | `in_no_campaign_admin` promises what it builds: nothing to change but that line in `look.md`, and what `README.md` says of `WHATSHISNAME_ADMINS` |
-| 42 | `NotInRoster.svelte` has the way to the list alone. Making the first campaign starts there, on the list |
 
 ### 41a. refactor(client): give the roster's sheets no more than a roster
 
@@ -1898,8 +1894,6 @@ What later sections need to know of it:
 | Section | What it finds |
 |---|---|
 | 41f | `AllCampaignsPage.svelte` shows the list or the campaign, each in a `ScreenFrame.svelte` of its own, and after either the band. The list's column is 412 px wide from 840 px on already. A row is an `a` in `view/AllCampaigns.svelte`, which has `focusRowOf` |
-| 42 | A campaign that was just made can be led to at `resolve('/[[campaign]]/campaigns/[[shown]]', { shown: id })`, once the list was read again: until then its id names nothing |
-| 42 | In the layout's tests `tests/support/every-campaign.ts` opens this screen (`forAdmin`, `openAt`), and `othersMembers` of the test's notebook has the members of the campaigns in `othersCampaigns`. In a browser test `giveOthersMembers(page, 'ember-coast', [...])` answers the read |
 
 ### 41f. feat(client): show a campaign beside the list on a tablet
 
@@ -1914,13 +1908,6 @@ From 840 px on a campaign stands beside the list and not in its place, as `Table
 - **The line that a read failed** stays at the foot, under the whole window, and speaks of the list and of the roster that is there. A roster that is not there yet says so in the pane. So both can show, as the line above the lists and the one in a journal can.
 - **With no campaign chosen** the pane says (Proposal) "Choose a campaign in the list to see its roster.", since the owner chose such a line beside a campaign's lists on 21 December 2026 ([the look](../../design/look.md), On a tablet). Without any campaign there is no pane.
 - **The document's title** has the name of the open campaign, while the bar and the one `h1` have "All campaigns".
-
-What later sections need to know of it:
-
-| Section | What it finds |
-|---|---|
-| 42 | "Make a campaign" goes in `view/AllCampaigns.svelte`, at each width. After it, the new campaign opens beside the list by its address, as a row does. Going there by a link is one more step for Back, which the route counts; `goto` without `replace` is not counted, so use `replace` or count it in `stepsAfter` |
-| 42 | In the layout's tests `mediaQueries({ width: 840 })` shows the tablet's layout, as in `campaign-beside-list.svelte.test.ts`. In a browser test the campaign is a `region` by its name there, and a `main` on a phone |
 
 ### 41g. feat(client): go on with a roster after leaving its campaign
 
@@ -1964,12 +1951,6 @@ The roster's rows and sheets on that screen, by `RosterMembers.svelte` (section 
 - **The guard against a double tap** is the one of the other screens, `stopSecondTaps`, unchanged, and with the members. Around the whole screen it broke what the list does: Back twice, and a row twice, are two steps there. So a second tap on a row of the list, on a phone, can land on what the campaign brings under it, as one on the menu's Roster can on that screen ([#874](https://github.com/pvliesdonk/whatshisname/issues/874)).
 - **What is typed** is kept by the campaign's id, as on the roster's own screen, so a name that is typed on the one is there on the other.
 
-What later sections need to know of it:
-
-| Section | What it finds |
-|---|---|
-| 42 | The fake server of the tests moves a campaign between `campaigns` and `othersCampaigns` as the admin leaves or joins it, with its members in `othersMembers`. A campaign that is made goes to the one or the other by who its first member is |
-
 ### 41d. feat(client): rename any campaign as an admin
 
 Branch `feat/735-rename-any`. Refs #735. Done: [#903](https://github.com/pvliesdonk/whatshisname/pull/903).
@@ -1980,12 +1961,6 @@ Branch `feat/735-rename-any`. Refs #735. Done: [#903](https://github.com/pvliesd
 - **What is typed is kept under the key of Campaign setup's correction,** so it is the same text on both. A number typed there has to be saved there, or thrown away with Cancel, before the name can be saved here, and the sheet says so (Proposal). The other ways were to send the name and leave the number, which every state between `UnsavedFields` and the sheet would have to know of, and to drop the number unasked.
 - **What it starts from** is one read: for the admin's own campaign the name, the number and the position of their own read, so that Campaign setup goes on with a number; for any other the name and the position of the list, and no number. The name of one read with the position of another would overwrite, unseen, what someone else changed between the two. While all the admin's own campaigns are archived their numbers are not known here, and none of those can be renamed.
 - **The pencil is there once the roster was read,** with the guard against a double tap, which needed nothing new. So while the roster cannot be read the name cannot be changed.
-
-What later sections need to know of it:
-
-| Section | What it finds |
-|---|---|
-| 42 | `view/ScreenBar.svelte` takes a `control` for its end. Nothing else here is for the sheet that makes a campaign: `NamedContent` is of one that is there |
 
 ### 41i. feat(client): bring any campaign back as an admin
 
@@ -1998,12 +1973,6 @@ Bring back in the line that says that a campaign is archived, the one thing an a
 - **The drawings** have no archived campaign for an admin. The line, its words and what is said after it are those of a campaign's own screens, and the last stands in the band at the foot, as what was done to a member does (Proposal).
 - **Until the roster was read** the line has no button, as the other controls are not there.
 - **Left as it is:** once the admin's last campaign is back and until their own campaigns were read, a name that is begun here is kept without the number of the first session, as one begun before they were part of the campaign (section 41d). Campaign setup then shows no number, and saves the name alone.
-
-What later sections need to know of it:
-
-| Section | What it finds |
-|---|---|
-| 42 | `showArchived` of `every-campaign.svelte.ts` shows what the server said of one campaign before the list was read again. Nothing shows one that is not in the list yet |
 
 ### 41j. refactor(client): let a roster wait for the archiving of its campaign
 
@@ -2027,13 +1996,6 @@ Branch `feat/735-archive-any`. Refs #735. Done: [#906](https://github.com/pvlies
 - **The files with changed logic:** `AnyCampaignChanges.svelte`, which has the question, the button among the rows that it gives the screen, and the waiting, and `view/ArchiveCampaignButton.svelte`, new: the line, the words, the button and what is said under it, which were in `SetupPage.svelte`, and are the same on both screens.
 - **"Edit the name" is dimmed** while the campaign is being archived, as the members' pencils beside it are. Campaign setup's pencil is `aria-disabled` alone, and stays so.
 
-What later sections need to know of it:
-
-| Section | What it finds |
-|---|---|
-| 42 | After "Make a campaign" the new campaign's screen has everything that changes it, and nothing of that is for the sheet that makes one. That sheet is the list's and not of one campaign, so it does not belong in `AnyCampaignChanges.svelte`, which is there only once a roster was read; it counts in `isCovered` of `AllCampaignsPage.svelte` beside that component's `isCovering()` |
-| 42 | The guard against a double tap is in `AnyCampaignChanges.svelte`, so there is none while no campaign is open ([#874](https://github.com/pvliesdonk/whatshisname/issues/874)) |
-
 ### 42a. feat(client): send a campaign to make
 
 Branch `feat/735-send-campaign`. Refs #735. Done: [#907](https://github.com/pvliesdonk/whatshisname/pull/907).
@@ -2044,17 +2006,6 @@ Branch `feat/735-send-campaign`. Refs #735. Done: [#907](https://github.com/pvli
 - **The first member is an `UnsavedMember`** inside it that is never saved by itself, so that a user or a username that only the browser kept is no more sent here than for a member to add.
 - **The files with changed logic:** `client.ts`, `new-campaign.svelte.ts`, new, `kept-texts.svelte.ts` and `kept-campaigns.svelte.ts`.
 - **`saved-before` can have `saved` null,** for an admin who made the earlier campaign for someone else. That is the ordinary case here, and says no more than that there is one, so it is no `saved-elsewhere`.
-
-What later sections need to know of it:
-
-| Section | What it finds |
-|---|---|
-| 42 | `toMake.ofUser(user)` of `KeptCampaigns` gives what that user typed. Take it once, as the sheet opens: it is a new one each time while nothing is typed |
-| 42 | `KeptCampaigns.refresh` leaves it alone, since it runs when a campaign's screen was read. Call `toMake.refresh(user)` once a read says who is logged in: that ends `another-user` |
-| 42 | `isReady` says whether Make is possible, and `save` does nothing before. It gives the campaign as it was made, whose `id` opens it once the list is read again |
-| 42 | `problem` is a failure of any write, `not-an-admin`, `no-such-user` with the user, `saved-before` or `another-user`. `whyRefused` has words for `not-an-admin` since section 42b, "Only an admin may do this."; there are none yet for `no-such-user` and `saved-before`, which it does not take. `retries` says whether the next try is the same request. After `no-such-user` the names stay and the user is gone |
-| 42 | `arrived` is null, not undefined, for a campaign that was made and whose name the server does not give. The list has it after a read. `mayHaveArrived` asks for that read before `discard()`, which forgets it |
-| 42 | `serving()` of the tests makes campaigns, and `making-campaigns.ts` has an admin's notebook |
 
 ### 42b. feat(client): find any user of the notebook
 
@@ -2072,17 +2023,6 @@ Branch `feat/735-any-user`. Refs #735. Done: [#910](https://github.com/pvliesdon
 - **A user whom the browser kept** is known by this list alone. When it does not have them, nobody is chosen any more; their username is not asked for.
 - **The files with changed logic:** `client.ts`, `users-to-link.svelte.ts`, `user-to-add.svelte.ts` and `not-saved.ts`. `isSameUsername` moved from `link-member.svelte.ts` to `users-to-link.svelte.ts`.
 
-What section 42 needs to know of it:
-
-| Section | What it finds |
-|---|---|
-| 42 | `new UserToAdd(api, sheet)` with a `content` of `undefined` and, as `typed`, the `firstMember` of the open `UnsavedCampaign`, or `undefined` while the sheet is closed. Its `line` is for the user's line, and its `picking` for `UserPicker.svelte`, with `choose` and `wait`, as `RosterMembers.svelte` has them |
-| 42 | The sheet calls `enter` and `leave`, `recognise` each time that `unknown` is another, and `show` while `unseen` is there and the page is visible. The effects that do this are in `RosterMembers.svelte` |
-| 42 | Make waits for `isReady` of both the `UnsavedCampaign` and the `UserToAdd`: the second has the half second in which the names of a kept user can be seen |
-| 42 | After `no-such-user` call `readAgain()`, as `AddMemberState` does. After `not-an-admin`, from this list too, have the campaigns read, which says who the user is, as `EveryCampaign` does: `UsersToLink` tells nobody but by its `failure` |
-| 42 | The words of `line` are about a member to add: "… once the member is added" (`member_user_on_add`, `member_waits_on_add`), "The member can be added once …" (`member_user_unknown_about`), "… or add the member without a user" (`member_user_lost`) and "A name in the roster, until you link one." (`member_no_user_about`). The last two are not true of a first member, who needs a user or a username. The canvas has Change for who is chosen; section 42e has the line say so |
-| 42 | `serving()` gives an admin every user, in `making-campaigns.ts` too: `usersToLink` and `otherUsers` together |
-
 ### 42c. feat(client): hold what the sheet that makes a campaign says and does
 
 Branch `feat/735-make-sheet`. Refs #735. Done: [#911](https://github.com/pvliesdonk/whatshisname/pull/911).
@@ -2097,15 +2037,6 @@ What the sections above have for 42 is for 42c to 42. What 42a and 42b say there
 - **The words** (Proposal), of a try: "{user} is no longer there. Choose someone else.", "An earlier try did arrive: there is a campaign “{name}” already. Make adds what you typed as one more." and, where the server gives no name, "An earlier try did arrive: that campaign is there already. Make adds what you typed as one more."
 - **The files with changed logic:** `make-campaign.svelte.ts`, new, and `user-to-add.svelte.ts`.
 
-What later sections need to know of it:
-
-| Section | What it finds |
-|---|---|
-| 42 | `new MakeCampaignState(api, kept, { user, read, close })` is for one admin: `user` is their id, `read` reads every campaign and the admin's own, and `close` closes the sheet on the screen, if it is there. `open()` opens it, and `closed()` is for the sheet's `onclose`. `inSheet` is what the fields hold, and `user` the `UserToAdd` |
-| 42 | `save()` gives the campaign that was made, and has asked for `close` and `read` by then. `discard()` is for Cancel, before the sheet closes |
-| 42 | Call `look()` after each read that finds this admin logged in |
-| 42 | `user.isNoAdmin` says that the list of users, or the question who was chosen earlier, was refused for it. Have the campaigns read then, which says who the user is |
-
 ### 42d. refactor(client): give a member's user lines of their own
 
 Branch `refactor/735-user-lines`. Refs #735. Done: [#912](https://github.com/pvliesdonk/whatshisname/pull/912).
@@ -2116,22 +2047,9 @@ The heading User, who is chosen with the button beside it, and what is said unde
 - **What stays in `MemberSheet.svelte`:** the name field, the question about unlinking and its answer, whether the sheet is held, and `takeFocusBack`, which asks the component for the focus.
 - **The files with changed logic:** `view/MemberSheet.svelte` and `view/UserLines.svelte`, new.
 
-What section 42 needs to know of it:
-
-| Section | What it finds |
-|---|---|
-| 42 | `UserLines` takes `user`, a `UserLine`, and `waits`, whether nothing of it can be changed now. It does not look at `user.saving`, `user.waits` or `user.question`: the sheet does |
-| 42 | `onpick` is for Choose, `onpicknobody` for Nobody and `onagain` for Try again. `onasktounlink` and `onremove` can be left out: a first member has neither Unlink nor Remove |
-| 42 | `saidId` is an id that the sheet makes, for what is said under the line. The sheet's field for the member's name has it as `aria-describedby`, since that field has the focus as it is said |
-| 42 | `focusName` gives that field the focus, where no button of the component is to have it. The sheet has two name fields, so it cannot take the first `input` in it, as `MemberSheet` does |
-| 42 | `scrollIntoSight` is called with why a try failed as that comes in. `MemberSheet` scrolls it into sight, and then the field that someone types in, by `keepFieldInSight` of `SheetEntry` |
-| 42 | `takeFocus()` of the component gives Choose the focus, or the name when Choose is not there: for once the picker has closed |
-| 42 | Nobody stands beside the button while `user.canChooseNobody` holds, which it never does for a first member since section 42e. The button says Change while `user.canChange` holds, and Choose otherwise |
-| 42 | It stands straight in the sheet, whose distances between its parts it counts on: what is said takes no room while it is empty |
-
 ### 42e. feat(client): show the sheet that makes a campaign
 
-Branch `feat/735-make-campaign`. Refs #735.
+Branch `feat/735-make-campaign`. Refs #735. Done: [#913](https://github.com/pvliesdonk/whatshisname/pull/913).
 
 The sheet that section 42's button opens, `view/MakeCampaignSheet.svelte`, on what 42c holds and with the lines of 42d: the two fields, "Its first member", the user with one button, and what the campaign starts with (`AdminMake`). No screen opens it yet.
 
@@ -2141,31 +2059,31 @@ The sheet that section 42's button opens, `view/MakeCampaignSheet.svelte`, on wh
 - **The words** (Proposal): "Change the user", what a screen reader says for Change. The others are the canvas's.
 - **The files with changed logic:** `view/MakeCampaignSheet.svelte`, new, `view/UserLines.svelte` and `user-to-add.svelte.ts`.
 
-What section 42 needs to know of it:
-
-| Section | What it finds |
-|---|---|
-| 42 | The sheet takes `unsaved` (`inSheet` of `MakeCampaignState`), `user` (`user.line`), `ready` (`isReady`), `notSaved` (`whyNot`), `onpick` (`user.ask`), `onagain` (`user.recognise`), `onsave`, `oncancel` (`discard`) and `onclose` (`closed`) |
-| 42 | `close()` closes it, and `takeFocusBack()` is for once the picker has closed |
-| 42 | Nothing of it was held in a browser test yet: where the fields stand with text at 200 % at 320 px, that the focused one is clear of the foot, and that the label of two lines lies over no typed name, is for the quality floor there. By hand all were so in Chromium and WebKit |
-| 42 | `look.md` has Making a campaign under All campaigns: it says that no screen opens the sheet yet |
-
 ### 42. feat(client): make a campaign
 
 Branch `feat/735-make-button`. Closes #735.
 
-"Make a campaign" on the list and in the empty notebook opens the sheet of section 42e, and the campaign that is made opens beside the list.
+"Make a campaign" on the list and in the empty notebook opens the sheet of section 42e, and the campaign that is made opens from the list, beside it on a tablet.
 
-- **As drawn:** the button is tonal between the campaigns in use and "Archived", and filled under the text of the empty notebook. The line of the empty notebook that says to make one is there already. There is no drawing of the sheet on a tablet.
-- **A component after the screen** has the sheet and the picker, outside the choice between the phone's and the tablet's layout, as `AnyCampaignChanges.svelte` is, so that crossing 840 px loses nothing. It tells `isCovered` of `AllCampaignsPage.svelte` whether it covers the page. Once it closes, focus goes to the button, or to the screen when that is not there.
-- **The effects** are those of `RosterMembers.svelte`: `recognise` at another `unknown`, `show` while `unseen` is there and the page is visible, `user.leave()` when the component goes, and focus back in the sheet after the picker. A save that outlasts the screen has the campaigns read by the next one (`readUnseen`, as `seeThrough` does).
-- **The new campaign opens** once the list that is read after it has its id, which names nothing before, and only when the admin is still at the address where they chose Make. If that read fails, the page says that the campaign was made.
-- **Going there is the route's,** by a callback. `goto` to an address with `shown` adds a step, so `stepsAfter` in the route counts it, which it does now for a link and for Back alone, and the list behind it is one step back.
-- **A second tap** on Make or Cancel, or on what opens the sheet, can land on what comes in its place. `stopSecondTaps` is the one guard for it ([#874](https://github.com/pvliesdonk/whatshisname/issues/874)): use it as it is, for taps in the sheet and the one that opens it, so that two taps on Back or on two rows stay two.
-- **When the empty notebook's button goes** with the focus on it, as a read finds a campaign, the focus goes to the screen: `takeFocusAsLinesGo` in `AllCampaignsPage.svelte` has to know of it.
-- **What says that it goes through the API only** changes with it, in the README, `look.md` and the other pages of `docs/design/`: search for "API only" and "through the API".
-- **Tests that change with it:** `every-campaign.svelte.test.ts` lists the screen's buttons, `all-campaigns.spec.ts` pins where "Archived" stands, `openAt` of `tests/support/every-campaign.ts` never lets `goto` navigate, and `giveNoCampaign` of the browser tests answers every method on `/api/campaigns`.
-- **Tests:** in the layout, in both browsers, and the quality floor for the button, the empty notebook, the sheet and the picker over it, at 320 px, with text at 200 % and in both colour schemes.
+- **As drawn:** the button is tonal between the campaigns in use and "Archived", and filled under the text of the empty notebook. There is no drawing of the sheet on a tablet.
+- **A component after the screen,** `MakeCampaign.svelte`, has the sheet and the picker, outside the choice between the phone's and the tablet's layout, as `AnyCampaignChanges.svelte` is, so that crossing 840 px loses nothing. It counts in `isCovered` of `AllCampaignsPage.svelte`. Once it closes, focus goes to the button, or to the screen when that is not there.
+- **The new campaign opens** once the list that is read after it has its id, which names nothing before. It does not when the admin went to another address since they chose Make, or opened the sheet again (the second a Proposal).
+- **If that read fails,** the band at the foot says (Proposal) "Made “Low Tide”." for as long as the list does not have the campaign. Once it does, as by Try again, the campaign opens.
+- **Going there is the route's,** by a callback. Its `goto` is the only one that leads from this route to a campaign there, so one that arrives at a campaign counts as a step forward, and the one that Back uses to put the list in an entry's place does not.
+- **A second tap** is stopped by `stopSecondTaps` as it is ([#874](https://github.com/pvliesdonk/whatshisname/issues/874)), which gets the taps in the sheets, the one on the button, and the one after any of these, wherever that lands. So two taps on Back or on two rows stay two.
+- **The words** (Proposal): "Made “{name}”.". "Make a campaign" is the canvas's.
+- **The files with changed logic:** `MakeCampaign.svelte`, new, `AllCampaignsPage.svelte`, `view/AllCampaigns.svelte` and the route.
+- **Left as it is:** when the admin leaves the screen while a campaign is being made, comes back and opens the sheet again before the server answers, that sheet stays open and is empty once the campaign is made. The sheet that adds a member does the same.
+
+What later sections need to know of it:
+
+| Section | What it finds |
+|---|---|
+| 43 | By hand, a developer's run makes its campaign in the app: as `dev`, All campaigns, Make a campaign, with `dev` as the first member's user, or through `POST /api/campaigns` with a `request_id`, a `name` and a `first_member` with a `name` and either a `user_id` or a `waits_for`. A user has an id only once they have logged in, and `GET /api/me` gives their own; `waits_for: "dev"` needs none |
+| 43 | The browser tests can send that same request before the first test, by `request` of Playwright. A fixed `request_id` with the same names makes no second campaign when it is sent again. `makeCampaigns` in `client/e2e/campaign.ts` is not for that: it answers in the server's place, so that no campaign of one test is there for the others |
+| 43 | The notebook without a campaign: at `#/` an admin reads that they are part of no campaign, and under it "You are an admin of this notebook. You can make a campaign, or add yourself to one.", with All campaigns. That leads to "This notebook has no campaign yet" with "Make a campaign". Anyone else reads the first of these alone, and is not told that there is no campaign. So no screen has to change for it |
+| 43 | `giveNoCampaign` of the browser tests answers the making of a campaign too, as a read, so a test that makes one calls `makeCampaigns` after it |
+| 44 | Until an admin is named, nobody has "Make a campaign", and the page of a user who is part of no campaign gives them the identifier to name. So the README's steps can end with All campaigns, Make a campaign, and the admin as the first member |
 
 ## The end of the roster file (#488)
 
