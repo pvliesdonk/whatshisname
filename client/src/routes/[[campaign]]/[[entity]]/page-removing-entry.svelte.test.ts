@@ -9,9 +9,9 @@ import { fireEvent, screen, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { m } from '#lib/paraglide/messages.js';
-import { correctText, entry } from '../../../../tests/support/campaign.ts';
+import { correctText, entry, renumber } from '../../../../tests/support/campaign.ts';
 import { inSaltRoad, leaveFor } from '../../../../tests/support/navigation.ts';
-import { keptKeys, loadAt, withJournal } from '../../../../tests/support/page.ts';
+import { keptKeys, loadAt, returnToThePage, withJournal } from '../../../../tests/support/page.ts';
 import {
 	bothOf,
 	chooseCorrect,
@@ -97,6 +97,22 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 			await fireEvent.click(screen.getByRole('button', { name: m.panel_edit() }));
 			await fireEvent.click(screen.getByRole('button', { name: m.panel_edit_stop() }));
 			expect(await said()).toBe('');
+		});
+
+		it('is said to be of its session by the new number of that, once the sessions get other ones', async () => {
+			const notebook = withJournal();
+			await emptyIt(notebook);
+			await answer(m.remove_entry());
+			await vi.waitFor(async () => {
+				expect(await said()).toBe(gone);
+			});
+			renumber(notebook, 4);
+
+			returnToThePage();
+
+			await vi.waitFor(async () => {
+				expect(await said()).toBe(m.entry_removed({ number: 5 }));
+			});
 		});
 
 		it('leaves an empty journal that says so when it was the last one, also when nothing can be read after it', async () => {

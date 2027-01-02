@@ -12,7 +12,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { login } from '#lib/login.svelte.ts';
 import { newMention } from '#lib/new-mentions.ts';
 import { m } from '#lib/paraglide/messages.js';
-import { correctText, entry, losingFirstAnswer } from '../../../../tests/support/campaign.ts';
+import {
+	correctText,
+	entry,
+	losingFirstAnswer,
+	renumber
+} from '../../../../tests/support/campaign.ts';
 import { inSaltRoad, leaveFor, navigation } from '../../../../tests/support/navigation.ts';
 import {
 	bothTexts,
@@ -516,6 +521,27 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 		expect(screen.queryByRole('button', goOnButton)).toBeNull();
 		await chooseCorrect();
 		expect((await entryText()).value).toBe('Dark by nine.');
+	});
+
+	it('is named by the new number of its session once the sessions get other ones, in the open sheet too', async () => {
+		const notebook = withJournal();
+		await typeDark(notebook);
+		renumber(notebook, 4);
+
+		returnToThePage();
+
+		const ofFifth = { name: m.entry_correct_session({ number: 5 }) };
+		const sheet = await screen.findByRole<HTMLDialogElement>('dialog', ofFifth);
+		sheet.close();
+		const fifth = { ...named, number: 5 };
+		expect(await screen.findByText(m.entry_correction_not_saved(fifth))).toBeTruthy();
+		// Its entry is removed by someone else, in a page loaded afresh.
+		notebook.journals = { inn: [] };
+		cleanup();
+		openJournal(notebook);
+		const goOn = { name: m.entry_correction_go_on_session({ number: 5 }) };
+		expect(await screen.findByRole('button', goOn)).toBeTruthy();
+		expect(screen.getByText(m.entry_correction_waits({ number: 5 }))).toBeTruthy();
 	});
 
 	it('keeps one for each entry', async () => {

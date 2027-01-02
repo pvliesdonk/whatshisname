@@ -186,6 +186,8 @@ describe("the campaign's sessions", { tags: ['small'] }, () => {
 			const { sessions, reader, page } = sessionsOf(read(second, { before: [first] }));
 			const numbers = () => [first, second, third].map((each) => sessions.numberNow(each));
 			expect(numbers()).toEqual([1, 2, 3]);
+			// A browser can have kept a number alone.
+			expect(sessions.numberNow({ number: 2 })).toBe(2);
 
 			// What the read had of the other one is older, and nothing says so yet.
 			sessions.showWritten(secondNow);

@@ -182,6 +182,7 @@ export class CampaignSessions {
 	 * does. It is the one that it is known by where nothing newer is known of it.
 	 */
 	numberNow({ id, number }: NumberedSession): number {
+		if (id === undefined) return number;
 		const { latest } = this;
 		if (latest?.id === id) return latest.number;
 		return this.#shown?.sessions.find((each) => each.id === id)?.number ?? number;

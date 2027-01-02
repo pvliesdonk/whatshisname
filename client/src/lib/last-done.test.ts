@@ -69,7 +69,7 @@ describe('what was done last', { tags: ['small'] }, () => {
 		expect(done.wroteOn).toBeUndefined();
 	});
 
-	it('names the session of what was added by the number that it has now', () => {
+	it('names the session of what was added or removed by the number that it has now', () => {
 		let by = 0;
 		const done = new LastDone(
 			() => ({ lists: { position: 'p', data: [] }, entities: { position: 'p', data: [] } }),
@@ -83,6 +83,8 @@ describe('what was done last', { tags: ['small'] }, () => {
 		by = 3;
 
 		expect([done.addedIn, done.wroteOn?.session.number]).toEqual([4, 5]);
+		done.sayRemoved({ entity: 'inn', session: 2, session_id: 'second' });
+		expect(done.inPanelOf('inn')).toBe(m.entry_removed({ number: 5 }));
 		done.sayAdded({ ...saved(inn), session: null });
 		expect(done.addedIn).toBeUndefined();
 	});

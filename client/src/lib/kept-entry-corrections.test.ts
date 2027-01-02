@@ -28,7 +28,8 @@ import {
 	KeptMemberCorrections,
 	KeptMembers,
 	KeptSheets,
-	KeptTexts
+	KeptTexts,
+	sessionOf
 } from './kept-texts.svelte.ts';
 
 const NOW = new Date('2026-12-25T20:00:00Z');
@@ -38,7 +39,8 @@ const place = {
 	entity: 'inn',
 	entry: 'entry-3',
 	title: 'The Bitter Cup',
-	session: 3
+	session: 3,
+	session_id: 'session-3'
 };
 const start = { position: 'position-9', text: 'The inn is closed.' };
 
@@ -100,6 +102,21 @@ describe('KeptEntryCorrections', { tags: ['small'] }, () => {
 		page.refresh('user-zoe');
 
 		expect(page.waitingOf('user-zoe')).toMatchObject([place]);
+		expect(open(page).text).toBe('Burned down.');
+	});
+
+	it('takes one that was kept without the id of its session, by the number alone', () => {
+		const { session_id, ...without } = place;
+		const earlier = loaded().of(without);
+		earlier.begin(start);
+		earlier.text = 'Burned down.';
+		expect(sessionStorage.getItem(KEY)).not.toContain(session_id);
+
+		const page = loaded();
+		page.refresh('user-zoe');
+
+		const [waiting] = page.waitingOf('user-zoe');
+		expect(waiting && sessionOf(waiting)).toEqual({ id: undefined, number: 3 });
 		expect(open(page).text).toBe('Burned down.');
 	});
 
@@ -349,6 +366,7 @@ describe('KeptEntryCorrections', { tags: ['small'] }, () => {
 		const good = {
 			title: 'The Bitter Cup',
 			session: 3,
+			session_id: 'session-3',
 			words: { text: 'Burned down.\nNobody was hurt.' },
 			start,
 			sent: [{ text: '' }],
@@ -400,6 +418,7 @@ describe('KeptEntryCorrections', { tags: ['small'] }, () => {
 		it.each<[string, unknown]>([
 			['no session', { ...good, session: undefined }],
 			['a session that is no number', { ...good, session: '3' }],
+			['an id of its session that is none', { ...good, session_id: 3 }],
 			['a text of only spaces', { ...good, words: { text: ' \n' } }],
 			['a try with only spaces', { ...good, sent: [{ text: ' ' }] }],
 			['a text that is none', { ...good, words: { text: 7 } }],

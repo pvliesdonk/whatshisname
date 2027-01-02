@@ -154,7 +154,10 @@ export function withJournal(): Notebook {
 	return {
 		...afterTwoSessions(),
 		journals: {
-			inn: [entry(1, 'Closed for the flood.'), entry(2, 'Open again.', ['Zoë', null])]
+			inn: [
+				{ ...entry(1, 'Closed for the flood.'), session_id: 'first' },
+				{ ...entry(2, 'Open again.', ['Zoë', null]), session_id: 'second' }
+			]
 		}
 	};
 }
