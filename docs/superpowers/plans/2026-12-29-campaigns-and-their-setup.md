@@ -1870,11 +1870,11 @@ What later sections need to know of it:
 
 ### 41a. refactor(client): give the roster's sheets no more than a roster
 
-Branch `refactor/735-roster-members`. Refs #735.
+Branch `refactor/735-roster-members`. Refs #735. Done: [#893](https://github.com/pvliesdonk/whatshisname/pull/893).
 
 The states behind the roster's sheets and rows take a whole `CampaignContent`, which an admin outside the campaign cannot read. They take a type with just what they use in its place, `RosterContent` in `campaign.svelte.ts`. Only types change: the JavaScript is the same, and the tests stay as they are. The component is section 41e, split off since it moves some 300 lines and the two together are more than five files.
 
-- **`RosterContent`** is the campaign's `id`, `name` and `archived`, the members as they were read with their `position`, and of the user `id`, `is_admin` and `preferred_username`. The last is for the question before you unlink yourself: it says for sure that you can be linked again only when your username is known. `is_admin` is for the question before you archive yourself, which is still in `RosterPage.svelte`.
+- **`RosterContent`** is the campaign's `id`, `name` and `archived`, the members as they were read with their `position`, and of the user `id`, `is_admin` and `preferred_username`. The last is for the question before you unlink yourself: it says for sure that you can be linked again only when your username is known. `is_admin` is for the question before you archive yourself, which is in `RosterPage.svelte` until section 41e moves it.
 - **Who takes it:** `AddMemberState`, `CorrectMemberState`, `ArchiveMember`, `ChooseUserState` and `LinkMember`. `ScreenSheetPage` and `ScreenCorrection` serve Campaign setup's sheets too, which read the lists, so these two say which content they have, and have the whole campaign unless told otherwise.
 - **Left as they are:** `UserToAdd` asks for less already, `LastDone` takes the lists and the entities and not the campaign, and `CorrectSheetState` is the front page's.
 
@@ -1882,16 +1882,25 @@ The states behind the roster's sheets and rows take a whole `CampaignContent`, w
 
 Branch `refactor/735-roster-component`. Refs #735.
 
-The rows with their sheets, and what opens, closes and saves these, move out of `RosterPage.svelte` into a component that gets a `RosterContent`, so that section 41c can show it on the admin's screen. Nothing changes for a user.
+The rows with their sheets, and what opens, closes and saves these, move out of `RosterPage.svelte` into `RosterMembers.svelte`, which gets a `RosterContent`, so that section 41c can show it on the admin's screen. Nothing changes for a user.
 
 - **What stays in `RosterPage.svelte`:** `CampaignScreen.svelte`, the line about the roster, the `ScreenReads`, the `LastDone`, and what happens when the user leaves the campaign (`startLeaving`, `leaveCampaign`), which the component is given.
-- **The sheets stand after the screen's `main`,** as section 37a has it, and the rows inside it. Section 37a made two components and a state of that. Here (Proposal, not tried) one component can do: it takes the screen around the rows as a snippet, `{@render screen(rows)}`, and has the sheets after it. The focus, the effects and the sheets are then moved as they stand, where a state between two components has them written anew.
-- **What it needs besides:** `kept`; of `ScreenReads` its `api`, `isGone`, `read`, `readAgain` and `seeThrough`; of `LastDone` `forget`, `sayMemberAdded` and `sayMemberArchived`; and of the screen `takeFocus` and `isFocusFree`. It gives the screen whether a sheet lies over it, and what to do after each read (`lookAgain`).
-- **What holds by order alone:**
-  - After a read `lookAgain` has archiving look first, then the user's line, then both sheets, and lets go of the user's line only when the sheet that corrects went.
-  - `CampaignScreen.svelte` calls `onread` in an effect, which runs before those of `RosterPage.svelte` (`recognise`, `show`, the focus after the picker), since it is a child of it.
-  - As the screen goes, `reads.end()` comes before `choosing.leave()` and `adding.user.leave()`. In a component inside the page those two come first: show that this makes no difference, or leave them in the page.
-- **Tests:** those of the roster stay as they are. None of them holds that a sheet stands outside `main`.
+- **The sheets stand after the screen's `main`,** as section 37a has it, and the rows inside it. Section 37a made two components and a state of that. Here one component does: it takes the screen around the rows as a snippet, renders that with the rows in it, and has the sheets after it. The focus, the effects and the sheets are moved as they stood, where a state between two components would have them written anew.
+- **What holds by order alone,** checked by a log of the running code before and after the move, over opening, reading again, each sheet, and going with two sheets open:
+  - `CampaignScreen.svelte` calls `onread` in an effect, which runs before those of the component (`recognise`, `show`, the focus after the picker), since it is rendered within it. That is as it was.
+  - After a read `lookAgain` has archiving look first, then the user's line, then both sheets, and lets go of the user's line only when the sheet that corrects went. It is moved as it was.
+  - As the screen goes, `choosing.leave()` and `adding.user.leave()` now come before `reads.end()`, where they came after it. That is the one thing that changed in the log, and it makes no difference: neither asks whether the screen is gone, and the three run in one go, before anything that waits can go on.
+- **Tests:** those of the roster stay as they are. None of them held that a sheet stands outside `main`, which `sheets-beside.svelte.test.ts` now does for each of the four.
+
+What sections 41b and 41c need to know of the component:
+
+| It takes | What that is |
+|---|---|
+| `content` | A `RosterContent`: always of the same campaign and for the same user, so each of these needs a component of its own (`{#key}`), and it is there only once the roster was read |
+| `kept`, `reads`, `lastDone` | The same ones for as long as it is there. Of `ScreenReads` it uses `api`, `isGone`, `read`, `readAgain` and `seeThrough`, and of `LastDone` `forget`, `sayMemberAdded` and `sayMemberArchived`. `isGone` is asked each time and is no state, so it has to stay a getter on `reads` |
+| `frame` | `takeFocus` and `isFocusFree` of the screen, once that is there. `ScreenFrame.svelte` has both, as `CampaignScreen.svelte` does |
+| `startLeaving`, `leaveCampaign` | Called before the server is asked to archive or unlink the user's own member, and once it did |
+| `screen` | A snippet that gets three things: the rows, to render in the screen's `main`; whether a sheet lies over the screen, for `isCovered`; and what to call as the screen opens and after each read, `onread`, from an effect within the snippet and untracked, as `CampaignScreen.svelte` does |
 
 ### 41b. feat(client): show an admin one campaign
 
@@ -1911,8 +1920,8 @@ Section 41e's component on that screen, with its sheets. An admin who adds thems
 - **What is typed** is kept by the campaign's id, as on the roster's own screen, so a name that is typed on the one is there on the other.
 - **Section 41a's types** ask for this:
   - Each read has to give `members` as a new object, as `readMembers` does: by that the states tell that they were read again. `name` and `archived` come from the list, so a read reads both.
-  - Once the server has archived or unlinked the user's own member, `ArchiveMember` and `LinkMember` call `leave` in place of what they do for anyone else: say that it was done, have the row show it and read again, and after archiving close the sheet. An admin who stays needs these, so a `leave` that only reads is not enough.
-  - The campaign can be one that the admin is part of, and the one that is open behind this screen. `reader` then has to be told that they leave it, and to read their own campaigns again, also after they added themselves.
+  - Once the server has archived or unlinked the user's own member, `ArchiveMember` and `LinkMember` call `leave` in place of what they do for anyone else: say that it was done, have the row show it and read again, and after archiving close the sheet. An admin who stays needs these, so a `leave` that only reads is not enough. Nor can the screen do these from its `leaveCampaign`, which is told neither which of the two it was nor the server's answer, and has no way to the sheet or the row: the two states have to go on as for anyone else.
+  - The campaign can be one that the admin is part of, and the one that is open behind this screen. `reader` then has to be told that they leave it, and to read their own campaigns again, also after they added themselves. That is what the screen gives the component as `startLeaving` and `leaveCampaign`: `reader.startLeaving`, and then `reader.leave` and `reader.read`, as in `RosterPage.svelte`.
   - `LastDone` says what was done to a member without any campaign. That the campaign is in use again it says only when it is given one with lists and entities, which section 41 has to settle.
 
 ### 41d. feat(client): rename any campaign as an admin
