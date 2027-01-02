@@ -815,6 +815,28 @@ def test_a_move_takes_everything_below_along_and_nothing_else(
     assert len(versions) == len(moved)
 
 
+# Both are off in every other test here.
+@pytest.mark.parametrize("nesting", [(1, 0), (0, 1)], ids=["out of nesting", "into nesting"])
+def test_nesting_plays_no_part_in_a_parent_or_in_a_move(
+    database: Database, quests: dict[str, Any], places: UUID, anna: UUID, nesting: tuple[int, int]
+) -> None:
+    with record_change(database, user_id=anna, campaign_id=quests["campaign_id"]) as write:
+        for list_id, has_nesting in zip((quests["id"], places), nesting, strict=True):
+            write.change(LIST, {"id": list_id, "has_nesting": has_nesting})
+    town = added_below(database, stranger(quests), None, anna)
+    inn = added_below(database, stranger(quests), town, anna)
+    cellar = added_below(database, stranger(quests), inn, anna)
+    assert parents(database) == {town: None, inn: town, cellar: inn}
+
+    correct_entity(database, moving(quests, inn, places, position(database)), user_id=anna)
+
+    assert lists_and_parents(database) == {
+        town: (quests["id"], None),
+        inn: (places, None),
+        cellar: (places, inn),
+    }
+
+
 def test_a_move_to_the_list_it_is_in_leaves_it_below_its_parent_whatever_was_read(
     database: Database, quests: dict[str, Any], branch: list[UUID], anna: UUID
 ) -> None:
