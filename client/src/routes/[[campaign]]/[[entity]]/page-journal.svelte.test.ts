@@ -58,6 +58,7 @@ describe("an entity's journal on the page", { tags: ['medium'] }, () => {
 			list_id: 'quests',
 			title: 'The ferry',
 			summary: '',
+			parent_id: null,
 			latest_session_number: null
 		};
 		const notebook = withJournal();

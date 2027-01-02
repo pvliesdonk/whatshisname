@@ -18,6 +18,7 @@ const inn = {
 	list_id: 'Places',
 	title: 'The Bitter Cup',
 	summary: '',
+	parent_id: null,
 	latest_session_number: 1
 };
 const well = { ...inn, id: 'well', list_id: ARCHIVED, title: 'The well sings' };

@@ -134,6 +134,7 @@ export function saltRoad(): Notebook {
 				list_id: 'places',
 				title: 'The Bitter Cup',
 				summary: 'The only inn.',
+				parent_id: null,
 				latest_session_number: null
 			},
 			{
@@ -141,6 +142,7 @@ export function saltRoad(): Notebook {
 				list_id: 'rumours',
 				title: 'The well sings',
 				summary: '',
+				parent_id: null,
 				latest_session_number: null
 			},
 			{
@@ -148,6 +150,7 @@ export function saltRoad(): Notebook {
 				list_id: 'quests',
 				title: 'Find the ferryman',
 				summary: '',
+				parent_id: null,
 				latest_session_number: null
 			}
 		],
@@ -222,6 +225,7 @@ export function leaveForLowTide(notebook: Notebook): void {
 				list_id: 'wrecks',
 				title: 'The dark lighthouse',
 				summary: '',
+				parent_id: null,
 				latest_session_number: null
 			}
 		],
@@ -340,6 +344,7 @@ async function add(request: Request, notebook: Notebook): Promise<Response> {
 		list_id,
 		title,
 		summary,
+		parent_id: null,
 		latest_session_number: written.session?.number ?? null
 	};
 	const { session, started } = written;
@@ -619,7 +624,7 @@ function withNewEntities(
 ): string {
 	return new_entities.reduce((sofar, { key, list_id, title }) => {
 		const id = `made-${String(notebook.entities.length)}`;
-		const made = { id, list_id, title, summary: '', latest_session_number: null };
+		const made = { id, list_id, title, summary: '', parent_id: null, latest_session_number: null };
 		notebook.entities = [made, ...notebook.entities];
 		return sofar.replaceAll(`@[new:${key}]`, `@[e:${id}]`);
 	}, text);

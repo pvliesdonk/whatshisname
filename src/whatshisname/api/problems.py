@@ -134,6 +134,11 @@ LAST_LIST_IN_USE: Final = (
 )
 """The type of archiving the one list in use. It never changes."""
 
+NOT_POSSIBLE: Final = (
+    "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#not-possible"
+)
+"""The type of what a rule of the notebook does not allow. It never changes."""
+
 _SCHEMA_REF: Final = "#/components/schemas/"
 _FASTAPI_ERROR_SCHEMAS: Final = ("HTTPValidationError", "ValidationError")
 

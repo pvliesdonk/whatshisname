@@ -46,6 +46,7 @@ async function giveTwenty(page: Page, text = 'Gone by morning.'): Promise<void> 
 		list_id: list.id,
 		title,
 		summary: '',
+		parent_id: null,
 		latest_session_number: at === 0 ? null : at
 	}));
 	await giveEntities(page, entities);
@@ -289,6 +290,7 @@ test(
 				list_id: list.id,
 				title: 'The hooded stranger 1',
 				summary: '',
+				parent_id: null,
 				latest_session_number: null
 			}
 		]);
@@ -722,6 +724,7 @@ for (const [how, hold] of Object.entries(HOLDS))
 					list_id: (await servedCampaign(page.request)).lists[0].id,
 					title: 'The hooded stranger 1',
 					summary: '',
+					parent_id: null,
 					latest_session_number: null
 				}
 			]);

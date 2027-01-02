@@ -23,6 +23,7 @@ async function fieldWith(page: Page, text: string, caret: number) {
 		list_id: list.id,
 		title: 'The Old Mill',
 		summary: '',
+		parent_id: null,
 		latest_session_number: 3
 	};
 	await giveEntities(page, [mill]);

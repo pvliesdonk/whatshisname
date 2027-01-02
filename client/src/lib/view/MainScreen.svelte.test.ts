@@ -23,6 +23,7 @@ const entities: Entity[] = [
 		list_id: 'places',
 		title: 'The Bitter Cup',
 		summary: '',
+		parent_id: null,
 		latest_session_number: null
 	},
 	{
@@ -30,6 +31,7 @@ const entities: Entity[] = [
 		list_id: 'quests',
 		title: 'Find the ferryman',
 		summary: '',
+		parent_id: null,
 		latest_session_number: null
 	},
 	{
@@ -37,6 +39,7 @@ const entities: Entity[] = [
 		list_id: 'places',
 		title: 'The ferry landing',
 		summary: '',
+		parent_id: null,
 		latest_session_number: null
 	}
 ];
@@ -398,6 +401,7 @@ describe('the main screen', { tags: ['medium'] }, () => {
 			list_id: 'places',
 			title: 'The Old Mill',
 			summary: '',
+			parent_id: null,
 			latest_session_number: null
 		};
 		const ferry: Entity = {
@@ -405,6 +409,7 @@ describe('the main screen', { tags: ['medium'] }, () => {
 			list_id: 'places',
 			title: 'The Ferry',
 			summary: '',
+			parent_id: null,
 			latest_session_number: null
 		};
 

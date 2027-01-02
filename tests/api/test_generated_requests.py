@@ -95,6 +95,8 @@ _CONFIG: Final[dict[str, Any]] = {
         "path.entry_id": {"dictionary": "entries", "probability": 0.9},
         "path.member_id": {"dictionary": "members", "probability": 0.9},
         "body.list_id": {"dictionary": "lists", "probability": 0.9},
+        # Half of them, so that null, which takes an entity out, comes too.
+        "body.parent_id": {"dictionary": "entities", "probability": 0.5},
         # Half of them, so that null, which unlinks, comes too.
         "body.user_id": {"dictionary": "users", "probability": 0.5},
         # Else a made-up name, which nobody has: the member waits for it.

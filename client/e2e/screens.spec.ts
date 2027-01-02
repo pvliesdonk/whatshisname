@@ -41,7 +41,7 @@ async function giveSaltRoad(page: Page) {
 		title: string,
 		summary: string,
 		latest_session_number: number | null
-	) => ({ id, list_id: list.id, title, summary, latest_session_number });
+	) => ({ id, list_id: list.id, title, summary, parent_id: null, latest_session_number });
 	const ferryman = entity(
 		quests,
 		'find-the-ferryman',

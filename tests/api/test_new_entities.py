@@ -133,6 +133,7 @@ async def test_a_text_is_answered_with_the_entity_it_added_and_a_repeat_the_same
         "list_id": new["list_id"],
         "title": "Aldric",
         "summary": "",
+        "parent_id": None,
         "latest_session_number": None,
     }
     [entry] = added.json()["data"]["journal"]

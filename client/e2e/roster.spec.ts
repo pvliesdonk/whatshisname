@@ -60,6 +60,7 @@ async function openOldMill(page: Page) {
 		list_id: list.id,
 		title: 'The Old Mill',
 		summary: '',
+		parent_id: null,
 		latest_session_number: null
 	};
 	await giveEntities(page, [entity]);

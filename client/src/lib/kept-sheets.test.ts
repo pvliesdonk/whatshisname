@@ -32,6 +32,7 @@ const inn = {
 	list_id: 'places',
 	title: 'The Bitter Cup',
 	summary: 'The only inn.',
+	parent_id: null,
 	latest_session_number: 2
 };
 const ferry = { ...inn, id: 'ferry', title: 'The Cup Ferry' };
