@@ -2058,7 +2058,7 @@ What later sections need to know of it:
 
 ### 42b. feat(client): find any user of the notebook
 
-Branch `feat/735-any-user`. Refs #735.
+Branch `feat/735-any-user`. Refs #735. Done: [#910](https://github.com/pvliesdonk/whatshisname/pull/910).
 
 `UsersToLink` asks for the users of one campaign. For a campaign that is still to be made the list is that of `GET /api/admin/users`, which has every user, so an exact username needs no request of its own. No screen uses it yet.
 
