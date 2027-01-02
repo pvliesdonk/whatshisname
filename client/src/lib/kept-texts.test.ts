@@ -911,7 +911,7 @@ describe('KeptTexts', { tags: ['small'] }, () => {
 			answer.resolve(answered());
 			await saving;
 			const text = here.of(inn);
-			expect([text.text, text.added?.session]).toEqual(['And dark.', 3]);
+			expect([text.text, text.added?.session.number]).toEqual(['And dark.', 3]);
 			there.refresh('user-zoe');
 
 			await save(there, server('user-zoe', answered));
@@ -928,7 +928,7 @@ describe('KeptTexts', { tags: ['small'] }, () => {
 			await save(here, server('user-zoe', answered));
 			hear();
 
-			expect(text.added?.session).toBe(3);
+			expect(text.added?.session.number).toBe(3);
 		});
 
 		it('empties its field once the text is saved there', async () => {

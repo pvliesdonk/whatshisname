@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest';
-import { saltRoad } from '../../tests/support/campaign.ts';
+import { afterTwoSessions, saltRoad } from '../../tests/support/campaign.ts';
 import type { Entity } from './api/client.ts';
 import { LastDone } from './last-done.svelte.ts';
 import { m } from './paraglide/messages.js';
@@ -13,7 +13,8 @@ const inn = found;
 const { title } = inn;
 
 const saved = (entity: Entity) => ({ entity, session: null, wasThere: false, entryRemoved: false });
-const wroteOn = { title, session: 2, wasThere: false };
+const second = { id: 'second', number: 2 };
+const wroteOn = { title, session: second, wasThere: false };
 /** A move of the inn, to a list or to none when it failed. */
 const moveTo = (movedTo?: string) => ({ entity: { id: 'inn', title }, movedTo });
 const noReason = () => undefined;
@@ -62,10 +63,28 @@ describe('what was done last', { tags: ['small'] }, () => {
 		const { done } = doneIn();
 
 		done.sayWroteOn(wroteOn);
-		expect(done.wroteOn).toBe(wroteOn);
+		expect(done.wroteOn).toEqual(wroteOn);
 
 		done.sayWroteOn(undefined);
 		expect(done.wroteOn).toBeUndefined();
+	});
+
+	it('names the session of what was added by the number that it has now', () => {
+		let by = 0;
+		const done = new LastDone(
+			() => ({ lists: { position: 'p', data: [] }, entities: { position: 'p', data: [] } }),
+			({ number }) => number + by
+		);
+		const session = afterTwoSessions().sessions[0] ?? null;
+		done.sayAdded({ ...saved(inn), session });
+		done.sayWroteOn(wroteOn);
+		expect([done.addedIn, done.wroteOn?.session.number]).toEqual([1, 2]);
+
+		by = 3;
+
+		expect([done.addedIn, done.wroteOn?.session.number]).toEqual([4, 5]);
+		done.sayAdded({ ...saved(inn), session: null });
+		expect(done.addedIn).toBeUndefined();
 	});
 
 	it('says which member was added, archived or brought back last, until the campaign is brought back or the user goes on', () => {

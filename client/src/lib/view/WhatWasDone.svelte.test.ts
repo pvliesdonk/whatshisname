@@ -42,7 +42,7 @@ const adding =
 		done.sayAdded({ entity: inn, session: null, wasThere: false, entryRemoved: false, ...more });
 	};
 const writing = (wasThere: boolean) => (done: LastDone) => {
-	done.sayWroteOn({ title: inn.title, session: 2, wasThere });
+	done.sayWroteOn({ title: inn.title, session: { id: 'second', number: 2 }, wasThere });
 };
 const moving = (done: LastDone) => {
 	done.sayMoved({ entity: inn, movedTo: 'quests' }, () => undefined);
@@ -133,7 +133,11 @@ describe('what the page says above the lists', { tags: ['medium'] }, () => {
 			'of one that a text was written on',
 			m.text_added({ title: '<b>Inn</b>', number: 2 }),
 			(done) => {
-				done.sayWroteOn({ title: '<b>Inn</b>', session: 2, wasThere: false });
+				done.sayWroteOn({
+					title: '<b>Inn</b>',
+					session: { id: 'second', number: 2 },
+					wasThere: false
+				});
 			},
 			{}
 		],

@@ -13,6 +13,7 @@ import { m } from '#lib/paraglide/messages.js';
 import {
 	addSession,
 	afterTwoSessions,
+	renumber,
 	saltRoad,
 	serving,
 	type Notebook
@@ -108,6 +109,20 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			expect(row.textContent).toContain(m.row_latest_session({ number: 2 }));
 			await tapPlus();
 			expect(entryField().value).toBe('');
+		});
+
+		it('names that session by its new number once the sessions get other ones', async () => {
+			const notebook = afterTwoSessions();
+			await write(notebook);
+			await press(m.sheet_add());
+			expect(await said()).toBe(addedIn(m.entity_added_entry({ number: 2 })));
+			renumber(notebook, 4);
+
+			returnToThePage();
+
+			await vi.waitFor(async () => {
+				expect(await said()).toBe(addedIn(m.entity_added_entry({ number: 5 })));
+			});
 		});
 
 		it('names no session for a first entry that was removed after an earlier try did arrive', async () => {

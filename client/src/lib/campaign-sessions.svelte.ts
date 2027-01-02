@@ -9,7 +9,7 @@
 // right after a wait and where nothing follows it.
 
 import type { Session, SessionOfText } from '#lib/api/client.ts';
-import type { CampaignContent } from '#lib/campaign.svelte.ts';
+import type { CampaignContent, NumberedSession } from '#lib/campaign.svelte.ts';
 import { SessionChoice, type Renumbered } from '#lib/session-choice.svelte.ts';
 import { dateOn } from '#lib/view/dates.ts';
 
@@ -50,7 +50,10 @@ export interface PageNow {
 	readonly loginEnded: boolean;
 }
 
-/** Tells the campaign's latest session, the number of the next one, and which of them a text saved now goes into. */
+/**
+ * Tells the campaign's latest session, the number of the next one, which of them a text saved now
+ * goes into, and the number that any session has now.
+ */
 export class CampaignSessions {
 	/**
 	 * The moment what the page says of the latest session is true at: at most a
@@ -174,6 +177,16 @@ export class CampaignSessions {
 		return sent.session_id === latest?.id ? latest.number : undefined;
 	}
 
+	/**
+	 * The number that a session has now: every session gets another one once the campaign's first
+	 * does. It is the one that it is known by where nothing newer is known of it.
+	 */
+	numberNow({ id, number }: NumberedSession): number {
+		const { latest } = this;
+		if (latest?.id === id) return latest.number;
+		return this.#shown?.sessions.find((each) => each.id === id)?.number ?? number;
+	}
+
 	/** The campaign as it was read, while the page shows it. */
 	get #shown() {
 		return this.#page().shows ? this.#campaign.content : undefined;
@@ -194,12 +207,13 @@ export class CampaignSessions {
  * session 4 (docs/design/api.md, Resources: `next_session_number`).
  */
 function sessionsNow(content: CampaignContent, started?: LatestFromStart): SessionsNow {
-	const { campaign, latestSession } = content;
+	const { campaign, sessions } = content;
+	const read = sessions.at(-1);
 	if (started?.content === content) {
 		const { latest } = started;
 		return { latest, next: latest ? undefined : campaign.first_session_number };
 	}
 	const next = campaign.next_session_number;
-	const known = latestSession === undefined || next > latestSession.number;
-	return { latest: latestSession, next: known ? next : undefined };
+	const known = read === undefined || next > read.number;
+	return { latest: read, next: known ? next : undefined };
 }

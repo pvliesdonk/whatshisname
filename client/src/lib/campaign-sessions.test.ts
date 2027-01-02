@@ -23,8 +23,8 @@ const third = session(3, new Date(2026, 11, 31, 16, 0).toISOString());
 
 /** The campaign as Zoë reads it, of which only its sessions count here. */
 function read(
-	latestSession: Session | undefined,
-	{ next = (latestSession?.number ?? 0) + 1 } = {}
+	latest: Session | undefined,
+	{ next = (latest?.number ?? 0) + 1, before = [] as readonly Session[] } = {}
 ): CampaignContent {
 	const campaign = {
 		id: 'salt-road',
@@ -41,7 +41,7 @@ function read(
 		archivedLists: [],
 		entities: { position: 'p', data: [] },
 		members: { position: 'p', data: [] },
-		latestSession,
+		sessions: latest ? [...before, latest] : before,
 		user: {
 			id: 'user-zoe',
 			name: 'Zoë',
@@ -175,6 +175,27 @@ describe("the campaign's sessions", { tags: ['small'] }, () => {
 			expect(await sessions.ofText()).toEqual(goesInto);
 			expect([sessions.forEntry, sessions.asks]).toEqual([number, undefined]);
 			expect(sessions.renumbered).toMatchObject({ before: chosen, number });
+		});
+
+		it('name each session by the number it has now, by what an answer said before the next read', () => {
+			const first = session(1, null);
+			const [firstNow, secondNow] = [
+				{ ...first, number: 4 },
+				{ ...second, number: 5 }
+			];
+			const { sessions, reader, page } = sessionsOf(read(second, { before: [first] }));
+			const numbers = () => [first, second, third].map((each) => sessions.numberNow(each));
+			expect(numbers()).toEqual([1, 2, 3]);
+
+			// What the read had of the other one is older, and nothing says so yet.
+			sessions.showWritten(secondNow);
+			expect(numbers()).toEqual([1, 5, 3]);
+
+			reader.content = read(secondNow, { before: [firstNow] });
+			expect(numbers()).toEqual([4, 5, 3]);
+
+			page.shows = false;
+			expect(numbers()).toEqual([1, 2, 3]);
 		});
 
 		it('have the read before a start tell it, and the start go where the user chose', async () => {

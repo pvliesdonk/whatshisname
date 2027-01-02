@@ -34,8 +34,8 @@ export interface CampaignContent {
 	readonly archivedLists: readonly List[];
 	/** The entities of all lists together, most recently changed first. */
 	readonly entities: Read<readonly Entity[]>;
-	/** The last in the campaign's order of sessions; none while the campaign has no session. */
-	readonly latestSession: Session | undefined;
+	/** The campaign's sessions in their order, the latest last. */
+	readonly sessions: readonly Session[];
 	/** The campaign's roster, in the server's order: as the members were added, the archived ones too. */
 	readonly members: Read<readonly Member[]>;
 	/** Who the server took this page's user for. */
@@ -57,6 +57,9 @@ export interface CampaignContent {
 	 */
 	readonly placesPosition?: string | undefined;
 }
+
+/** A session as something said of it knows it: what finds it again, and the number that it had then. */
+export type NumberedSession = Pick<Session, 'id' | 'number'>;
 
 /**
  * What the roster's sheets, and what changes a member, ask for of a campaign: nothing of what its
@@ -481,7 +484,7 @@ async function readPartsOf(
 				lists: inUse,
 				archivedLists: data.filter(({ archived }) => archived),
 				entities: entities.value,
-				latestSession: sessions.value.data.at(-1),
+				sessions: sessions.value.data,
 				members: members.value,
 				user: user.value,
 				campaigns: campaigns.data,

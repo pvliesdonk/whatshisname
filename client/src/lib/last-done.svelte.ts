@@ -5,6 +5,7 @@
 // lines above the lists are view/WhatWasDone.svelte's, and the panel says its own.
 
 import type { Entity } from '#lib/api/client.ts';
+import type { NumberedSession } from '#lib/campaign.svelte.ts';
 import type { SavedEntity } from '#lib/new-entity.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { nameOfList, titleNow, type ListsAndEntities } from '#lib/shown-campaign.svelte.ts';
@@ -12,8 +13,8 @@ import { nameOfList, titleNow, type ListsAndEntities } from '#lib/shown-campaign
 /** Where a text went that was written in the sheet on an entity that was there. */
 export interface WroteOn {
 	readonly title: string;
-	/** The number of the session its entry is of. */
-	readonly session: number;
+	/** The session its entry is of. */
+	readonly session: NumberedSession;
 	/** Whether that session was to be started and had been already. */
 	readonly wasThere: boolean;
 }
@@ -50,6 +51,7 @@ export interface SaidOfArchivedList extends Pick<SaidOfList, 'list' | 'words'> {
 /** Holds what the user did last, and says it until they go on. */
 export class LastDone {
 	readonly #campaign: () => ListsAndEntities | undefined;
+	readonly #numberNow: (session: NumberedSession) => number;
 
 	#added: SavedEntity | undefined = $state.raw();
 	#wroteOn: WroteOn | undefined = $state.raw();
@@ -67,9 +69,16 @@ export class LastDone {
 	#ofArchivedList: (() => SaidOfArchivedList | undefined) | undefined = $state.raw();
 	#isBroughtBack = $state(false);
 
-	/** @param campaign - Gives the campaign as the page shows it; none while it shows none. */
-	constructor(campaign: () => ListsAndEntities | undefined) {
+	/**
+	 * @param campaign - Gives the campaign as the page shows it; none while it shows none.
+	 * @param numberNow - Gives the number that a session has now, on a page that says of one.
+	 */
+	constructor(
+		campaign: () => ListsAndEntities | undefined,
+		numberNow: (session: NumberedSession) => number = ({ number }) => number
+	) {
 		this.#campaign = campaign;
+		this.#numberNow = numberNow;
 	}
 
 	/** The entity last added. */
@@ -82,9 +91,18 @@ export class LastDone {
 		return this.#added && nameOfList(this.#campaign(), this.#added.entity.list_id);
 	}
 
-	/** Where the text written in the sheet on an entity that was there went, while the page shows the campaign. */
+	/** The number that the session of its first entry has now; none when it went into none. */
+	get addedIn(): number | undefined {
+		const session = this.#added?.session;
+		return session ? this.#numberNow(session) : undefined;
+	}
+
+	/** Where the text written in the sheet on an entity that was there went, with the number that its session has now, while the page shows the campaign. */
 	get wroteOn(): WroteOn | undefined {
-		return this.#campaign() && this.#wroteOn;
+		const wroteOn = this.#campaign() && this.#wroteOn;
+		if (!wroteOn) return undefined;
+		const { session } = wroteOn;
+		return { ...wroteOn, session: { ...session, number: this.#numberNow(session) } };
 	}
 
 	/** Say that an entity was added. */
