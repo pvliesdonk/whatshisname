@@ -737,25 +737,40 @@ export async function giveEveryCampaign(
 	await page.route('**/api/admin/campaigns', (route) => route.fulfill({ json }));
 }
 
-/** The same, and takes what this page corrects of the name of one that the admin is not part of. */
+/** What a page corrects of a campaign that its admin is not part of. */
+type SentOfCampaign = Pick<Schemas['CampaignToCorrect'], 'name' | 'archived'>;
+
+/** The same, and takes what this page corrects of one that the admin is not part of: its name, or whether it is archived. Gives what was sent so far. */
 export async function keepEveryCampaign(
 	page: Page,
 	campaigns: readonly Schemas['CampaignForAdmin'][]
-): Promise<void> {
-	await giveEveryCampaign(page, campaigns);
+): Promise<SentOfCampaign[]> {
+	const sent: SentOfCampaign[] = [];
+	let now = campaigns;
+	await giveEveryCampaign(page, now);
 	await answerCampaignCorrection(page, async (route) => {
-		const id = new URL(route.request().url()).pathname.split('/').at(-1) ?? '';
-		const { name } = route.request().postDataJSON() as { name: string };
+		const id = new URL(route.request().url()).pathname.split('/').at(-1);
+		const campaign = now.find((each) => each.id === id);
+		if (!campaign) throw new Error('the notebook has no such campaign');
+		const { name, archived } = route.request().postDataJSON() as SentOfCampaign;
+		sent.push({ ...(name !== undefined && { name }), ...(archived !== undefined && { archived }) });
+		const corrected = {
+			...campaign,
+			name: name ?? campaign.name,
+			archived: archived ?? campaign.archived
+		};
+		now = now.map((each) => (each === campaign ? corrected : each));
 		const json: Schemas['Answer_CorrectedCampaign_'] = {
 			position: 'a-position',
-			data: { id, name, archived: false, first_session_number: null, next_session_number: null }
+			data: {
+				...{ id: corrected.id, name: corrected.name, archived: corrected.archived },
+				...{ first_session_number: null, next_session_number: null }
+			}
 		};
-		await giveEveryCampaign(
-			page,
-			campaigns.map((each) => (each.id === id ? { ...each, name } : each))
-		);
+		await giveEveryCampaign(page, now);
 		await route.fulfill({ json });
 	});
+	return sent;
 }
 
 /** Who the server takes this page's user for. */

@@ -222,10 +222,13 @@ describe('what was done last', { tags: ['small'] }, () => {
 			expect(done.broughtBack).toBe(m.campaign_brought_back());
 			expect(said(done)).toEqual([undefined, undefined, undefined, undefined]);
 			page.shows = false;
-			expect(done.broughtBack).toBeUndefined();
+			expect([done.broughtBack, done.broughtAnyBack]).toEqual([
+				undefined,
+				m.campaign_brought_back()
+			]);
 			page.shows = true;
 			goOn();
-			expect(done.broughtBack).toBeUndefined();
+			expect([done.broughtBack, done.broughtAnyBack]).toEqual([undefined, undefined]);
 		}
 	});
 

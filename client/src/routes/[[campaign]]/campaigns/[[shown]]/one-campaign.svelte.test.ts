@@ -107,7 +107,7 @@ describe('one campaign of the notebook', { tags: ['medium'] }, () => {
 		expect(document.body.textContent).not.toContain('mei.lin');
 	});
 
-	it('can only be read while it is archived', async () => {
+	it('can only be read and brought back while it is archived', async () => {
 		const notebook = withOthers();
 		notebook.othersMembers['karst'] = [member('Farah'), member('Koen', { archived: true })];
 		openOne('karst', undefined, notebook);
@@ -115,7 +115,27 @@ describe('one campaign of the notebook', { tags: ['medium'] }, () => {
 		const shown = await theCampaign('Winter at Karst');
 
 		await shown.findByText(/Koen/);
-		expect(shown.getAllByRole('button').map(nameOf)).toEqual([m.one_campaign_back()]);
+		expect(shown.getAllByRole('button').map(nameOf)).toEqual([
+			m.one_campaign_back(),
+			m.campaign_bring_back()
+		]);
+	});
+
+	it('says that it is archived, without Bring back, while its roster was not read', async () => {
+		const held = Promise.withResolvers<Response | undefined>();
+		openOne('karst', (name) =>
+			name === 'GET /api/campaigns/karst/members' ? held.promise : undefined
+		);
+		const shown = await theCampaign('Winter at Karst');
+		expect(await shown.findByText(m.one_campaign_reading())).toBeTruthy();
+		expect(shown.getByText(m.campaign_archived())).toBeTruthy();
+		expect(shown.queryByRole('button', { name: m.campaign_bring_back() })).toBeNull();
+
+		held.resolve(down());
+
+		await again();
+		expect(shown.getByText(m.campaign_archived())).toBeTruthy();
+		expect(shown.queryByRole('button', { name: m.campaign_bring_back() })).toBeNull();
 	});
 
 	it('says that one is archived, and who the admin is in one that they are part of', async () => {

@@ -10,9 +10,9 @@ SPDX-License-Identifier: MIT
 	import AnyCampaignChanges from '#lib/AnyCampaignChanges.svelte';
 	import type { Api, Failure, Member, ReadEveryCampaignFailure } from '#lib/api/client.ts';
 	import { AnyRoster } from '#lib/any-roster.svelte.ts';
-	import type { CampaignReader } from '#lib/campaign.svelte.ts';
+	import type { CampaignReader, SaidOfArchived } from '#lib/campaign.svelte.ts';
 	import type { NamedContent } from '#lib/correct-campaign.svelte.ts';
-	import { EveryCampaign } from '#lib/every-campaign.svelte.ts';
+	import { EveryCampaign, type ListedCampaign } from '#lib/every-campaign.svelte.ts';
 	import type { KeptCampaigns } from '#lib/kept-campaigns.svelte.ts';
 	import { login, onShownAgain } from '#lib/login.svelte.ts';
 	import { whyFailed } from '#lib/not-saved.ts';
@@ -74,6 +74,10 @@ SPDX-License-Identifier: MIT
 		untrack(() => api),
 		readUser
 	);
+	/** Shows a campaign as archived or in use, as the server said after the list was read. */
+	function showArchived(id: string, said: SaidOfArchived): void {
+		every.showArchived(id, said);
+	}
 	/** The campaign that the address names, once the list has it. */
 	const campaign = $derived(every.campaigns?.data.find(({ id }) => id === shown));
 	const campaignId = $derived(campaign?.id);
@@ -179,6 +183,7 @@ SPDX-License-Identifier: MIT
 				nameControl: () => Snippet | undefined;
 				rowsForScreen: () => Snippet | undefined;
 				membersNow: () => readonly Member[] | undefined;
+				bringBack: () => { saving: boolean; whyNot: string | undefined; onbringback: () => void };
 				isCovering: () => boolean;
 				done: () => string | undefined;
 		  }
@@ -187,6 +192,7 @@ SPDX-License-Identifier: MIT
 	const changing = $derived(content && changes);
 	const nameControl = $derived(changing?.nameControl());
 	const memberRows = $derived(changing?.rowsForScreen());
+	const bringBack = $derived(changing?.bringBack());
 	/** The members for what is said over the rows, which goes by the same ones. */
 	const membersNow = $derived(changing?.membersNow() ?? roster?.members?.data);
 	/** Whether a sheet lies over the screen. */
@@ -195,7 +201,11 @@ SPDX-License-Identifier: MIT
 
 	let frame: { takeFocus: () => void; isFocusFree: () => boolean } | undefined = $state();
 	// Try again goes once a read went well, and its focus with it: for good, or for the one at the foot.
-	takeFocusAsLinesGo(() => [notRead !== undefined, notReadAgain !== undefined], takeFocus);
+	// Bring back goes with the line that it is in.
+	takeFocusAsLinesGo(
+		() => [notRead !== undefined, notReadAgain !== undefined, campaign?.archived ?? false],
+		takeFocus
+	);
 
 	let beside: { takeFocus: () => void; hasFocus: () => boolean } | undefined = $state();
 	/** Gives focus to the campaign that is open, or to the list without one, unless something has it or a sheet lies over it. */
@@ -246,6 +256,18 @@ SPDX-License-Identifier: MIT
 	{/if}
 {/snippet}
 
+{#snippet one(opened: ListedCampaign, beside: boolean)}
+	<OneCampaign
+		campaign={opened}
+		members={membersNow}
+		{user}
+		rows={memberRows}
+		{bringBack}
+		{beside}
+	/>
+	{#if !isRead}{@render unread()}{/if}
+{/snippet}
+
 {#snippet unread()}
 	<div class="unread">{@render lines(saidOfNone, notRead, false)}</div>
 {/snippet}
@@ -264,8 +286,7 @@ SPDX-License-Identifier: MIT
 				onback={onbacktolist}
 				{isCovered}
 			>
-				<OneCampaign {campaign} members={membersNow} {user} rows={memberRows} beside={false} />
-				{#if !isRead}{@render unread()}{/if}
+				{@render one(campaign, false)}
 			</ScreenFrame>
 		{/key}
 	{:else}
@@ -280,10 +301,7 @@ SPDX-License-Identifier: MIT
 		>
 			{#if isBeside}
 				<ListAndPane bind:this={beside} list={rows} opened={campaign} control={nameControl}>
-					{#if campaign}
-						<OneCampaign {campaign} members={membersNow} {user} rows={memberRows} beside />
-						{#if !isRead}{@render unread()}{/if}
-					{/if}
+					{#if campaign}{@render one(campaign, true)}{/if}
 				</ListAndPane>
 			{:else if every.campaigns}
 				{@render rows()}
@@ -307,11 +325,13 @@ SPDX-License-Identifier: MIT
 	{/if}
 	<!-- After the screen, which it lays its sheets over, and apart from the choice of its width, so
 	     that a sheet stays as it is when that changes. -->
-	{#if content}
+	{#if content && campaign && every.campaigns}
 		{#key content.campaign.id}
 			<AnyCampaignChanges
 				bind:this={changes}
 				{content}
+				listPosition={campaign.archivedPosition ?? every.campaigns.position}
+				{showArchived}
 				{kept}
 				{reader}
 				{readShown}

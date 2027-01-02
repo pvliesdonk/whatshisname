@@ -1,11 +1,11 @@
 # Campaigns and their setup: plan
 
-Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues in 99 pull requests, two of them fixes: that of #763 (#845), which section 33 begins with, and that of #860 (section 35a). Sections 1 to 22b were one stack, merged into the integration branch on 30 December 2026; from section 23 on each issue has a stack of its own (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
+Status: agent-authored, 29 December 2026. Milestone [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9): its twelve open `ready` issues in 101 pull requests, two of them fixes: that of #763 (#845), which section 33 begins with, and that of #860 (section 35a). Sections 1 to 22b were one stack, merged into the integration branch on 30 December 2026; from section 23 on each issue has a stack of its own (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue. How it works stands in the [model page](../specs/2026-12-27-who-may-do-what.md), the [API design](../specs/2026-12-23-api-design.md) and decisions [0020](../../decisions/0020-campaigns-apart-admin-above.md) and [0021](../../decisions/0021-users-found-by-name.md). This page divides the work and settles what more than one section depends on. What an issue leaves to the implementer and this page settles is marked **Proposal** the first time; the owner can overrule each.
 
 - **The integration branch** is `integration/campaigns-and-their-setup` ([how](../../contribute/integration-branches.md)). It is the base of section 1 and of the first section of each later stack; every other section's base is the branch of the section above it on this page.
-- **The stacks from section 23 on:** 23 to 26 ([#732](https://github.com/pvliesdonk/whatshisname/issues/732), with 24a, 25a and 25b, and with 23b for [#635](https://github.com/pvliesdonk/whatshisname/issues/635)), 27 to 32 ([#733](https://github.com/pvliesdonk/whatshisname/issues/733), with 28a, 28b, 29a, 30a, 30b, 30c, 31a, 31e, 31b, 31c, 31d, 32a, 32b and 32c), the fix of [#763](https://github.com/pvliesdonk/whatshisname/issues/763), a pull request by itself, 33 to 39 ([#734](https://github.com/pvliesdonk/whatshisname/issues/734), with 33a, 33b, 33c and 33e before 33, 33f and 33d after it, 34a before 34, 35a after 35, 36a and 36b before 36 and 36c, 36e and 36d after it, 37a and 37b before 37, and 38a, 38b, 38c and 38d before 38), 40 to 42 ([#735](https://github.com/pvliesdonk/whatshisname/issues/735), with 40a, 40b, 40c and 40d before 40, 41a, 41e, 41b, 41f, 41g, 41h, 41c and 41d before 41, and 42a and 42b before 42), and 43 and 44 ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)). The agent merges each into the integration branch once every pull request in it is settled, and the next starts from there.
+- **The stacks from section 23 on:** 23 to 26 ([#732](https://github.com/pvliesdonk/whatshisname/issues/732), with 24a, 25a and 25b, and with 23b for [#635](https://github.com/pvliesdonk/whatshisname/issues/635)), 27 to 32 ([#733](https://github.com/pvliesdonk/whatshisname/issues/733), with 28a, 28b, 29a, 30a, 30b, 30c, 31a, 31e, 31b, 31c, 31d, 32a, 32b and 32c), the fix of [#763](https://github.com/pvliesdonk/whatshisname/issues/763), a pull request by itself, 33 to 39 ([#734](https://github.com/pvliesdonk/whatshisname/issues/734), with 33a, 33b, 33c and 33e before 33, 33f and 33d after it, 34a before 34, 35a after 35, 36a and 36b before 36 and 36c, 36e and 36d after it, 37a and 37b before 37, and 38a, 38b, 38c and 38d before 38), 40 to 42 ([#735](https://github.com/pvliesdonk/whatshisname/issues/735), with 40a, 40b, 40c and 40d before 40, 41a, 41e, 41b, 41f, 41g, 41h, 41c, 41d, 41i and 41j before 41, and 42a and 42b before 42), and 43 and 44 ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)). The agent merges each into the integration branch once every pull request in it is settled, and the next starts from there.
 - **The order** follows GitHub's issue dependencies, with one more that they do not have: the choice of a campaign (#732) stands on archiving one (#728), whose Bring back it shows.
-- **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it: section 16 became 16a and 16b, section 23 became 21b, 23 and 23b, the first of them before section 22, which needs to know the open campaign, section 22 became 22 and 22b, section 24 became 24a and 24, section 25 became 25a, 25 and 25b, section 28 became 28a, 28b and 28, section 29 became 29a and 29, section 30 became 30a, 30b, 30c and 30, section 31 became 31a, 31e, 31, 31b, 31c and 31d, of which 31e, split off last, comes before 31, section 32 became 32a, 32b, 32c and 32, section 33 became 33a, 33b, 33c, 33e, 33, 33f and 33d, of which 33e comes before 33 and 33f, split off last, before 33d, section 34 became 34a and 34, section 36 became 36a, 36b, 36, 36c, 36e and 36d, of which 36e, split off last, comes before 36d, section 37 became 37a, 37b and 37, section 38 became 38a, 38b, 38c, 38d and 38, section 40 became 40a, 40b, 40c, 40d and 40, section 41 became 41a, 41e, 41b, 41f, 41g, 41h, 41c, 41d and 41, of which 41e comes after 41a and before 41b, 41f after 41b, and 41g and 41h, split off last, before 41c, and section 42 became 42a, 42b and 42. The numbers after them stayed.
+- **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it: section 16 became 16a and 16b, section 23 became 21b, 23 and 23b, the first of them before section 22, which needs to know the open campaign, section 22 became 22 and 22b, section 24 became 24a and 24, section 25 became 25a, 25 and 25b, section 28 became 28a, 28b and 28, section 29 became 29a and 29, section 30 became 30a, 30b, 30c and 30, section 31 became 31a, 31e, 31, 31b, 31c and 31d, of which 31e, split off last, comes before 31, section 32 became 32a, 32b, 32c and 32, section 33 became 33a, 33b, 33c, 33e, 33, 33f and 33d, of which 33e comes before 33 and 33f, split off last, before 33d, section 34 became 34a and 34, section 36 became 36a, 36b, 36, 36c, 36e and 36d, of which 36e, split off last, comes before 36d, section 37 became 37a, 37b and 37, section 38 became 38a, 38b, 38c, 38d and 38, section 40 became 40a, 40b, 40c, 40d and 40, section 41 became 41a, 41e, 41b, 41f, 41g, 41h, 41c, 41d, 41i, 41j and 41, of which 41e comes after 41a and before 41b, 41f after 41b, and 41g and 41h, split off last, before 41c, and section 42 became 42a, 42b and 42. The numbers after them stayed.
 - **One subagent builds each pull request** and answers its hosted review. The next one starts once the one below is self-reviewed and pushed, and is pushed once that one is settled.
 - **A section is marked done in the pull request above it,** the last of a stack in the first of the next stack. The builder adds "For later sections" where it settled something a later one needs.
 - **Every section ends with the same task**: run the gates and the `self-reviewing` skill, against the pull request's base, as `AGENTS.md`, "Hard PR Acceptance Gates", says (gate 7 for the browser tests), fix or justify every finding, wait until the pull request below is settled, push, open the pull request as a draft on its base, add it to its stack from the second one on (`gh stack link --base integration/campaigns-and-their-setup`), and take it through the `shipping-prs` skill, steps 5 and 6, until it is settled.
@@ -364,7 +364,6 @@ A second router with the campaign's prefix and `require_member_or_admin`, to whi
 - **The walk over every route** gets the kind "a member or an admin", and tries every route in a campaign as an admin outside it. The answer elsewhere is the 404.
 - **For section 20, the code:** put `correct_campaign` on `member_or_admin_router`, and name `PATCH /api/campaigns/{campaign_id}` in `FOR_AN_ADMIN_TOO`. Without a body the walk gets a 422 there, so the 404 for `first_session_number` and the null number need tests of their own. `GET` of the campaign stays shut to an admin outside it.
 - **For section 20, the documents:** these say that an admin cannot yet rename, archive or bring back any campaign: [the API page](../../design/api.md) (Who may read and change a campaign; What the check is measured against), the ontology (Member, Open), `README.md` (`WHATSHISNAME_ADMINS`), the threat model (what users cannot expect: "nothing else yet"; T21: the second router has "the roster and the users to link and nothing else") and `access-control-guidance.md`. `login.md` (Who is an admin) and the API page (An admin and any campaign) list what an admin gets.
-- **For section 41:** an admin's own user may have no member in the roster they read. After a 409 `request-id-reused` with null `data`, read the members again. Once an admin has added themselves, the campaign is in `GET /api/campaigns` from the next request.
 
 ### 20. feat(api): let an admin rename any campaign
 
@@ -374,7 +373,6 @@ The correction of a campaign moves to that router: `name` and `archived` are an 
 
 - **The number stays hidden from them:** in this route's answers, `changed-since` included, `first_session_number` is null for an admin outside the campaign. `Campaign` elsewhere keeps it as a number.
 - **For sections 33, 34 and 41:** the answer to `PATCH /api/campaigns/{id}` is `CorrectedCampaign`, whose two numbers are nullable in the client's type. Read the campaign again, and do not put that answer in its place.
-- **For section 41:** never send `first_session_number` for an admin outside the campaign: the 404 has the words that make the client read its campaigns again. Take `based_on` from `GET /api/admin/campaigns` or the roster, since `GET` of the campaign stays a 404 for them. An archived campaign takes only `archived: false` from an admin too, with nothing beside it but `based_on`.
 - **For any later route on `member_or_admin_router`:** take `IsPartOfIt` as a parameter to know which of the two is asking.
 
 ## Choosing a campaign (#732)
@@ -746,7 +744,6 @@ Archive in the sheet of anyone but yourself, and Bring back at each archived mem
 - **For section 30:** `archive` in `RosterPage.svelte` leaves out the user's own member, and `ArchiveMember.send` must not run for them as it is: its `read` and `follow` are the roster's, which is gone by then.
 - **For section 31:** `MemberSheet.svelte` takes `archive`, and has room above it for the user's line. While `archive.saving` or `unsaved.saving` holds, the sheet is held and its field read-only: a link under way has to do the same, and `saveCorrection` in `RosterPage.svelte` has to wait for it.
 - **For sections 31 and 32:** `ArchiveMember.members` is what the roster shows, and a link has to go through it, or read again, before its row is right.
-- **For section 41:** `Roster.svelte` takes `onbringback`, `saving` and `whyNot` as props. `ArchiveMember` takes the campaign's content, with `campaign`, `user` and `members`, which an admin's screen has to give in that shape.
 - **For the browser tests:** `correctMember` in `client/e2e/campaign.ts` answers a PATCH with a name or `archived`. It starts from the members of `giveMembers` without the extra ones at each PATCH, so a second change in one test loses the first, and the extra members with it. `giveMembers` takes members with their fields. The name "Back" of the bar's button needs `exact: true` beside "Bring back".
 
 ### 30. feat(client): archive yourself
@@ -804,7 +801,6 @@ What the picker of section 31 does once a user is chosen, without a screen: the 
 - **For section 31:** make one `LinkMember` for the screen, as `ArchiveMember` is, and call `look()` after each read of the campaign and `forget()` as the user goes on. Its page's `members` are `archiving.members`, and the roster and `archive` then go by `linking.members`. Its `read` reads both the campaign and `UsersToLink`. `whyNot(member)` is for the picker while that is open and else for the sheet, and `said(member)` for the sheet: the roster's live region is behind it.
 - **For section 31:** `shownNameOf` in `users-to-link.svelte.ts` gives the name of a user, or the username of one without a name.
 - **For section 31b:** `LinkMember` never unlinks. Its `members` give a member who was just linked, whose `position` an unlinking has to start from too, or it is refused as if someone else had linked them.
-- **For section 41:** an admin who is not part of a campaign cannot reach the roster's screen, since a read of the campaign gives nothing to who has no member in use in it. So nobody can link themselves in section 31: whoever is there has a member already, and the server refuses a second one. The one exception is an admin whom someone unlinked since their screen last read: the server still lets them link, themselves too, and the read after it shows them the campaign or takes them out of it.
 - **For the tests:** `serving` links a user, in the server's order of refusals, and still refuses a `user_id` of null and a `waits_for`. `link` in `client/tests/support/campaign.ts` is someone else who links, unlinks or has a member wait.
 
 ### 31. feat(client): link a user to a member
@@ -1047,7 +1043,6 @@ What the roster had to itself and a second screen needs too stands apart, and no
 | `src/lib/arrival.ts`, new | `isStepForward`, which `MainAndPanel.svelte` uses too. The rest of what that does with the history is its own: it moves within one route |
 
 - **For section 33c:** `src/lib/RosterPage.svelte` shows how a screen is made: it takes `ScreenProps` (`campaign-screens.ts`), keeps the `campaign` it began with, since the prop gives another one once the screen has gone, makes a `ScreenReads` and calls its `end` first of all in `onDestroy`, and gives both to `CampaignScreen`. `onread` is called as it opens and after each read. `isCovered` says whether a sheet lies over it, and `takeFocus()` does nothing then.
-- **For section 41:** `ScreenRoute` and `CampaignScreen` go by a `CampaignContent`, which an admin who is not part of the campaign does not have. What of them that screen can use is for section 41 to see.
 
 ### 33b. feat(client): keep a campaign's correction until the server has it
 
@@ -1216,7 +1211,6 @@ What later sections need to know of it:
 | 34, 36 and 38 | A row on the setup that goes by the campaign's sessions asks `campaign-numbers.ts`, not `content.latestSession`, which comes from a later read |
 | 36 and 37 | `onceRested` of `view/after-typing.svelte.ts` gives a live region words that follow what is typed, once that rests. Words that follow a tap, as a list's new place, need no wait |
 | 36 | A sheet's second field can lie behind the foot when that takes two rows, with large text on a narrow phone: `scroll-margin-block-end` on it, and `keepFieldInSight` of `SheetEntry.svelte` as it gets focus, since WebKit's own scrolling left the field there all the same, as `CampaignSheet.svelte` has them. A label too long for one line there lies over what is typed: that sheet makes the field higher by a container query |
-| 41 | `CampaignSheet.svelte` without `numbers` has the name alone, under the heading "Name". The pencil's words there are section 41's own. A correction that an admin began without the number, and goes on with once they are part of the campaign, has an empty number: the line then asks for one, and Save saves the name without it |
 
 ### 34a. feat(client): send the archiving of a campaign
 
@@ -1789,7 +1783,6 @@ What later sections need to know of it:
 | 40 | The `api` is one with `onLoginEnded`, as for the other reads. When to read, and not once the login ended, is the screen's |
 | 40 | `failure` stays while the next read is under way, which `reading` tells. After a 403 there is no list, and the `failure` is `not-an-admin` |
 | 40 | `serving` in `tests/support/campaign.ts` has no `/api/admin/campaigns` yet; `notAnAdmin()` in `problems.ts` is the refusal |
-| 41 | `campaigns.position` is what `based_on` starts from |
 
 ### 40c. refactor(client): share what a screen outside a campaign needs
 
@@ -1810,7 +1803,6 @@ What later sections need to know of it:
 | 40 | `takeFocusAsLinesGo(() => [<whether each line shows>], () => frame?.takeFocus())` in `view/as-lines-go.svelte.ts`, called in the script of the component that shows the lines: for a line with Try again |
 | 40 | `view/MenuLinks.svelte` takes `links`, each with a `name` and an `address` from `resolve()`, and ends with the divider. A second one under the first, in `CampaignRoute.svelte`, gives All campaigns its two dividers, and alone it is the menu's first line |
 | 40 | The screen takes the focus as it opens before its caller's own `onMount` and `$effect` run, `onread` of `CampaignScreen.svelte` included. So none of these may open a sheet by itself then; none does |
-| 41 | The guard against double taps is not in the frame: a screen where a tap can bring another button under the finger puts `stopSecondTaps()` on its window, as `CampaignScreen.svelte` does |
 
 ### 40d. feat(client): show an admin every campaign
 
@@ -1838,7 +1830,6 @@ What later sections need to know of it:
 | 41b | `#/campaigns/<id>` is an address of two parts, so until then it is taken for an entity in a campaign called `campaigns`: nothing is there |
 | 41b | The line that a read failed stands above the rows and moves them as it comes. Once a row leads somewhere, a tap can then land on another one ([#874](https://github.com/pvliesdonk/whatshisname/issues/874)): settle by the layout where that line goes, not by a guard |
 | 41b | The `EveryCampaign` belongs to `AllCampaignsPage.svelte`, one for each admin. A route with `[[shown]]` keeps that component, and so the list, from one campaign to the next |
-| 41 | `howManyMembers` counts from the list, so a change to a roster or whether a campaign is archived shows once the list was read again |
 | 42 | "Make a campaign" goes between the campaigns in use and "Archived", and in the empty notebook under its text, filled, as the canvas draws it |
 
 ### 40. feat(client): lead an admin to every campaign
@@ -1911,7 +1902,6 @@ What later sections need to know of it:
 | Section | What it finds |
 |---|---|
 | 41f | `AllCampaignsPage.svelte` shows the list or the campaign, each in a `ScreenFrame.svelte` of its own, and after either the band. The list's column is 412 px wide from 840 px on already. A row is an `a` in `view/AllCampaigns.svelte`, which has `focusRowOf` |
-| 41 | The line that the campaign is archived is a plain one in `view/OneCampaign.svelte`. `view/ArchivedLine.svelte`, with Bring back, takes its place |
 | 42 | A campaign that was just made can be led to at `resolve('/[[campaign]]/campaigns/[[shown]]', { shown: id })`, once the list was read again: until then its id names nothing |
 | 41 and 42 | In the layout's tests `tests/support/every-campaign.ts` opens this screen (`forAdmin`, `openAt`), and `othersMembers` of the test's notebook has the members of the campaigns in `othersCampaigns`. In a browser test `giveOthersMembers(page, 'ember-coast', [...])` answers the read |
 
@@ -1933,7 +1923,6 @@ What later sections need to know of it:
 
 | Section | What it finds |
 |---|---|
-| 41 | "Archive this campaign" goes under the roster at each width, in `view/OneCampaign.svelte`; its question is a sheet. The archived line has rounded corners in the pane, which `view/ArchivedLine.svelte` has to get there |
 | 42 | "Make a campaign" goes in `view/AllCampaigns.svelte`, at each width. After it, the new campaign opens beside the list by its address, as a row does. Going there by a link is one more step for Back, which the route counts; `goto` without `replace` is not counted, so use `replace` or count it in `stepsAfter` |
 | 41 and 42 | In the layout's tests `mediaQueries({ width: 840 })` shows the tablet's layout, as in `campaign-beside-list.svelte.test.ts`. In a browser test the campaign is a `region` by its name there, and a `main` on a phone |
 
@@ -1983,16 +1972,11 @@ What later sections need to know of it:
 
 | Section | What it finds |
 |---|---|
-| 41 | `AnyCampaignChanges.svelte`, which was `AnyRosterMembers.svelte` until section 41d, stands after the screen at each width, outside what the width chooses, in a `{#key}` by the campaign's id, and only once the roster was read. The question of archiving belongs there too, or a turned tablet loses it. `isCovered` of both frames asks its `isCovering()`: a further sheet has to be added to that |
-| 41 | `readAgain` there reads the list, the roster and the admin's own campaigns, which an archived campaign needs as well: an admin can be part of it |
-| 41 | The guard against a double tap is there only with that component, so not before the roster was read |
-| 41 | `LastDone` is there and is made without a campaign, so it says what was done to a member and never that the campaign is in use again: that it says only when it is given one with lists and entities. The page shows what its `done()` gives in the band at the foot |
-| 41 | Once a read finds the campaign archived the pencils, "Add a member" and Bring back go by themselves, and a sheet with nothing typed in it with them |
 | 42 | The fake server of the tests moves a campaign between `campaigns` and `othersCampaigns` as the admin leaves or joins it, with its members in `othersMembers`. A campaign that is made goes to the one or the other by who its first member is |
 
 ### 41d. feat(client): rename any campaign as an admin
 
-Branch `feat/735-rename-any`. Refs #735.
+Branch `feat/735-rename-any`. Refs #735. Done: [#903](https://github.com/pvliesdonk/whatshisname/pull/903).
 
 "Edit the name" and its sheet, which has the name alone: the number of the first session is never sent (section 20).
 
@@ -2005,17 +1989,49 @@ What later sections need to know of it:
 
 | Section | What it finds |
 |---|---|
-| 41 | `AnyCampaignChanges.svelte` gives the screen a control as a snippet (`nameControl`) and keeps the sheet itself: the button that archives the campaign can go the same way, into `view/OneCampaign.svelte`. Its effect after each read looks at the name's sheet too, which goes with nothing typed in it once the campaign is archived |
-| 41 | `content` there is a `NamedContent`, with `campaignsPosition`, which `ArchiveCampaign` starts from as well. For the admin's own campaign that and the name are of their own read and not of the list, while `archived` is the list's: a `based_on` for archiving is `every.campaigns.position`, of the same read |
-| 41 | Saving the name and archiving have to wait for each other, as on Campaign setup: `correcting.saving` tells of a save, also one that Campaign setup began. The pencil is not dimmed yet |
-| 41 | In the layout's tests the fake server corrects the name and `archived` of a campaign in `othersCampaigns` too, and `SETUP` of `tests/support/every-campaign.ts` goes to a campaign's setup. In a browser test `keepEveryCampaign` takes a new name alone |
 | 42 | `view/ScreenBar.svelte` takes a `control` for its end. Nothing else here is for the sheet that makes a campaign: `NamedContent` is of one that is there |
+
+### 41i. feat(client): bring any campaign back as an admin
+
+Branch `feat/735-bring-any-back`. Refs #735.
+
+Bring back in the line that says that a campaign is archived, the one thing an archived campaign offers here. Split off from section 41, since it is right by itself: in an archived campaign nothing else can be changed, so nothing has to wait for it. The rest of the archiving, with what does wait, is sections 41j and 41.
+
+- **The files with changed logic:** `every-campaign.svelte.ts`, which shows a campaign as the server said it is until the next read; `AnyCampaignChanges.svelte`, which has an `ArchiveCampaign`; `AllCampaignsPage.svelte`; `view/OneCampaign.svelte` and `view/ArchivedLine.svelte`. Of `archive-campaign.svelte.ts` only a type changes, and `last-done.svelte.ts` can say that the campaign is in use again on a screen without its lists.
+- **`based_on`** is the position of the list, which says that the campaign is archived, also for the admin's own campaign, whose own read has another position. What the server answers has a position of its own, which is for the archiving alone: the name is still the one of the read, and a correction of it goes on starting there.
+- **The drawings** have no archived campaign for an admin. The line, its words and what is said after it are those of a campaign's own screens, and the last stands in the band at the foot, as what was done to a member does (Proposal).
+- **Until the roster was read** the line has no button, as the other controls are not there.
+- **Left as it is:** once the admin's last campaign is back and until their own campaigns were read, a name that is begun here is kept without the number of the first session, as one begun before they were part of the campaign (section 41d). Campaign setup then shows no number, and saves the name alone.
+
+What later sections need to know of it:
+
+| Section | What it finds |
+|---|---|
+| 41j and 41 | `AnyCampaignChanges.svelte` stands after the screen at each width, in a `{#key}` by the campaign's id, and only once the roster was read. So the question of archiving belongs there, or a turned tablet loses it, and its `isCovering()` has to include it. It has `archiving`, which archives too, from the position of the list, and `showArchived`, which shows that in the list and among the admin's own campaigns. `readAgain` reads all three |
+| 41j and 41 | The admin's last campaign that goes to "None in use", or comes back from it, has the layout open another one behind this screen by itself, and the screen stays |
+| 41 | The line, the words and the button go under the roster in `view/OneCampaign.svelte`, at each width. They can go there as Bring back does (`bringBack`), or as a snippet (`nameControl`). `view/ArchiveCampaignSheet.svelte` is the question and can be used as it is; what stands around the button is `.archive` in `SetupPage.svelte` |
+| 41 | `correcting.saving` tells of a save of the name, also one that Campaign setup began. The pencil is not dimmed yet. On Campaign setup it is `aria-disabled` while the archiving is under way, and does nothing then |
+| 41 | In the layout's tests the fake server archives a campaign of `othersCampaigns` too, and `openAt` can answer a request in its place. In a browser test `keepEveryCampaign` takes a name and `archived`, and returns what was sent |
+| 42 | `showArchived` of `every-campaign.svelte.ts` shows what the server said of one campaign before the list was read again. Nothing shows one that is not in the list yet |
+
+### 41j. refactor(client): let a roster wait for the archiving of its campaign
+
+Branch `refactor/735-roster-waits`. Refs #735.
+
+On Campaign setup each save waits for the archiving of the campaign, and the archiving for each save. A campaign's roster has no archiving on its screen, so its states do neither. This section gives them both, for section 41, and nothing changes for a user. Four files of source.
+
+- **A save that is under way,** also one that outlasts its sheet: `AddMemberState` and `CorrectMemberState` get a `saving`, asked of the texts that are kept for the user, as `AddListState` and `CorrectListState` have it.
+- **`RosterMembers.svelte`** says whether anything in it is being saved, the archiving of a member and the linking of a user included, and takes whether it has to wait. While it has, no sheet of it opens or saves and no member is brought back, and `view/Roster.svelte` dims its buttons.
 
 ### 41. feat(client): archive any campaign as an admin
 
 Branch `feat/735-archive-any`. Refs #735.
 
-"Archive this campaign" with its question, and Bring back, the one thing an archived campaign offers here. `based_on` is the position of the list of every campaign.
+"Archive this campaign" under the roster, over a line across and its words, as `AdminCampaign` and `TabletAdmin` draw it, with its question. No drawing has the question for an admin: it is Campaign setup's, whose words are true here too. "Everyone who is part of the campaign can still read it. Nothing in it can be changed, by anyone, until someone brings it back." says nothing of the admin.
+
+- **Saving the name, changing a member and archiving wait for each other,** as on Campaign setup, also for a save that began on another screen.
+- **After it** the admin stays, the list, the pane and the campaigns to choose from are right without a reload, and focus is on the screen or the pane. What is typed is kept and not sent.
+- **When someone else did it meanwhile,** the question says what it says on Campaign setup.
 
 ### 42a. feat(client): send a campaign to make
 

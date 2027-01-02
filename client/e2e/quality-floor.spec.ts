@@ -907,6 +907,16 @@ const EVERY_CAMPAIGN: State[] = [
 		}
 	},
 	{
+		name: 'an archived campaign of the notebook, which an admin could not bring back',
+		reach: async (page) => {
+			await openOneCampaign(page, { archived: true });
+			await answerCampaignCorrection(page, (route) => route.abort('connectionrefused'));
+			await page.getByRole('button', { name: m.campaign_bring_back(), exact: true }).click();
+			await expect(page.getByText(m.server_unreachable())).toBeVisible();
+			await settled(page);
+		}
+	},
+	{
 		name: 'one campaign of the notebook whose roster could not be read, for an admin',
 		reach: async (page) => {
 			await giveEveryCampaign(page, [campaignNamed('ember-coast')]);
