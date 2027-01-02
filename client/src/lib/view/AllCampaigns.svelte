@@ -13,17 +13,20 @@ SPDX-License-Identifier: MIT
 
 	/**
 	 * The campaigns of the notebook, for an admin: each a link with how many members it has, and the
-	 * archived ones apart. Without any it says what the first one needs. On a tablet they stand at
-	 * the start of the window, as wide as on a phone.
+	 * archived ones apart. Without any it says what the first one needs. On a tablet one of them can be
+	 * open beside them (ListAndPane.svelte), and its row says so.
 	 */
 	let {
 		campaigns,
-		href
+		href,
+		current
 	}: {
 		/** Every campaign, in the server's order: as they were made. */
 		campaigns: readonly CampaignForAdmin[];
 		/** The address at which an admin sees a campaign, given its id. */
 		href: (campaign: string) => string;
+		/** The id of the campaign that is open beside them, if one is. */
+		current?: string | undefined;
 	} = $props();
 
 	let column: HTMLElement | undefined = $state();
@@ -42,14 +45,20 @@ SPDX-License-Identifier: MIT
 {#snippet rows(shown: readonly CampaignForAdmin[])}
 	{#each shown as campaign (campaign.id)}
 		<li>
-			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- href is the caller's, which passes an address from resolve() -->
-			<a class="m3-layer" href={href(campaign.id)} data-campaign={campaign.id}>
+			<!-- eslint-disable svelte/no-navigation-without-resolve -- href is the caller's, which passes an address from resolve() -->
+			<a
+				class="m3-layer"
+				href={href(campaign.id)}
+				data-campaign={campaign.id}
+				aria-current={campaign.id === current ? 'page' : undefined}
+			>
 				<div class="row">
 					<div class="type-body-large">{campaign.name}</div>
 					<div class="members type-body-medium">{howManyMembers(campaign)}</div>
 				</div>
 				<Icon icon={iconOpen} />
 			</a>
+			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		</li>
 	{/each}
 {/snippet}
@@ -138,11 +147,18 @@ SPDX-License-Identifier: MIT
 		color: var(--m3c-on-surface-variant);
 	}
 
-	/* On a tablet, as on the canvas: as wide as on a phone, so that one campaign has room beside
-	   them, with the rows 12px in, and without the line about them. */
+	/* The one that is open, as in a list of entities. */
+	a[aria-current='page'] {
+		background-color: var(--m3c-secondary-container);
+	}
+
+	a[aria-current='page'] :is(.row, .members, :global(svg)) {
+		color: var(--m3c-on-secondary-container);
+	}
+
+	/* On a tablet, as on the canvas: the rows 12px in, and without the line about them. */
 	@media (min-width: 840px) {
 		.column {
-			width: 25.75rem;
 			padding-block-start: 0.5rem;
 		}
 

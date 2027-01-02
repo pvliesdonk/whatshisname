@@ -5,8 +5,9 @@ SPDX-License-Identifier: MIT
 <script lang="ts">
 	import { Button } from 'm3-svelte';
 	import { onMount, untrack, type Snippet } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
-	import type { Api } from '#lib/api/client.ts';
+	import type { Api, Failure, ReadEveryCampaignFailure } from '#lib/api/client.ts';
 	import { AnyRoster } from '#lib/any-roster.svelte.ts';
 	import type { CampaignReader } from '#lib/campaign.svelte.ts';
 	import { EveryCampaign } from '#lib/every-campaign.svelte.ts';
@@ -16,14 +17,18 @@ SPDX-License-Identifier: MIT
 	import { m } from '#lib/paraglide/messages.js';
 	import AllCampaigns from '#lib/view/AllCampaigns.svelte';
 	import { takeFocusAsLinesGo } from '#lib/view/as-lines-go.svelte.ts';
+	import ListAndPane from '#lib/view/ListAndPane.svelte';
 	import OneCampaign from '#lib/view/OneCampaign.svelte';
 	import ScreenFrame from '#lib/view/ScreenFrame.svelte';
 
+	/** Why a read failed, of the list or of a roster. */
+	type Failed = Failure | ReadEveryCampaignFailure;
+
 	/**
-	 * Every campaign of the notebook, for an admin, part of them or not, and in its place the one that
-	 * the address names, with its roster (docs/design/look.md, All campaigns and One campaign). It
-	 * reads these as it opens them and as the page is shown again, and nothing of what a group wrote.
-	 * Its route shows it to an admin alone.
+	 * Every campaign of the notebook, for an admin, part of them or not, and the one that the address
+	 * names, with its roster: in the list's place on a phone, and beside it from 840 px
+	 * (docs/design/look.md, All campaigns and One campaign). It reads these as it opens them and as the
+	 * page is shown again, and nothing of what a group wrote. Its route shows it to an admin alone.
 	 */
 	let {
 		api,
@@ -45,9 +50,9 @@ SPDX-License-Identifier: MIT
 		user: string;
 		/** What the address gives for the id of a campaign, if anything; the notebook may have none with it. */
 		shown: string | undefined;
-		/** Called when Back is chosen on the list. */
+		/** Called when Back is chosen on the list, also with a campaign beside it. */
 		onback: () => void;
-		/** Called when Back is chosen on one campaign. */
+		/** Called when Back is chosen on one campaign in the list's place. */
 		onbacktolist: () => void;
 		/** What an address shows that names nothing. */
 		nothing: Snippet;
@@ -95,30 +100,56 @@ SPDX-License-Identifier: MIT
 		})
 	);
 
+	/** Whether the window has room for a campaign beside the list, Material's expanded width, as for an entity's panel beside its lists. */
+	const wide = new MediaQuery('min-width: 840px');
+
 	/** Whether what the address names was read: then a read that fails leaves it. */
 	const isRead = $derived((roster ? roster.members : every.campaigns) !== undefined);
-	/** Why the last read failed; nothing once the login ended, which the layout says. Of a campaign's name, which is the list's, only once its roster is there. */
-	const failure = $derived.by(() => {
-		if (login.ended) return undefined;
-		return roster ? (roster.failure ?? (isRead ? every.failure : undefined)) : every.failure;
+	/** Why that was not read; nothing once the login ended, which the layout says. */
+	const notRead = $derived(isRead || login.ended ? undefined : (roster ?? every).failure);
+	/** Whether the line at the foot has something to speak of: the list too, where that stands beside a campaign whose roster is not there. */
+	const hasFoot = $derived(isRead || (wide.current && every.campaigns !== undefined));
+	/** Why what was read could not be read again: the list, which has a campaign's name, or the roster. */
+	const notReadAgain = $derived.by(() => {
+		if (login.ended || !hasFoot) return undefined;
+		return (roster?.members && roster.failure) ?? every.failure;
 	});
-	const isReading = $derived((roster?.reading ?? false) || (every.reading && (isRead || !roster)));
-	/** What to say of that, or of the read under way: of one that goes well nothing, once there is something to show. */
-	const said = $derived.by(() => {
-		if (isReading && (failure !== undefined || !isRead))
+
+	const whyOf = (failure: Failed) =>
+		failure.reason === 'not-an-admin' ? undefined : whyFailed(failure);
+	/** What to say where that is not there yet. */
+	const saidOfNone = $derived.by(() => {
+		if (isRead) return undefined;
+		if ((roster ?? every).reading)
 			return roster ? m.one_campaign_reading() : m.all_campaigns_reading();
-		if (!failure) return undefined;
-		const why = failure.reason === 'not-an-admin' ? undefined : whyFailed(failure);
-		const notRead = roster ? m.one_campaign_not_read() : m.all_campaigns_not_read();
-		return [isRead ? m.all_campaigns_behind() : notRead, why].filter(Boolean).join(' ');
+		if (!notRead) return undefined;
+		const what = roster ? m.one_campaign_not_read() : m.all_campaigns_not_read();
+		return [what, whyOf(notRead)].filter(Boolean).join(' ');
+	});
+	/** What to say at the foot: of a read that goes well nothing. */
+	const saidAtFoot = $derived.by(() => {
+		if (!notReadAgain) return undefined;
+		const readsRoster = roster?.members !== undefined;
+		if (every.reading || (readsRoster && roster.reading))
+			return readsRoster ? m.one_campaign_reading() : m.all_campaigns_reading();
+		return [m.all_campaigns_behind(), whyOf(notReadAgain)].filter(Boolean).join(' ');
 	});
 
 	let frame: { takeFocus: () => void } | undefined = $state();
 	// Try again goes once a read went well, and its focus with it: for good, or for the one at the foot.
-	takeFocusAsLinesGo(
-		() => [failure !== undefined && !isRead, failure !== undefined && isRead],
-		() => frame?.takeFocus()
-	);
+	takeFocusAsLinesGo(() => [notRead !== undefined, notReadAgain !== undefined], takeFocus);
+
+	let beside: { takeFocus: () => void } | undefined = $state();
+	/** Gives focus to the campaign that is open, or to the list without one, unless something has it. */
+	export function takeFocus(): void {
+		beside?.takeFocus();
+		frame?.takeFocus();
+	}
+
+	/** Whether no campaign has an id, as far as the list was read. */
+	export function isNothing(id: string): boolean {
+		return every.campaigns !== undefined && !every.campaigns.data.some((each) => each.id === id);
+	}
 
 	let list: { focusRowOf: (campaign: string) => void } | undefined = $state();
 	/** Gives focus to the row of a campaign, as once its Back led to the list. */
@@ -129,24 +160,39 @@ SPDX-License-Identifier: MIT
 	const addressOf = (id: string) => resolve('/[[campaign]]/campaigns/[[shown]]', { shown: id });
 </script>
 
-{#snippet lines()}
+{#snippet lines(said: string | undefined, failure: Failed | undefined, atFoot: boolean)}
 	<!-- Kept while it is empty, so that what it says is announced. -->
 	<div aria-live="polite">
-		{#if said}<p class={{ 'type-body-medium': isRead }}>{said}</p>{/if}
+		{#if said}<p class={{ 'type-body-medium': atFoot }}>{said}</p>{/if}
 	</div>
 	{#if failure}
 		<!-- Not disabled while it reads: that would take its focus, and choosing it
 		     again starts over when the answer does not come. -->
-		<Button variant={isRead ? 'text' : 'filled'} onclick={read}>
+		<Button variant={atFoot ? 'text' : 'filled'} onclick={read}>
 			{m.campaign_try_again()}
 		</Button>
 	{/if}
 {/snippet}
 
+{#snippet rows()}
+	{#if every.campaigns}
+		<AllCampaigns
+			bind:this={list}
+			campaigns={every.campaigns.data}
+			href={addressOf}
+			current={campaignId}
+		/>
+	{/if}
+{/snippet}
+
+{#snippet unread()}
+	<div class="unread">{@render lines(saidOfNone, notRead, false)}</div>
+{/snippet}
+
 {#if every.campaigns && shown !== undefined && !campaign}
 	{@render nothing()}
 {:else}
-	{#if campaign}
+	{#if campaign && !wide.current}
 		<!-- One of its own for each, which starts at its top and takes the focus. -->
 		{#key campaign.id}
 			<ScreenFrame
@@ -156,22 +202,41 @@ SPDX-License-Identifier: MIT
 				onback={onbacktolist}
 				isCovered={false}
 			>
-				<OneCampaign {campaign} members={roster?.members?.data} {user} />
-				{#if !isRead}<div class="unread">{@render lines()}</div>{/if}
+				<OneCampaign {campaign} members={roster?.members?.data} {user} beside={false} />
+				{#if !isRead}{@render unread()}{/if}
 			</ScreenFrame>
 		{/key}
 	{:else}
-		<ScreenFrame bind:this={frame} title={m.all_campaigns()} {onback} isCovered={false}>
-			{#if every.campaigns}
-				<AllCampaigns bind:this={list} campaigns={every.campaigns.data} href={addressOf} />
+		{const isBeside = $derived(wide.current && (every.campaigns?.data.length ?? 0) > 0)}
+		<ScreenFrame
+			bind:this={frame}
+			title={m.all_campaigns()}
+			opened={campaign?.name}
+			{onback}
+			isCovered={false}
+			scrollsInParts={isBeside}
+		>
+			{#if isBeside}
+				<ListAndPane bind:this={beside} list={rows} opened={campaign}>
+					{#if campaign}
+						<OneCampaign {campaign} members={roster?.members?.data} {user} beside />
+						{#if !isRead}{@render unread()}{/if}
+					{/if}
+				</ListAndPane>
+			{:else if every.campaigns}
+				{@render rows()}
 			{:else}
-				<div class="unread">{@render lines()}</div>
+				{@render unread()}
 			{/if}
 		</ScreenFrame>
 	{/if}
 	<!-- At the window's foot, under the part that scrolls, so that no row moves under a finger as it
 	     comes. -->
-	{#if isRead}<div class={{ foot: true, says: said !== undefined }}>{@render lines()}</div>{/if}
+	{#if hasFoot}
+		<div class={{ foot: true, says: saidAtFoot !== undefined }}>
+			{@render lines(saidAtFoot, notReadAgain, true)}
+		</div>
+	{/if}
 {/if}
 
 <style>

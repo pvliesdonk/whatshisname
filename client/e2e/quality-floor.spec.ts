@@ -836,9 +836,11 @@ async function openOneCampaign(
 		{ name: 'Ruben', archived: true }
 	]);
 	await page.goto('/#/campaigns/ember-coast');
-	await expect(page.getByRole('main', { name: 'Ember Coast' }).getByRole('listitem')).toHaveCount(
-		3
-	);
+	// In the list's place on a phone, and in a pane beside it on a tablet.
+	const shown = page
+		.getByRole('main', { name: 'Ember Coast' })
+		.or(page.getByRole('region', { name: 'Ember Coast' }));
+	await expect(shown.getByRole('listitem')).toHaveCount(3);
 	await settled(page);
 }
 

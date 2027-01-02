@@ -2,9 +2,11 @@
 // SPDX-License-Identifier: MIT
 
 // One campaign of the notebook, for an admin, in a browser: the way there from its row and back, with
-// the focus, where all of it stands on a phone and a tablet, with long names and large text too, and
-// that no row moves as the line comes that a read failed. What it says, to whom it shows and what it
-// asks the server: src/routes/[[campaign]]/campaigns/[[shown]]/one-campaign.svelte.test.ts.
+// the focus, where all of it stands on a phone, with long names and large text too, and beside the list
+// on a tablet, a window that crosses between the two, and that no row moves as the line comes that a
+// read failed. What it says, to whom it shows and what it asks the server:
+// one-campaign.svelte.test.ts and, beside the list, campaign-beside-list.svelte.test.ts, both in
+// src/routes/[[campaign]]/campaigns/[[shown]]/.
 
 import { m } from '#lib/paraglide/messages.js';
 import { expect, test, type Page } from '@playwright/test';
@@ -127,44 +129,42 @@ test(
 	}
 );
 
-for (const { where, size, column } of [
-	{ where: 'on a phone', size: { width: 412, height: 915 }, column: { x: 0, width: 412 } },
-	{ where: 'on a tablet', size: { width: 1280, height: 800 }, column: { x: 320, width: 640 } }
-])
-	test(
-		`its roster stands ${where} under its name, in a column of ${String(column.width)} px, and no row moves as the line comes that it could not be read again`,
-		{ tag: '@large' },
-		async ({ page }) => {
-			await page.setViewportSize(size);
-			await page.goto(`/${EMBER}`);
-			const rows = ember(page).getByRole('listitem');
-			await expect(rows).toHaveCount(3);
-			await settled(page);
-			const boxesOf = () =>
-				ember(page)
-					.locator('header, h2, li')
-					.evaluateAll((all) =>
-						all.map((each) => {
-							const { x, y, width, height } = each.getBoundingClientRect();
-							return { x, y, width, height };
-						})
-					);
-			const before = await boxesOf();
-			expect(before[0]).toEqual({ x: 0, y: 0, width: size.width, height: 64 });
-			for (const { x, width } of before.slice(1)) expect({ x, width }).toEqual(column);
+test(
+	'its roster stands on a phone under its name, as wide as the window, and no row moves as the line comes that it could not be read again',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const size = { width: 412, height: 915 };
+		await page.setViewportSize(size);
+		await page.goto(`/${EMBER}`);
+		const rows = ember(page).getByRole('listitem');
+		await expect(rows).toHaveCount(3);
+		await settled(page);
+		const boxesOf = () =>
+			ember(page)
+				.locator('header, h2, li')
+				.evaluateAll((all) =>
+					all.map((each) => {
+						const { x, y, width, height } = each.getBoundingClientRect();
+						return { x, y, width, height };
+					})
+				);
+		const before = await boxesOf();
+		expect(before[0]).toEqual({ x: 0, y: 0, width: size.width, height: 64 });
+		for (const { x, width } of before.slice(1))
+			expect({ x, width }).toEqual({ x: 0, width: size.width });
 
-			await page.route('**/api/campaigns/ember-coast/members', (route) =>
-				route.fulfill({ status: 503 })
-			);
-			await returnToPage(page);
+		await page.route('**/api/campaigns/ember-coast/members', (route) =>
+			route.fulfill({ status: 503 })
+		);
+		await returnToPage(page);
 
-			const again = page.getByRole('button', { name: m.campaign_try_again() });
-			await expect(again).toBeInViewport({ ratio: 1 });
-			expect(await boxesOf()).toEqual(before);
-			const foot = await again.boundingBox();
-			expect((foot?.y ?? 0) + (foot?.height ?? 0)).toBeGreaterThan(size.height - 32);
-		}
-	);
+		const again = page.getByRole('button', { name: m.campaign_try_again() });
+		await expect(again).toBeInViewport({ ratio: 1 });
+		expect(await boxesOf()).toEqual(before);
+		const foot = await again.boundingBox();
+		expect((foot?.y ?? 0) + (foot?.height ?? 0)).toBeGreaterThan(size.height - 32);
+	}
+);
 
 test(
 	'a narrow phone with large text shows a campaign with long names, and that it could not be read again, without scrolling sideways',
@@ -198,3 +198,138 @@ test(
 		await expect(last).toBeInViewport();
 	}
 );
+
+const MEMBERS_READ = '**/api/campaigns/ember-coast/members';
+const inPane = (page: Page, name = 'Ember Coast') => page.getByRole('region', { name });
+
+test.describe('from 840 px wide', () => {
+	test.use({ viewport: { width: 1280, height: 800 } });
+
+	test(
+		'a row puts its campaign beside the list, with the focus, the browser goes back through them, and Back in the bar leads out of the list',
+		{ tag: '@large' },
+		async ({ page }) => {
+			await giveOthersMembers(page, 'Campaign 20', [{ name: 'Farah' }]);
+			const { name } = await servedCampaign(page.request);
+			const lists = await addressOf(page);
+			await page.goto(`/${lists}`);
+			await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
+			await page.getByRole('button', { name: m.menu() }).click();
+			await page.locator('[popover]').getByRole('link', { name: m.all_campaigns() }).click();
+			await expect(page.getByText(m.all_campaigns_choose())).toBeVisible();
+			const row = rowOf(page, 'Ember Coast');
+
+			await row.click();
+
+			await expect(inPane(page)).toBeFocused();
+			await expect(row).toHaveAttribute('aria-current', 'page');
+			await expect(row).toBeInViewport({ ratio: 1 });
+			await expect(page).toHaveTitle('Ember Coast · Whatshisname');
+			// Again, which is no step and leaves the focus with the campaign.
+			const steps = await stepsOf(page);
+			await row.click();
+			await expect(inPane(page)).toBeFocused();
+			expect(await stepsOf(page)).toBe(steps);
+			await rowOf(page, 'Campaign 20').click();
+			await expect(inPane(page, 'Campaign 20')).toBeFocused();
+			await page.goBack();
+			await expect(inPane(page)).toBeFocused();
+			await page.goBack();
+			await expect(row).toBeFocused();
+			await page.goForward();
+			await expect(inPane(page)).toBeFocused();
+
+			await allCampaigns(page).getByRole('button', { name: m.screen_back(), exact: true }).click();
+
+			await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
+			expect(hashOf(page)).toBe(lists);
+		}
+	);
+
+	test(
+		'the list stands 412 px wide and the campaign 24 px beside it, each scrolls on its own, and no row of either moves as the line comes that a read failed',
+		{ tag: '@large' },
+		async ({ page }) => {
+			await giveOthersMembers(
+				page,
+				'ember-coast',
+				Array.from({ length: 20 }, (_, at) => ({ name: `Member ${String(at + 1)}` }))
+			);
+			await page.goto(`/${EMBER}`);
+			await expect(inPane(page).getByRole('listitem')).toHaveCount(20);
+			await settled(page);
+			expect(await inPane(page).boundingBox()).toEqual({ x: 436, y: 64, width: 820, height: 712 });
+			const first = await rowOf(page, 'Campaign 1').first().boundingBox();
+			expect(first).toEqual({ x: 12, y: 72, width: 388, height: 64 });
+			// Each scrolled by itself, under a bar that stays.
+			await rowOf(page, 'Ember Coast').scrollIntoViewIfNeeded();
+			await inPane(page).getByText('Member 15').scrollIntoViewIfNeeded();
+			const boxesOf = () =>
+				allCampaigns(page)
+					.locator('header, h2, h3, li')
+					.evaluateAll((all) =>
+						all.map((each) => each.getBoundingClientRect().toJSON() as DOMRect)
+					);
+			const before = await boxesOf();
+			expect(before[0]).toMatchObject({ x: 0, y: 0, width: 1280, height: 64 });
+			await page.route(MEMBERS_READ, (route) => route.fulfill({ status: 503 }));
+
+			await returnToPage(page);
+
+			await expect(page.getByRole('button', { name: m.campaign_try_again() })).toBeInViewport({
+				ratio: 1
+			});
+			expect(await boxesOf()).toEqual(before);
+		}
+	);
+
+	test(
+		'narrowed below 840 px the campaign takes the place of the list, and widened it stands beside it, without another read',
+		{ tag: '@large' },
+		async ({ page }) => {
+			const asked: string[] = [];
+			page.on('request', (request) => asked.push(new URL(request.url()).pathname));
+			await page.goto(`/${ADDRESS}`);
+			await rowOf(page, 'Ember Coast').click();
+			await expect(inPane(page).getByRole('listitem')).toHaveCount(3);
+			const before = asked.length;
+
+			await page.setViewportSize({ width: 839, height: 800 });
+			await expect(ember(page)).toBeFocused();
+			await expect(ember(page).getByRole('listitem')).toHaveCount(3);
+			await expect(allCampaigns(page)).toHaveCount(0);
+
+			await page.setViewportSize({ width: 840, height: 800 });
+			await expect(inPane(page)).toBeFocused();
+			await expect(rowOf(page, 'Ember Coast')).toHaveAttribute('aria-current', 'page');
+			await expect(ember(page)).toHaveCount(0);
+
+			await page.setViewportSize({ width: 600, height: 800 });
+			await backToList(page);
+			await expect(rowOf(page, 'Ember Coast')).toBeFocused();
+			expect(asked.slice(before)).toEqual([]);
+		}
+	);
+
+	test(
+		'long names wrap in the list and in the pane, and neither scrolls sideways',
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.setViewportSize({ width: 840, height: 600 });
+			const name = 'Wolfeschlegelsteinhausenbergerdorff'.repeat(3);
+			await giveEveryCampaign(page, [campaignNamed('ember-coast', { name, archived: true })]);
+			await giveOthersMembers(page, 'ember-coast', [{ name }, { name, archived: true }]);
+			await page.goto(`/${EMBER}`);
+			await expect(inPane(page, name).getByRole('listitem')).toHaveCount(2);
+
+			const wider = await allCampaigns(page).evaluate((main) =>
+				[main, ...main.querySelectorAll('*')]
+					.filter((each) => getComputedStyle(each).overflowY !== 'visible')
+					.map((each) => each.scrollWidth - each.clientWidth)
+			);
+
+			expect(wider.length).toBeGreaterThanOrEqual(3);
+			expect(wider.every((by) => by === 0)).toBe(true);
+		}
+	);
+});
