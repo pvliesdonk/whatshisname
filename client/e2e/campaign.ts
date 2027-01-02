@@ -276,12 +276,23 @@ async function membersWith(
 	}));
 }
 
-/** Answers this page's reads of its campaign's members with these. */
-async function giveRoster(page: Page, data: Schemas['Member'][]): Promise<void> {
+/** Answers this page's reads of the members of its campaign, or of the one given, with these. */
+async function giveRoster(page: Page, data: Schemas['Member'][], campaign = '*'): Promise<void> {
 	const json: Schemas['Answer_list_Member__'] = { position: 'a-position', data };
-	await page.route('**/api/campaigns/*/members', (route) =>
+	await page.route(`**/api/campaigns/${campaign}/members`, (route) =>
 		route.request().method() === 'GET' ? route.fulfill({ json }) : route.fallback()
 	);
+}
+
+/** Answers this page's reads of the members of a campaign with these alone, the page's user not among them: what an admin gets of one that they are not part of. */
+export async function giveOthersMembers(
+	page: Page,
+	campaign: string,
+	members: readonly GivenMember[]
+): Promise<void> {
+	const without = { user_id: null, waits_for: null, archived: false };
+	const data = members.map((each, at) => ({ id: `member-${String(at)}`, ...without, ...each }));
+	await giveRoster(page, data, campaign);
 }
 
 /**

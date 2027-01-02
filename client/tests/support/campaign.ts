@@ -66,6 +66,8 @@ export interface Notebook {
 	members: Schemas['Member'][];
 	/** What an admin sees of the campaigns that the user is not part of, which come after those in `campaigns`. */
 	othersCampaigns: Schemas['CampaignForAdmin'][];
+	/** By the id of one of those, its members; one without an entry has none. */
+	othersMembers: Record<string, Schemas['Member'][]>;
 	/** The users to choose from when a member is linked, in their order: who of them has a member here follows from `members`. */
 	usersToLink: UserNames[];
 	/** Users whom only their exact `preferred_username` finds. */
@@ -154,6 +156,7 @@ export function saltRoad(): Notebook {
 			{ id: 'zoe', name: 'Zoë', user_id: 'user-zoe', waits_for: null, archived: false }
 		],
 		othersCampaigns: [],
+		othersMembers: {},
 		usersToLink: [
 			{ id: 'user-sanne', name: 'Sanne Vos', preferred_username: 'sanne' },
 			{ id: 'user-zoe', name: 'Zoë', preferred_username: 'zoe' }
@@ -934,6 +937,20 @@ function everyCampaign(notebook: Notebook): Response {
 	return Response.json(body);
 }
 
+/** The members of a campaign that the user is not part of, to an admin; `undefined` for any other read and anyone else. */
+function othersMembersAt(path: string, notebook: Notebook): Response | undefined {
+	if (!notebook.user.is_admin) return undefined;
+	const others = notebook.othersCampaigns.find(
+		({ id }) => path === `/api/campaigns/${encodeURIComponent(id)}/members`
+	);
+	if (!others) return undefined;
+	const body: Schemas['Answer_list_Member__'] = {
+		position: POSITIONS.members,
+		data: notebook.othersMembers[others.id] ?? []
+	};
+	return Response.json(body);
+}
+
 /** The answer to a read of an address, or `undefined` for one that is no campaign's. */
 function answerTo({ pathname: path, searchParams }: URL, notebook: Notebook): Response | undefined {
 	if (path === '/api/campaigns') {
@@ -1367,6 +1384,8 @@ export function serving(
 		const path = url.pathname;
 		const first = instead(path, request);
 		if (first) return first;
+		const ofOthers = request.method === 'GET' ? othersMembersAt(path, notebook) : undefined;
+		if (ofOthers) return ofOthers;
 		const refusal = refusalIn(path, request, notebook);
 		if (refusal) return refusal;
 		if (request.method === 'PATCH') return correctAt(path, request, notebook);

@@ -258,7 +258,7 @@ Of the list of campaigns:
 
 - **Each campaign has `id`, `name` and `archived`, and two counts**, a `CampaignForAdmin`: `members`, how many members it has that are not archived, and `linked_members`, how many of those have a user. With no linked member nobody can open the campaign, which is what an admin has to be able to see. A member who waits for a user has none.
 - **It has nothing else of a campaign**: not the number of its first session or of its next one, which would tell an admin that the group plays, nor its lists, nor who its members are, which the campaign's own roster says (An admin and any campaign, above).
-- **It is apart from `/api/campaigns`**, which gives an admin the campaigns they are part of, as it gives anyone theirs. So a client opens only what it can read. The notebook's own shows this list on a screen for an admin ([The look](look.md), All campaigns).
+- **It is apart from `/api/campaigns`**, which gives an admin the campaigns they are part of, as it gives anyone theirs. So a client opens only what it can read. The notebook's own shows this list on a screen for an admin, and from it a campaign's roster ([The look](look.md), All campaigns, One campaign).
 
 Of the list of users:
 

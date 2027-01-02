@@ -37,6 +37,7 @@ import {
 	giveLists,
 	giveMembers,
 	giveNoCampaign,
+	giveOthersMembers,
 	giveSessions,
 	giveSetup,
 	giveUser,
@@ -823,6 +824,24 @@ async function openEveryCampaign(
 	await expect(page.getByRole('listitem')).toHaveCount(campaigns.length);
 }
 
+/** One campaign of the notebook as an admin sees it who is not part of it, with members in use, one with a long name, and an archived one. */
+async function openOneCampaign(
+	page: Page,
+	more: Parameters<typeof campaignNamed>[1] = {}
+): Promise<void> {
+	await giveEveryCampaign(page, [campaignNamed('ember-coast', { name: 'Ember Coast', ...more })]);
+	await giveOthersMembers(page, 'ember-coast', [
+		{ name: 'Bram', user_id: 'user-bram' },
+		{ name: 'Wolfeschlegelsteinhausenbergerdorff'.repeat(3), waits_for: 'mei.lin' },
+		{ name: 'Ruben', archived: true }
+	]);
+	await page.goto('/#/campaigns/ember-coast');
+	await expect(page.getByRole('main', { name: 'Ember Coast' }).getByRole('listitem')).toHaveCount(
+		3
+	);
+	await settled(page);
+}
+
 /** Every campaign of the notebook and the page that leads an admin there who is part of none, on a phone and on a tablet. */
 const EVERY_CAMPAIGN: State[] = [
 	{
@@ -842,6 +861,34 @@ const EVERY_CAMPAIGN: State[] = [
 				campaignNamed('Wolfeschlegelsteinhausenbergerdorff'.repeat(3), { linked_members: 0 }),
 				campaignNamed('Winter at Karst', { archived: true })
 			])
+	},
+	{
+		name: 'one campaign of the notebook, for an admin who is not part of it',
+		reach: (page) => openOneCampaign(page)
+	},
+	{
+		name: 'an archived campaign of the notebook, for an admin, which could not be read again',
+		reach: async (page) => {
+			await openOneCampaign(page, { archived: true });
+			await page.route('**/api/campaigns/ember-coast/members', (route) =>
+				route.fulfill({ status: 503 })
+			);
+			await returnToPage(page);
+			await expect(page.getByRole('button', { name: m.campaign_try_again() })).toBeVisible();
+			await settled(page);
+		}
+	},
+	{
+		name: 'one campaign of the notebook whose roster could not be read, for an admin',
+		reach: async (page) => {
+			await giveEveryCampaign(page, [campaignNamed('ember-coast')]);
+			await page.route('**/api/campaigns/ember-coast/members', (route) =>
+				route.fulfill({ status: 503 })
+			);
+			await page.goto('/#/campaigns/ember-coast');
+			await expect(page.getByRole('button', { name: m.campaign_try_again() })).toBeVisible();
+			await settled(page);
+		}
 	},
 	{
 		name: 'a notebook without a campaign, for an admin',

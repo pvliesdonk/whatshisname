@@ -10,10 +10,10 @@
 import { onMount } from 'svelte';
 import { vi } from 'vitest';
 
-/** A place in the app: its route, and the campaign and the entity its address names, if any. */
+/** A place in the app: its route, and the campaign and the entity its address names, if any, or the campaign that an admin sees there. */
 export interface Place {
 	route: { id: string };
-	params: { campaign?: string; entity?: string };
+	params: { campaign?: string; entity?: string; shown?: string };
 }
 
 type Arrived = (navigation: { from: Place | null; type: string; delta?: number }) => void;
