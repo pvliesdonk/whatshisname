@@ -85,4 +85,20 @@ describe('the rows of a roster', { tags: ['medium'] }, () => {
 		expect(says('alert')).toEqual(['It broke.']);
 		expect(button.closest('li')?.textContent).toContain('It broke.');
 	});
+
+	it('have buttons that wait without losing the focus, when they are told to', async () => {
+		const props = { members: [member('Mei')], user: 'user-anna', onedit: vi.fn(), waits: true };
+		const { rerender } = render(Roster, { props });
+		const pencil = screen.getByRole<HTMLButtonElement>('button', {
+			name: m.member_edit({ name: 'Mei' })
+		});
+		expect([pencil.disabled, pencil.getAttribute('aria-disabled')]).toEqual([false, 'true']);
+
+		await rerender({ onedit: undefined, onbringback: vi.fn() });
+
+		const back = screen.getByRole<HTMLButtonElement>('button', {
+			name: m.member_bring_back_name({ name: 'Mei' })
+		});
+		expect([back.disabled, back.getAttribute('aria-disabled')]).toEqual([false, 'true']);
+	});
 });

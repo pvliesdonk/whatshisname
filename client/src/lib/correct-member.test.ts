@@ -322,4 +322,37 @@ describe("the sheet that corrects a member's name", { tags: ['small'] }, () => {
 			expect(sheet.versions).toBeUndefined();
 		});
 	});
+
+	it.each([
+		['keeps what is typed', () => sessionStorage],
+		[
+			'refuses to',
+			() => ({ getItem: refused, setItem: refused, removeItem: refused }) as unknown as Storage
+		]
+	])(
+		'counts as saving until the answer, also once it closed, in a browser that %s',
+		async (_, storage) => {
+			const notebook = saltRoad();
+			const held = Promise.withResolvers<undefined>();
+			const { sheet, type } = await sheetOver(
+				notebook,
+				async (request) => {
+					if (request.method === 'PATCH') await held.promise;
+					return serving(notebook)(request);
+				},
+				storage
+			);
+			type('Joost H.');
+			expect(sheet.saving).toBe(false);
+
+			const saved = sheet.save();
+			sheet.leave();
+
+			expect(sheet.saving).toBe(true);
+			held.resolve(undefined);
+			await saved;
+			expect(sheet.saving).toBe(false);
+			expect(namesIn(notebook)).toEqual(['Joost H.', 'Zoë']);
+		}
+	);
 });

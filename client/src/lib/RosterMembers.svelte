@@ -13,7 +13,7 @@ SPDX-License-Identifier: MIT
 	import type { Member, UserToLink } from '#lib/api/client.ts';
 	import { ArchiveMember } from '#lib/archive-member.svelte.ts';
 	import type { RosterContent } from '#lib/campaign.svelte.ts';
-	import { ChooseUserState } from '#lib/choose-user.svelte.ts';
+	import { ChooseUserState, type UserLine } from '#lib/choose-user.svelte.ts';
 	import { CorrectMemberState } from '#lib/correct-member.svelte.ts';
 	import type { KeptCampaigns } from '#lib/kept-campaigns.svelte.ts';
 	import type { LastDone } from '#lib/last-done.svelte.ts';
@@ -27,6 +27,9 @@ SPDX-License-Identifier: MIT
 	 * button to add one (docs/design/look.md, The roster). In an archived campaign they can only be
 	 * read. It stands after the screen and shows the sheets there, since they stand beside the screen's
 	 * `main` and not in it. The rows it gives to that screen, to render in its `main` (`rowsForScreen`).
+	 * While something else of the campaign is under way that its changes have to wait for (`waits`),
+	 * nothing here opens or is sent, then or later by itself, and what is typed stays. It tells in turn
+	 * whether anything of it is being saved (`isSaving`).
 	 */
 	let {
 		content,
@@ -36,6 +39,7 @@ SPDX-License-Identifier: MIT
 		frame,
 		startLeaving,
 		leaveCampaign,
+		waits = false,
 		archivedHeading = { text: m.roster_archived(), element: 'h2' }
 	}: {
 		/** The campaign as it was last read: always the same one, for the same user. */
@@ -52,11 +56,18 @@ SPDX-License-Identifier: MIT
 		startLeaving: () => void;
 		/** Lets go of the campaign, once the user is no part of it any more, and goes on elsewhere, or here with what it is given. */
 		leaveCampaign: (goOn: () => Promise<void>) => Promise<void>;
+		/** Whether all that changes a member waits, as for the campaign to be archived. */
+		waits?: boolean;
 		/** What stands above the archived members, and the element that gives it its level on the screen. */
 		archivedHeading?: { text: string; element: 'h2' | 'h3' };
 	} = $props();
 
 	const { api, readAgain, read, seeThrough } = untrack(() => reads);
+
+	/** Has a change sent that the user asked for, unless that waits: then nothing comes of it, later neither. */
+	function send(change: () => Promise<void>): void {
+		if (!waits) void seeThrough(change());
+	}
 
 	/** Archives a member and brings one back. */
 	const archiving = new ArchiveMember(
@@ -159,8 +170,10 @@ SPDX-License-Identifier: MIT
 			onchoose:
 				member && !content.campaign.archived
 					? () => {
-							choosing.forget();
-							void seeThrough(archiving.send(member, true));
+							send(() => {
+								choosing.forget();
+								return archiving.send(member, true);
+							});
 						}
 					: undefined
 		};
@@ -220,9 +233,11 @@ SPDX-License-Identifier: MIT
 	/** Saves what the sheet holds, unless the member is being archived, or their user or username changed. */
 	function saveCorrection(): void {
 		if (archive?.saving || choosing.line?.saving) return;
-		archiving.forget();
-		choosing.forget();
-		void seeThrough(correcting.save());
+		send(() => {
+			archiving.forget();
+			choosing.forget();
+			return correcting.save();
+		});
 	}
 
 	/** Why a member was not archived, brought back, linked, unlinked or had to wait, for their row: while their sheet is open that says it. */
@@ -231,14 +246,25 @@ SPDX-License-Identifier: MIT
 			? undefined
 			: (archiving.whyNot(member) ?? choosing.whyNot(member));
 
-	/** Brings an archived member back, unless a try is under way for one, which is then left as it is. */
+	/** Brings an archived member back, unless that waits or a try is under way for one, which is then left as it is. */
 	function bringMemberBack(member: Member): void {
-		choosing.forget();
-		void seeThrough(archiving.send(member, false));
+		send(() => {
+			choosing.forget();
+			return archiving.send(member, false);
+		});
 	}
 
-	/** Opens the sheet that corrects a member. */
+	/** Opens the sheet that adds a member, unless that waits. */
+	function openAdding(): void {
+		if (waits) return;
+		archiving.forget();
+		choosing.forget();
+		adding.open();
+	}
+
+	/** Opens the sheet that corrects a member, unless that waits. */
 	function correct(member: Member): void {
+		if (waits) return;
 		archiving.forget();
 		correcting.open(member);
 		choosing.enter(member.id);
@@ -258,8 +284,10 @@ SPDX-License-Identifier: MIT
 
 	/** Takes away the username that the member waits for. */
 	function removeUsername(username: string): void {
-		archiving.forget();
-		void seeThrough(choosing.stopWaiting(username));
+		send(() => {
+			archiving.forget();
+			return choosing.stopWaiting(username);
+		});
 	}
 
 	/** The sheet in which a user is chosen, for the member to add or the one whose sheet is open, and what a choice does there. */
@@ -275,10 +303,29 @@ SPDX-License-Identifier: MIT
 		}
 		if (!choosing.picking) return undefined;
 		const { member, ...rest } = choosing.picking;
-		const onchoose = (user: UserToLink) => void seeThrough(choosing.choose(user));
-		const onwait = (username: string) => void seeThrough(choosing.wait(username));
+		const onchoose = (user: UserToLink) => {
+			send(() => choosing.choose(user));
+		};
+		const onwait = (username: string) => {
+			send(() => choosing.wait(username));
+		};
 		return { ...rest, name: member.name, onchoose, onwait };
 	});
+
+	/** The user's line in a sheet. That it waits has every button there wait but those that save and close, and the one that asks again who was chosen. */
+	const waiting = (line: UserLine | undefined) => line && { ...line, waits: waits || line.waits };
+
+	/** The sheet that corrects a name, as the choice between both versions has it. */
+	const versions = {
+		get versions() {
+			return correcting.versions;
+		},
+		goOnWith: (version: 'mine' | 'theirs') =>
+			waits ? Promise.resolve() : correcting.goOnWith(version),
+		stopChoosing: () => {
+			correcting.stopChoosing();
+		}
+	};
 
 	// However that sheet goes, the focus is back in the one under it. That one can go with it.
 	const isPicking = $derived(picking !== undefined);
@@ -297,6 +344,16 @@ SPDX-License-Identifier: MIT
 	/** The members as the rows have them: as they were read last, but for what the server said of one since. */
 	export function membersNow(): readonly Member[] {
 		return choosing.members;
+	}
+
+	/** Whether anything of the members is being saved, also once its sheet has closed. Of what another screen of this page began, that is an addition and a name alone, as `SetupListsState.saving` has it. */
+	export function isSaving(): boolean {
+		return (
+			adding.saving ||
+			correcting.saving ||
+			archiving.saving !== undefined ||
+			choosing.saving !== undefined
+		);
 	}
 
 	/** Whether a sheet lies over the screen. */
@@ -319,20 +376,13 @@ SPDX-License-Identifier: MIT
 			user={content.user.id}
 			onedit={content.campaign.archived ? undefined : correct}
 			saving={correcting.inSheet ? undefined : (archiving.saving ?? choosing.saving)}
+			{waits}
 			{whyNot}
 		/>
 	{/if}
 	{#if !content.campaign.archived}
 		<div class="add" bind:this={add}>
-			<Button
-				variant="tonal"
-				aria-haspopup="dialog"
-				onclick={() => {
-					archiving.forget();
-					choosing.forget();
-					adding.open();
-				}}
-			>
+			<Button variant="tonal" aria-haspopup="dialog" aria-disabled={waits} onclick={openAdding}>
 				{m.member_add()}
 			</Button>
 		</div>
@@ -347,6 +397,7 @@ SPDX-License-Identifier: MIT
 			user={content.user.id}
 			onbringback={content.campaign.archived ? undefined : bringMemberBack}
 			saving={archiving.saving}
+			{waits}
 			{whyNot}
 		/>
 	{/if}
@@ -360,7 +411,7 @@ SPDX-License-Identifier: MIT
 		ready={adding.isReady}
 		unsaved={adding.inSheet}
 		notSaved={adding.whyNot}
-		user={adding.user.line}
+		user={waiting(adding.user.line)}
 		onpick={() => {
 			adding.user.ask();
 		}}
@@ -368,7 +419,9 @@ SPDX-License-Identifier: MIT
 			adding.user.chooseNobody();
 		}}
 		onagain={() => void adding.user.recognise()}
-		onsave={() => void seeThrough(adding.save())}
+		onsave={() => {
+			send(() => adding.save());
+		}}
 		oncancel={() => {
 			adding.discard();
 		}}
@@ -386,10 +439,12 @@ SPDX-License-Identifier: MIT
 		{unsaved}
 		notSaved={correcting.whyNot}
 		{archive}
-		user={choosing.line}
+		user={waiting(choosing.line)}
 		onpick={pickUser}
 		onasktounlink={askToUnlink}
-		onunlink={() => void seeThrough(choosing.unlink())}
+		onunlink={() => {
+			send(() => choosing.unlink());
+		}}
 		onkeep={() => {
 			choosing.keep();
 		}}
@@ -412,7 +467,7 @@ SPDX-License-Identifier: MIT
 	/>
 {/if}
 
-<ChooseVersion {correcting} {seeThrough} takeFocus={() => correctSheet?.takeFocus()} />
+<ChooseVersion correcting={versions} {seeThrough} takeFocus={() => correctSheet?.takeFocus()} />
 
 <style>
 	.heading {

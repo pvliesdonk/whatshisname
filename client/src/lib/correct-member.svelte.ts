@@ -42,6 +42,17 @@ export class CorrectMemberState extends ScreenCorrection<CorrectingMember, Roste
 		super(lastDone, page);
 		this.#api = api;
 		this.#kept = kept;
+		// Asked before `saving` is: what the first ask makes cannot be made while a value is derived.
+		kept.in(page.content.campaign.id);
+	}
+
+	/** Whether a correction of any member's name is being saved, also once its sheet has closed, or by another screen of this page. */
+	get saving(): boolean {
+		const { campaign, user } = this.page.content;
+		return this.#kept
+			.in(campaign.id)
+			.memberNames.waitingOf(user.id)
+			.some(({ text }) => text.saving);
 	}
 
 	/** Open the sheet on a member's name, or on what was typed there and not saved. */

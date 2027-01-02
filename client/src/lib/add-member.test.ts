@@ -528,4 +528,37 @@ describe('the sheet that adds a member', { tags: ['small'] }, () => {
 		expect(await readAgain()).toBe(true);
 		expect(sheet.inSheet).toBeUndefined();
 	});
+
+	it.each([
+		['keeps what is typed', () => sessionStorage],
+		[
+			'refuses to',
+			() => ({ getItem: refused, setItem: refused, removeItem: refused }) as unknown as Storage
+		]
+	])(
+		'counts as saving until the answer, also once it closed, in a browser that %s',
+		async (_, storage) => {
+			const notebook = saltRoad();
+			const held = Promise.withResolvers<undefined>();
+			const { sheet, type } = await sheetOver(
+				notebook,
+				async (request) => {
+					if (request.method === 'POST') await held.promise;
+					return serving(notebook)(request);
+				},
+				storage
+			);
+			type('Noor');
+			expect(sheet.saving).toBe(false);
+
+			const saved = sheet.save();
+			sheet.closed();
+
+			expect(sheet.saving).toBe(true);
+			held.resolve(undefined);
+			await saved;
+			expect(sheet.saving).toBe(false);
+			expect(names(notebook)).toEqual(['Joost', 'Zoë', 'Noor']);
+		}
+	);
 });
