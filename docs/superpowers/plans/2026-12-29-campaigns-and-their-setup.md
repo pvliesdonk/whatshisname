@@ -2131,7 +2131,7 @@ What section 42 needs to know of it:
 
 ### 42e. feat(client): show the sheet that makes a campaign
 
-Branch `feat/735-make-campaign`. Refs #735.
+Branch `feat/735-make-campaign`. Refs #735. Done: [#913](https://github.com/pvliesdonk/whatshisname/pull/913).
 
 The sheet that section 42's button opens, `view/MakeCampaignSheet.svelte`, on what 42c holds and with the lines of 42d: the two fields, "Its first member", the user with one button, and what the campaign starts with (`AdminMake`). No screen opens it yet.
 
