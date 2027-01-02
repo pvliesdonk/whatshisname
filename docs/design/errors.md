@@ -80,7 +80,7 @@ The client can offer the edited text as a correction of what is there, or as a n
 
 `https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#changed-since`, status 409. The request corrects something, and a field it would make different was changed after its `based_on`, or its `based_on` is an unknown position and nobody can tell ([API](api.md), Changing: `based_on`). Nothing of the request is saved, also not a field that nobody else changed.
 
-Two more members show what is there: `data` has each refused field with its value now, and no other field, an entity's list by its `id` as `list_id` and its parent as `parent_id`, null when it has none now, and `position` says up to which change that is true.
+Two more members show what is there: `data` has each refused field with its value now, and no other field, an entity's list by its `id` as `list_id` and its parent as `parent_id`, null when it has none now, which a move can be refused for too, and `position` says up to which change that is true.
 
 ```json
 {

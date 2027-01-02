@@ -590,6 +590,34 @@ async def test_a_move_is_answered_with_the_entity_in_its_new_list_and_is_in_its_
     assert (thing["changed"], thing["value"]["list_id"]) == (["list_id"], places)
 
 
+async def test_a_move_is_in_the_history_of_what_went_along_as_one_change(
+    notebook: Database, writer: httpx2.AsyncClient, campaign_id: UUID, added: dict[str, Any]
+) -> None:
+    mill, inn = (str(write_down(notebook, campaign_id, title)) for title in ("Mill", "Inn"))
+    entities = f"/api/campaigns/{campaign_id}/entities"
+    places = str(rows(notebook, LIST)[1]["id"])
+    stranger = added["data"]["id"]
+    position = added["position"]
+    for entity_id, parent_id in ((stranger, mill), (inn, stranger)):
+        said = {"based_on": position, "parent_id": parent_id}
+        position = (await writer.patch(f"{entities}/{entity_id}", json=said)).json()["position"]
+
+    moved = await writer.patch(added["address"], json={"based_on": position, "list_id": places})
+
+    assert moved.status_code == 200
+    assert moved.json()["data"] == {**added["data"], "list_id": places, "parent_id": None}
+    # The history of what went along has the same change, which shows all it touched.
+    changes = [
+        (await writer.get(f"{entities}/{entity_id}/changes")).json()["data"][0]
+        for entity_id in (stranger, inn)
+    ]
+    assert changes[0] == changes[1]
+    assert {thing["id"]: thing["changed"] for thing in changes[0]["things"]} == {
+        stranger: ["list_id", "parent_id"],
+        inn: ["list_id"],
+    }
+
+
 async def test_a_move_that_meets_another_is_refused_with_the_list_it_is_in_now(
     notebook: Database, writer: httpx2.AsyncClient, added: dict[str, Any]
 ) -> None:

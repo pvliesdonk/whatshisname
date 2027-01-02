@@ -128,6 +128,8 @@ _PARAMETERS_OF_ITS_OWN: Final = {
     "correct_campaign": {
         "path.campaign_id": {"dictionary": "campaigns_to_correct", "probability": 0.9}
     },
+    # Any list of the campaign, since an entity moves only to another than its own.
+    "correct_entity": {"body.list_id": {"dictionary": "lists_to_correct", "probability": 0.9}},
     "correct_list": {
         "path.list_id": {"dictionary": "lists_to_correct", "probability": 0.9},
         # Now and then a place no list ever has, for its 422.

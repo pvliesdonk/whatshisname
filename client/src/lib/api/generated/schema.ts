@@ -247,6 +247,7 @@ export interface paths {
          * Correct Entity
          * @description Correct an entity's title or summary, move it to another list, or put it below another.
          *
+         *     A move takes everything below the entity along, and leaves the entity itself below none.
          *     Nothing is saved when someone else changed one of the fields since the user read it.
          */
         patch: operations["correct_entity"];
@@ -975,8 +976,9 @@ export interface components {
          *
          *     ``parent_id`` puts it below that entity, one of its own list that is neither
          *     the entity itself nor below it, and null takes it out from below its parent.
-         *     No other field can be null. ``list_id`` and ``parent_id`` do not go
-         *     together: a moved entity has no parent in its new list.
+         *     No other field can be null. ``list_id`` moves it with everything below it,
+         *     and ``parent_id`` does not go together with that: a moved entity has no
+         *     parent in its new list.
          */
         EntityToCorrect: {
             /**
@@ -1619,7 +1621,8 @@ export interface components {
          * @description The fields of an entity that a correction was refused for, each as it is now.
          *
          *     A field that is left out was not refused. A ``parent_id`` of null says that
-         *     the entity is below none now.
+         *     the entity is below none now. A move can be refused for it as well, since it
+         *     takes the entity out from below its parent.
          */
         RefusedEntityFields: {
             /** Title */

@@ -767,6 +767,177 @@ def test_an_entity_in_an_archived_list_is_put_below_another_there(
     assert parents(database) == {mill: None, cellar: mill}
 
 
+def moving(quests: dict[str, Any], entity_id: UUID, to: UUID, read: Position) -> EntityCorrection:
+    """The move of an entity of that list's campaign to another list, from what was read."""
+    return EntityCorrection(quests["campaign_id"], entity_id, {"list_id": to}, read)
+
+
+def lists_and_parents(database: Database) -> dict[UUID, tuple[UUID, UUID | None]]:
+    """The list and the parent of each entity."""
+    return {each["id"]: (each["list_id"], each["parent_id"]) for each in rows(database, ENTITY)}
+
+
+@pytest.fixture
+def branch(database: Database, quests: dict[str, Any], anna: UUID) -> list[UUID]:
+    """A town, the harbour below it, an inn and a mill below that, and a cellar below the inn."""
+    town = added_below(database, stranger(quests), None, anna)
+    harbour = added_below(database, stranger(quests), town, anna)
+    inn, mill = (added_below(database, stranger(quests), harbour, anna) for _ in range(2))
+    return [town, harbour, inn, mill, added_below(database, stranger(quests), inn, anna)]
+
+
+def test_a_move_takes_everything_below_along_and_nothing_else(
+    database: Database, quests: dict[str, Any], places: UUID, branch: list[UUID], anna: UUID
+) -> None:
+    town, harbour, inn, mill, cellar = branch
+    smithy = added_below(database, stranger(quests), town, anna)
+    added_below(database, stranger(quests), None, anna)
+    before = {each["id"]: each for each in rows(database, ENTITY)}
+    last = rows(database, CHANGE)[-1]["number"]
+
+    its_own = {"title": "The harbour", "summary": "Silted up"}
+    move = also(moving(quests, harbour, places, position(database)), list_id=places, **its_own)
+    correct_entity(database, move, user_id=anna)
+
+    # What moved is below what it was below, but for the harbour itself, which alone has the texts.
+    moved = {
+        harbour: {**before[harbour], **its_own, "list_id": places, "parent_id": None},
+        **{each: {**before[each], "list_id": places} for each in (inn, mill, cellar)},
+    }
+    assert {each["id"]: each for each in rows(database, ENTITY)} == {**before, **moved}
+    assert (before[smithy]["parent_id"], before[cellar]["parent_id"]) == (town, inn)
+    # One change, in which each of them has a version, and no other entity has.
+    assert [each["number"] for each in rows(database, CHANGE)][-2:] == [last, last + 1]
+    versions = [each for each in rows(database, ENTITY_VERSION) if each["change_number"] > last]
+    assert {each["id"]: each for each in versions} == {
+        each: {**row, "change_number": last + 1, "removed": 0} for each, row in moved.items()
+    }
+    assert len(versions) == len(moved)
+
+
+# Both are off in every other test here.
+@pytest.mark.parametrize("nesting", [(1, 0), (0, 1)], ids=["out of nesting", "into nesting"])
+def test_nesting_plays_no_part_in_a_parent_or_in_a_move(
+    database: Database, quests: dict[str, Any], places: UUID, anna: UUID, nesting: tuple[int, int]
+) -> None:
+    with record_change(database, user_id=anna, campaign_id=quests["campaign_id"]) as write:
+        for list_id, has_nesting in zip((quests["id"], places), nesting, strict=True):
+            write.change(LIST, {"id": list_id, "has_nesting": has_nesting})
+    town = added_below(database, stranger(quests), None, anna)
+    inn = added_below(database, stranger(quests), town, anna)
+    cellar = added_below(database, stranger(quests), inn, anna)
+    assert parents(database) == {town: None, inn: town, cellar: inn}
+
+    correct_entity(database, moving(quests, inn, places, position(database)), user_id=anna)
+
+    assert lists_and_parents(database) == {
+        town: (quests["id"], None),
+        inn: (places, None),
+        cellar: (places, inn),
+    }
+
+
+def test_a_move_to_the_list_it_is_in_leaves_it_below_its_parent_whatever_was_read(
+    database: Database, quests: dict[str, Any], branch: list[UUID], anna: UUID
+) -> None:
+    before = rows(database, CHANGE)
+
+    to_its_own = moving(quests, branch[1], quests["id"], position(database))
+    correct_entity(database, to_its_own, user_id=anna)
+    correct_entity(database, replace(to_its_own, based_on=None), user_id=anna)
+
+    assert rows(database, CHANGE) == before
+
+
+def test_a_move_is_refused_when_the_parent_was_changed_since_also_when_it_was_taken_away(
+    database: Database, quests: dict[str, Any], places: UUID, branch: list[UUID], anna: UUID
+) -> None:
+    town, harbour, inn, *_ = branch
+    move = moving(quests, inn, places, position(database))
+
+    for parent_id in (town, None):
+        put_below(database, quests["campaign_id"], inn, parent_id, anna)
+        before = lists_and_parents(database)
+        with pytest.raises(ChangedSinceError) as refused:
+            correct_entity(database, move, user_id=anna)
+        assert refused.value.present == {"parent_id": parent_id}
+        assert lists_and_parents(database) == before
+
+    # A move clears it, so one that meets another has both to show.
+    put_below(database, quests["campaign_id"], inn, harbour, anna)
+    read = position(database)
+    correct_entity(database, moving(quests, inn, places, read), user_id=anna)
+    [loot] = [
+        each["id"]
+        for each in rows(database, LIST)
+        if (each["campaign_id"], each["name"]) == (quests["campaign_id"], "Loot")
+    ]
+    with pytest.raises(ChangedSinceError) as refused:
+        correct_entity(database, moving(quests, inn, loot, read), user_id=anna)
+    assert refused.value.present == {"list_id": places, "parent_id": None}
+
+
+def test_with_an_unknown_position_a_move_is_refused_with_the_parent_too(
+    database: Database, quests: dict[str, Any], places: UUID, branch: list[UUID], anna: UUID
+) -> None:
+    town, harbour, *_ = branch
+
+    # Nobody can tell whether the user saw the town below another either.
+    for entity_id, parent_id in ((harbour, town), (town, None)):
+        unknown = EntityCorrection(quests["campaign_id"], entity_id, {"list_id": places}, None)
+        with pytest.raises(ChangedSinceError) as refused:
+            correct_entity(database, unknown, user_id=anna)
+        assert refused.value.present == {"list_id": quests["id"], "parent_id": parent_id}
+
+
+def test_what_became_of_the_others_since_refuses_no_move_and_what_is_below_now_goes_along(
+    database: Database, quests: dict[str, Any], places: UUID, branch: list[UUID], anna: UUID
+) -> None:
+    town, harbour, inn, mill, cellar = branch
+    campaign_id, read = quests["campaign_id"], position(database)
+    boat = added_below(database, stranger(quests), harbour, anna)
+    put_below(database, campaign_id, mill, None, anna)
+    titled = EntityCorrection(campaign_id, inn, {"title": "The Anchor"}, position(database))
+    correct_entity(database, titled, user_id=anna)
+
+    correct_entity(database, moving(quests, harbour, places, read), user_id=anna)
+
+    assert lists_and_parents(database) == {
+        town: (quests["id"], None),
+        harbour: (places, None),
+        inn: (places, harbour),
+        mill: (quests["id"], None),
+        cellar: (places, inn),
+        boat: (places, harbour),
+    }
+
+
+def test_an_entity_put_below_one_that_moves_at_once_goes_along_or_is_refused(
+    database: Database, quests: dict[str, Any], places: UUID, anna: UUID
+) -> None:
+    town, inn = (added_below(database, stranger(quests), None, anna) for _ in range(2))
+    read = position(database)
+    below = EntityCorrection(quests["campaign_id"], inn, {"parent_id": town}, read)
+    together = Barrier(2)
+
+    def arrive(correction: EntityCorrection) -> str | None:
+        """Correct it, and say by which rule when that is refused."""
+        together.wait(timeout=30)
+        try:
+            correct_entity(database, correction, user_id=anna)
+        except ImpossibleParentError as refused:
+            return refused.rule
+        return None
+
+    with ThreadPoolExecutor(2) as threads:
+        moved, put = threads.map(arrive, (moving(quests, town, places, read), below))
+
+    assert moved is None
+    its_place = (places, town) if put is None else (quests["id"], None)
+    assert put in {None, "parent-in-another-list"}
+    assert lists_and_parents(database) == {town: (places, None), inn: its_place}
+
+
 def titles_in_order(database: Database, campaign_id: UUID) -> list[str]:
     """The titles of a campaign's entities, in the order they are found."""
     with database.reader.connect() as connection:
