@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, Literal
 from uuid import uuid7
 
-from sqlalchemy import and_, func, select
+from sqlalchemy import and_, exists, func, select
 
 from whatshisname.storage.changes import RequestAlreadySavedError, record_change
 from whatshisname.storage.entities import refuse_what_changed_since
@@ -227,6 +227,18 @@ def correct_campaign(database: Database, correction: CampaignCorrection, *, user
         write.change(CAMPAIGN, {"id": campaign_id, **differing})
         if present["archived"]:
             link_all_who_wait(write, campaign_id)
+
+
+def has_campaign(connection: Connection) -> bool:
+    """Tell whether the notebook has a campaign, in use or archived.
+
+    Args:
+        connection: What to read with.
+
+    Returns:
+        Whether there is one at all.
+    """
+    return bool(connection.scalar(select(exists(select(CAMPAIGN.c.id)))))
 
 
 def find_campaigns_with_member_counts(connection: Connection) -> Sequence[RowMapping]:

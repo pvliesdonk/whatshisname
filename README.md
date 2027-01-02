@@ -90,7 +90,7 @@ That makes `data`, which `compose.yaml` binds into the container at `/data`. To 
 - **It belongs to user 10001**, the user in the container, who must be able to write to it.
 - **Nobody else should be able to read it**, hence mode 700. The database will hold everything the group writes, not encrypted, and the server does not guard the file against other users of the machine. Whoever is root there, or may run Docker, can read it all the same.
 - **It is on a disk of this machine, not on a network share.** SQLite's write-ahead log does not work over a network file system. The server refuses to start where SQLite says so, but a share may claim to support it, and the database can then be damaged.
-- **It is a folder on the disk, not the disk itself.** On a day the disk is not mounted, a folder on it is missing and Docker refuses to start the container. The disk's own mount point would still be there, empty, and would look like a new notebook.
+- **It is a folder on the disk, not the disk itself.** On a day the disk is not mounted, a folder on it is missing and Docker refuses to start the container. The disk's own mount point would still be there, empty, and the server would start a new notebook in it, without your campaigns.
 
 At the start, the server goes by what is in the folder:
 
@@ -181,9 +181,15 @@ docker stop notebook-check
 
 A new notebook has no campaign. An admin makes each one in the app, the first one too, and only you can name the first admin:
 
-1. **Log in yourself**, at the notebook's address. The page says that you are not part of a campaign yet and that the notebook has no admin, and shows your identifier with a button to copy it. That is your *subject* at the login service.
-2. **Name yourself** as an admin: set `WHATSHISNAME_ADMINS` to it ([The login](#the-login)), in the `.env` file beside the compose file, and run `docker compose up --detach`. You stay logged in.
-3. **Load the page again, and make the campaign**: All campaigns, then Make a campaign. Give it a name, and its first member a name and, by Choose, a user. To be part of it, choose yourself. An admin who is not part of a campaign cannot read what the group writes in it.
+1. **Start it**, with the folder from [The data folder](#the-data-folder) and the settings from [The login](#the-login): `docker compose up --detach`. At each start, while there is no campaign and you have named no admin, `docker compose logs notebook` says:
+
+   ```
+   whatshisname: the notebook has no campaign, and no admin is named who can make one. Log in, copy the identifier that the page shows, and start the server with WHATSHISNAME_ADMINS set to it; README.md, The first campaign
+   ```
+
+2. **Log in yourself**, at the notebook's address. The page says that you are not part of a campaign yet and that the notebook has no admin, and shows your identifier with a button to copy it. That is your *subject* at the login service.
+3. **Name yourself** as an admin: set `WHATSHISNAME_ADMINS` to it ([The login](#the-login)), in the `.env` file beside the compose file, and run `docker compose up --detach` again, which restarts the notebook with it. If you wrote a compose file of your own, it needs the line for `WHATSHISNAME_ADMINS` that [`compose.yaml`](compose.yaml) has. You stay logged in.
+4. **Load the page again, and make the campaign**: All campaigns, then Make a campaign. Give it a name, and its first member a name and, by Choose, a user. To be part of it, choose yourself. An admin who is not part of a campaign cannot read what the group writes in it.
 
 The page shows an identifier only while the notebook has no admin. To name another admin later, have them log in once, and look up their subject at the login service. Authelia writes the subjects of all who have logged in to a new file with `authelia storage user identifiers export`, run where Authelia runs: the subject is the `identifier` beside the `username`, of the entry whose `service` is `openid`. Delete that file afterwards. With another login service, look for the user's `sub`. It is not their username or email address.
 
@@ -232,7 +238,7 @@ identity_providers:
 
 Authelia matches the redirect address exactly, letter case included. A login finds its user by their credential: Authelia's issuer, and the subject, a random identifier Authelia keeps in its database. The notebook stores both at a user's first login. At every login it also stores the user's name and username at Authelia (the claims `name` and `preferred_username`), in the place of the ones before, and no email address; a login never finds its user by them. Whoever is part of a campaign can read them of the users they share a campaign with and of those who are part of none, and can find anyone else by their exact username. They can also type the username of someone who has not logged in yet, for a member to wait for, one on the roster or one they add: the first user who logs in with that username is linked to the member, and so is part of that campaign. The notebook stores the username, and keeps it in that campaign's history. A user's credential cannot be replaced yet ([#746](https://github.com/pvliesdonk/whatshisname/issues/746), decision [0022](docs/decisions/0022-user-and-credential.md)). So everyone is a new user to the notebook after a move to another login service, and also when Authelia's database is lost, unless its identifiers were exported (`authelia storage user identifiers export`).
 
-In the notebook's compose file, beside the data folder's part and the campaign's name, set the login and give the route no ForwardAuth middleware:
+In the notebook's compose file, beside the data folder's part and `WHATSHISNAME_ADMINS`, set the login and give the route no ForwardAuth middleware:
 
 ```yaml
 services:

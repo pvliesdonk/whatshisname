@@ -2076,7 +2076,7 @@ What later sections need to know of it:
 
 ### 43. feat!: start a notebook without a campaign
 
-Branch `feat/488-no-first-campaign`. Refs #488.
+Branch `feat/488-no-first-campaign`. Refs #488. Done: [#916](https://github.com/pvliesdonk/whatshisname/pull/916).
 
 `storage/temporary_roster.py`, `make_first_campaign`, both settings and what reads them go, with `scripts/developer_roster.toml` and what the documents say of them. Nothing is built for a setting that is left over. A start makes no campaign and changes none, however many there are.
 
@@ -2094,8 +2094,16 @@ What section 44 needs to know of it:
 
 Branch `feat/488-say-no-admin`. Closes #488.
 
-At each start with no campaign and no admin named, the log says so, with `WHATSHISNAME_ADMINS` to fill in. The README's installation steps follow: start, log in, copy the identifier, name it, restart, make the campaign.
+At each start with no campaign, archived ones counted, and no admin named, the log says so once, with `WHATSHISNAME_ADMINS` to fill in and where its value comes from. `serve` asks after it has opened the database, and only when nobody is named. A test holds the line that the README quotes against the one a start gives. The README's installation steps follow: start, log in, copy the identifier, name it, restart, make the campaign.
 
 ## After the last stack
 
 The final pull request to `main` lists `Closes` for all twelve issues, #635, #763 and #860, `main` is merged in, `make test-browser` runs on the branch, and the owner merges with a merge commit. The roadmap's entry for the milestone changes there.
+
+It is a breaking change, so its title has a `!`, and its text says what an operator has to know:
+
+- **`WHATSHISNAME_FIRST_CAMPAIGN_NAME` and `WHATSHISNAME_TEMPORARY_ROSTER_FILE` are no longer read.** One that is left over does nothing, and no message says so. Both can go from the compose file and `.env`, with the line that binds the roster file.
+- **A notebook that has campaigns keeps them**, with their members.
+- **Who is in a campaign is changed in the app only.** When nobody is part of a campaign that is there, only an admin can let the first one in.
+- **A new notebook starts without a campaign.** An admin makes it in the app, and the operator names the first admin in `WHATSHISNAME_ADMINS`; the README, The first campaign, has the steps, and the log points there while there is neither.
+- **An empty data folder always starts a new notebook.** Without the setting for the campaign's name the server used to refuse one, which also caught a disk that was not mounted.
