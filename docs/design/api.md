@@ -8,7 +8,7 @@ What the routes under `/api` share, and the resources they serve. It is the buil
 |---|---|
 | `/api/campaigns` | The campaigns the user is part of, in the order they were made: each as one campaign, below |
 | `/api/campaigns/{campaign_id}` | One campaign: `id`, `name`, `archived`, `first_session_number`, `next_session_number` |
-| `/api/campaigns/{campaign_id}/lists` | The campaign's lists in their order, the archived ones too: `id`, `name`, `place`, `has_checkbox`, `archived` |
+| `/api/campaigns/{campaign_id}/lists` | The campaign's lists in their order, the archived ones too: `id`, `name`, `place`, `has_checkbox`, `has_nesting`, `archived` |
 | `/api/campaigns/{campaign_id}/members` | The campaign's members in the order they were added, the archived ones too: `id`, `name`, `user_id`, `waits_for`, `archived` |
 | `/api/campaigns/{campaign_id}/users` | The users to choose from when a member is linked, by name: `id`, `name`, `preferred_username`, `member`; with `preferred_username`, the one user who has that name (Users to link, below) |
 | `/api/campaigns/{campaign_id}/sessions` | The campaign's sessions in their order, the latest last: `id`, `number`, `date`, `title`, `asks_from` |
@@ -27,14 +27,14 @@ What the routes under `/api` share, and the resources they serve. It is the buil
 | `/api/campaigns/{campaign_id}/entities/{entity_id}/journal/append` | Adds text to the entity's entry for a session, starts that session when it has to, and adds the new entities that the text mentions: `request_id`, `session_id` or `start`, `text`, `new_entities` (Adding text to a journal, below) |
 | `/api/campaigns/{campaign_id}/sessions/start` | Starts the session that follows another, or gives the one started since: `follows`, `date` (Starting a session: `follows`, below) |
 | `/api/campaigns/{campaign_id}/members` | Adds a member to the campaign's roster, with their user, waiting for one, or without: `request_id`, `name`, `user_id` or `waits_for` (Adding a member, below) |
-| `/api/campaigns/{campaign_id}/lists` | Adds a list after the campaign's others that are in use: `request_id`, `name`, `has_checkbox` (Adding a list, below) |
+| `/api/campaigns/{campaign_id}/lists` | Adds a list after the campaign's others that are in use: `request_id`, `name`, `has_checkbox`, `has_nesting` (Adding a list, below) |
 
 | `PATCH` | Does |
 |---|---|
 | `/api/campaigns/{campaign_id}` | Renames a campaign, gives its first session another number, which every other session's follows, archives the campaign or brings it back: `based_on` and one or more of `name`, `first_session_number` and `archived` (Correcting a campaign, below) |
 | `/api/campaigns/{campaign_id}/entities/{entity_id}` | Corrects an entity's `title` or its `summary`, moves it to another list, `list_id`, or puts it below another entity, `parent_id`: `based_on` and the fields it changes, one or more (Changing: `based_on`, below) |
 | `/api/campaigns/{campaign_id}/entries/{entry_id}` | Replaces the text of an entry in an entity's journal, for any session, or empties the entry, and adds the new entities that the text mentions: `based_on`, `text`, `new_entities` with a `request_id` (Correcting an entry, below) |
-| `/api/campaigns/{campaign_id}/lists/{list_id}` | Renames a list, moves it among those in use, sets whether it has a checkbox, archives it or brings it back: `based_on` and at least one of `name`, `place`, `has_checkbox` and `archived` (Correcting a list, below) |
+| `/api/campaigns/{campaign_id}/lists/{list_id}` | Renames a list, moves it among those in use, sets its checkbox and its nesting, archives it or brings it back: `based_on` and at least one of `name`, `place`, `has_checkbox`, `has_nesting` and `archived` (Correcting a list, below) |
 | `/api/campaigns/{campaign_id}/members/{member_id}` | Renames a member, links or unlinks their user, has them wait for one, archives them or brings them back: `based_on` and one or more of `name`, `user_id`, `waits_for` and `archived` (Correcting a member, below) |
 
 The client reads the user's campaigns and, for an admin, every campaign ([The look](look.md), All campaigns), the lists, the entities, the members and the sessions ([The look](look.md), Main screen and The session sheet), and one entity for its journal ([The look](look.md), The panel), adds entities, adds text to an entity's journal, also with the start of a session ([The look](look.md), The panel and The sheet), starts sessions, asks for the titles that match while one is typed ([The look](look.md), The sheet) and after an `@` in a text (there, The popup after an @), corrects an entity's title and summary, moves one to another list, corrects or empties an entry ([The look](look.md), The panel), archives a campaign ([The look](look.md), Archiving the campaign; any campaign, for an admin: there, Archiving any campaign) and brings one back (there, Part of no campaign; any, for an admin: there, Bringing any campaign back), corrects a campaign's name and the number of its first session (there, Correcting the campaign's name and first session; of any campaign the name, for an admin: there, Renaming any campaign), adds a list (there, Adding a list), corrects a list's name and whether it has a checkbox (there, Correcting a list), moves one (there, Moving a list), archives one (there, Archiving a list) and brings one back (there, Bringing a list back), makes a campaign, for an admin, and reads every user to choose its first member from (there, Making a campaign), and adds a member, with a user, a username to wait for or neither, corrects a member's name, reads the users to link, links one to a member and unlinks one, the user themselves too, has a member wait for a username and takes that away again, and archives a member, the user's own too, and brings one back ([The look](look.md), Adding a member, Correcting a member, Linking a user, Unlinking a user, Waiting for a username and Archiving a member). Of the routes above it does not use three: the `GET` of one campaign, and the two of the history, a campaign's and an entity's.
@@ -348,12 +348,13 @@ An entity whose list is archived stays in it and is an entity like any other ([o
 
 ### Adding a list
 
-`POST /api/campaigns/{campaign_id}/lists` adds a list to the campaign, by its `name` and whether it has a checkbox, `has_checkbox`. Whoever is part of the campaign may ([#729](https://github.com/pvliesdonk/whatshisname/issues/729)).
+`POST /api/campaigns/{campaign_id}/lists` adds a list to the campaign, by its `name`, whether it has a checkbox, `has_checkbox`, and whether it nests its entities, `has_nesting` ([ontology](ontology.md), List). Whoever is part of the campaign may ([#729](https://github.com/pvliesdonk/whatshisname/issues/729)).
 
 - **It stands last of the lists in use.** The archived ones come after those, and each goes one place on in the same change. The request names no place; one that does is a 422.
 - **No two lists in use in a campaign have one name.** The second is refused as [`list-name-taken`](errors.md#list-name-taken), with the list that has the name. Capitals and the spaces around a name make no difference, and accents do: "loot" is taken by Loot. The name of an archived list is free, and so is one in another campaign.
 - **A name needs something besides spaces**, as a title does, and is otherwise stored and given as it was sent, with no longest length. Since names are compared, one of only the control characters U+001C to U+001F is a 422 too, though the pattern in the description lets it through.
 - **`has_checkbox` has to be sent**, as true or false; null, a text and a number are a 422.
+- **`has_nesting` may be left out**, and the list then has it off, so that an app that was open before the server was upgraded can still add a list ([#941](https://github.com/pvliesdonk/whatshisname/issues/941)). When it is sent, it is true or false, as `has_checkbox`.
 - **A repeat is recognised by its `request_id` before the name is looked at**, so it is not refused for the list that its first arrival added. After a refusal the `request_id` is still free.
 - **The answer is the list** as the campaign's lists have it, 201 the first time and 200 for a repeat, whatever became of it since.
 
@@ -411,10 +412,10 @@ An entity whose list is archived stays in it and is an entity like any other ([o
 
 ### Correcting a list
 
-`PATCH /api/campaigns/{campaign_id}/lists/{list_id}` takes `based_on` and at least one of `name`, `place`, `has_checkbox` and `archived`, for which everything under Changing: `based_on`, above, holds. Whoever is part of the campaign may correct any list of it ([#729](https://github.com/pvliesdonk/whatshisname/issues/729)).
+`PATCH /api/campaigns/{campaign_id}/lists/{list_id}` takes `based_on` and at least one of `name`, `place`, `has_checkbox`, `has_nesting` and `archived`, for which everything under Changing: `based_on`, above, holds. Whoever is part of the campaign may correct any list of it ([#729](https://github.com/pvliesdonk/whatshisname/issues/729)).
 
 - **It is answered with the list** as the campaign's lists have it, with 200.
-- **A correction with none of the four is a 422**, with the place `["body"]`, said by `minProperties` as for a member (Correcting a member, below). Null for any of them is a 422 too, and so is a `has_checkbox` or an `archived` that is not true or false.
+- **A correction with none of the five is a 422**, with the place `["body"]`, said by `minProperties` as for a member (Correcting a member, below). Null for any of them is a 422 too, and so is a `has_checkbox`, a `has_nesting` or an `archived` that is not true or false.
 - **A `name` is as for an addition**, and is refused in the same way, as [`list-name-taken`](errors.md#list-name-taken), when another list in use has it (Adding a list, above). The list's own name is no obstacle, so its capitals and the spaces around it can be corrected.
 - **[`changed-since`](errors.md#changed-since) goes first**: when someone changed a field to correct and the new name is taken too, the answer says only the former. After it come a `place` that the list cannot have, `last-list-in-use` and the name, in that order.
 - **`place` moves the list to that place**, counted from 1 among the lists in use, and the lists between move along in the same change. All of the campaign's lists then have places from 1 without a gap, the archived ones after those in use. With a new name beside it both are saved or neither, and the history tells each list that got another place.
@@ -429,6 +430,7 @@ An entity whose list is archived stays in it and is an entity like any other ([o
 - **Archiving, bringing back and a move can arrive twice** and get 200 the second time, as every correction does. So does a move to the last place when the list was archived in between, since it then keeps that place.
 - **An archived list is corrected like any other**, but for its place, and may get a name that a list in use has: only the names of lists in use have to differ.
 - **`has_checkbox` changes the list alone.** No entity in it is written, so what is recorded of them stays when the checkbox goes, and is there when it comes back ([ontology](ontology.md), Done). Whether an entity is done is not recorded yet.
+- **`has_nesting` changes the list alone too.** It says whether a client shows which of the list's entities is below which, and a parent that is recorded stays while it is off. Nothing else that the server does depends on it yet.
 - **A list the campaign does not have is a 404** with the `detail` "There is no such list in this campaign", the same for one of another campaign.
 
 ### Correcting an entry

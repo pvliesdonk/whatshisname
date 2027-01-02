@@ -33,6 +33,7 @@ function notebookOf(): Notebook {
 		name,
 		place: at + 1,
 		has_checkbox: false,
+		has_nesting: false,
 		archived: at > 1
 	}));
 	return { ...saltRoad(), lists };

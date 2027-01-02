@@ -14,6 +14,7 @@ const places: List = {
 	name: 'Places',
 	place: 2,
 	has_checkbox: false,
+	has_nesting: false,
 	archived: false
 };
 

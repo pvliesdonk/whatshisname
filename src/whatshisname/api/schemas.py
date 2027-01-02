@@ -123,12 +123,17 @@ class CampaignForAdmin(BaseModel):
 
 
 class List(BaseModel):
-    """A list of a campaign's. The lists come in the order of their ``place``."""
+    """A list of a campaign's. The lists come in the order of their ``place``.
+
+    ``has_nesting`` says whether a client shows which of its entities is below
+    which.
+    """
 
     id: UUID
     name: str
     place: int
     has_checkbox: bool
+    has_nesting: bool
     archived: bool
 
 
@@ -300,6 +305,7 @@ class ListValue(BaseModel):
     name: str
     place: int
     has_checkbox: bool
+    has_nesting: bool
     archived: bool
 
 
@@ -663,10 +669,11 @@ class ListToCorrect(Correction):
     of the lists in use, from 1 to as many as there are with this one, and the
     lists between move along; an archived list cannot be given another than it
     has.
-    ``has_checkbox`` false changes nothing about the entities in the list.
+    Neither ``has_checkbox`` nor ``has_nesting`` changes anything about the
+    entities in the list.
     ``archived`` true puts the list after those in use, so it goes without a
     ``place``, and false brings it back, at ``place`` or else last of those in
-    use. None of the four can be null.
+    use. None of the five can be null.
     """
 
     # Something beside based_on, as for a member.
@@ -685,13 +692,14 @@ class ListToCorrect(Correction):
     place: ListPlace = Field(default=1, json_schema_extra=_without_default)
     # Strict, as whether a member is archived.
     has_checkbox: bool = Field(default=False, strict=True, json_schema_extra=_without_default)
+    has_nesting: bool = Field(default=False, strict=True, json_schema_extra=_without_default)
     archived: bool = Field(default=False, strict=True, json_schema_extra=_without_default)
 
     @model_validator(mode="after")
     def _has_something_to_correct(self) -> Self:
         """Refuse a correction that names no field."""
         if self.model_fields_set <= {"based_on"}:
-            message = "none of name, place, has_checkbox and archived"
+            message = "none of name, place, has_checkbox, has_nesting and archived"
             raise ValueError(message)
         return self
 
@@ -917,6 +925,14 @@ class ListToAdd(Addition):
     name: ListName
     # Strict, as whether a member is archived.
     has_checkbox: bool = Field(strict=True)
+    # May be left out, as by a client from before there was nesting.
+    has_nesting: bool = Field(
+        default=False,
+        strict=True,
+        description="Whether a client shows which of its entities is below which. Left out, "
+        "it does not",
+        json_schema_extra=_without_default,
+    )
 
 
 class EntityToAdd(Addition):
@@ -1042,6 +1058,7 @@ class RefusedListFields(BaseModel):
     name: str = Field(default="", json_schema_extra=_without_default)
     place: int = Field(default=0, json_schema_extra=_without_default)
     has_checkbox: bool = Field(default=False, json_schema_extra=_without_default)
+    has_nesting: bool = Field(default=False, json_schema_extra=_without_default)
     archived: bool = Field(default=False, json_schema_extra=_without_default)
 
 

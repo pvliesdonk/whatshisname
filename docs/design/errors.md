@@ -92,7 +92,7 @@ Two more members show what is there: `data` has each refused field with its valu
 }
 ```
 
-For a campaign `data` has those of `name`, `first_session_number` and `archived` that were refused ([API](api.md), Correcting a campaign). For a list it has those of `name`, `place`, `has_checkbox` and `archived` that were refused; its place also changes when another list is moved, archived or brought back, or when a list is added ([API](api.md), Correcting a list). For a member it has those of `name`, `user_id`, `waits_for` and `archived` that were refused ([API](api.md), Correcting a member); a `user_id` of null says that the member has no user now, and a `waits_for` of null that they wait for nobody. A link and a name to wait for take each other's place, so `data` can have one of these two that the correction did not name ([API](api.md), Waiting for a user). For an entry it has the `text`, always, which is empty when the entry was emptied since ([API](api.md), Correcting an entry), and beside it `mentioned_entities`, the entities that this text mentions with their titles now ([API](api.md), A journal).
+For a campaign `data` has those of `name`, `first_session_number` and `archived` that were refused ([API](api.md), Correcting a campaign). For a list it has those of `name`, `place`, `has_checkbox`, `has_nesting` and `archived` that were refused; its place also changes when another list is moved, archived or brought back, or when a list is added ([API](api.md), Correcting a list). For a member it has those of `name`, `user_id`, `waits_for` and `archived` that were refused ([API](api.md), Correcting a member); a `user_id` of null says that the member has no user now, and a `waits_for` of null that they wait for nobody. A link and a name to wait for take each other's place, so `data` can have one of these two that the correction did not name ([API](api.md), Waiting for a user). For an entry it has the `text`, always, which is empty when the entry was emptied since ([API](api.md), Correcting an entry), and beside it `mentioned_entities`, the entities that this text mentions with their titles now ([API](api.md), A journal).
 
 A client shows its user both texts and sends what they choose, with every field that is still to change, based on the `position` of the refusal: if someone changed a refused field once more in between, that is refused again. A field that was not refused can go with it: nobody had changed it up to that position, or it already had the value sent.
 
@@ -148,7 +148,7 @@ Two more fields show the list that has the name: `data`, as the campaign's lists
   "title": "Another list in use has that name",
   "status": 409,
   "position": "AAECAwQFBgcICQoLDA0ODwAAAAAAAAAH",
-  "data": { "id": "…", "name": "Loot", "place": 5, "has_checkbox": true, "archived": false }
+  "data": { "id": "…", "name": "Loot", "place": 5, "has_checkbox": true, "has_nesting": false, "archived": false }
 }
 ```
 
@@ -166,7 +166,7 @@ Two more fields show the list: `data`, as the campaign's lists have it, and `pos
   "title": "Nothing is added to an archived list or moved into it",
   "status": 409,
   "position": "AAECAwQFBgcICQoLDA0ODwAAAAAAAAAH",
-  "data": { "id": "…", "name": "Loot", "place": 5, "has_checkbox": true, "archived": true }
+  "data": { "id": "…", "name": "Loot", "place": 5, "has_checkbox": true, "has_nesting": false, "archived": true }
 }
 ```
 
