@@ -1770,7 +1770,7 @@ Branch `chore/735-developer-admin`. Refs #735. Done: [#886](https://github.com/p
 
 ### 40b. feat(client): read every campaign for an admin
 
-Branch `feat/735-read-every-campaign`. Refs #735.
+Branch `feat/735-read-every-campaign`. Refs #735. Done: [#887](https://github.com/pvliesdonk/whatshisname/pull/887).
 
 What the screen reads, without the screen: three files of source, `client.ts`, `every-campaign.svelte.ts` and `campaign.svelte.ts`, and their tests.
 
@@ -1800,7 +1800,19 @@ Branch `refactor/735-screen-frame`. Refs #735.
 `CampaignScreen.svelte` needs a campaign that was read. What a screen has without one moves to a component of its own, which `CampaignScreen.svelte` then uses: the document's title, `main` with its bar, the focus as it opens and when a control goes, the scrolling and the safe areas. Nothing changes for a user, and the tests of the roster and the setup stay as they are.
 
 - **The guard against double taps stays in `CampaignScreen.svelte`** ([#874](https://github.com/pvliesdonk/whatshisname/issues/874)): a list with no more than Back needs none.
-- **The links in the menu:** `CampaignLinks.svelte` becomes a component that shows the links it is given and a divider, so that the menu can have it twice.
+- **The links in the menu:** `CampaignLinks.svelte` becomes a component that shows the links it is given and a divider, so that the menu can have it twice. It is `MenuLinks.svelte` from then on, since not every link is a campaign's.
+- **What stays in `CampaignScreen.svelte`:** the lines and the column of 40rem. The line of a failed read has words about the campaign, and the list that comes next is 412 px wide.
+- **When a control goes:** what had the focus has to be looked at before the line with that control goes, and the line of a failed read stands outside `main`. So whoever shows the lines does that, in its own script, with `takeFocusAsLinesGo`.
+
+What later sections need to know of it:
+
+| Section | What it finds |
+|---|---|
+| 40 | `view/ScreenFrame.svelte` takes `title`, `onback`, `isCovered`, the content and, for the bar, `campaign`, which a screen without one leaves out. The content fills the width. Bound with `bind:this` it has `takeFocus()` and `isFocusFree()`; before it is on the page there is nothing bound, so call them as `frame?.takeFocus()` |
+| 40 | `takeFocusAsLinesGo(() => [<whether each line shows>], () => frame?.takeFocus())` in `view/as-lines-go.svelte.ts`, called in the script of the component that shows the lines: for a line with Try again |
+| 40 | `view/MenuLinks.svelte` takes `links`, each with a `name` and an `address` from `resolve()`, and ends with the divider. A second one under the first, in `CampaignRoute.svelte`, gives All campaigns its two dividers, and alone it is the menu's first line |
+| 40 | The screen takes the focus as it opens before its caller's own `onMount` and `$effect` run, `onread` of `CampaignScreen.svelte` included. So none of these may open a sheet by itself then; none does |
+| 41 | The guard against double taps is not in the frame: a screen where a tap can bring another button under the finger puts `stopSecondTaps()` on its window, as `CampaignScreen.svelte` does |
 
 ### 40. feat(client): show an admin every campaign
 

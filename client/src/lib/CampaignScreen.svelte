@@ -3,24 +3,24 @@ SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 SPDX-License-Identifier: MIT
 -->
 <script lang="ts">
-	import { onMount, tick, untrack, type Snippet } from 'svelte';
+	import { onMount, untrack, type Snippet } from 'svelte';
 	import ArchivedLine from '#lib/view/ArchivedLine.svelte';
 	import BehindLine from '#lib/view/BehindLine.svelte';
-	import ScreenBar from '#lib/view/ScreenBar.svelte';
+	import ScreenFrame from '#lib/view/ScreenFrame.svelte';
 	import type { ArchiveCampaign } from '#lib/archive-campaign.svelte.ts';
 	import type { ScreenProps } from '#lib/campaign-screens.ts';
 	import type { LastDone } from '#lib/last-done.svelte.ts';
 	import { login, onShownAgain } from '#lib/login.svelte.ts';
-	import { m } from '#lib/paraglide/messages.js';
 	import type { ScreenReads } from '#lib/screen-reads.ts';
+	import { takeFocusAsLinesGo } from '#lib/view/as-lines-go.svelte.ts';
 	import { stopSecondTaps } from '#lib/view/double-tap.ts';
 
 	/**
-	 * What every screen of a campaign beside its page has around what is its own: the bar with Back,
-	 * the line that says that the campaign is archived, with Bring back, the one that says that it
-	 * could not be read again, and what was done last. All of it scrolls as one. It reads the campaign
-	 * again as the page is shown again, takes the focus as it opens and when the control that had it
-	 * goes, and stops the second tap of two.
+	 * What every screen of a campaign beside its page has around what is its own: what any screen has
+	 * (ScreenFrame.svelte), the line that says that the campaign is archived, with Bring back, the one
+	 * that says that it could not be read again, and what was done last. All of it scrolls as one. It
+	 * reads the campaign again as the page is shown again, has the screen take the focus when one of
+	 * these lines goes with the control that had it, and stops the second tap of two.
 	 */
 	let {
 		title,
@@ -57,8 +57,6 @@ SPDX-License-Identifier: MIT
 		children: Snippet;
 	} = $props();
 
-	const titleId = $props.id();
-
 	onMount(() =>
 		onShownAgain(document, () => {
 			kept.showAgain(content.user.id);
@@ -81,49 +79,36 @@ SPDX-License-Identifier: MIT
 
 	const stopSecondTap = stopSecondTaps();
 
-	let main: HTMLElement | undefined = $state();
+	let frame: { takeFocus: () => void; isFocusFree: () => boolean } | undefined = $state();
 
 	/** Gives focus to the screen, unless something has it or a sheet lies over it. */
 	export function takeFocus(): void {
-		if (isCovered) return;
-		if (document.activeElement === document.body) main?.focus({ preventScroll: true });
+		frame?.takeFocus();
 	}
-	onMount(takeFocus);
 
 	/** Whether no control has the focus: nothing has it, or the screen itself. */
 	export function isFocusFree(): boolean {
-		const has = document.activeElement;
-		return has === document.body || has === main;
+		return frame?.isFocusFree() ?? false;
 	}
 
 	/** Whether it says that the campaign could not be read again. */
 	const isBehind = $derived(reader.failed && !login.ended);
 	// Bring back and Try again go with the line that they are in, and their focus with them.
-	$effect.pre(() => {
-		const lines = [content.campaign.archived, isBehind];
-		if (lines.every(Boolean) || document.activeElement === document.body) return;
-		void tick().then(takeFocus);
-	});
+	takeFocusAsLinesGo(() => [content.campaign.archived, isBehind], takeFocus);
 </script>
-
-<svelte:head>
-	<title>{m.screen_page_title({ screen: title, app: m.app_title() })}</title>
-</svelte:head>
 
 <!-- A tap here can bring what changes something or throws it away under the finger. -->
 <svelte:window onclickcapture={stopSecondTap} onkeydowncapture={stopSecondTap} />
 
 <BehindLine {isBehind} failure={reader.failure} onagain={reads.read} />
 
-<!-- Takes focus as it opens, so that a screen reader starts at its title and a keyboard at Back;
-     it is no control, so it takes no ring. -->
-<main bind:this={main} aria-labelledby={titleId} tabindex="-1">
-	<ScreenBar
-		{titleId}
-		{title}
-		campaign={isNamedInBar ? content.campaign.name : undefined}
-		{onback}
-	/>
+<ScreenFrame
+	bind:this={frame}
+	{title}
+	campaign={isNamedInBar ? content.campaign.name : undefined}
+	{onback}
+	{isCovered}
+>
 	<!-- Both are kept while they are empty, so that what they say is announced. -->
 	<div aria-live="polite">
 		{#if content.campaign.archived}
@@ -140,24 +125,9 @@ SPDX-License-Identifier: MIT
 		</div>
 		{@render children()}
 	</div>
-</main>
+</ScreenFrame>
 
 <style>
-	/* It scrolls below the status bar, where nothing passes under that, and its end is clear of
-	   the phone's home bar. */
-	main {
-		flex: 1;
-		min-height: 0;
-		margin-block-start: env(safe-area-inset-top);
-		overflow-y: auto;
-		padding-block-end: calc(1rem + env(safe-area-inset-bottom));
-	}
-
-	main:focus {
-		outline: none;
-		animation: none;
-	}
-
 	/* As wide as the canvas has it on a tablet. */
 	.column {
 		max-width: 40rem;

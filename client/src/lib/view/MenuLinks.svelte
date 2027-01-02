@@ -5,24 +5,20 @@ SPDX-License-Identifier: MIT
 <script lang="ts">
 	// m3-svelte's state layer, the m3-layer class its own list items take.
 	import 'm3-svelte/etc/layer';
-	import { m } from '#lib/paraglide/messages.js';
 
-	/** What the top bar's menu holds above the user's own lines: the links to the campaign's other screens. */
+	/** Links to other screens in the top bar's menu, above its other lines, with a line across under them. */
 	let {
-		roster,
-		setup
+		links
 	}: {
-		/** The address of the campaign's roster, from resolve(). */
-		roster: string;
-		/** The address of the campaign's setup, from resolve(). */
-		setup: string;
+		/** What each says and the address it leads to, from resolve(), in their order. */
+		links: readonly { readonly name: string; readonly address: string }[];
 	} = $props();
 </script>
 
-<!-- eslint-disable svelte/no-navigation-without-resolve -- the caller's, which passes addresses from resolve() -->
-<a class="m3-layer type-body-large" href={roster}>{m.roster()}</a>
-<a class="m3-layer type-body-large" href={setup}>{m.campaign_setup()}</a>
-<!-- eslint-enable svelte/no-navigation-without-resolve -->
+{#each links as { name, address } (address)}
+	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the caller's, which passes addresses from resolve() -->
+	<a class="m3-layer type-body-large" href={address}>{name}</a>
+{/each}
 <hr />
 
 <style>
