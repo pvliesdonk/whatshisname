@@ -38,6 +38,7 @@ import {
 	servedCampaign
 } from './campaign.ts';
 import { doubleTap } from './double-tap.ts';
+import { settled } from './floor.ts';
 
 const roster = (page: Page) => page.getByRole('main', { name: m.roster() });
 const mill = (page: Page) => page.getByRole('article', { name: 'The Old Mill' });
@@ -467,6 +468,15 @@ const search = (page: Page, name = 'Sanne') =>
 const userButton = (page: Page, name: string, member = 'Sanne') =>
 	picker(page, member).getByRole('button', { name: new RegExp(`^${name}`) });
 
+/** Scrolls the picker, once it has risen, until this user stands at its top, well above the sheet under it. */
+async function bringToTop(page: Page, user: Locator): Promise<void> {
+	await expect(user).toBeVisible();
+	await settled(page);
+	await user.evaluate((each) => {
+		each.scrollIntoView({ block: 'start' });
+	});
+}
+
 /** So many users more to choose from. */
 const guestsOf = (length: number) =>
 	Array.from({ length }, (_, at) => ({
@@ -585,6 +595,7 @@ for (const { where, size } of [
 
 			// And the scrim under the users at the top, where a tap closes the sheet.
 			await chooseButton(page).click();
+			await bringToTop(page, userButton(page, 'noor'));
 			await doubleTap(page, userButton(page, 'noor'), /^DIALOG$/);
 			await expect(picker(page)).toHaveCount(0);
 			await expect(editSheet(page).getByText('noor.el.amrani', { exact: true })).toBeVisible();
@@ -611,6 +622,7 @@ test(
 
 		await expect(last).toBeFocused();
 		await expect(cancel).toBeInViewport({ ratio: 1 });
+		await settled(page);
 		const [row, foot] = [await last.boundingBox(), await cancel.boundingBox()];
 		if (!row || !foot) throw new Error('the user or Cancel has no box');
 		expect(row.y + row.height).toBeLessThanOrEqual(foot.y);
@@ -705,6 +717,7 @@ test(
 			wait
 		])
 			await expect(each).toBeInViewport({ ratio: 1 });
+		await settled(page);
 		const [button, cancel] = [
 			await wait.boundingBox(),
 			await picker(page).getByRole('button', { name: m.sheet_cancel() }).boundingBox()
@@ -879,6 +892,7 @@ test(
 		expect(sent).toEqual([]);
 
 		await chooseInAdd(page).click();
+		await bringToTop(page, userButton(page, 'noor', 'Noor'));
 		await doubleTap(page, userButton(page, 'noor', 'Noor'), /^DIALOG$/);
 		await expect(
 			memberSheet(page).getByText(m.member_user_on_add({ user: 'noor.el.amrani' }))
@@ -1023,7 +1037,7 @@ for (const { where, size } of [
 			await page.goto(`/${await addressOf(page, 'roster')}`);
 			await pencil(page, 'Joost').click();
 			await expect(editedName(page)).toBeFocused();
-			// In one go, since the sheet may still be on its way up.
+			await settled(page);
 			const boxes = await editSheet(page).evaluate((sheet) =>
 				[...sheet.querySelectorAll('input, button')].map((each) => {
 					const { x, y, width, height } = each.getBoundingClientRect();
@@ -1247,7 +1261,8 @@ for (const { where, size, text } of [
 			await pencil(page, 'Anna').click();
 			await expect(editedName(page)).toBeFocused();
 			const archive = inEditSheet(page, m.member_archive());
-			await archive.click({ trial: true });
+			// Not by a trial click: the roster can hear that, and takes it for the first of two taps.
+			await settled(page);
 			const box = await archive.boundingBox();
 			if (!box) throw new Error('Archive has no box');
 
@@ -1368,7 +1383,9 @@ for (const { where, size, text } of [
 			});
 			await openSheetOfJoost(page);
 			await page.addStyleTag({ content: `:root { font-size: ${text}; }` });
-			await unlinkButton(page).click({ trial: true });
+			// A trial tap and not a trial click, as for Archive above: it sends no click. It also scrolls
+			// Unlink out from under the sheet's foot.
+			await unlinkButton(page).tap({ trial: true });
 			const box = await unlinkButton(page).boundingBox();
 			if (!box) throw new Error('Unlink has no box');
 
