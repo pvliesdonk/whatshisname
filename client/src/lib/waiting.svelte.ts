@@ -7,10 +7,11 @@
 
 import type { AddSheetState } from '#lib/add-sheet.svelte.ts';
 import type { Entity } from '#lib/api/client.ts';
+import type { NumberedSession } from '#lib/campaign.svelte.ts';
 import type { CorrectSheetState } from '#lib/correct-sheet.svelte.ts';
 import type { JournalReader } from '#lib/journal.svelte.ts';
 import type { KeptHere, LeftIn } from '#lib/kept-campaigns.svelte.ts';
-import type { KeptEntryCorrections } from '#lib/kept-texts.svelte.ts';
+import { sessionOf, type KeptEntryCorrections } from '#lib/kept-texts.svelte.ts';
 import type { AnyWaiting } from '#lib/kept-typed.ts';
 import { UnsavedEntity } from '#lib/new-entity.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
@@ -19,6 +20,14 @@ import { typedText } from '#lib/view/typed-mentions.ts';
 
 /** Where all that is typed in the campaign is kept until it is saved, and what else is left over. */
 type Kept = Omit<KeptHere, 'lastOf'>;
+
+/** The campaign that the page has open. */
+export interface CampaignOfWaiting {
+	/** As the page shows it, which says who is logged in. */
+	readonly shown: Pick<ShownCampaign, 'content'>;
+	/** Gives the number that a session has now, as far as the page knows. */
+	readonly numberNow: (session: NumberedSession) => number;
+}
 
 /** The sheets that something typed shows in while they are open. */
 export interface TypingSheets {
@@ -98,27 +107,29 @@ function notSaving<Each extends WithSaving>(waiting: readonly Each[]): readonly 
  * brought back. What names no campaign is no part of that one, and is left over in it too.
  */
 export class Waiting {
-	readonly #campaign: ShownCampaign;
+	readonly #campaign: CampaignOfWaiting['shown'];
+	readonly #numberNow: CampaignOfWaiting['numberNow'];
 	readonly #kept: Kept;
 	readonly #sheets: TypingSheets;
 	readonly #panel: OpenPanel;
 	readonly #inNone: InNoCampaign;
 
 	/**
-	 * @param campaign - The campaign as the page shows it, which says who is logged in.
+	 * @param campaign - The campaign that is open.
 	 * @param kept - Where what is typed is kept.
 	 * @param sheets - The sheets it is typed in.
 	 * @param panel - The panel that is open.
 	 * @param inNone - Who is logged in when there is no campaign to say so.
 	 */
 	constructor(
-		campaign: ShownCampaign,
+		campaign: CampaignOfWaiting,
 		kept: Kept,
 		sheets: TypingSheets,
 		panel: OpenPanel,
 		inNone: InNoCampaign
 	) {
-		this.#campaign = campaign;
+		this.#campaign = campaign.shown;
+		this.#numberNow = campaign.numberNow;
 		this.#kept = kept;
 		this.#sheets = sheets;
 		this.#panel = panel;
@@ -191,7 +202,7 @@ export class Waiting {
 						text.discard();
 					}
 				})),
-			...this.#notInSheet(kept.entries.waitingOf(user))
+			...this.#notInSheet(this.#entriesIn(kept, user))
 				.filter(isLeft)
 				.map(({ entry, title, session, text }) => ({
 					id: `entry-${mark}-${entry}`,
@@ -280,7 +291,14 @@ export class Waiting {
 
 	get #keptEntries() {
 		const user = this.#user;
-		return user === undefined ? [] : this.#kept.entries.waitingOf(user);
+		return user === undefined ? [] : this.#entriesIn(this.#kept, user);
+	}
+
+	/** The corrections of entries that the user typed in one campaign, each with the number that its session has now. */
+	#entriesIn({ entries }: Pick<Kept, 'entries'>, user: string) {
+		return entries
+			.waitingOf(user)
+			.map((each) => ({ ...each, session: this.#numberNow(sessionOf(each)) }));
 	}
 
 	/** The corrections of entries, apart from the one in the open sheet. */

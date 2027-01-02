@@ -55,7 +55,8 @@ async function waitingFor({
 	const campaigns = await keptFor(isPutOut ? undefined : read.shown.content);
 	const kept = campaigns.in('salt-road');
 	const waiting = new Waiting(
-		shown,
+		// The sessions got other numbers since: what was the second is the fifth.
+		{ shown, numberNow: ({ id, number }) => (id === 'second' ? 5 : number) },
 		campaigns.at({ id: 'salt-road' }),
 		{ add: { inSheet: undefined }, correct: { inSheet: undefined }, ...sheets },
 		{ entity: undefined, journal: undefined, correctsEntries: true, ...panel },
@@ -73,8 +74,8 @@ async function waitingFor({
 		correction.title = 'The Mug';
 		return correction;
 	}
-	function correctEntry(place: typeof inn) {
-		const second = { ...place, entry: `entry-of-${place.entity}`, session: 2 };
+	function correctEntry(place: typeof inn, session_id?: string) {
+		const second = { ...place, entry: `entry-of-${place.entity}`, session: 2, session_id };
 		const correction = kept.entries.of(second);
 		correction.begin({ position, text: 'Open.' });
 		correction.text = 'Burned down.';
@@ -105,6 +106,20 @@ describe('what is typed and not saved', { tags: ['small'] }, () => {
 			m.correction_left_over({ title: harbour.title }),
 			m.entry_correction_left_over({ title: harbour.title, number: 2 })
 		]);
+	});
+
+	it('names the session of a corrected entry by the number it has now', async () => {
+		const journal = { entries: [], failed: false };
+		const { waiting, correctEntry } = await waitingFor({ panel: { entity: 'inn', journal } });
+		for (const place of [inn, harbour]) correctEntry(place, 'second');
+
+		expect(waiting.notSaved.map(({ words }) => words)).toEqual([
+			m.entry_correction_not_saved({ title: 'The Bitter Cup', number: 5 })
+		]);
+		expect(waiting.leftOver.map(({ about }) => about)).toEqual([
+			m.entry_correction_left_over({ title: harbour.title, number: 5 })
+		]);
+		expect(waiting.outOfReach).toMatchObject([{ session: 5, session_id: 'second' }]);
 	});
 
 	it('is not left over of an entity in an archived list, which has a panel', async () => {

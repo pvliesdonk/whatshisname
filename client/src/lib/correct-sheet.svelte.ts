@@ -106,11 +106,11 @@ export class CorrectSheetState {
 
 	/** Open it on what was typed there and not saved, or else on this start. */
 	openEntry(
-		{ user, entity, entry, title, session }: EntryPlace,
+		{ user, entity, entry, title, session, session_id }: EntryPlace,
 		start?: { readonly position: string; readonly text: string }
 	): void {
 		this.#lastDone.forget();
-		const place = { user, entity, entry, title, session };
+		const place = { user, entity, entry, title, session, session_id };
 		const typed = this.#kept.entries.of(place);
 		if (start) typed.begin(start);
 		this.#open = { ...place, typed };

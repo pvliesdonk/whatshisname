@@ -10,6 +10,7 @@
 
 import { SvelteMap } from 'svelte/reactivity';
 import type { Campaign, EntityToAdd, TextToAdd } from '#lib/api/client.ts';
+import type { NumberedSession } from '#lib/campaign.svelte.ts';
 import {
 	CAMPAIGN_FIELDS,
 	UnsavedCampaignCorrection,
@@ -147,6 +148,16 @@ export interface EntryPlace extends Place {
 	readonly entry: string;
 	/** The number of the entry's session as it was when the text was typed. */
 	readonly session: number;
+	/** The id of that session, by which its present number is found; none of what was kept without. */
+	readonly session_id?: string | undefined;
+}
+
+/** The session of an entry that is corrected, as it was known when the text was typed. */
+export function sessionOf({
+	session,
+	session_id
+}: Pick<EntryPlace, 'session' | 'session_id'>): NumberedSession {
+	return { id: session_id, number: session };
 }
 
 /** A text that is not saved, and what it is about. */
@@ -553,7 +564,7 @@ export class KeptEntryCorrections extends KeptByPlace<
 			{
 				prefix: prefixOf('entry', campaign),
 				ids: ['entity', 'entry'],
-				names: ['title', 'session'],
+				names: ['title', 'session', 'session_id'],
 				isKept: isKeptEntryCorrection,
 				open: (keeper, kept) => new UnsavedEntryCorrection(keeper, kept),
 				toSave: (correction) => correction
@@ -906,6 +917,7 @@ const ENTRY_RULES: FieldRules<(typeof ENTRY_FIELDS)[number]> = {
 
 function isKeptEntryCorrection(value: unknown): value is Kept<EntryCorrectionAsTyped> {
 	if (!areKeptFields(value, ENTRY_RULES) || !('session' in value)) return false;
+	if ('session_id' in value && !isText(value.session_id)) return false;
 	// What is typed has no spaces alone. What came from the server can: what is blank there
 	// is not the same to a character.
 	const typed = [value.words, ...(value.sent ?? [])];

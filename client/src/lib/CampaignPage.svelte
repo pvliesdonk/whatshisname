@@ -54,6 +54,7 @@ SPDX-License-Identifier: MIT
 	import type { UnsavedEntity } from '#lib/new-entity.svelte.ts';
 	import { JournalReader } from '#lib/journal.svelte.ts';
 	import type { KeptCampaigns } from '#lib/kept-campaigns.svelte.ts';
+	import { sessionOf } from '#lib/kept-texts.svelte.ts';
 	import { LastDone } from '#lib/last-done.svelte.ts';
 	import { MoveSheetState } from '#lib/move-sheet.svelte.ts';
 	import type { EntityMove } from '#lib/move.svelte.ts';
@@ -539,7 +540,7 @@ SPDX-License-Identifier: MIT
 
 	/** What is typed and not saved, where it does not show by itself. */
 	const waiting: Waiting = new Waiting(
-		shownCampaign,
+		{ shown: shownCampaign, numberNow: (session) => sessions.numberNow(session) },
 		kept,
 		{ add: addSheet, correct: correctSheet },
 		{
@@ -617,8 +618,9 @@ SPDX-License-Identifier: MIT
 		const entry = journal?.entries?.find((each) => each.session_number === session);
 		if (!entry || journal?.position === undefined) return;
 		if (openEntity === undefined || user === undefined) return;
+		const place = { user, entity: openEntity, entry: entry.id, title: titleOf(openEntity) };
 		correctSheet.openEntry(
-			{ user, entity: openEntity, entry: entry.id, title: titleOf(openEntity), session },
+			{ ...place, session, session_id: entry.session_id },
 			{ position: journal.position, text: entry.text }
 		);
 	}
@@ -1126,7 +1128,7 @@ SPDX-License-Identifier: MIT
 		<CorrectEntrySheet
 			bind:this={openCorrectSheet}
 			unsaved={open.typed}
-			session={open.session}
+			session={sessions.numberNow(sessionOf(open))}
 			writtenBy={writersOf(open.entry)}
 			entities={content.entities.data}
 			notSaved={notCorrected(open.typed)}

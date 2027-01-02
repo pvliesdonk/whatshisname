@@ -58,8 +58,13 @@ export interface CampaignContent {
 	readonly placesPosition?: string | undefined;
 }
 
-/** A session as something said of it knows it: what finds it again, and the number that it had then. */
-export type NumberedSession = Pick<Session, 'id' | 'number'>;
+/** A session as something said of it knows it. */
+export interface NumberedSession {
+	/** What finds it again; none of what a browser kept before it kept that. */
+	readonly id?: string | undefined;
+	/** The number that it had then. */
+	readonly number: number;
+}
 
 /**
  * What the roster's sheets, and what changes a member, ask for of a campaign: nothing of what its

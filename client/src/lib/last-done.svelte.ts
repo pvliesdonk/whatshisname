@@ -6,6 +6,7 @@
 
 import type { Entity } from '#lib/api/client.ts';
 import type { NumberedSession } from '#lib/campaign.svelte.ts';
+import { sessionOf, type EntryPlace } from '#lib/kept-texts.svelte.ts';
 import type { SavedEntity } from '#lib/new-entity.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { nameOfList, titleNow, type ListsAndEntities } from '#lib/shown-campaign.svelte.ts';
@@ -26,11 +27,8 @@ export interface EndedMove {
 	readonly movedTo: string | undefined;
 }
 
-/** An entry that was removed: the entity whose journal it was in, and the number of its session. */
-export interface RemovedEntry {
-	readonly entity: string;
-	readonly session: number;
-}
+/** An entry that was removed: the entity whose journal it was in, and its session. */
+export type RemovedEntry = Pick<EntryPlace, 'entity' | 'session' | 'session_id'>;
 
 /** What is said of the move of a list, by the list itself or where it was. */
 export interface SaidOfList {
@@ -237,7 +235,8 @@ export class LastDone {
 	inPanelOf(entity: string): string | undefined {
 		if (this.#moved?.move.entity.id === entity) return this.#whatBecame(this.#moved, true);
 		const removed = this.#removed;
-		return removed?.entity === entity ? m.entry_removed({ number: removed.session }) : undefined;
+		if (removed?.entity !== entity) return undefined;
+		return m.entry_removed({ number: this.#numberNow(sessionOf(removed)) });
 	}
 
 	/** Whether what became of a move is said above the lists: not of the entity whose panel is open, which says it. */
