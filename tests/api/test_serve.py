@@ -4,6 +4,7 @@
 
 import logging
 import re
+import sqlite3
 from contextlib import closing
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -17,6 +18,7 @@ from whatshisname.api.admins import ADMINS_VARIABLE, Admins
 from whatshisname.api.app import CLIENT_DIR_VARIABLE
 from whatshisname.api.serve import (
     DATA_DIR_VARIABLE,
+    NO_CAMPAIGN_NO_ADMIN,
     ROOT_PATH_VARIABLE,
     main,
 )
@@ -198,6 +200,68 @@ def test_a_start_keeps_every_campaign_with_its_members_as_it_is(tmp_path: Path) 
     main([], run=lambda _app, **_kwargs: while_serving.extend(notebook_in(tmp_path)))
 
     assert while_serving == before
+
+
+def told_of_the_admins(caplog: pytest.LogCaptureFixture) -> list[str]:
+    """What the log says of the setting that names the admins."""
+    return [message for message in caplog.messages if ADMINS_VARIABLE in message]
+
+
+def test_each_start_says_that_nobody_can_make_a_campaign(caplog: pytest.LogCaptureFixture) -> None:
+    for starts in (1, 2):
+        main([], run=lambda _app, **_kwargs: None)
+        assert told_of_the_admins(caplog) == [NO_CAMPAIGN_NO_ADMIN] * starts
+
+
+def test_a_start_with_a_campaign_says_nothing_of_an_admin(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    main([], run=lambda _app, **_kwargs: None)
+    with closing(open_database(tmp_path / "notebook.db")) as database:
+        add_another_campaign(database)
+    caplog.clear()
+
+    main([], run=lambda _app, **_kwargs: None)
+
+    assert told_of_the_admins(caplog) == []
+
+
+def test_a_start_with_an_admin_named_says_nothing_of_one(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setenv(ADMINS_VARIABLE, "subject-a")
+    main([], run=lambda _app, **_kwargs: None)
+    assert told_of_the_admins(caplog) == []
+
+
+def test_a_backup_and_a_restore_say_nothing_of_an_admin(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    main([], run=lambda _app, **_kwargs: None)
+    caplog.clear()
+
+    main(["backup"])
+    (backup,) = (tmp_path / "backups").iterdir()
+    main(["restore", backup.name])
+
+    assert told_of_the_admins(caplog) == []
+
+
+def test_a_start_that_cannot_read_the_campaigns_ends_with_a_message(tmp_path: Path) -> None:
+    main([], run=lambda _app, **_kwargs: None)
+    path = tmp_path / "notebook.db"
+    with closing(sqlite3.connect(path)) as database:
+        database.execute("DROP TABLE campaign")
+    calls: list[object] = []
+
+    with pytest.raises(SystemExit) as refused:
+        main([], run=lambda app, **_kwargs: calls.append(app))
+
+    assert refused.value.code == (
+        f"whatshisname: {DATA_DIR_VARIABLE}: the database {path} cannot be used: "
+        "no such table: campaign"
+    )
+    assert calls == []
 
 
 def test_the_command_has_its_database_open_while_it_serves(tmp_path: Path) -> None:

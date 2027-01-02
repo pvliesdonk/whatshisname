@@ -31,15 +31,25 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
 import uvicorn
+from sqlalchemy.exc import SQLAlchemyError
 
-from whatshisname.api.admins import NO_ADMINS, Admins, AdminsSettingError, load_admins
+from whatshisname.api.admins import (
+    ADMINS_VARIABLE,
+    NO_ADMINS,
+    Admins,
+    AdminsSettingError,
+    load_admins,
+)
 from whatshisname.api.app import create_app
 from whatshisname.api.login import LoginSettingsError
 from whatshisname.api.oidc import load_oidc_login
+from whatshisname.storage.campaigns import has_campaign
 from whatshisname.storage.data_folder import (
+    DATABASE_NAME,
     DataFolderError,
     back_up_data_folder,
     open_data_folder,
+    reason,
 )
 from whatshisname.storage.restore import RestoreError, restore_backup
 
@@ -47,6 +57,9 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
 
     from whatshisname.api.login import Login
+    from whatshisname.storage.engines import Database
+
+_LOG: Final = logging.getLogger(__name__)
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8000
@@ -56,6 +69,13 @@ ROOT_PATH_VARIABLE: Final = "WHATSHISNAME_ROOT_PATH"
 
 DATA_DIR_VARIABLE: Final = "WHATSHISNAME_DATA_DIR"
 """Names the folder that holds the database (``docs/design/storage.md``, The data folder)."""
+
+NO_CAMPAIGN_NO_ADMIN: Final = (
+    "the notebook has no campaign, and no admin is named who can make one. Log in, copy the "
+    f"identifier that the page shows, and start the server with {ADMINS_VARIABLE} set to it; "
+    "README.md, The first campaign"
+)
+"""What the log says at a start while that is so; the README quotes it."""
 
 
 class RootPathError(ValueError):
@@ -162,7 +182,8 @@ def serve(
     Proxy headers and the Server header are off, the access log leaves out
     each address's query, and the root path is read from the environment. The
     database is opened before uvicorn starts, so that a folder it cannot use
-    ends the start with a message.
+    ends the start with a message. While the notebook has no campaign and the
+    operator named no admin to make one, the log says how to name one.
 
     Args:
         login: How the server learns who is asking.
@@ -188,6 +209,7 @@ def serve(
     # The application closes the database when it stops, since a SIGTERM can
     # end the process inside run. This does so when the application never ran.
     with closing(database):
+        _say_how_to_name_an_admin(database, notebook)
         app = create_app(login, database, notebook.admins)
         run(
             app,
@@ -197,6 +219,21 @@ def serve(
             server_header=False,
             root_path=root_path,
         )
+
+
+def _say_how_to_name_an_admin(database: Database, notebook: NotebookSettings) -> None:
+    """Log what the operator has to do before anyone can make the first campaign, if anything."""
+    if notebook.admins.subjects:
+        return
+    try:
+        with database.reader.connect() as connection:
+            if has_campaign(connection):
+                return
+    except SQLAlchemyError as error:
+        path = notebook.data_folder / DATABASE_NAME
+        message = f"the database {path} cannot be used: {reason(error)}"
+        raise DataFolderError(message) from error
+    _LOG.warning(NO_CAMPAIGN_NO_ADMIN)
 
 
 def _back_up(data_folder: Path) -> None:

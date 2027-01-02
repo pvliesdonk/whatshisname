@@ -24,6 +24,7 @@ from whatshisname.storage.campaigns import (
     find_campaign_as_made,
     find_campaign_made_by,
     find_campaigns_with_member_counts,
+    has_campaign,
     make_campaign,
 )
 from whatshisname.storage.changes import record_change
@@ -73,6 +74,14 @@ def anna(database: Database) -> UUID:
 def sea(anna: UUID) -> NewCampaign:
     """What an admin says of The Salt Sea, whose first member is Anna."""
     return NewCampaign("The Salt Sea", "Anna", linked_to=anna, waits_for=None)
+
+
+def test_an_archived_campaign_is_a_campaign_the_notebook_has(database: Database) -> None:
+    with database.reader.connect() as connection:
+        before = has_campaign(connection)
+    add_another_campaign(database, archived=1)
+    with database.reader.connect() as connection:
+        assert (before, has_campaign(connection)) == (False, True)
 
 
 def found_by_the_last_change(database: Database) -> list[str]:
