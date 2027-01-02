@@ -98,13 +98,16 @@ carries `{ tag: '@large' }`; nothing checks that it does ([#108](https://github.
   whatever fonts the Linux machine has, so that a layout that passes on one
   machine passes on the next (owner, [#928](https://github.com/pvliesdonk/whatshisname/issues/928)).
   It is wider than Android's Roboto and, on average, than an iPhone's San
-  Francisco, whose licence keeps it out of CI on Linux: what fits in it fits on
-  a phone, but for a text that San Francisco sets up to 1 % wider
-  ([reference](reference/phone-typefaces.md#how-wide-each-is)).
+  Francisco, whose licence keeps it out of CI on Linux. So a text that fits on
+  a line in it normally fits in either; of the six texts measured, San
+  Francisco set one up to 1 % wider
+  ([reference](reference/phone-typefaces.md#how-wide-each-is)). Line heights,
+  other makers' typefaces and a font that the user chose were not compared.
   `client/e2e/fonts.conf` names it, from a development dependency, and
   `client/playwright.config.ts` gives that file to both browsers.
   `client/e2e/look.spec.ts` fails when a browser draws in another. On a Mac
-  fontconfig chooses nothing, and the tests draw in San Francisco.
+  fontconfig chooses nothing: the tests draw in San Francisco there, and that
+  test fails.
 - When a higher-level test finds a fault that no lower-level test caught, a
   lower-level test is added for it.
 

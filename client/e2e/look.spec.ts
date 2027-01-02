@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 // The theme, as the built page draws it (docs/design/look.md): its ground
-// and its typeface, and the one that the tests have in its place. The quality floor over everything the client shows is
-// e2e/quality-floor.spec.ts.
+// and its typeface, and the one that the tests have in its place. The quality
+// floor over everything the client shows is e2e/quality-floor.spec.ts.
 
 import { m } from '#lib/paraglide/messages.js';
 import { expect, test } from '@playwright/test';
@@ -47,7 +47,7 @@ test(
 			})
 		);
 
-		// The widths that reference/phone-typefaces.md was written from; no other font there has them.
+		// Noto Sans's own. The nearest font in reference/phone-typefaces.md, Inter, is 0.5 px narrower.
 		expect(regular).toBeCloseTo(300.25, 1);
 		expect(medium).toBeCloseTo(304.95, 1);
 	}

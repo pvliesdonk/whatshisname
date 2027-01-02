@@ -283,7 +283,7 @@ A handful of open-source projects, chosen by hand on 2 January 2027; what each d
 
 ## Where this project departs from the subject
 
-- The browser tests run in Noto Sans, which no phone here was found to use, in both browsers and on every Linux machine: `client/e2e/fonts.conf` ([testing](../testing.md), issue #928). Before that they ran in what the machine had, which is what "in the tests", "the developer's machine" and "GitHub's runner" stand for on this page.
+- The browser tests run in Noto Sans, which no phone here was found to use, in both browsers and on every Linux machine: `client/e2e/fonts.conf` ([testing](../testing.md), issue #928). Before that they ran in what the machine had, which is what "the developer's machine" and "GitHub's runner" stand for on this page.
 
 ## Not covered
 

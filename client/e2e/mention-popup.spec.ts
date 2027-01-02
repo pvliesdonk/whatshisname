@@ -561,30 +561,39 @@ for (const { width, height } of WINDOWS)
 			}
 		);
 
-test(
-	'the list shows a button under a long name where both warnings leave it the least room',
-	{ tag: '@large' },
-	async ({ page }) => {
-		await page.setViewportSize({ width: 411, height: 300 });
-		await giveManyLists(page);
-		const { bar, field, send, warnings } = await failInBar(page);
-		await giveMatches(page, []);
-		await field.press('ControlOrMeta+End');
-		await field.pressSequentially(` @${LONG_NAME}`);
-		await expect(listsOf(page)).toHaveCount(LISTS.length);
-		await expect(optionsOf(page)).toHaveCount(0);
-		await settled(page);
+// Also about as wide as text is in DejaVu Sans, in which a warning takes a line more (#625).
+for (const [how, spacing] of [
+	['', '0'],
+	[', in a wide font', '0.15em']
+] as const)
+	test(
+		`the list shows a button under a long name where both warnings leave it the least room${how}`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.setViewportSize({ width: 411, height: 300 });
+			await giveManyLists(page);
+			const { bar, field, send, warnings } = await failInBar(page);
+			await page.evaluate((space) => {
+				document.documentElement.style.wordSpacing = space;
+			}, spacing);
+			await giveMatches(page, []);
+			await field.press('ControlOrMeta+End');
+			await field.pressSequentially(` @${LONG_NAME}`);
+			await expect(listsOf(page)).toHaveCount(LISTS.length);
+			await expect(optionsOf(page)).toHaveCount(0);
+			await settled(page);
 
-		const box = await page.getByRole('listbox').boundingBox();
-		const button = await listsOf(page).first().boundingBox();
-		const shown = Number(box?.y) + Number(box?.height) - Number(button?.y);
-		// Its edge and the top of its letters, 17 px, which say that there is more to scroll to.
-		expect(shown).toBeGreaterThanOrEqual(16);
-		// All of the bar, also in a wide font, in which a warning takes a line more (#625).
-		expect(await bar.evaluate((box) => box.scrollHeight - box.clientHeight)).toBe(0);
-		for (const part of [field, send, ...warnings]) await expect(part).toBeInViewport({ ratio: 1 });
-	}
-);
+			const box = await page.getByRole('listbox').boundingBox();
+			const button = await listsOf(page).first().boundingBox();
+			const shown = Number(box?.y) + Number(box?.height) - Number(button?.y);
+			// Its edge and the top of its letters, 17 px, which say that there is more to scroll to.
+			expect(shown).toBeGreaterThanOrEqual(16);
+			// All of the bar.
+			expect(await bar.evaluate((box) => box.scrollHeight - box.clientHeight)).toBe(0);
+			for (const part of [field, send, ...warnings])
+				await expect(part).toBeInViewport({ ratio: 1 });
+		}
+	);
 
 for (const where of Object.keys(PLACES) as Place[])
 	test(
