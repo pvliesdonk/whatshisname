@@ -113,7 +113,7 @@ Light and dark follow the device's setting through `color-scheme: light dark`; t
 - **The lists are tabs** under the top bar: m3-svelte's `VariableTabs`, scrolling sideways. Material says to avoid more than four tabs at once on a phone and to scroll when they do not fit; five lists scroll. Swiping the list itself to the next tab is the project's own code (the capture flow asks for it).
 - **A row:** the title, the summary on one line, and the latest session at the trailing edge.
 - **＋** is Material's floating button at the bottom trailing corner. It opens **the sheet** as a modal bottom sheet over the list.
-- **The panel** opens full screen: back at the leading edge, edit and more at the trailing edge; the list's name, the title, the summary, then the journal's entries in session order, each with its session, who wrote it and Correct; the field that adds to tonight's entry stays at the bottom.
+- **The panel** opens full screen: back at the leading edge, edit and more at the trailing edge; the list's name, the title, the summary, then the journal's entries in session order, each with its session and who wrote it (and Correct, until [#929](https://github.com/pvliesdonk/whatshisname/issues/929) had edit ask what to change); the field that adds to tonight's entry stays at the bottom.
 
 ### On a tablet
 

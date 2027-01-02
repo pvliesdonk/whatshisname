@@ -8,6 +8,7 @@
 
 import type { APIRequestContext, Page, Route } from '@playwright/test';
 import type { components } from '#lib/api/generated/schema.ts';
+import { m } from '#lib/paraglide/messages.js';
 import { entry, leaveForLowTide, saltRoad } from '../tests/support/campaign.ts';
 import {
 	changedSince,
@@ -850,4 +851,14 @@ export async function refuseToKeep(page: Page): Promise<void> {
 			}
 		});
 	});
+}
+
+/**
+ * Chooses Edit in the open panel, and there what to change, by what its button is called: the title
+ * and the summary unless told otherwise. Of an entity without entries, Edit alone opens those.
+ */
+export async function chooseToChange(page: Page, name = m.correct_heading()): Promise<void> {
+	const panel = page.getByRole('article');
+	await panel.getByRole('button', { name: m.panel_edit(), exact: true }).click();
+	await panel.getByRole('button', { name, exact: true }).click();
 }

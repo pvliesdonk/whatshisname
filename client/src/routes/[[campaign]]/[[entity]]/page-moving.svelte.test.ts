@@ -14,6 +14,7 @@ import { correct, entry, serving, type Notebook } from '../../../../tests/suppor
 import { standInForDialogs } from '../../../../tests/support/dialog.ts';
 import { inSaltRoad, leaveFor } from '../../../../tests/support/navigation.ts';
 import {
+	chooseToChange,
 	renameInn,
 	renderAt,
 	returnToThePage,
@@ -138,8 +139,7 @@ describe('moving an entity to another list on the page', { tags: ['medium'] }, (
 
 	it('leaves a title that waits to be saved out of it, and says it no longer once Edit is chosen', async () => {
 		const { sent } = openInn(withJournal());
-		await fireEvent.click(await screen.findByRole('button', { name: m.panel_edit() }));
-		const editing = screen.getByRole<HTMLDialogElement>('dialog', { name: m.correct_heading() });
+		const editing = await chooseToChange();
 		await fireEvent.input(within(editing).getByRole('textbox', { name: m.correct_title() }), {
 			target: { value: 'The Bitter Mug' }
 		});
@@ -151,7 +151,7 @@ describe('moving an entity to another list on the page', { tags: ['medium'] }, (
 		const panel = await openPanel();
 		expect(saidIn(panel)).toBe(m.move_done({ list: 'Quests' }));
 
-		await fireEvent.click(screen.getByRole('button', { name: m.panel_edit() }));
+		await chooseToChange();
 
 		expect(saidIn(panel)).toBe('');
 		expect(screen.getByRole<HTMLInputElement>('textbox', { name: m.correct_title() }).value).toBe(

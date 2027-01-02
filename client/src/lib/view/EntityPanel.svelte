@@ -4,14 +4,16 @@ SPDX-License-Identifier: MIT
 -->
 <script lang="ts">
 	import iconBack from '@ktibow/iconset-material-symbols/arrow-back';
+	import iconClose from '@ktibow/iconset-material-symbols/close';
 	import iconEdit from '@ktibow/iconset-material-symbols/edit-outline';
 	import iconMore from '@ktibow/iconset-material-symbols/more-vert';
 	import { Button, Icon, Menu } from 'm3-svelte';
-	import { onMount, type Snippet } from 'svelte';
+	import { onMount, tick, type Snippet } from 'svelte';
 	import type { Entity } from '#lib/api/client.ts';
 	import type { UnsavedText } from '#lib/journal.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { Renumbered } from '#lib/session-choice.svelte.ts';
+	import { onCloseRequest } from './close-request.ts';
 	import EntryBar from './EntryBar.svelte';
 	import { paragraphs } from './entry.ts';
 	import MentionedText from './MentionedText.svelte';
@@ -22,9 +24,11 @@ SPDX-License-Identifier: MIT
 	 * list from 840 px (the look's design page, section 9): a bar with Back, Edit
 	 * and More, Back only full screen; the name of the entity's list, its title
 	 * and its summary; then its journal's entries in session order, each with its
-	 * session, who wrote it, its text and Correct. A mention in the text shows in
+	 * session, who wrote it and its text. A mention in the text shows in
 	 * the accent and links to its entity's panel. At its foot, a bar adds to
-	 * tonight's entry. More opens a menu with its one choice, "Move to another
+	 * tonight's entry. Edit has the user choose what to change, by a tap on the title
+	 * with the summary or on an entry; with no entry there is nothing to choose, and it
+	 * goes straight to the title and the summary. More opens a menu with its one choice, "Move to another
 	 * list", a popover as the top bar's is (docs/design/reference/popover-menu.md). When its
 	 * list is archived it says so under the summary, with Move, which does the same.
 	 *
@@ -63,13 +67,13 @@ SPDX-License-Identifier: MIT
 		isListArchived?: boolean;
 		/** The campaign's entities, for the titles of those that a text in the bar mentions. */
 		entities: readonly Entity[];
-		/** Called when Edit is chosen. */
-		onedit?: () => void;
+		/** Called when the title and the summary are chosen to change; without it there is no Edit. */
+		onedit?: (() => void) | undefined;
 		/** Called when "Move to another list" is chosen under More, or Move where the panel says that the list is archived; without it there is neither. */
 		onmove?: (() => void) | undefined;
 		/** What became of the last move of this entity, that an entry of its journal was removed, or that the campaign is in use again, if there is something to say of it. */
 		done?: string | undefined;
-		/** Called with the number of its session when an entry's Correct is chosen; without it there is no Correct. */
+		/** Called with the number of its session when an entry is chosen to change; without it only the title and the summary can be. */
 		oncorrect?: ((session: number) => void) | undefined;
 		/** Whether the panel stands beside the list, which is then in view, so the panel has no Back. */
 		beside: boolean;
@@ -116,6 +120,48 @@ SPDX-License-Identifier: MIT
 	let menu: HTMLElement | undefined = $state();
 	/** Whether the panel was given its focus, and nobody went to it with a keyboard. */
 	let given = $state(false);
+
+	const canEdit = $derived(onedit !== undefined);
+	/** Whether the user is choosing what to change. It starts as no again once Edit has been gone. */
+	const choice = $derived.by(() => {
+		const choice = $state({ isOpen: false });
+		return canEdit ? choice : undefined;
+	});
+	const isChoosing = $derived(choice?.isOpen ?? false);
+	/** Whether the entries are among what the user can choose. */
+	const canCorrect = $derived(isChoosing && oncorrect !== undefined);
+	let question: HTMLElement | undefined = $state();
+
+	/** Has the user choose what to change, or goes to the title and the summary when there is nothing else. */
+	async function edit(): Promise<void> {
+		if (!choice) return;
+		if (entries?.length === 0) {
+			onedit?.();
+			return;
+		}
+		choice.isOpen = true;
+		await tick();
+		question?.focus({ preventScroll: true });
+	}
+
+	/** Goes back to reading, with focus on Edit, where a sheet that opens next gives it back. */
+	async function stopChoosing(): Promise<void> {
+		if (!choice) return;
+		choice.isOpen = false;
+		await tick();
+		panel?.querySelector<HTMLElement>('header > [data-edit]')?.focus({ preventScroll: true });
+	}
+
+	/**
+	 * Goes back to reading and on to what was chosen, which stays where it was on the screen
+	 * though what stands above it takes less room now.
+	 */
+	async function choose(chosen: HTMLElement, go: () => void): Promise<void> {
+		const before = chosen.getBoundingClientRect().top;
+		await stopChoosing();
+		if (panel) panel.scrollTop += chosen.getBoundingClientRect().top - before;
+		go();
+	}
 
 	/** Gives keyboard focus to the panel itself, as when it opens, without scrolling it. */
 	export function takeFocus(): void {
@@ -174,8 +220,23 @@ SPDX-License-Identifier: MIT
 		given = false;
 	}}
 	bind:this={panel}
+	{@attach isChoosing && onCloseRequest(() => void stopChoosing())}
 >
-	{#if !beside || onedit !== undefined || onmove !== undefined || done !== undefined}
+	{#if isChoosing}
+		<header>
+			<Button
+				variant="text"
+				iconType="full"
+				aria-label={m.panel_edit_stop()}
+				onclick={() => void stopChoosing()}
+			>
+				<Icon icon={iconClose} />
+			</Button>
+			<p class="question type-title-medium" tabindex="-1" bind:this={question}>
+				{m.panel_edit_what()}
+			</p>
+		</header>
+	{:else if !beside || onedit !== undefined || onmove !== undefined || done !== undefined}
 		<header>
 			{#if !beside}
 				<Button
@@ -191,7 +252,13 @@ SPDX-License-Identifier: MIT
 			     it is empty, so that what it says is announced. -->
 			<p class="done type-body-medium" aria-live="polite">{done}</p>
 			{#if onedit}
-				<Button variant="text" iconType="full" aria-label={m.panel_edit()} onclick={onedit}>
+				<Button
+					variant="text"
+					iconType="full"
+					aria-label={m.panel_edit()}
+					data-edit=""
+					onclick={() => void edit()}
+				>
 					<Icon icon={iconEdit} />
 				</Button>
 			{/if}
@@ -226,11 +293,20 @@ SPDX-License-Identifier: MIT
 	{/if}
 
 	<div class="about">
-		<p class="list type-label-large">{listName}</p>
-		<h1 id={titleId} class="type-headline-medium">{entity.title}</h1>
-		{#if entity.summary}
-			<p class="summary type-body-large">{entity.summary}</p>
+		{#if !isChoosing}
+			<p class="list type-label-large">{listName}</p>
 		{/if}
+		<div class={{ card: isChoosing }}>
+			<h1 id={titleId} class={isChoosing ? 'type-headline-small' : 'type-headline-medium'}>
+				{entity.title}
+			</h1>
+			{#if entity.summary}
+				<p class="summary type-body-large">{entity.summary}</p>
+			{/if}
+			{#if isChoosing && onedit}
+				{@render chooses(m.correct_heading(), onedit)}
+			{/if}
+		</div>
 		<!-- Kept while it is empty, so that what it says is announced. -->
 		<div aria-live="polite">
 			{#if isListArchived}
@@ -244,12 +320,12 @@ SPDX-License-Identifier: MIT
 		</div>
 	</div>
 
-	<section class="journal" aria-label={m.panel_journal()}>
+	<section class={{ journal: true, apart: !isChoosing }} aria-label={m.panel_journal()}>
 		<h2 class="type-title-small">{m.panel_journal()}</h2>
 		<!-- Kept while it is empty, so that what it says is announced. -->
 		<div aria-live="polite">{@render aboutJournal()}</div>
 		{#each entries ?? [] as entry (entry.session)}
-			<div class="entry">
+			<div class={{ entry: true, card: canCorrect }}>
 				<h3 class="type-title-small">
 					{m.entry_session({ number: entry.session })}
 					{#if entry.writtenBy.length > 0}
@@ -258,21 +334,13 @@ SPDX-License-Identifier: MIT
 				</h3>
 				{#each paragraphs(entry.parts) as paragraph, index (index)}
 					<p class="type-body-large">
-						<MentionedText parts={paragraph} {href} />
+						<MentionedText parts={paragraph} href={canCorrect ? undefined : href} />
 					</p>
 				{/each}
-				{#if oncorrect}
-					<div class="correct">
-						<Button
-							variant="text"
-							aria-label={m.entry_correct_session({ number: entry.session })}
-							onclick={() => {
-								oncorrect(entry.session);
-							}}
-						>
-							{m.entry_correct()}
-						</Button>
-					</div>
+				{#if canCorrect}
+					{@render chooses(m.entry_correct_session({ number: entry.session }), () => {
+						oncorrect?.(entry.session);
+					})}
 				{/if}
 			</div>
 		{/each}
@@ -280,7 +348,7 @@ SPDX-License-Identifier: MIT
 			<p class="empty type-body-large">{m.panel_no_entries()}</p>
 		{/if}
 	</section>
-	{#if bar.text}
+	{#if bar.text && !isChoosing}
 		<EntryBar {...bar} {entities} />
 	{/if}
 	{#if !beside}
@@ -288,6 +356,16 @@ SPDX-License-Identifier: MIT
 		<div class={{ foot: atFoot }} aria-live="polite">{@render atFoot?.()}</div>
 	{/if}
 </article>
+
+<!-- Over the whole card it is in, whose text stays a heading and paragraphs to a screen reader. -->
+{#snippet chooses(name: string, go: () => void)}
+	<button
+		type="button"
+		class="chooses m3-layer"
+		aria-label={name}
+		onclick={({ currentTarget }) => void choose(currentTarget.parentElement ?? currentTarget, go)}
+	></button>
+{/snippet}
 
 <style>
 	/* Over the page, scrolling on its own, below the status bar (#296), where the
@@ -365,6 +443,59 @@ SPDX-License-Identifier: MIT
 		overflow-wrap: anywhere;
 	}
 
+	/* What the screen is for while the user chooses, and where focus starts: no control, so no ring. */
+	.question {
+		margin: 0;
+		padding-inline: 0.25rem 0.75rem;
+	}
+
+	.question:focus {
+		outline: none;
+		animation: none;
+	}
+
+	/* What can be chosen: the button lies over the text, so all of it can be tapped. */
+	.card {
+		position: relative;
+		margin: 0.5rem calc(var(--panel-inset, 1rem) - 0.5rem);
+		padding: 0.5rem 0.75rem;
+		border-radius: var(--m3-shape-medium);
+		background-color: var(--m3c-surface-container-high);
+	}
+
+	.about .card {
+		margin: 0 -0.5rem;
+	}
+
+	.card h1 {
+		margin-block: 0 0.25rem;
+	}
+
+	.chooses {
+		position: absolute;
+		inset: 0;
+		padding: 0;
+		border: none;
+		border-radius: inherit;
+		background: none;
+		color: inherit;
+		cursor: pointer;
+	}
+
+	/* Inside the card's edge, as on the list; m3-svelte draws one as a shadow, which forced colours take away. */
+	.chooses:focus-visible {
+		outline: 3px solid var(--m3c-secondary);
+		outline-offset: -3px;
+		animation: none;
+	}
+
+	/* They take the card's colour away too, and a line then shows what can be chosen. */
+	@media (forced-colors: active) {
+		.chooses {
+			border: 1px solid;
+		}
+	}
+
 	/* A popover is centred in the window by default; placeMenu says where this one is. */
 	.menu {
 		inset: var(--menu-top, 0) var(--menu-right, 0) auto auto;
@@ -429,11 +560,11 @@ SPDX-License-Identifier: MIT
 	}
 
 	/* A divider inset from both edges, as on the canvas. */
-	.journal {
+	.apart {
 		margin-block-start: 1.25rem;
 	}
 
-	.journal::before {
+	.apart::before {
 		content: '';
 		display: block;
 		height: 1px;
@@ -452,6 +583,9 @@ SPDX-License-Identifier: MIT
 		display: flex;
 		flex-direction: column;
 		gap: 0.25rem;
+	}
+
+	.entry:not(.card) {
 		padding: 0.75rem var(--panel-inset, 1rem) 0;
 	}
 
@@ -463,11 +597,6 @@ SPDX-License-Identifier: MIT
 	.entry p {
 		margin: 0;
 		white-space: pre-line;
-	}
-
-	.correct {
-		display: flex;
-		justify-content: flex-end;
 	}
 
 	.empty {

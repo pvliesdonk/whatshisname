@@ -26,6 +26,7 @@ import {
 	answerStart,
 	answerText,
 	campaignNamed,
+	chooseToChange,
 	correctList,
 	correctMember,
 	giveArchived,
@@ -34,8 +35,8 @@ import {
 	giveEveryCampaign,
 	giveEveryUser,
 	giveJournal,
-	giveMatches,
 	giveLists,
+	giveMatches,
 	giveMembers,
 	giveNoCampaign,
 	giveOthersMembers,
@@ -45,12 +46,12 @@ import {
 	giveUsers,
 	latestSession,
 	leaveCampaignCorrectionUnanswered,
-	makeCampaigns,
 	leaveListCorrectionUnanswered,
 	leaveListUnanswered,
 	listNamed,
 	longAgo,
 	loseFirstAnswer,
+	makeCampaigns,
 	refuseAsChanged,
 	refuseNameOf,
 	refuseToKeep,
@@ -1886,7 +1887,7 @@ const WRITINGS_ON_MATCH: State[] = [
 async function correctEntity(page: Page, answer: (route: Route) => unknown): Promise<void> {
 	await openEntity(page);
 	await answerCorrection(page, answer);
-	await page.getByRole('button', { name: m.panel_edit() }).click();
+	await chooseToChange(page);
 	const sheet = page.getByRole('dialog', { name: m.correct_heading() });
 	await sheet.getByRole('textbox', { name: m.correct_title() }).fill('The hooded woman');
 	await sheet.getByRole('textbox', { name: m.correct_summary() }).fill('Pays in new coins now.');
@@ -1902,13 +1903,13 @@ async function refuseCorrection(page: Page): Promise<void> {
 	await atRest(page);
 }
 
-/** What the sheet that corrects an entity shows, on a phone and on a tablet. */
+/** What the sheet that corrects an entity shows, and the panel that asks what to correct, on a phone and on a tablet. */
 const CORRECTIONS: State[] = [
 	{
 		name: "the sheet with an entity's title and summary to correct",
 		reach: async (page) => {
 			await openEntity(page);
-			await page.getByRole('button', { name: m.panel_edit() }).click();
+			await chooseToChange(page);
 			await expect(page.getByRole('dialog', { name: m.correct_heading() })).toBeVisible();
 			await atRest(page);
 		}
@@ -1943,6 +1944,15 @@ const CORRECTIONS: State[] = [
 			await expect(page.getByRole('button', { name: m.sheet_retry() })).toBeVisible();
 			await atRest(page);
 		}
+	},
+	{
+		name: "an entity's panel that asks what to change, with an entry that mentions an entity",
+		reach: async (page) => {
+			await openEntity(page, [MENTIONING, ...JOURNAL.slice(1)]);
+			await page.getByRole('button', { name: m.panel_edit() }).click();
+			await expect(page.getByText(m.panel_edit_what())).toBeVisible();
+			await atRest(page);
+		}
 	}
 ];
 
@@ -1951,7 +1961,7 @@ async function correctEntry(page: Page, answer: (route: Route) => unknown): Prom
 	await openEntity(page);
 	await answerEntryCorrection(page, answer);
 	const name = m.entry_correct_session({ number: 1 });
-	await page.getByRole('button', { name }).click();
+	await chooseToChange(page, name);
 	const sheet = page.getByRole('dialog', { name });
 	await sheet.getByRole('textbox', { name: m.correct_entry_text() }).fill('He paid for our rooms.');
 	await sheet.getByRole('button', { name: m.correct_save() }).click();
@@ -1960,7 +1970,7 @@ async function correctEntry(page: Page, answer: (route: Route) => unknown): Prom
 /** Empties the open panel's entry of session 1 and chooses Save, which asks whether to remove it. */
 async function emptyEntry(page: Page): Promise<void> {
 	const name = m.entry_correct_session({ number: 1 });
-	await page.getByRole('button', { name }).click();
+	await chooseToChange(page, name);
 	const sheet = page.getByRole('dialog', { name });
 	await sheet.getByRole('textbox', { name: m.correct_entry_text() }).fill('');
 	await sheet.getByRole('button', { name: m.correct_save() }).click();
@@ -1987,7 +1997,7 @@ const ENTRY_CORRECTIONS: State[] = [
 		reach: async (page) => {
 			await openEntity(page, [MENTIONING, ...JOURNAL.slice(1)]);
 			const name = m.entry_correct_session({ number: 1 });
-			await page.getByRole('button', { name }).click();
+			await chooseToChange(page, name);
 			const text = page.getByRole('dialog', { name }).getByRole('textbox');
 			await expect(text).toHaveValue('Met him at @The Old Mill.');
 			await atRest(page);
@@ -2238,7 +2248,7 @@ const MENTIONS: State[] = [
 		reach: async (page) => {
 			await openEntity(page);
 			await giveSixMatches(page);
-			await page.getByRole('button', { name: m.entry_correct_session({ number: 3 }) }).click();
+			await chooseToChange(page, m.entry_correct_session({ number: 3 }));
 			const field = page.getByRole('dialog').getByRole('textbox', { name: m.correct_entry_text() });
 			await field.press('ControlOrMeta+End');
 			await field.press('Enter');
@@ -2280,7 +2290,7 @@ const MENTIONS: State[] = [
 		name: 'the sheet that corrects an entry, with lists to make an entity in',
 		reach: async (page) => {
 			await openEntity(page);
-			await page.getByRole('button', { name: m.entry_correct_session({ number: 3 }) }).click();
+			await chooseToChange(page, m.entry_correct_session({ number: 3 }));
 			const field = page.getByRole('dialog').getByRole('textbox', { name: m.correct_entry_text() });
 			await field.press('ControlOrMeta+End');
 			await field.press('Enter');

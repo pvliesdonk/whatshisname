@@ -20,6 +20,7 @@ import {
 import { arrive, inSaltRoad, state } from '../../../../tests/support/navigation.ts';
 import {
 	answered,
+	chooseToChange,
 	renderAt,
 	renderWith,
 	returnToThePage,
@@ -94,7 +95,7 @@ describe('the panel of an entity whose list is archived', { tags: ['medium'] }, 
 		await write('It hummed.');
 		expect(await journal().findByText('It hummed.')).toBeTruthy();
 
-		await press(m.panel_edit());
+		await chooseToChange();
 		const title = screen.getByRole('textbox', { name: m.correct_title() });
 		await fireEvent.input(title, { target: { value: 'The well hums' } });
 		await press(m.correct_save());

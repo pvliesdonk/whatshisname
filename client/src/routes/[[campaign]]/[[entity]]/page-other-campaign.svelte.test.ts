@@ -13,6 +13,7 @@ import { m } from '#lib/paraglide/messages.js';
 import { addSession, leaveForLowTide, serving } from '../../../../tests/support/campaign.ts';
 import {
 	answered,
+	chooseToChange,
 	keptKeys,
 	renderAt,
 	renderWith,
@@ -155,13 +156,13 @@ describe('another campaign in the place of the one that shows', { tags: ['medium
 	});
 
 	it.each([
-		['corrects an entity', m.panel_edit(), m.panel_edit()],
-		['shows the session', m.session_name({ number: 2 }), m.session_name({ number: 2 })]
-	])('takes the open sheet that %s away', async (_, button, sheet) => {
+		['corrects an entity', () => chooseToChange()],
+		['shows the session', () => press(m.session_name({ number: 2 }))]
+	])('takes the open sheet that %s away', async (_, openIt) => {
 		const { notebook } = openSaltRoad('inn');
 		await field();
-		await press(button);
-		await screen.findByRole('dialog', { name: sheet });
+		await openIt();
+		await screen.findByRole('dialog');
 		leaveForLowTide(notebook);
 
 		returnToThePage();
@@ -273,7 +274,7 @@ describe('another campaign in the place of the one that shows', { tags: ['medium
 		[
 			'a correction',
 			async () => {
-				await press(m.panel_edit());
+				await chooseToChange();
 				await fireEvent.input(title(), { target: { value: 'The Sweet Cup' } });
 				await press(m.correct_save());
 			}

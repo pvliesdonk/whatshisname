@@ -13,6 +13,7 @@ import { m } from '#lib/paraglide/messages.js';
 import { entry } from '../tests/support/campaign.ts';
 import {
 	answerEntryCorrection,
+	chooseToChange,
 	giveEntities,
 	giveJournal,
 	giveSessions,
@@ -41,7 +42,7 @@ async function openMill(page: Page, text: string): Promise<void> {
 /** Opens the sheet that corrects an entry on this text. */
 async function openSheet(page: Page, text: string): Promise<Locator> {
 	await openMill(page, text);
-	await page.getByRole('button', { name: m.entry_correct_session({ number: 3 }) }).click();
+	await chooseToChange(page, m.entry_correct_session({ number: 3 }));
 	return page.getByRole('dialog').getByRole('textbox', { name: m.correct_entry_text() });
 }
 

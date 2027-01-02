@@ -16,6 +16,7 @@ import { correctText, entry, losingFirstAnswer } from '../../../../tests/support
 import { inSaltRoad, leaveFor, navigation } from '../../../../tests/support/navigation.ts';
 import {
 	bothTexts,
+	chooseToChange,
 	closeChoice,
 	keptKeys,
 	loadAt,
@@ -35,7 +36,7 @@ import {
 	losing,
 	named,
 	noEntrySheet,
-	ofSecond,
+	secondEntry,
 	openJournal,
 	patches,
 	pressThere,
@@ -506,7 +507,7 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 		(await entrySheet()).close();
 
 		expect(await screen.findByText(m.entry_correction_not_saved(named))).toBeTruthy();
-		// It has its Correct, so nothing is said above the journal.
+		// It can be chosen under Edit, so nothing is said above the journal.
 		expect(screen.queryByRole('button', goOnButton)).toBeNull();
 		await chooseCorrect();
 		expect((await entryText()).value).toBe('Dark by nine.');
@@ -515,13 +516,9 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 	it('keeps one for each entry', async () => {
 		await typeDark(withJournal());
 		(await entrySheet()).close();
-		const first = { name: m.entry_correct_session({ number: 1 }) };
+		const first = await chooseToChange(m.entry_correct_session({ number: 1 }));
 
-		await fireEvent.click(screen.getByRole('button', first));
-
-		const other = within(await screen.findByRole('dialog', first)).getByRole<HTMLTextAreaElement>(
-			'textbox'
-		);
+		const other = within(first).getByRole<HTMLTextAreaElement>('textbox');
 		expect(other.value).toBe('Closed for the flood.');
 	});
 
@@ -634,12 +631,14 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 		notebook.journals = { inn: [] };
 		returnToThePage();
 		await vi.waitFor(() => {
-			expect(screen.queryByRole('button', ofSecond)).toBeNull();
+			expect(secondEntry()).toBeNull();
 		});
 		(await entrySheet()).close();
 		await noEntrySheet();
 
-		await fireEvent.click(await screen.findByRole('button', goOnButton));
+		const goOn = await screen.findByRole('button', goOnButton);
+		goOn.focus();
+		await fireEvent.click(goOn);
 		await pressThere(m.sheet_cancel());
 
 		await noEntrySheet();

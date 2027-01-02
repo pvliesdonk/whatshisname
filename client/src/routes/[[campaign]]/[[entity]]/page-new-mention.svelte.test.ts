@@ -18,6 +18,7 @@ import { standInForDialogs } from '../../../../tests/support/dialog.ts';
 import { standInForInsertText } from '../../../../tests/support/insert-text.ts';
 import {
 	answered,
+	chooseToChange,
 	loadAt,
 	renderAt,
 	renderWith,
@@ -72,7 +73,7 @@ describe('making an entity from a mention on the page', { tags: ['medium'] }, ()
 	}
 	async function openCorrection(): Promise<void> {
 		renderAt('inn');
-		await press(m.entry_correct_session({ number: 2 }));
+		await chooseToChange(m.entry_correct_session({ number: 2 }));
 	}
 
 	/**

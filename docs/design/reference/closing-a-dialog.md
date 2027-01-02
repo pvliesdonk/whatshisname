@@ -1,8 +1,8 @@
 ---
 type: Reference
-title: "Holding a modal dialog open while something is saved"
-description: What closes a dialog shown with showModal() and what a page can stop, in Chromium and WebKit; where focus goes when it closes; and what ends a request nobody answers.
-subject_version: "HTML, Fetch and DOM living standards, read 2026-12-25; MDN browser-compat-data for dialog, read 2026-12-25; Chromium headless 161.0.8219.4 and WebKit 27.2 with Playwright 1.66.1"
+title: "Holding a modal dialog open while something is saved, and leaving something that is no dialog"
+description: What closes a dialog shown with showModal() and what a page can stop, in Chromium and WebKit; how something that is no dialog gets Esc and Android's Back; where focus goes when it closes; and what ends a request nobody answers.
+subject_version: "HTML, Fetch and DOM living standards, read 2026-12-25; MDN browser-compat-data for dialog, read 2026-12-25, and for CloseWatcher, read 2027-01-02; Chromium headless 161.0.8219.4 and WebKit 27.2 with Playwright 1.66.1"
 valid_for: "Close requests as the HTML standard has them; read again when `closedby` has another behaviour for Android's Back, or a browser changes what `cancel` can stop"
 generated:
   by: process:researching-references
@@ -33,15 +33,19 @@ sources:
     title: "MDN browser-compat-data, html/elements/dialog.json"
     resource: https://github.com/mdn/browser-compat-data/blob/main/html/elements/dialog.json
     accessed: 2026-12-25
+  - id: compat-closewatcher
+    title: "MDN browser-compat-data, api/CloseWatcher.json"
+    resource: https://github.com/mdn/browser-compat-data/blob/main/api/CloseWatcher.json
+    accessed: 2027-01-02
 ---
 
-# Holding a modal dialog open while something is saved
+# Holding a modal dialog open while something is saved, and leaving something that is no dialog
 
 ## Scope
 
-- Covers: what the user can close a modal dialog with, which of it a page can stop, where focus goes as it closes, and a `fetch` that is never answered.
+- Covers: what the user can close a modal dialog with, which of it a page can stop, where focus goes as it closes, how something else on a page gets the same close requests, and a `fetch` that is never answered.
 - Does not cover: a popover ([its own page](popover-menu.md)), a dialog opened with `show()`, a dialog as a form's result.
-- Depended on by: `client/src/lib/view/Sheet.svelte` (`held`, and what it does as it leaves the page) and `addEntity` and `startSession` in `client/src/lib/api/client.ts` ([The look](../look.md), The sheet and The session sheet).
+- Depended on by: `client/src/lib/view/Sheet.svelte` (`held`, and what it does as it leaves the page) and `addEntity` and `startSession` in `client/src/lib/api/client.ts` ([The look](../look.md), The sheet and The session sheet); `client/src/lib/view/close-request.ts` (there, The panel, One pencil for the page).
 
 ## Claims
 
@@ -55,6 +59,17 @@ sources:
 - Four times Esc in a row, in Chromium and WebKit alike: with `cancel` prevented the dialog stayed open twice, once more than the standard has it, and closed at the third, whose `cancel` could not be prevented; with the `keydown` prevented it stayed open each time, with or without `cancel` prevented; with neither it closed at the first. [observed: a page of one dialog, headless Chromium 161 and WebKit 27.2, 2026-12-25] The notebook's own sheet holds against four in both: `client/e2e/page.spec.ts`, "the sheet stays open against Esc and a tap beside it while it saves, and closes once saved".
 - `closedby="none"`, set while the dialog is open, keeps it open at every Esc. [observed: the same page] Chrome has it from 134, Firefox from 141, Safari from 27.3. [source: compat-dialog] But with no dialog that takes the close request, the browser may take Back for what it otherwise is, a step back in the history. [source: html-interaction] (6.10.1) That would leave the page.
 - On a phone, one Back during a save is stopped by preventing `cancel`, and a second in a row closes the dialog. [unverified] It follows from the standard; the owner's Android phone would show it.
+
+### Something that is no dialog
+
+These were read on 2 January 2027, in the standard as it was then.
+
+- A page can have a close request for something it drew itself with `new CloseWatcher()`, whose `close` event says that the user asked. [source: html-interaction] (6.10.3) The user's Esc and Android's Back go to what was opened last, a dialog, a popover or a `CloseWatcher`, and Back leads back in the history only when there is none of these. [source: html-interaction] (6.10.1, 6.10.2)
+- **One that is made without the user doing something first can share a close request.** The first always has one of its own; a next one made without a tap or a key since is closed together with the one before it. [source: html-interaction] (6.10.2) So it is made right after the tap that opens what it is for.
+- `destroy()` ends it without a `close` event. [source: html-interaction] (6.10.3) Without it, the next Back would do nothing that the user sees.
+- Chrome has it from 126, Firefox from 149, Safari from 27.3. [source: compat-closewatcher] Playwright's WebKit 27.2 does not. [observed: `client/e2e/page.spec.ts`, whose run in WebKit ends the choosing by the key, 2027-01-02]
+- Esc ends what the panel asks in headless Chromium 161, through it, and in WebKit 27.2, by the key. Held in both engines by `client/e2e/page.spec.ts`, "Escape and the cross go back from choosing what to change to reading, with focus on Edit"; which of the two a browser gets, by `client/src/lib/view/close-request.test.ts`.
+- Android's Back on a phone ends it too. [unverified] It follows from the standard; an Android phone would show it.
 
 ### Focus
 

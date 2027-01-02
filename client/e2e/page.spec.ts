@@ -16,6 +16,7 @@ import {
 	answerStart,
 	answerText,
 	bringBack,
+	chooseToChange,
 	giveArchived,
 	giveCampaigns,
 	giveEntities,
@@ -2389,8 +2390,10 @@ async function addAndOpen(page: Page, summary: string) {
 	return { title, correctElsewhere };
 }
 
-/** Chooses Edit in the open panel, and gives the sheet with its two fields. */
+/** Chooses Edit in the open panel of an entity without entries, and gives the sheet that opens, with its two fields. */
 async function chooseEdit(page: Page) {
+	// Until its journal is there, Edit asks what to change.
+	await expect(page.getByText(m.panel_no_entries())).toBeVisible();
 	await page.getByRole('button', { name: m.panel_edit() }).click();
 	const sheet = page.getByRole('dialog', { name: m.correct_heading() });
 	return {
@@ -2459,7 +2462,7 @@ test(
 		await expect(sheet).toHaveCount(0);
 		await expect(page.getByRole('article', { name: `${before}, rebuilt` })).toBeFocused();
 
-		await page.getByRole('button', { name: m.panel_edit() }).click();
+		await chooseEdit(page);
 		await summary.fill('It grinds again.');
 		await correctElsewhere({ summary: 'It burns.' });
 		await save.click();
@@ -2571,7 +2574,8 @@ function correctingOn(page: Page, { title, session }: { title: string; session: 
 	return {
 		panel,
 		sheet,
-		correct: panel.getByRole('button', { name }),
+		edit: panel.getByRole('button', { name: m.panel_edit() }),
+		correct: () => chooseToChange(page, name),
 		field: sheet.getByRole('textbox', { name: m.correct_entry_text() }),
 		save: sheet.getByRole('button', { name: m.correct_save() })
 	};
@@ -2619,13 +2623,13 @@ async function openWithEntry(page: Page, text: string) {
 // On the real server. What each refusal says: src/lib/not-saved.test.ts; that the page says it:
 // src/routes/[[campaign]]/[[entity]]/page-correcting-entry.svelte.test.ts.
 test(
-	'a corrected entry shows in the journal at once, beside a text in the bar for the same entry, with focus back on its Correct',
+	'a corrected entry shows in the journal at once, beside a text in the bar for the same entry, with focus back on Edit',
 	{ tag: '@large' },
 	async ({ page }) => {
-		const { panel, sheet, correct, field, save } = await openWithEntry(page, 'Empty.');
+		const { panel, sheet, edit, correct, field, save } = await openWithEntry(page, 'Empty.');
 		const bar = panel.getByRole('textbox', { name: m.bar_label() });
 		await bar.fill('Nobody dares to go in.');
-		await correct.click();
+		await correct();
 		await expect(field).toBeFocused();
 		await expect(field).toHaveValue('Empty.');
 		await field.fill('Empty since the flood.');
@@ -2637,7 +2641,7 @@ test(
 
 		await expect(sheet).toHaveCount(0);
 		await expect(panel.getByText(/Empty since the flood\.\s+So they say\./)).toBeVisible();
-		await expect(correct).toBeFocused();
+		await expect(edit).toBeFocused();
 		await expect(bar).toHaveValue('Nobody dares to go in.');
 		await panel.getByRole('button', { name: m.bar_send() }).click();
 		await expect(panel.getByRole('status')).toHaveText(/^Added to Session \d+/);
@@ -2649,13 +2653,13 @@ test(
 
 // On the real server, as above.
 test(
-	'an entry whose text is emptied is removed after a question, with focus on the panel, and a text in the bar makes it anew',
+	'an entry whose text is emptied is removed after a question, with focus back on Edit, and a text in the bar makes it anew',
 	{ tag: '@large' },
 	async ({ page }) => {
-		const { panel, sheet, correct, field, save } = await openWithEntry(page, 'Empty.');
+		const { panel, sheet, edit, correct, field, save } = await openWithEntry(page, 'Empty.');
 		const bar = panel.getByRole('textbox', { name: m.bar_label() });
 		await bar.fill('Nobody dares to go in.');
-		await correct.click();
+		await correct();
 		await field.fill('');
 		await save.click();
 		const question = page.getByRole('dialog', { name: m.remove_entry_question() });
@@ -2667,7 +2671,7 @@ test(
 		await page.keyboard.press('Escape');
 		await expect(question).toHaveCount(0);
 		await expect(panel.getByText('Empty.')).toBeVisible();
-		await correct.click();
+		await correct();
 		await expect(field).toHaveValue('');
 		await save.click();
 
@@ -2677,8 +2681,7 @@ test(
 		await expect(sheet).toHaveCount(0);
 		await expect(panel.getByText(/^The entry of Session \d+ was removed\.$/)).toBeVisible();
 		await expect(panel.getByText(m.panel_no_entries())).toBeVisible();
-		await expect(correct).toHaveCount(0);
-		await expect(panel).toBeFocused();
+		await expect(edit).toBeFocused();
 		await expect(bar).toHaveValue('Nobody dares to go in.');
 		await panel.getByRole('button', { name: m.bar_send() }).click();
 		await expect(panel.getByRole('status')).toHaveText(/^Added to Session \d+/);
@@ -2694,7 +2697,7 @@ test(
 	{ tag: '@large' },
 	async ({ page }) => {
 		const { panel, correct, field, save } = await openWithEntry(page, 'Empty.');
-		await correct.click();
+		await correct();
 		await field.fill('');
 		// Waits until the sheet has risen.
 		await save.click({ trial: true });
@@ -2747,7 +2750,7 @@ for (const size of ['100%', '200%'])
 			};
 			for (const window of WINDOWS) {
 				await page.setViewportSize(window);
-				await correct.click();
+				await correct();
 				await field.fill('');
 				const fromSave = await askBy(m.correct_save());
 				await field.fill('Burnt.');
@@ -2782,7 +2785,7 @@ test(
 			await route.fetch();
 			await route.abort('connectionreset');
 		});
-		await correct.click();
+		await correct();
 		await field.fill('Burnt.');
 		await save.click();
 		await expect(sheet.getByRole('alert')).toContainText(m.text_kept());
@@ -2796,7 +2799,7 @@ test(
 		await expect(sheet).toHaveCount(0);
 		await expect(panel.getByText('Burnt down.')).toBeVisible();
 
-		await correct.click();
+		await correct();
 		await field.fill('Rebuilt.');
 		await correctElsewhere('Sold.');
 		await save.click();
@@ -2832,9 +2835,9 @@ test(
 		const other = await context.newPage();
 		await other.goto(page.url());
 		const theirs = correctingOn(other, mine);
-		await mine.correct.click();
+		await mine.correct();
 		await mine.field.fill('Burnt.');
-		await theirs.correct.click();
+		await theirs.correct();
 		await theirs.field.fill('Sold.');
 		await theirs.save.click();
 		await expect(theirs.sheet).toHaveCount(0);
@@ -2849,7 +2852,7 @@ test(
 		await expect(mine.save).toBeFocused();
 		await mine.save.click();
 		// Changed once more while this user chooses.
-		await theirs.correct.click();
+		await theirs.correct();
 		await theirs.field.fill('Sold to Joost.');
 		await theirs.save.click();
 		await expect(theirs.sheet).toHaveCount(0);
@@ -2859,11 +2862,11 @@ test(
 		await choice.getByRole('button', { name: m.versions_save() }).click();
 		await expect(choice).toHaveCount(0);
 		await expect(mine.sheet).toHaveCount(0);
-		await expect(mine.correct).toBeFocused();
+		await expect(mine.edit).toBeFocused();
 		await expect(mine.panel.getByText('Sold to Joost, and burnt.')).toBeVisible();
 
 		// The other phone, which has not read that yet, removes it.
-		await theirs.correct.click();
+		await theirs.correct();
 		await theirs.field.fill('');
 		await theirs.save.click();
 		await other.getByRole('button', { name: m.remove_entry(), exact: true }).click();
@@ -2871,11 +2874,11 @@ test(
 		await expect(removing.getByText(m.versions_entry_removing_about())).toBeFocused();
 		await removing.getByRole('button', { name: m.versions_entry_remove() }).click();
 		await expect(theirs.panel.getByText(m.panel_no_entries())).toBeVisible();
-		await expect(theirs.panel).toBeFocused();
+		await expect(theirs.edit).toBeFocused();
 		await expect(other.getByRole('dialog')).toHaveCount(0);
 
 		// This one, which has not read that either, has it back.
-		await mine.correct.click();
+		await mine.correct();
 		await mine.field.fill('Rebuilt.');
 		await mine.save.click();
 		const removed = page.getByRole('dialog', { name: m.versions_entry_removed_heading() });
@@ -2900,7 +2903,7 @@ for (const { width, height } of WINDOWS)
 			);
 			await page.goto('/#/old-mill');
 			const name = m.entry_correct_session({ number: 3 });
-			await page.getByRole('button', { name }).click();
+			await chooseToChange(page, name);
 			const sheet = page.getByRole('dialog', { name });
 			const field = sheet.getByRole('textbox', { name: m.correct_entry_text() });
 			const save = sheet.getByRole('button', { name: m.correct_save() });
@@ -3350,11 +3353,70 @@ for (const { where, size } of [
 	);
 
 test(
+	'Escape and the cross go back from choosing what to change to reading, with focus on Edit',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const panel = await openLongJournal(page);
+		const edit = panel.getByRole('button', { name: m.panel_edit() });
+		const question = panel.getByText(m.panel_edit_what());
+		const name = m.entry_correct_session({ number: 1 });
+		const first = panel.getByRole('button', { name, exact: true });
+		for (const leave of [
+			() => page.keyboard.press('Escape'),
+			() => panel.getByRole('button', { name: m.panel_edit_stop() }).click()
+		]) {
+			await edit.click();
+			await expect(question).toBeFocused();
+			await expect(first).toBeVisible();
+
+			await leave();
+
+			await expect(question).toHaveCount(0);
+			await expect(first).toHaveCount(0);
+			await expect(edit).toBeFocused();
+			await expect(panel).toBeVisible();
+		}
+	}
+);
+
+for (const { layout, width, height } of [
+	{ layout: 'on a phone', width: 412, height: 780 },
+	{ layout: 'beside the list', width: 1280, height: 800 }
+])
+	test(
+		`an entry chosen far down the journal stays where it was behind its sheet, ${layout}`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.setViewportSize({ width, height });
+			const panel = await openLongJournal(page);
+			const heading = panel.getByRole('heading', { name: m.entry_session({ number: 20 }) });
+			const top = async () => (await boxOf(heading)).y;
+			await panel.getByRole('button', { name: m.panel_edit() }).click();
+			const name = m.entry_correct_session({ number: 20 });
+			const entry = panel.getByRole('button', { name });
+			await entry.scrollIntoViewIfNeeded();
+			const before = await top();
+
+			await entry.click();
+
+			const sheet = page.getByRole('dialog', { name });
+			await expect(sheet).toBeVisible();
+			// Its card has a padding that it does not have to read.
+			expect(Math.abs((await top()) - before)).toBeLessThanOrEqual(12);
+			await page.keyboard.press('Escape');
+			await expect(sheet).toHaveCount(0);
+			await expect(panel.getByText(m.panel_edit_what())).toHaveCount(0);
+			await expect(panel.getByRole('button', { name: m.panel_edit() })).toBeFocused();
+			expect(Math.abs((await top()) - before)).toBeLessThanOrEqual(12);
+		}
+	);
+
+test(
 	'the sheet that corrects an entity goes as a read finds the campaign archived, and gives its focus to the panel',
 	{ tag: '@large' },
 	async ({ page }) => {
 		const panel = await openLongJournal(page);
-		await page.getByRole('button', { name: m.panel_edit() }).click();
+		await chooseToChange(page);
 		const sheet = page.getByRole('dialog', { name: m.correct_heading() });
 		await expect(sheet).toBeVisible();
 		await giveArchived(page);

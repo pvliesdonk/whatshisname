@@ -29,7 +29,7 @@ import {
 	named,
 	noEntrySheet,
 	noEntryVersions,
-	ofSecond,
+	secondEntry,
 	openJournal,
 	pressThere,
 	refused,
@@ -353,7 +353,7 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 					notSaved(`${m.correct_entry_removed()} ${m.correct_choose()}`)
 				);
 				await vi.waitFor(() => {
-					expect(screen.queryByRole('button', ofSecond)).toBeNull();
+					expect(secondEntry()).toBeNull();
 				});
 				(await entrySheet()).close();
 				await noEntrySheet();

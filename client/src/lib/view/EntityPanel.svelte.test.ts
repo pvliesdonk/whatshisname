@@ -4,7 +4,7 @@
 // @vitest-environment jsdom
 
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
-import { createRawSnippet } from 'svelte';
+import { createRawSnippet, type ComponentProps } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 import type { Entity } from '#lib/api/client.ts';
 import { UnsavedText } from '#lib/journal.svelte.ts';
@@ -169,14 +169,119 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 		]);
 	});
 
-	it('offers Correct on each entry, named by its session', () => {
-		panel();
-
-		expect(
+	describe('with what can be changed', () => {
+		const inn = m.entry_correct_session({ number: 2 });
+		const morning = m.entry_correct_session({ number: 3 });
+		const edit = () => screen.getByRole('button', { name: m.panel_edit() });
+		const isReading = () => screen.queryByText(m.panel_edit_what()) === null;
+		/** What can be chosen: every button but the one that stops, by its name. */
+		const choices = () =>
 			screen
-				.getAllByRole('button', { name: /^Correct/ })
+				.getAllByRole('button')
 				.map((button) => button.getAttribute('aria-label'))
-		).toEqual([m.entry_correct_session({ number: 2 }), m.entry_correct_session({ number: 3 })]);
+				.filter((name) => name !== m.panel_edit_stop());
+
+		/** The panel with what it says was chosen, and what it is given besides. */
+		function open(props: Partial<ComponentProps<typeof EntityPanel>> = {}) {
+			const chosen: string[] = [];
+			const page = render(EntityPanel, {
+				...given,
+				entries: journal,
+				onedit: () => chosen.push('title'),
+				oncorrect: (session: number) => chosen.push(`entry ${String(session)}`),
+				...props
+			});
+			return { ...page, chosen };
+		}
+
+		it('has one button for all of it while it is read', () => {
+			open();
+
+			expect(screen.queryAllByRole('button', { name: /^Correct|^Edit/ })).toEqual([edit()]);
+			expect(isReading()).toBe(true);
+		});
+
+		it('asks what to change once Edit is chosen, and offers the title with the summary and each entry, and nothing else', async () => {
+			const { chosen } = open({ ...forBar(), onmove: vi.fn() });
+
+			await fireEvent.click(edit());
+
+			expect(document.activeElement).toBe(screen.getByText(m.panel_edit_what()));
+			expect(choices()).toEqual([m.correct_heading(), inn, morning]);
+			expect(screen.queryByRole('textbox')).toBeNull();
+			expect(screen.queryByRole('link')).toBeNull();
+			expect(screen.getByRole('heading', { level: 1 }).textContent.trim()).toBe(stranger.title);
+			expect(screen.getByText('The Bitter Cup')).toBeTruthy();
+			expect(chosen).toEqual([]);
+		});
+
+		it.each([
+			['the title', m.correct_heading(), 'title'],
+			['an entry', morning, 'entry 3']
+		])('goes on to %s and back to reading, with focus on Edit', async (_, name, what) => {
+			const { chosen } = open();
+			await fireEvent.click(edit());
+
+			await fireEvent.click(screen.getByRole('button', { name }));
+
+			expect(chosen).toEqual([what]);
+			expect(isReading()).toBe(true);
+			expect(document.activeElement).toBe(edit());
+			expect(screen.getByRole('link', { name: 'The Bitter Cup' })).toBeTruthy();
+		});
+
+		it.each([
+			[
+				'its button',
+				() => fireEvent.click(screen.getByRole('button', { name: m.panel_edit_stop() }))
+			],
+			['Esc', () => fireEvent.keyDown(screen.getByText(m.panel_edit_what()), { key: 'Escape' })]
+		])('goes back to reading by %s, with nothing chosen and focus on Edit', async (_, stop) => {
+			const { chosen } = open();
+			await fireEvent.click(edit());
+
+			await stop();
+
+			await vi.waitFor(() => {
+				expect(document.activeElement).toBe(edit());
+			});
+			expect(isReading()).toBe(true);
+			expect(chosen).toEqual([]);
+		});
+
+		it('goes straight to the title and the summary when the journal has no entry', async () => {
+			const { chosen } = open({ entries: [] });
+
+			await fireEvent.click(edit());
+
+			expect(chosen).toEqual(['title']);
+			expect(isReading()).toBe(true);
+		});
+
+		it('offers the entries as soon as they can be corrected, and until then the title alone', async () => {
+			const { rerender } = open({ entries: undefined, oncorrect: undefined });
+			await fireEvent.click(edit());
+			expect(choices()).toEqual([m.correct_heading()]);
+
+			await rerender({ entries: journal });
+			expect(choices()).toEqual([m.correct_heading()]);
+			expect(screen.getByRole('link', { name: 'The Bitter Cup' })).toBeTruthy();
+
+			await rerender({ oncorrect: vi.fn() });
+			expect(choices()).toEqual([m.correct_heading(), inn, morning]);
+		});
+
+		it('goes back to reading when there is no Edit any more, also once it is there again', async () => {
+			const { rerender } = open();
+			await fireEvent.click(edit());
+
+			await rerender({ onedit: undefined, oncorrect: undefined });
+			expect(isReading()).toBe(true);
+			expect(screen.queryByRole('button', { name: m.panel_edit() })).toBeNull();
+
+			await rerender({ onedit: vi.fn(), oncorrect: vi.fn() });
+			expect(isReading()).toBe(true);
+		});
 	});
 
 	it('says so when the journal has no entry', () => {
@@ -266,22 +371,14 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 		expect(onback).toHaveBeenCalledOnce();
 	});
 
-	it('says so when Edit, the choice under More or Correct is chosen', async () => {
-		const chosen: string[] = [];
-		render(EntityPanel, {
-			...given,
-			entries: journal,
-			onedit: () => chosen.push('edit'),
-			onmove: () => chosen.push('move'),
-			oncorrect: (session) => chosen.push(`correct ${String(session)}`)
-		});
+	it('says so when the choice under More is chosen', async () => {
+		const onmove = vi.fn();
+		render(EntityPanel, { ...given, onmove });
 
-		for (const name of [m.panel_edit(), m.move_heading(), m.entry_correct_session({ number: 2 })]) {
-			// The menu under More is closed: jsdom cannot open a popover.
-			await fireEvent.click(screen.getByRole('button', { name, hidden: true }));
-		}
+		// The menu under More is closed: jsdom cannot open a popover.
+		await fireEvent.click(screen.getByRole('button', { name: m.move_heading(), hidden: true }));
 
-		expect(chosen).toEqual(['edit', 'move', 'correct 2']);
+		expect(onmove).toHaveBeenCalledOnce();
 	});
 
 	it('says what became of a move where More is, politely, and beside the list also without a control', async () => {
