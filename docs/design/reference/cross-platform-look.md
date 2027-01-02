@@ -361,9 +361,9 @@ npm, unpacked and read without installing or running it.
 - On iOS the system font is San Francisco. [source: webkit-system-font] On
   Android, Chrome's default family is "'sans-serif' if exists, or the first
   entry in fonts.xml" (a comment in `DefaultFontFamily()`).
-  [source: chromium-android-font] That a phone's maker may make it a face
-  other than Roboto is not in that source. [unverified] A look at AOSP's
-  font configuration and a maker's phone would settle it.
+  [source: chromium-android-font] Which face that is on stock Android and on
+  the phones of each maker is in [the typeface a phone shows a web page
+  in](phone-typefaces.md): Roboto on nearly all that were read.
 - WebKit's `font: -apple-system-body` and its siblings follow the iOS
   text-size setting; they were documented in 2015 and are still in WebKit's
   source for Apple platforms. [source: webkit-system-font]
