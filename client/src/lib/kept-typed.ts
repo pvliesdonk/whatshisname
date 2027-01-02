@@ -16,6 +16,7 @@ import {
 	KeptSheets,
 	KeptTexts,
 	lastTyped,
+	type ReadCampaign,
 	type TypedIn,
 	type Waiting
 } from '#lib/kept-texts.svelte.ts';
@@ -77,9 +78,9 @@ export class KeptTyped {
 		this.entries.moveTo(into.entries, user, belongs);
 	}
 
-	/** Takes up what the browser keeps of a user, once a read said who is logged in. */
-	refresh(user: string): void {
-		for (const kept of this.#all) kept.refresh(user);
+	/** Takes up what the browser keeps of a user, once a read said who is logged in, and how the campaign is if it was read. */
+	refresh(user: string, campaign?: ReadCampaign): void {
+		for (const kept of this.#all) kept.refresh(user, campaign);
 	}
 
 	/** Takes up what other tabs wrote while the page was out of sight, as it is shown again and before anyone types. */

@@ -185,7 +185,7 @@ export class AddMemberState {
 	 */
 	look(): boolean {
 		const { campaign, user } = this.#page.content;
-		this.#kept.in(campaign.id).members.refresh(user.id);
+		this.#kept.in(campaign.id).members.refresh(user.id, campaign);
 		this.user.look();
 		if (!campaign.archived || !this.#open?.isBlank) return false;
 		this.closed();

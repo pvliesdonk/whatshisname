@@ -78,8 +78,8 @@ export abstract class ScreenCorrection<
 	/** What to say of a `problem`, if there is one. */
 	protected abstract whyRefused(typed: Open['typed']): string | undefined;
 
-	/** Takes up what the browser keeps of a user, once a read said that they are logged in. */
-	protected abstract refresh(campaign: string, user: string): void;
+	/** Takes up what the browser keeps of a user, once a read said that they are logged in and how the campaign is. */
+	protected abstract refresh(campaign: Content['campaign'], user: string): void;
 
 	/** The words for both versions, once there is something to choose. A name's, unless a correction has more than that. */
 	protected versionsOf({ choice }: Open['typed']): Versions | undefined {
@@ -138,13 +138,14 @@ export abstract class ScreenCorrection<
 
 	/**
 	 * Take note that the campaign was read again: a sheet with nothing corrected in it goes from an
-	 * archived one, and that someone else is logged in is no longer said once that is over.
+	 * archived one, and that someone else is logged in, or that the campaign was archived, is no
+	 * longer said once that is over.
 	 *
 	 * @returns Whether the sheet went.
 	 */
 	look(): boolean {
 		const { campaign, user } = this.page.content;
-		this.refresh(campaign.id, user.id);
+		this.refresh(campaign, user.id);
 		if (!campaign.archived || !this.#open?.typed.isBlank) return false;
 		this.#closed();
 		return true;

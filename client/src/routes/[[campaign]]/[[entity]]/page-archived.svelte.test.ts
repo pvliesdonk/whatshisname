@@ -11,7 +11,12 @@ import { fireEvent, screen, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { m } from '#lib/paraglide/messages.js';
 import { setArchived } from '../../../../tests/support/campaign.ts';
-import { chooseToChange, notSaved, withJournal } from '../../../../tests/support/page.ts';
+import {
+	chooseToChange,
+	notSaved,
+	returnToThePage,
+	withJournal
+} from '../../../../tests/support/page.ts';
 import { goingDown, tapPlus, title } from '../../../../tests/support/page-adding.ts';
 import {
 	alert,
@@ -74,6 +79,21 @@ describe('a save in a campaign that was archived meanwhile', { tags: ['medium'] 
 
 		expect(await journal().findByText('Dark by nine.')).toBeTruthy();
 		expect((await field()).value).toBe('');
+	});
+
+	it('no longer says so once a read finds the campaign in use, and keeps the text', async () => {
+		const { notebook } = await openThenArchived();
+		await write('Dark by nine.');
+		await screen.findByText(m.campaign_archived());
+		expect(alert()).toBe(notSaved(m.not_saved_archived()));
+		setArchived(notebook, false);
+
+		returnToThePage();
+
+		await vi.waitFor(() => {
+			expect(alert()).toBe(notSaved(m.not_saved_unconfirmed()));
+		});
+		expect((await field()).value).toBe('Dark by nine.');
 	});
 
 	it('has the campaign read again', async () => {

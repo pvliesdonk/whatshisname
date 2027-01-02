@@ -73,7 +73,7 @@ export class CorrectMemberState extends ScreenCorrection<CorrectingMember, Roste
 		return problem && whyRefused(problem);
 	}
 
-	protected override refresh(campaign: string, user: string): void {
-		this.#kept.in(campaign).memberNames.refresh(user);
+	protected override refresh(campaign: RosterContent['campaign'], user: string): void {
+		this.#kept.in(campaign.id).memberNames.refresh(user, campaign);
 	}
 }

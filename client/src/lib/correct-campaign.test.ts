@@ -169,6 +169,21 @@ describe("the sheet that corrects a campaign's name", { tags: ['small'] }, () =>
 		expect(sheet.whyNot).toBe(keptToo(m.correct_unconfirmed()));
 	});
 
+	it('says no more that the campaign was archived once a read finds it in use', async () => {
+		const notebook = saltRoad();
+		const { readAgain, sheet, type } = await sheetOver(notebook);
+		type('The Silk Road');
+		setArchived(notebook, true);
+		await sheet.save();
+		await readAgain();
+		expect(sheet.whyNot).toBe(keptToo(m.not_saved_archived()));
+		setArchived(notebook, false);
+
+		await readAgain();
+
+		expect(sheet.whyNot).toBe(keptToo(m.correct_unconfirmed()));
+	});
+
 	it('is refused in an archived campaign, and says why', async () => {
 		const notebook = saltRoad();
 		const { sheet, type } = await sheetOver(notebook);

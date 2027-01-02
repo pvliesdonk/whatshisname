@@ -141,7 +141,7 @@ export class KeptCampaigns {
 	 */
 	async refresh(read: CampaignsRead): Promise<void> {
 		const { campaign, campaigns, user } = read;
-		if (campaign) this.in(campaign.id).refresh(user.id);
+		if (campaign) this.in(campaign.id).refresh(user.id, campaign);
 		this.#unnamed.refresh(user.id);
 		// What is this campaign's goes there at once, so that the page can open on it.
 		if (campaign) this.#moveTo(campaign.id, idsShown(read), user.id);
