@@ -8,6 +8,7 @@
 // correct-list.svelte.ts for a list. What is typed in one is in unsaved-fields.svelte.ts.
 
 import type { ScreenSheetPage } from '#lib/campaign-screens.ts';
+import type { CampaignContent, RosterContent } from '#lib/campaign.svelte.ts';
 import { ChoiceState, type Typed } from '#lib/choice.svelte.ts';
 import type { LastDone } from '#lib/last-done.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
@@ -50,10 +51,13 @@ function mayHaveChanged(typed: NameCorrection): boolean {
 	return !saving && (problem !== undefined || changed !== undefined || mayHaveArrived);
 }
 
-/** Holds what the open sheet is of, and saves what is typed in it. */
-export abstract class ScreenCorrection<Open extends { readonly typed: NameCorrection }> {
+/** Holds what the open sheet is of, and saves what is typed in it. `Content` is what such a sheet knows of the campaign. */
+export abstract class ScreenCorrection<
+	Open extends { readonly typed: NameCorrection },
+	Content extends RosterContent = CampaignContent
+> {
 	/** What the screen knows and does for the sheet. */
-	protected readonly page: ScreenSheetPage;
+	protected readonly page: ScreenSheetPage<Content>;
 	readonly #lastDone: Pick<LastDone, 'forget'>;
 	readonly #choosing = new ChoiceState();
 
@@ -63,7 +67,7 @@ export abstract class ScreenCorrection<Open extends { readonly typed: NameCorrec
 	 * @param lastDone - What the screen says was done last, which is over as the sheet opens.
 	 * @param page - What the screen knows and does for it.
 	 */
-	constructor(lastDone: Pick<LastDone, 'forget'>, page: ScreenSheetPage) {
+	constructor(lastDone: Pick<LastDone, 'forget'>, page: ScreenSheetPage<Content>) {
 		this.#lastDone = lastDone;
 		this.page = page;
 	}

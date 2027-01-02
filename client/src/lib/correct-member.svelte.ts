@@ -8,6 +8,7 @@
 
 import type { Api, Member } from '#lib/api/client.ts';
 import type { ScreenSheetPage } from '#lib/campaign-screens.ts';
+import type { RosterContent } from '#lib/campaign.svelte.ts';
 import type { KeptCampaigns } from '#lib/kept-campaigns.svelte.ts';
 import type { LastDone } from '#lib/last-done.svelte.ts';
 import type { UnsavedMemberCorrection } from '#lib/member-correction.svelte.ts';
@@ -22,7 +23,7 @@ export interface CorrectingMember {
 }
 
 /** Holds which member the open sheet is of, and saves their name. */
-export class CorrectMemberState extends ScreenCorrection<CorrectingMember> {
+export class CorrectMemberState extends ScreenCorrection<CorrectingMember, RosterContent> {
 	readonly #api: Api;
 	readonly #kept: Pick<KeptCampaigns, 'in'>;
 
@@ -36,7 +37,7 @@ export class CorrectMemberState extends ScreenCorrection<CorrectingMember> {
 		api: Api,
 		kept: Pick<KeptCampaigns, 'in'>,
 		lastDone: Pick<LastDone, 'forget'>,
-		page: ScreenSheetPage
+		page: ScreenSheetPage<RosterContent>
 	) {
 		super(lastDone, page);
 		this.#api = api;

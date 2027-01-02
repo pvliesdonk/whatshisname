@@ -41,10 +41,10 @@ export interface ScreenProps {
 	readonly onback: () => void;
 }
 
-/** What such a screen knows and does for a sheet on it. */
-export interface ScreenSheetPage {
+/** What such a screen knows and does for a sheet on it, which can ask for less than the whole campaign. */
+export interface ScreenSheetPage<Content = CampaignContent> {
 	/** The campaign as it was last read: always the same one, for the same user. */
-	readonly content: CampaignContent;
+	readonly content: Content;
 	/** Reads the campaign again. */
 	readonly read: () => void;
 	/** Closes the sheet on the screen, if it is there. */

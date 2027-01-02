@@ -8,7 +8,7 @@
 // users-to-link.svelte.ts's, and linking, unlinking and waiting are link-member.svelte.ts's.
 
 import type { Api, Member, UserToLink } from '#lib/api/client.ts';
-import type { CampaignContent } from '#lib/campaign.svelte.ts';
+import type { RosterContent } from '#lib/campaign.svelte.ts';
 import { canBeLinked, LinkMember, type LinkMemberPage } from '#lib/link-member.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { shownNameOf, UsersToLink } from '#lib/users-to-link.svelte.ts';
@@ -98,7 +98,7 @@ interface OpenSheet {
  */
 function questionOf(
 	{ name, user_id }: Member,
-	{ campaign: { name: campaign }, user: asker }: CampaignContent,
+	{ campaign: { name: campaign }, user: asker }: RosterContent,
 	user: UserToLink | undefined
 ): Question {
 	if (user_id === asker.id) {

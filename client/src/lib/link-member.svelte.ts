@@ -16,10 +16,9 @@ import {
 	type LinkMemberFailure,
 	type Member,
 	type Read,
-	type User,
 	type UserToLink
 } from '#lib/api/client.ts';
-import type { CampaignContent } from '#lib/campaign.svelte.ts';
+import type { RosterContent } from '#lib/campaign.svelte.ts';
 import { notTheirs } from '#lib/journal.svelte.ts';
 import { whyRefused } from '#lib/not-saved.ts';
 import { m } from '#lib/paraglide/messages.js';
@@ -28,7 +27,7 @@ import { shownNameOf } from '#lib/users-to-link.svelte.ts';
 /** What the roster's screen knows and does for it. */
 export interface LinkMemberPage {
 	/** The campaign as it was last read: always the same one, for the same user, and none once the screen is gone. */
-	readonly content: CampaignContent | undefined;
+	readonly content: RosterContent | undefined;
 	/** The campaign's members as the roster shows them, but for what is known here of whom they are linked to. */
 	readonly members: readonly Member[];
 	/** Reads the campaign and the users to link again, and settles once both reads have ended. */
@@ -121,7 +120,7 @@ function isAsBefore({ member, change }: Wish, now: LinkedTo): boolean {
 }
 
 /** Whether it takes the user out of the campaign: it unlinks themselves. */
-const isLeaving = ({ member, change }: Wish, { id }: User) =>
+const isLeaving = ({ member, change }: Wish, { id }: RosterContent['user']) =>
 	change.to === 'unlink' && member.user_id === id;
 
 /** Whether a problem is over once the campaign could be read: the login is this user's, and the campaign shows whether it is archived. */

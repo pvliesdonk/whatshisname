@@ -58,6 +58,17 @@ export interface CampaignContent {
 	readonly placesPosition?: string | undefined;
 }
 
+/**
+ * What the roster's sheets, and what changes a member, ask for of a campaign: nothing of what its
+ * group wrote. `CampaignContent` has all of it. Each read gives `members` as a new object, by which
+ * these tell that they were read again.
+ */
+export interface RosterContent extends Pick<CampaignContent, 'members'> {
+	readonly campaign: Pick<Campaign, 'id' | 'name' | 'archived'>;
+	/** Who looks at the roster, who can be a member of the campaign or not. */
+	readonly user: Pick<User, 'id' | 'preferred_username' | 'is_admin'>;
+}
+
 /** What the server said of a list that was moved: its place among the lists in use, counted from 1, and up to which change that is true. */
 export interface SaidOfPlace {
 	readonly place: number;
