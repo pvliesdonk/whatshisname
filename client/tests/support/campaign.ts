@@ -8,8 +8,8 @@
 // member with a user or without one, adds a list, corrects an entity, an entry or a member's name, archives a
 // member and brings one back, links a user to a member and unlinks one, has a member wait for a
 // username or stop that, corrects a list's name and whether it has a checkbox, moves it, archives it or brings it back, corrects a campaign's name and the number of its first session, and
-// archives a campaign or brings it back, or refuses to, as the server does. It makes the entities that any of these texts mentions as new ones. Of the requests that arrive again it knows
-// only a member, a list and a correction with those; `losingFirstAnswer` knows the first one that adds something,
+// archives a campaign or brings it back, and makes a campaign with its first member for an admin, or refuses to, as the server does. It makes the entities that any of these texts mentions as new ones. Of the requests that arrive again it knows
+// only a member, a list, a campaign to make and a correction with those; `losingFirstAnswer` knows the first one that adds something,
 // and `losingFirstCorrection` loses the answer to the first correction.
 // It refuses every change in an archived campaign but the one that brings it back.
 // Its answers have the generated types, so one that no longer matches the API's
@@ -90,6 +90,8 @@ export interface Notebook {
 	addedMembers: Record<string, { id: string; sent: string }>;
 	/** By its `request_id`, each list that was added, in the same way. */
 	addedLists: Record<string, { id: string; sent: string }>;
+	/** By its `request_id`, each campaign that was made: as it was then, and what was sent. */
+	madeCampaigns: Record<string, { made: Schemas['Campaign']; sent: string }>;
 }
 
 /** The positions of the reads: another one each, as when a change came in between. */
@@ -175,7 +177,8 @@ export function saltRoad(): Notebook {
 		removed: {},
 		requests: {},
 		addedMembers: {},
-		addedLists: {}
+		addedLists: {},
+		madeCampaigns: {}
 	};
 }
 
@@ -1061,6 +1064,59 @@ async function addMember(request: Request, notebook: Notebook): Promise<Response
 	return answerAdded(member, 201);
 }
 
+/** What a request has of a campaign to make, unless the server does not take that. */
+async function campaignToMake(request: Request): Promise<Schemas['CampaignToMake']> {
+	const toMake = (await request.json()) as Schemas['CampaignToMake'];
+	const { first_member: member } = toMake;
+	const fields = [toMake, member].map((each) => Object.keys(each).toSorted().join());
+	if (fields[0] !== 'first_member,name,request_id')
+		throw new Error('the server takes this and nothing else of a campaign to make');
+	if (!['name,user_id', 'name,waits_for'].includes(fields[1] ?? ''))
+		throw new Error('the server takes a first member with a user or a username, and not both');
+	if ([toMake.name, ...Object.values(member)].some((value) => !value.trim()))
+		throw new Error('the server takes nothing blank of a campaign to make');
+	return toMake;
+}
+
+/**
+ * Makes a campaign with its first member for an admin, answers a repeat with the campaign as it was
+ * made, or refuses a request that came before with anything else in it, and then a user who is not
+ * there (docs/design/api.md, Making a campaign). It goes among the user's own campaigns or the
+ * others', by who its first member is.
+ */
+async function makeCampaign(request: Request, notebook: Notebook): Promise<Response> {
+	if (!notebook.user.is_admin) return notAnAdmin();
+	const { request_id, ...toMake } = await campaignToMake(request);
+	const sent = JSON.stringify(toMake);
+	const before = notebook.madeCampaigns[request_id];
+	if (before?.sent === sent) return answerMade(before.made, 200);
+	if (before)
+		return savedBefore(notebook.campaigns.find(({ id }) => id === before.made.id) ?? null);
+	const { name, ...link } = toMake.first_member;
+	const nobody = { id: 'first-member', name, user_id: null, waits_for: null, archived: false };
+	const asked = linkAskedFor(link, notebook);
+	const refusal = asked && refusalOfLink(asked, nobody, { ...notebook, members: [] });
+	if (refusal) return refusal;
+	const id = `made-campaign-${String(Object.keys(notebook.madeCampaigns).length)}`;
+	const numbers = { first_session_number: 1, next_session_number: 1 };
+	const made = { id, name: toMake.name, archived: false, ...numbers };
+	notebook.othersMembers[id] = [{ ...nobody, ...asked }];
+	notebook.madeCampaigns[request_id] = { made, sent };
+	if (isPartOf(asIn(id, notebook))) notebook.campaigns = [...notebook.campaigns, made];
+	else
+		notebook.othersCampaigns = [
+			...notebook.othersCampaigns,
+			{ id, name: made.name, archived: false, ...countsOf(asIn(id, notebook)) }
+		];
+	return answerMade(made, 201);
+}
+
+/** The answer to a request that made this campaign, now or, for a repeat, before. */
+function answerMade(made: Schemas['Campaign'], status: 200 | 201): Response {
+	const body: Schemas['Answer_Campaign_'] = { position: 'position-20', data: made };
+	return Response.json(body, { status });
+}
+
 /** A list's name in the form in which the server tells it from others. */
 const comparableName = (name: string) => name.trim().toLowerCase();
 
@@ -1291,6 +1347,7 @@ async function write(
 	request: Request,
 	notebook: Notebook
 ): Promise<Response | undefined> {
+	if (path === '/api/campaigns') return makeCampaign(request, notebook);
 	const about = /\/entities\/([^/]+)\/journal\/append$/.exec(path)?.[1];
 	if (about !== undefined) return append(about, request, notebook);
 	if (path.endsWith('/entities')) return add(request, notebook);
@@ -1440,7 +1497,7 @@ export function setArchived(notebook: Notebook, archived: boolean): void {
 
 /**
  * A `fetch` answered by a server that holds `notebook`, read at each request. An
- * entity, a text, a member or a list it is asked to add, a correction, or a session to start, goes into
+ * entity, a text, a member or a list it is asked to add, a campaign to make, a correction, or a session to start, goes into
  * `notebook`, for the reads after it.
  *
  * @param notebook - What the server holds; a test may change it between requests.
@@ -1484,8 +1541,8 @@ export function losingFirstAnswer(notebook: Notebook): (request: Request) => Pro
 		}
 		const refusal = refusalIn(new URL(request.url).pathname, request, notebook);
 		if (refusal) return refusal;
-		// The server knows the members and the lists it added by itself.
-		if (id !== first.id || /\/(members|lists)$/.test(request.url)) return server(request);
+		// The server knows the members and the lists it added, and the campaigns it made, by itself.
+		if (id !== first.id || /\/(members|lists|campaigns)$/.test(request.url)) return server(request);
 		if (sent === first.sent) return Response.json(first.answer);
 		const about = first.answer.data.id;
 		const written = notebook.entities.find((each) => each.id === about);

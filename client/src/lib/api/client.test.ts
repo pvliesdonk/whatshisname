@@ -35,6 +35,7 @@ import {
 import {
 	SAVE_TIMEOUT,
 	type Api,
+	type CampaignToMake,
 	type EntityToAdd,
 	type User,
 	addEntity,
@@ -50,6 +51,7 @@ import {
 	correctMember,
 	createApi,
 	linkMember,
+	makeCampaign,
 	moveList,
 	stopWaiting,
 	unlinkMember,
@@ -755,6 +757,74 @@ describe('addMember', { tags: ['small'] }, () => {
 		const timeout = vi.spyOn(AbortSignal, 'timeout');
 
 		await add(answering(() => Response.json({ position: 'p', data: noor })).fetch);
+
+		expect(timeout).toHaveBeenCalledExactlyOnceWith(SAVE_TIMEOUT);
+		timeout.mockRestore();
+	});
+});
+
+describe('makeCampaign', { tags: ['small'] }, () => {
+	const toMake = {
+		request_id: '3f0c9a52-6a0e-4f0f-9d0e-2f1f6f0c5f3e',
+		name: ' Low Tide',
+		first_member: { name: 'Sanne ', user_id: 'user-s' }
+	};
+	const lowTide = {
+		id: 'low-tide',
+		name: ' Low Tide',
+		archived: false,
+		first_session_number: 1,
+		next_session_number: 1
+	};
+	const make = (
+		fetch: (request: Request) => Promise<Response>,
+		campaign: CampaignToMake = toMake
+	) => makeCampaign(createApi({ baseUrl: BASE, fetch }), campaign);
+
+	it.each([
+		['a user, and gives the campaign of a 201', toMake, 201],
+		[
+			'a username to wait for, and gives the campaign of a 200',
+			{ ...toMake, first_member: { name: 'Sanne', waits_for: 'SanneVos' } },
+			200
+		]
+	])('posts the names as they are with %s', async (_, campaign, status) => {
+		const body = { position: 'p', data: lowTide };
+		const server = answering(() => Response.json(body, { status }));
+
+		expect(await make(server.fetch, campaign)).toEqual({ ok: true, value: body });
+
+		const [request] = server.requests;
+		expect([request?.method, request?.url]).toEqual(['POST', 'http://api.test/api/campaigns']);
+		expect(await request?.json()).toEqual(campaign);
+	});
+
+	it.each([
+		['the user is no admin', notAnAdmin, { reason: 'not-an-admin' }],
+		[
+			'something in front of the server refuses',
+			() => new Response('', { status: 403 }),
+			{ reason: 'status', status: 403 }
+		],
+		['the notebook has no such user', noSuchUser, { reason: 'no-such-user' }],
+		[
+			'an earlier try with something else was saved',
+			() => savedBefore(lowTide),
+			{ reason: 'saved-before', saved: lowTide }
+		],
+		[
+			'an earlier try made one that the user is not part of',
+			() => savedBefore(null),
+			{ reason: 'saved-before', saved: null }
+		]
+	])('says when %s', async (_, response, failure) => {
+		expect(await make(answering(response).fetch)).toEqual({ ok: false, ...failure });
+	});
+
+	it('waits no longer than a save may take', async () => {
+		const timeout = vi.spyOn(AbortSignal, 'timeout');
+
+		await make(answering(() => Response.json({ position: 'p', data: lowTide })).fetch);
 
 		expect(timeout).toHaveBeenCalledExactlyOnceWith(SAVE_TIMEOUT);
 		timeout.mockRestore();

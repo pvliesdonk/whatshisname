@@ -4,8 +4,8 @@
 // What is typed and not saved, kept in the browser until the server has it: the
 // texts for entities' journals, what the sheet holds that adds an entity, the
 // corrections of entities' titles and summaries, of entries, of members' names, of lists and of
-// the campaign itself, and the member and the list that are being added. What a browser keeps,
-// when, and how it refuses: docs/design/reference/kept-text.md. What is kept, for how long, and
+// the campaign itself, the member and the list that are being added, and the campaign that is being
+// made. What a browser keeps, when, and how it refuses: docs/design/reference/kept-text.md. What is kept, for how long, and
 // who can read it: docs/design/threat-model.md, Assets, On the phone.
 
 import { SvelteMap } from 'svelte/reactivity';
@@ -45,6 +45,7 @@ import {
 	type EntityContent,
 	type EntityKeeper
 } from '#lib/new-entity.svelte.ts';
+import { UnsavedCampaign, type CampaignAsTyped } from '#lib/new-campaign.svelte.ts';
 import { UnsavedList, type ListAsTyped } from '#lib/new-list.svelte.ts';
 import { UnsavedMember, type ChosenUser, type MemberAsTyped } from '#lib/new-member.svelte.ts';
 import type { FieldsAsTyped } from '#lib/unsaved-fields.svelte.ts';
@@ -466,7 +467,7 @@ export class KeptTexts extends KeptByPlace<TextAsTyped, UnsavedText> {
 	}
 }
 
-/** Where a user types what is not there yet, an entity, a member or a list, so without an id: there is one sheet for each. */
+/** Where a user types what is not there yet, an entity, a member, a list or a campaign, so without an id: there is one sheet for each. */
 const inSheet = (user: string): Place => ({ user, entity: 'new', title: '' });
 
 /** Keeps what a user types in the sheet that adds an entity, turned into writing on another one or not: one for each user. */
@@ -599,6 +600,32 @@ export class KeptLists extends KeptByPlace<ListAsTyped, UnsavedList> {
 	}
 }
 
+/**
+ * Keeps the campaign that a user types and has not made: one for each user, and in no campaign's
+ * place, since it is none yet.
+ */
+export class KeptCampaignsToMake extends KeptByPlace<CampaignAsTyped, UnsavedCampaign> {
+	/** @param storage - Gives the browser's storage, which may refuse. */
+	constructor(storage: () => Storage) {
+		super(
+			{
+				// None of `KINDS`, which a key has after its campaign.
+				prefix: 'whatshisname.campaign.',
+				...ABOUT_ENTITY,
+				isKept: isKeptCampaign,
+				open: (keeper, kept) => new UnsavedCampaign(keeper, kept),
+				toSave: (campaign) => campaign
+			},
+			storage
+		);
+	}
+
+	/** The campaign that a user types; a new one each time while nothing is typed. */
+	ofUser(user: string): UnsavedCampaign {
+		return this.of(inSheet(user));
+	}
+}
+
 /** The place of a correction of a member's name. */
 export interface MemberPlace extends TypedBy {
 	/** The id of the member. */
@@ -702,9 +729,9 @@ export type TypedIn =
 	| { readonly sheet: UnsavedEntity };
 
 /**
- * Where a user typed last, of all that is not saved except what is typed of members, of lists and of the
- * campaign itself, as far as this page knows; `undefined` with nothing to go on with. A sheet turned
- * to an entity without a text for it is nothing.
+ * Where a user typed last, of all that is not saved except what is typed of members, of lists, of the
+ * campaign itself and of a campaign to make, as far as this page knows; `undefined` with nothing to
+ * go on with. A sheet turned to an entity without a text for it is nothing.
  */
 export function lastTyped(
 	user: string,
@@ -806,6 +833,19 @@ function isKeptList(value: unknown): value is Kept<ListAsTyped> {
 		isRequestId(value['requestId']) &&
 		[value['tried'], value['sent']].every((flag) => isAbsentOr(flag, isFlag)) &&
 		isAbsentOr(value['arrived'], isText)
+	);
+}
+
+function isKeptCampaign(value: unknown): value is Kept<CampaignAsTyped> {
+	if (!isRecord(value) || !isRecord(value['firstMember'])) return false;
+	const { title, name, firstMember, requestId, tried, sent, arrived } = value;
+	return (
+		[title, name, firstMember['name']].every(isText) &&
+		([name, firstMember['name']].some(isFilled) || hasLink(firstMember)) &&
+		isLinkOrNone(firstMember) &&
+		isRequestId(requestId) &&
+		[tried, sent].every((flag) => isAbsentOr(flag, isFlag)) &&
+		(arrived === null || isAbsentOr(arrived, isText))
 	);
 }
 

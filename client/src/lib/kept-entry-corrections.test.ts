@@ -20,6 +20,7 @@ import { createApi } from './api/client.ts';
 import type { UnsavedEntryCorrection } from './entry-correction.svelte.ts';
 import {
 	KeptCampaignCorrections,
+	KeptCampaignsToMake,
 	KeptCorrections,
 	KeptEntryCorrections,
 	KeptListCorrections,
@@ -317,6 +318,7 @@ describe('KeptEntryCorrections', { tags: ['small'] }, () => {
 			const correcting = new KeptListCorrections(storage).of(quests);
 			correcting.begin({ position: 'p', name: 'Quests', has_checkbox: 'true' });
 			correcting.hasCheckbox = false;
+			new KeptCampaignsToMake(storage).ofUser('user-zoe').name = 'Low Tide';
 			return allKept();
 		}
 
@@ -329,10 +331,11 @@ describe('KeptEntryCorrections', { tags: ['small'] }, () => {
 			["the corrections of members' names", KeptMemberCorrections],
 			['the correction of the campaign', KeptCampaignCorrections],
 			['the list that is being added', KeptLists],
-			['the corrections of lists', KeptListCorrections]
+			['the corrections of lists', KeptListCorrections],
+			['the campaign that is being made', KeptCampaignsToMake]
 		])('%s find their own alone, and leave the others as they are', (_, Kept) => {
 			const before = keepOneOfEach();
-			expect(Object.keys(before)).toHaveLength(9);
+			expect(Object.keys(before)).toHaveLength(10);
 			const kept = new Kept(() => sessionStorage);
 
 			use(kept);
