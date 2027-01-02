@@ -11,7 +11,7 @@ import { fireEvent, screen, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { m } from '#lib/paraglide/messages.js';
 import { setArchived } from '../../../../tests/support/campaign.ts';
-import { notSaved, withJournal } from '../../../../tests/support/page.ts';
+import { chooseToChange, notSaved, withJournal } from '../../../../tests/support/page.ts';
 import { goingDown, tapPlus, title } from '../../../../tests/support/page-adding.ts';
 import {
 	alert,
@@ -100,7 +100,7 @@ describe('a save in a campaign that was archived meanwhile', { tags: ['medium'] 
 
 	it('says why in the sheet that corrects the entity, which keeps what is typed', async () => {
 		await openThenArchived();
-		await press(m.panel_edit());
+		await chooseToChange();
 		const typed = screen.getByRole('textbox', { name: m.correct_title() });
 		await fireEvent.input(typed, { target: { value: 'The Bitter Mug' } });
 

@@ -12,6 +12,7 @@ import { entry } from '../tests/support/campaign.ts';
 import {
 	answerEntryCorrection,
 	answerText,
+	chooseToChange,
 	giveEntities,
 	giveJournal,
 	giveLists,
@@ -78,7 +79,7 @@ const PLACES = {
 	'the sheet that corrects an entry': async (page: Page, text: string) => {
 		await giveTwenty(page, text);
 		await page.goto('/#/stranger-1');
-		await page.getByRole('button', { name: m.entry_correct_session({ number: 3 }) }).click();
+		await chooseToChange(page, m.entry_correct_session({ number: 3 }));
 		return page.getByRole('dialog').getByRole('textbox', { name: m.correct_entry_text() });
 	},
 	'the sheet with both versions': async (page: Page, text: string) => {
@@ -87,7 +88,7 @@ const PLACES = {
 		);
 		await giveTwenty(page, 'Gone by morning.');
 		await page.goto('/#/stranger-1');
-		await page.getByRole('button', { name: m.entry_correct_session({ number: 3 }) }).click();
+		await chooseToChange(page, m.entry_correct_session({ number: 3 }));
 		const sheet = page.getByRole('dialog');
 		await sheet.getByRole('textbox', { name: m.correct_entry_text() }).fill('He left.');
 		await sheet.getByRole('button', { name: m.correct_save() }).click();

@@ -29,7 +29,7 @@ import {
 	named,
 	noEntrySheet,
 	noEntryVersions,
-	ofSecond,
+	secondEntry,
 	openJournal,
 	pressThere,
 	refused,
@@ -232,7 +232,7 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 			expect(keptKeys()).toHaveLength(0);
 		});
 
-		it('leaves the screen with Back, after which it waits for Correct and Save', async () => {
+		it('leaves the screen with Back, after which it waits for the entry to be chosen again and for Save', async () => {
 			const notebook = withJournal();
 			const page = await refuseDark(notebook);
 			leaveFor();
@@ -353,7 +353,7 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 					notSaved(`${m.correct_entry_removed()} ${m.correct_choose()}`)
 				);
 				await vi.waitFor(() => {
-					expect(screen.queryByRole('button', ofSecond)).toBeNull();
+					expect(secondEntry()).toBeNull();
 				});
 				(await entrySheet()).close();
 				await noEntrySheet();

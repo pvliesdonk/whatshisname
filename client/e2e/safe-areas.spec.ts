@@ -7,12 +7,14 @@
 
 import { m } from '#lib/paraglide/messages.js';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { entry } from '../tests/support/campaign.ts';
 import {
 	addressOf,
 	answerListCorrection,
 	correctList,
 	giveArchived,
 	giveEntities,
+	giveJournal,
 	giveLists,
 	giveMembers,
 	giveSessions,
@@ -173,6 +175,37 @@ test(
 		await withSafeAreas(page, { top: 24, right: 0, bottom: 20, left: 0 });
 
 		await expect.poll(editFromTop).toBeCloseTo(without, 0);
+	}
+);
+
+test(
+	'the last entry to choose keeps clear of the home indicator, without the bar that is there otherwise',
+	{ tag: '@large' },
+	async ({ page, browserName }) => {
+		// Skipped in WebKit, which has no DevTools protocol in Playwright: see CHROMIUM_ONLY.
+		test.skip(browserName !== 'chromium', CHROMIUM_ONLY);
+		const { id: list_id } = await giveFerryman(page);
+		const journal = Array.from({ length: 30 }, (_, at) => entry(at + 1, 'Gone by morning.'));
+		const ferryman = { id: 'ferryman', list_id, title: 'Find the missing ferryman', summary: '' };
+		await giveJournal(page, { ...ferryman, latest_session_number: 30 }, journal);
+		await page.goto('/#/ferryman');
+		await withSafeAreas(page, PORTRAIT);
+		const panel = page.getByRole('article');
+		await panel.getByRole('button', { name: m.panel_edit() }).click();
+		const last = panel.getByRole('button', { name: m.entry_correct_session({ number: 30 }) });
+		await expect(last).toBeVisible();
+
+		await panel.evaluate((element) => {
+			element.scrollTop = element.scrollHeight;
+		});
+
+		const end = async () => {
+			const box = await last.boundingBox();
+			return (box?.y ?? Infinity) + (box?.height ?? 0);
+		};
+		await expect
+			.poll(end)
+			.toBeLessThanOrEqual((page.viewportSize()?.height ?? 0) - PORTRAIT.bottom);
 	}
 );
 

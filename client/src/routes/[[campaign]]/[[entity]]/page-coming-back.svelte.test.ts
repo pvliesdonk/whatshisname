@@ -28,6 +28,7 @@ import {
 import {
 	answered,
 	bothTexts,
+	chooseToChange,
 	keptKeys,
 	renderWith,
 	returnToThePage,
@@ -241,7 +242,7 @@ describe('the page that comes back', { tags: ['medium'] }, () => {
 	];
 	/** Corrects the inn's title and summary after someone else gave it another title, up to the choice between both. */
 	async function correctToo({ notebook }: Page): Promise<void> {
-		await press(m.panel_edit());
+		await chooseToChange();
 		await fireEvent.input(title(), { target: { value: 'The Sweet Cup' } });
 		await fireEvent.input(screen.getByLabelText(m.correct_summary()), {
 			target: { value: 'Burned down.' }
@@ -256,7 +257,7 @@ describe('the page that comes back', { tags: ['medium'] }, () => {
 		[
 			'a correction of a title',
 			async () => {
-				await press(m.panel_edit());
+				await chooseToChange();
 				await fireEvent.input(title(), { target: { value: 'The Sweet Cup' } });
 			},
 			() => press(m.correct_save()),

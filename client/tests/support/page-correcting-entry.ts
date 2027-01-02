@@ -9,7 +9,7 @@ import { expect, vi } from 'vitest';
 import { m } from '#lib/paraglide/messages.js';
 import { serving, type Notebook } from './campaign.ts';
 import { standInForDialogs } from './dialog.ts';
-import { renderAt, setUp, tearDown } from './page.ts';
+import { chooseToChange, renderAt, setUp, tearDown } from './page.ts';
 
 let takeAway: () => void;
 
@@ -31,7 +31,7 @@ export function tearDownCorrectingEntry(): void {
 
 /** The inn, by the name of its panel. */
 export const cup = { title: 'The Bitter Cup' };
-/** The name of the second session's Correct, and of the sheet it opens. */
+/** What the second session's entry is called among what can be changed, and the sheet it opens. */
 export const ofSecond = { name: m.entry_correct_session({ number: 2 }) };
 /** The inn's title and the number of the second session, for the messages that name both. */
 export const named = { ...cup, number: 2 };
@@ -43,8 +43,12 @@ export const noEntrySheet = () =>
 		expect(screen.queryByRole('dialog', ofSecond)).toBeNull();
 	});
 /** Opens the sheet. */
-export const chooseCorrect = async () =>
-	fireEvent.click(await screen.findByRole('button', ofSecond));
+export const chooseCorrect = () => chooseToChange(ofSecond.name);
+/** The heading of the second session's entry in the journal, or null while it has none. */
+export const secondEntry = () =>
+	within(screen.getByRole('region', { name: m.panel_journal() })).queryByRole('heading', {
+		name: new RegExp(`^${m.entry_session({ number: 2 })}`)
+	});
 /** The field in the sheet. */
 export const entryText = async () =>
 	within(await entrySheet()).getByRole<HTMLTextAreaElement>('textbox', {
@@ -65,7 +69,7 @@ export const textOf = (notebook: Notebook, session = 2) =>
 /** Waits until the inn's panel shows a text. */
 export const showsText = async (text: string) =>
 	within(await screen.findByRole('article', { name: cup.title })).findByText(text);
-/** The button above the journal that goes on with a correction that has no Correct. */
+/** The button above the journal that goes on with a correction whose entry cannot be chosen. */
 export const goOnButton = { name: m.entry_correction_go_on_session({ number: 2 }) };
 /** An answer that never comes. */
 export const losing = () => Promise.reject(new TypeError());

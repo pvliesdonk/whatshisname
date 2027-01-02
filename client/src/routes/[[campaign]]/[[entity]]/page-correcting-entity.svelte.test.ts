@@ -15,6 +15,7 @@ import { standInForDialogs } from '../../../../tests/support/dialog.ts';
 import { inSaltRoad, leaveFor, navigation } from '../../../../tests/support/navigation.ts';
 import {
 	bothTexts,
+	chooseToChange,
 	keptKeys,
 	loadAt,
 	noChoice,
@@ -56,8 +57,7 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 		vi.waitFor(() => {
 			expect(screen.queryByRole('dialog', heading)).toBeNull();
 		});
-	const edit = async () =>
-		fireEvent.click(await screen.findByRole('button', { name: m.panel_edit() }));
+	const edit = () => chooseToChange();
 	const fieldNamed = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name });
 	const words = () => [fieldNamed(m.correct_title()).value, fieldNamed(m.correct_summary()).value];
 	const typeInto = (name: string, text: string) =>

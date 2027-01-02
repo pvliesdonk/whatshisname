@@ -12,7 +12,7 @@ SPDX-License-Identifier: MIT
 	import SheetEntry from './SheetEntry.svelte';
 
 	/**
-	 * The sheet that Correct at an entry opens, as the canvas draws "Correct an entry": who
+	 * The sheet that corrects an entry, as the canvas draws "Correct an entry": who
 	 * wrote the entry, that saving replaces the whole text, a field with that text, Cancel and
 	 * Save. It opens with the field focused, and is otherwise as the sheet that corrects an
 	 * entity (EditEntitySheet.svelte).

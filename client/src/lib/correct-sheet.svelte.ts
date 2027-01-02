@@ -116,7 +116,7 @@ export class CorrectSheetState {
 		this.#open = { ...place, typed };
 	}
 
-	/** Take note that the sheet is off the page. What is typed in it stays, for Edit or Correct. */
+	/** Take note that the sheet is off the page. What is typed in it stays, for when it is opened again. */
 	closed(): void {
 		this.#open = undefined;
 	}

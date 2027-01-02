@@ -27,6 +27,7 @@ import {
 } from '../../../../tests/support/navigation.ts';
 import {
 	answered,
+	chooseToChange,
 	countingReads,
 	openAt,
 	renderAt,
@@ -241,8 +242,7 @@ describe("a step to another campaign's address", { tags: ['medium'] }, () => {
 	it('and back finds what was typed in the first, and opens no sheet by itself', async () => {
 		const { stepTo } = openSaltRoad('inn');
 		await type('Dark by nine.');
-		await press(m.panel_edit());
-		await screen.findByRole('dialog', { name: m.panel_edit() });
+		await chooseToChange();
 
 		await stepTo({ campaign: 'low-tide' });
 		await lighthouse();

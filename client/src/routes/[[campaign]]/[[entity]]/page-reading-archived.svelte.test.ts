@@ -22,6 +22,7 @@ import {
 import { mediaQueries } from '../../../../tests/support/media.ts';
 import { inSaltRoad } from '../../../../tests/support/navigation.ts';
 import {
+	chooseToChange,
 	keptKeys,
 	loadAt,
 	notSaved,
@@ -54,7 +55,6 @@ const changes = [
 	m.add_entity(),
 	m.panel_edit(),
 	m.panel_more(),
-	correctSecond,
 	m.bar_send()
 ];
 /** Of those, what the page has, also behind the panel or in a closed menu. */
@@ -79,7 +79,7 @@ async function found(notebook: Notebook, archived: boolean): Promise<void> {
 /** The inn's panel, with a journal, in the campaign while it is in use. */
 async function openInn(notebook = withJournal()) {
 	const page = open(notebook);
-	await screen.findByRole('button', { name: correctSecond });
+	await showsText('Open again.');
 	return { ...page, notebook };
 }
 
@@ -170,19 +170,22 @@ describe('what is open as a read finds the campaign archived', { tags: ['medium'
 	beforeEach(setUpWriting);
 	afterEach(tearDownWriting);
 
+	const addOne = async () =>
+		fireEvent.click(await screen.findByRole('button', { name: m.add_entity(), hidden: true }));
+	const changeEntry = () => chooseToChange(correctSecond);
 	/** A sheet with a field: its name, what opens it, and the name of that field. */
-	const sheets: [string, string, string, string][] = [
-		['adds an entity', m.sheet_heading(), m.add_entity(), m.sheet_title()],
-		['corrects the entity', m.correct_heading(), m.panel_edit(), m.correct_title()],
-		['corrects an entry', correctSecond, correctSecond, m.correct_entry_text()]
+	const sheets: [string, string, () => Promise<unknown>, string][] = [
+		['adds an entity', m.sheet_heading(), addOne, m.sheet_title()],
+		['corrects the entity', m.correct_heading(), () => chooseToChange(), m.correct_title()],
+		['corrects an entry', correctSecond, changeEntry, m.correct_entry_text()]
 	];
 
 	/** The lists or the inn's panel, with that sheet open, and its field. */
-	async function openSheet(name: string, opener: string, label: string) {
+	async function openSheet(name: string, opener: () => Promise<unknown>, label: string) {
 		const notebook = withJournal();
 		const page = open(notebook);
-		await screen.findByRole('button', { name: correctSecond });
-		await fireEvent.click(screen.getByRole('button', { name: opener, hidden: true }));
+		await showsText('Open again.');
+		await opener();
 		const dialog = within(await screen.findByRole('dialog', { name }));
 		return { ...page, notebook, dialog, typed: dialog.getByRole('textbox', { name: label }) };
 	}
@@ -225,7 +228,7 @@ describe('what is open as a read finds the campaign archived', { tags: ['medium'
 			expect(keptKeys()).toHaveLength(1);
 
 			await found(notebook, false);
-			await fireEvent.click(await screen.findByRole('button', { name: opener, hidden: true }));
+			await opener();
 			const again = within(await screen.findByRole('dialog', { name }));
 			expect(again.getByRole('textbox', { name: label })).toHaveProperty('value', 'Dark by nine.');
 		}
@@ -347,11 +350,10 @@ describe('what is kept for an archived campaign', { tags: ['medium'] }, () => {
 
 	it('has no sheet of a correction open by itself, nor the way to it above the journal', async () => {
 		const { notebook } = await openInn();
-		await fireEvent.click(screen.getByRole('button', { name: correctSecond }));
-		const dialog = within(await screen.findByRole('dialog', { name: correctSecond }));
+		const dialog = within(await chooseToChange(correctSecond));
 		const typed = dialog.getByRole('textbox', { name: m.correct_entry_text() });
 		await fireEvent.input(typed, { target: { value: 'Burned down.' } });
-		// Without the entry its correction has no Correct, but a line above the journal.
+		// Without the entry its correction cannot be chosen under Edit, but a line above the journal.
 		notebook.journals = { inn: [entry(1, 'Closed for the flood.')] };
 		setArchived(notebook, true);
 

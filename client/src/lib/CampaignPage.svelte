@@ -600,7 +600,7 @@ SPDX-License-Identifier: MIT
 		if (openEntity !== undefined) correctSheet.openEntity(openEntity);
 	}
 
-	/** Whether there is Correct: once it is known up to which change the entries are true. */
+	/** Whether its entries can be corrected: once it is known up to which change the entries are true. */
 	const canCorrectEntries = $derived(journal?.position !== undefined);
 
 	/** Opens the sheet on the whole text of the open journal's entry for a session, as the server has it. */
@@ -875,7 +875,7 @@ SPDX-License-Identifier: MIT
 	/>
 {/snippet}
 
-{#snippet aboutJournal()}
+{#snippet aboutJournal(isChoosing: boolean)}
 	{#if login.ended}
 		<!-- The layout says why, over the journal as it was read, if it was. -->
 		{#if !entries}<p class="about-journal">{m.journal_not_read()}</p>{/if}
@@ -893,19 +893,21 @@ SPDX-License-Identifier: MIT
 			<div class="journal-again">{@render tryAgain()}</div>
 		{/if}
 	{/if}
-	{#each waiting.withoutCorrect as waits (waits.entry)}
+	{#each waiting.outOfReach as waits (waits.entry)}
 		<p class="about-journal">{m.entry_correction_waits({ number: waits.session })}</p>
-		<div class="journal-again">
-			<Button
-				variant="text"
-				aria-label={m.entry_correction_go_on_session({ number: waits.session })}
-				onclick={() => {
-					correctSheet.openEntry(waits);
-				}}
-			>
-				{m.entry_correction_go_on()}
-			</Button>
-		</div>
+		{#if !isChoosing}
+			<div class="journal-again">
+				<Button
+					variant="text"
+					aria-label={m.entry_correction_go_on_session({ number: waits.session })}
+					onclick={() => {
+						correctSheet.openEntry(waits);
+					}}
+				>
+					{m.entry_correction_go_on()}
+				</Button>
+			</div>
+		{/if}
 	{/each}
 {/snippet}
 
@@ -1026,7 +1028,13 @@ SPDX-License-Identifier: MIT
 			isListArchived={list.archived}
 			entities={content?.entities.data ?? []}
 			{...bar}
-			{...!isArchived && { onedit: openCorrection, onmove: openMove }}
+			{...!isArchived && {
+				onedit: openCorrection,
+				onchoosing: () => {
+					lastDone.forget();
+				},
+				onmove: openMove
+			}}
 			{...canCorrectEntries && !isArchived && { oncorrect: correctEntryOf }}
 			foot={isArchived ? archivedLine : undefined}
 			done={lastDone.inPanelOf(entity.id) ?? (beside ? undefined : lastDone.broughtBack)}

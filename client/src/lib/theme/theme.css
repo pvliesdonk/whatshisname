@@ -52,6 +52,9 @@ body {
 .type-headline-medium {
 	@apply --m3-headline-medium;
 }
+.type-headline-small {
+	@apply --m3-headline-small;
+}
 .type-title-small {
 	@apply --m3-title-small;
 }

@@ -6,7 +6,7 @@
 // it, and what more than one of their files does there. Each file puts SvelteKit's router in place itself
 // (navigation.ts).
 
-import { cleanup, render, screen, within } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import { expect, vi } from 'vitest';
 import type { Answer, User, VersionInfo } from '#lib/api/client.ts';
 import { login } from '#lib/login.svelte.ts';
@@ -129,6 +129,16 @@ export const closeChoice = async () => {
 		expect(noChoice()).toBeNull();
 	});
 };
+
+/**
+ * Chooses Edit in the open panel, and there what to change, by what its button is called: the title
+ * and the summary unless told otherwise. Waits for the sheet, which has the same name.
+ */
+export async function chooseToChange(name: string = m.correct_heading()) {
+	await fireEvent.click(await screen.findByRole('button', { name: m.panel_edit() }));
+	await fireEvent.click(await screen.findByRole('button', { name }));
+	return screen.findByRole<HTMLDialogElement>('dialog', { name });
+}
 
 /** Lets everything run that waits for nothing but its turn, as a read whose answers are there. */
 export const settled = () => new Promise((resolve) => setTimeout(resolve));

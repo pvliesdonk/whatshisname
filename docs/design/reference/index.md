@@ -194,10 +194,11 @@ frontmatter of every page and of this bundle.
   closed one hides from assistive technology, and jsdom. Read it before
   changing the top bar's menu or the one under More, or adding another
   popover.
-- [Holding a modal dialog open while something is saved](closing-a-dialog.md):
+- [Holding a modal dialog open while something is saved, and leaving something that is no dialog](closing-a-dialog.md):
   what Esc, Android's Back and `closedby` do to a `showModal()` dialog, how
-  often a page can stop them, where focus goes, and that nothing ends a
-  request without an answer. Read it before changing `Sheet.svelte` or a call
+  often a page can stop them, how something that is no dialog gets them with
+  `CloseWatcher`, where focus goes, and that nothing ends a request without an
+  answer. Read it before changing `Sheet.svelte`, `close-request.ts` or a call
   that saves.
 - [Copying text from a web page on a phone](copying-text.md): when
   `navigator.clipboard.writeText` is there and how it refuses, what headless
