@@ -11,25 +11,27 @@ SPDX-License-Identifier: MIT
 	import { m } from '#lib/paraglide/messages.js';
 	import Sheet from './Sheet.svelte';
 	import SheetEntry from './SheetEntry.svelte';
+	import UserLines from './UserLines.svelte';
 
 	/**
 	 * The sheet that adds a member to the roster, or corrects one, as the canvas draws "Add a
-	 * member" and "Edit member", so far without characters, and with the member's user where
-	 * its caller gives that. It opens with the name focused, and
-	 * calls onclose when it closes: by Cancel, Esc, a tap on the scrim, or its caller once what is
-	 * typed is saved. While that is under way the sheet says so and stays open; when it fails it
-	 * says why, and the button that saves becomes Retry where trying again is the same request.
-	 * When the browser refuses to keep what is typed, it says so above the field, for as long as it
-	 * does. With archive it has Archive too, at the left of its foot, which leaves what is typed as
-	 * it is. Where it comes with a question, that takes the place of all this first, in the same
-	 * sheet, as before an entry is removed (CorrectEntrySheet.svelte): Cancel leads back to the
-	 * name, and so does a try that failed, of which the sheet then says why. With user it has who
-	 * the member is linked to, and Choose where someone can be, which opens another sheet over this
-	 * one (UserPicker.svelte), or Unlink, which has the caller give a question that takes the same
+	 * member" and "Edit member", so far without characters, and with the member's user where its
+	 * caller gives that. It opens with the name focused, and calls onclose when it closes: by
+	 * Cancel, Esc, a tap on the scrim, or its caller once what is typed is saved. While that is
+	 * under way the sheet says so and stays open; when it fails it says why, and the button that
+	 * saves becomes Retry where trying again is the same request. When the browser refuses to keep
+	 * what is typed, it says so above the field, for as long as it does. With archive it has
+	 * Archive too, at the left of its foot, which leaves what is typed as it is. Where it comes
+	 * with a question, that takes the place of all this first, in the same sheet, as before an
+	 * entry is removed (CorrectEntrySheet.svelte): Cancel leads back to the name, and so does a try
+	 * that failed, of which the sheet then says why. With user it has who the member is linked to
+	 * (UserLines.svelte), and Choose where someone can be, which opens another sheet over this one
+	 * (UserPicker.svelte), or Unlink, which has the caller give a question that takes the same
 	 * place, or Remove for a username that the member waits for, which asks nothing first. For a
-	 * member who is still to be added that is who they will be linked to or wait for, with Choose and, once
-	 * someone is chosen or a username to wait for, Nobody beside it, and Try again where the caller cannot tell who that is.
-	 * There is one question at a time, since it hides what asks the other.
+	 * member who is still to be added that is who they will be linked to or wait for, with Choose
+	 * and, once someone is chosen or a username to wait for, Nobody beside it, and Try again where
+	 * the caller cannot tell who that is. There is one question at a time, since it hides what asks
+	 * the other.
 	 *
 	 * The button that does it stands at the trailing end of the question's foot, where neither the first
 	 * Archive nor the first Unlink stood, so that a double tap archives and unlinks nobody (#640).
@@ -103,7 +105,6 @@ SPDX-License-Identifier: MIT
 	} = $props();
 
 	const aboutId = $props.id();
-	const userId = `${aboutId}-user`;
 	const saidId = `${aboutId}-said`;
 	let sheet: { close: () => void } | undefined;
 
@@ -113,7 +114,7 @@ SPDX-License-Identifier: MIT
 	}
 
 	let start: HTMLElement | undefined = $state();
-	let picks: HTMLElement | undefined = $state();
+	let userLines: { takeFocus: () => void } | undefined = $state();
 
 	/** Gives the name focus, as when what lay over the sheet went by itself. */
 	export function takeFocus(): void {
@@ -122,8 +123,7 @@ SPDX-License-Identifier: MIT
 
 	/** Gives Choose focus, or the name when that is not there, as once the sheet over this one has closed. */
 	export function takeFocusBack(): void {
-		const button = picks?.querySelector('button');
-		if (button) button.focus();
+		if (userLines) userLines.takeFocus();
 		else takeFocus();
 	}
 
@@ -155,33 +155,16 @@ SPDX-License-Identifier: MIT
 		);
 	});
 
-	const canPick = $derived(user?.canChoose === true);
-	const canUnlink = $derived(user?.canUnlink === true);
-	const canRemove = $derived(user?.removable !== undefined);
-	const canPickNobody = $derived(user?.canChooseNobody === true);
-	const canTryAgain = $derived(user?.canTryAgain === true);
-
-	/** Gives something focus when a button went with it. */
-	function saveFocusBy(take: () => void): void {
-		void tick().then(() => {
-			if (document.activeElement === document.body) take();
-		});
-	}
-	const saveFocus = () => {
-		saveFocusBy(takeFocus);
-	};
-	const passToChoose = () => {
-		saveFocusBy(takeFocusBack);
-	};
-	// When Archive, Choose or Unlink goes with the focus on it, as once a read finds the member archived.
-	$effect(() => (hasArchive ? saveFocus : undefined));
-	$effect(() => (canPick ? saveFocus : undefined));
-	$effect(() => (canUnlink ? saveFocus : undefined));
-	// Nobody goes once it is chosen, and Try again once that worked: Choose is still there then. It
-	// takes the place of Remove, unless a user was linked meanwhile.
-	$effect(() => (canPickNobody ? passToChoose : undefined));
-	$effect(() => (canTryAgain ? passToChoose : undefined));
-	$effect(() => (canRemove ? passToChoose : undefined));
+	// When Archive goes with the focus on it, as once a read finds the member archived.
+	$effect(() =>
+		hasArchive
+			? () => {
+					void tick().then(() => {
+						if (document.activeElement === document.body) takeFocus();
+					});
+				}
+			: undefined
+	);
 
 	function choose(): void {
 		if (waits) return;
@@ -193,24 +176,8 @@ SPDX-License-Identifier: MIT
 		archive?.onchoose?.();
 	}
 
-	function pick(): void {
-		if (!waits) onpick?.();
-	}
-
-	function pickNobody(): void {
-		if (!waits) onpicknobody?.();
-	}
-
-	function askToUnlink(): void {
-		if (!waits) onasktounlink?.();
-	}
-
 	function unlink(): void {
 		if (!waits) onunlink?.();
-	}
-
-	function remove(): void {
-		if (!waits && user?.removable !== undefined) onremove?.(user.removable);
 	}
 
 	function focus(element: HTMLElement): void {
@@ -280,73 +247,19 @@ SPDX-License-Identifier: MIT
 			aria-describedby={user ? saidId : undefined}
 		/>
 		{#if user}
-			<section aria-labelledby={userId}>
-				<h3 id={userId} class="type-title-small">{m.member_user()}</h3>
-				<div class="user">
-					<div class="words">
-						<p class="type-body-large">{user.heading}</p>
-						{#if user.about}<p class="type-body-medium">{user.about}</p>{/if}
-					</div>
-					{#if user.canChooseNobody}
-						<Button
-							variant="text"
-							aria-label={m.member_choose_nobody_name()}
-							aria-disabled={waits}
-							onclick={pickNobody}
-						>
-							{m.member_choose_nobody()}
-						</Button>
-					{/if}
-					{#if user.canChoose}
-						<div bind:this={picks}>
-							<!-- Not disabled while something is under way, which would take its focus. -->
-							<Button
-								variant="text"
-								aria-label={m.member_choose_user_name()}
-								aria-haspopup="dialog"
-								aria-describedby={saidId}
-								aria-disabled={waits}
-								onclick={pick}
-							>
-								{m.member_choose_user()}
-							</Button>
-						</div>
-					{:else if user.canUnlink}
-						<Button
-							variant="text"
-							aria-label={m.member_unlink_name()}
-							aria-disabled={waits}
-							onclick={askToUnlink}
-						>
-							{m.member_unlink()}
-						</Button>
-					{:else if user.removable !== undefined}
-						<!-- Not disabled while something is under way, which would take its focus. -->
-						<Button
-							variant="text"
-							aria-label={m.member_remove_username_name()}
-							aria-disabled={waits}
-							onclick={remove}
-						>
-							{m.member_remove_username()}
-						</Button>
-					{/if}
-				</div>
-			</section>
-			<!-- Kept while it is empty, so that what it says is announced. It describes the name too, which
-			     has the focus by then: the sheet for choosing lay over this one as it was said, or the question
-			     stood in its place. -->
-			<div class="said" id={saidId} aria-live="polite">
-				{#if user.said}<p class="type-body-medium">{user.said}</p>{/if}
-				{#if user.whyNot}
-					<div class="why" {@attach scrollIntoSight}>
-						<p class="type-body-medium" role="alert">{user.whyNot}</p>
-						{#if user.canTryAgain}
-							<Button variant="text" onclick={onagain}>{m.campaign_try_again()}</Button>
-						{/if}
-					</div>
-				{/if}
-			</div>
+			<UserLines
+				bind:this={userLines}
+				{user}
+				{waits}
+				{saidId}
+				{onpick}
+				{onpicknobody}
+				{onagain}
+				{onasktounlink}
+				{onremove}
+				focusName={takeFocus}
+				{scrollIntoSight}
+			/>
 		{/if}
 		{#if archive?.whyNot}
 			<p class="why type-body-medium" role="alert" {@attach scrollIntoSight}>{archive.whyNot}</p>
@@ -371,56 +284,6 @@ SPDX-License-Identifier: MIT
 </Sheet>
 
 <style>
-	h3,
-	section p,
-	.said p {
-		margin: 0;
-	}
-
-	h3,
-	.words p + p {
-		color: var(--m3c-on-surface-variant);
-	}
-
-	h3,
-	.user {
-		padding-inline-start: 1rem;
-	}
-
-	/* The words wrap, and those of the button stay on one line, under them where both do not fit. */
-	.user {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: flex-end;
-		gap: 0 0.5rem;
-		min-height: 3rem;
-	}
-
-	.words {
-		flex: 1 1 8rem;
-		min-width: 0;
-		overflow-wrap: anywhere;
-	}
-
-	/* A username is spelled as it was typed, also with more spaces than one in it. */
-	.words p:first-child,
-	.said p {
-		white-space: pre-wrap;
-	}
-
-	.said > p {
-		padding-inline: 1rem;
-	}
-
-	.said > p + .why {
-		margin-block-start: 0.5rem;
-	}
-
-	.said:not(:has(p)) {
-		margin-block-start: calc(-1rem + min(0.5rem, var(--sheet-tight)));
-	}
-
 	/* A long name of a campaign breaks. */
 	.about {
 		margin: 0;
@@ -452,16 +315,6 @@ SPDX-License-Identifier: MIT
 		padding: 0.75rem 1rem;
 		border-radius: var(--m3-shape-medium);
 		background-color: var(--m3c-surface-container-highest);
-	}
-
-	/* Try again stands at the end of the words, or under them where both do not fit. */
-	.said .why {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0 0.5rem;
-		overflow-wrap: anywhere;
 	}
 
 	.not-kept:not(:has(p)) {
