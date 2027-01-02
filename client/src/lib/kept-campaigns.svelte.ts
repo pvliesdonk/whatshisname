@@ -3,11 +3,12 @@
 
 // What is typed and not saved, apart for each campaign: only that of the open campaign is taken
 // up, and the rest waits for its own. What was kept before it named its campaign goes to the one
-// that has its entity or its list. How it is kept: kept-typed.ts and kept-texts.svelte.ts.
+// that has its entity or its list. What is typed of a campaign to make has none to wait for, and is
+// each user's alone. How it is kept: kept-typed.ts and kept-texts.svelte.ts.
 
 import { SvelteMap } from 'svelte/reactivity';
 import type { CampaignContent, NoneInUse } from '#lib/campaign.svelte.ts';
-import { campaignIn } from '#lib/kept-texts.svelte.ts';
+import { campaignIn, KeptCampaignsToMake } from '#lib/kept-texts.svelte.ts';
 import { KeptTyped, type AnyWaiting } from '#lib/kept-typed.ts';
 import { UnsavedEntity } from '#lib/new-entity.svelte.ts';
 
@@ -57,6 +58,8 @@ function idsShown({ lists, entities }: CampaignsRead): readonly string[] {
 
 /** Keeps what each user typed and has not saved, for each campaign apart, also in an earlier page. */
 export class KeptCampaigns {
+	/** The campaign that is being made, which is in none of the others. */
+	readonly toMake: KeptCampaignsToMake;
 	readonly #storage: () => Storage;
 	readonly #readIds: ReadIds;
 	/** What names no campaign: a build of before 30 December 2026 kept it. */
@@ -82,6 +85,7 @@ export class KeptCampaigns {
 		this.#storage = storage;
 		this.#readIds = readIds;
 		this.#unnamed = new KeptTyped(storage);
+		this.toMake = new KeptCampaignsToMake(storage);
 	}
 
 	/** What is typed in a campaign. */
@@ -154,7 +158,7 @@ export class KeptCampaigns {
 
 	/** Takes up what other tabs wrote while the page was out of sight, as it is shown again and before anyone types. */
 	showAgain(user: string): void {
-		for (const kept of this.#made) kept.showAgain(user);
+		for (const kept of [...this.#made, this.toMake]) kept.showAgain(user);
 	}
 
 	/**
@@ -163,7 +167,7 @@ export class KeptCampaigns {
 	 * @returns A function that stops following.
 	 */
 	followTabs(window: Window): () => void {
-		const stops = this.#made.map((kept) => kept.followTabs(window));
+		const stops = [...this.#made, this.toMake].map((kept) => kept.followTabs(window));
 		this.#following = { window, stops };
 		return () => {
 			this.#following = undefined;

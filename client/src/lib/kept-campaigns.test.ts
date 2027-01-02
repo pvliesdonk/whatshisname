@@ -198,6 +198,41 @@ describe('what is typed in a campaign', { tags: ['small'] }, () => {
 	});
 });
 
+describe('the campaign that a user is making', { tags: ['small'] }, () => {
+	it('is in no campaign, and stays when one is read', async () => {
+		const page = loaded();
+		page.all.toMake.ofUser(user).name = 'High Tide';
+
+		await page.all.refresh(await read('low-tide'));
+
+		expect(page.saltRoad.hasAnyOf(user)).toBe(false);
+		expect(page.saltRoad.lastOf(user)).toBeUndefined();
+		expect(loaded().all.toMake.ofUser(user).name).toBe('High Tide');
+	});
+
+	it('is what another tab made of it, at once and when the page is shown again', () => {
+		const window = new FakeWindow();
+		// One for each kind, as above.
+		setMaxListeners(20, window);
+		const all = new KeptCampaigns(storage, () => Promise.resolve(undefined));
+		const stop = all.followTabs(window as unknown as Window);
+		const campaign = all.toMake.ofUser(user);
+		campaign.name = 'High Tide';
+		const [key = ''] = keys();
+
+		loaded().all.toMake.ofUser(user).name = 'Ebb';
+		window.tell(key, sessionStorage.getItem(key));
+		expect(campaign.name).toBe('Ebb');
+		stop();
+		loaded().all.toMake.ofUser(user).name = 'Flood';
+		window.tell(key, sessionStorage.getItem(key));
+		expect(campaign.name).toBe('Ebb');
+		all.showAgain(user);
+
+		expect(campaign.name).toBe('Flood');
+	});
+});
+
 describe('what was kept before it named its campaign', { tags: ['small'] }, () => {
 	it.each(KINDS)('goes to the open campaign that has it at once, as it was: %s', async (kind) => {
 		typing[kind](before());

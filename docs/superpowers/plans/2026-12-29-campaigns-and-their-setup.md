@@ -340,8 +340,6 @@ Branch `feat/730-make-campaign`. Closes #730. Done: [#783](https://github.com/pv
 - **The answer** is the campaign, also to an admin who is not part of it: they just wrote all that is in it.
 - **For section 18:** follow `every_user_router`. The log test in `test_admin_routes.py` keeps its made-up read.
 - **For sections 19 and 20:** neither the answer to a repeat nor `request-id-reused` tells an admin who is not part of the campaign its present state. Keep it so.
-- **For section 42, the code:** only the client's types are generated, and there is no call in `client.ts`. Send `first_member` with exactly one of `user_id` and `waits_for`. An unknown user is a 404 `no-such-user`.
-- **For section 42, a 409 with null `data`** does not say what the earlier request added. If it made a campaign, #731's list shows it. The `position` in the answer is that of the change that made the campaign.
 - **For section 43, the tests:** `write_new_campaign`, and `add_campaign_with_lists` in `tests/support/campaigns.py`, are ready. The storage tests still use `make_first_campaign`.
 - **For section 43, the documents:** the warnings about the roster file and a second campaign in `README.md`, `storage.md` and `compose.yaml` go then.
 
@@ -2019,7 +2017,7 @@ On Campaign setup each save waits for the archiving of the campaign, and the arc
 
 ### 41. feat(client): archive any campaign as an admin
 
-Branch `feat/735-archive-any`. Refs #735.
+Branch `feat/735-archive-any`. Refs #735. Done: [#906](https://github.com/pvliesdonk/whatshisname/pull/906).
 
 "Archive this campaign" under the roster, over a line across and its words, as `AdminCampaign` and `TabletAdmin` draw it, with its question. No drawing has the question for an admin: it is Campaign setup's, whose words are true here too. "Everyone who is part of the campaign can still read it. Nothing in it can be changed, by anyone, until someone brings it back." says nothing of the admin.
 
@@ -2033,7 +2031,6 @@ What later sections need to know of it:
 
 | Section | What it finds |
 |---|---|
-| 42a and 42b | Nothing of this section |
 | 42 | After "Make a campaign" the new campaign's screen has everything that changes it, and nothing of that is for the sheet that makes one. That sheet is the list's and not of one campaign, so it does not belong in `AnyCampaignChanges.svelte`, which is there only once a roster was read; it counts in `isCovered` of `AllCampaignsPage.svelte` beside that component's `isCovering()` |
 | 42 | The guard against a double tap is in `AnyCampaignChanges.svelte`, so there is none while no campaign is open ([#874](https://github.com/pvliesdonk/whatshisname/issues/874)) |
 
@@ -2041,7 +2038,25 @@ What later sections need to know of it:
 
 Branch `feat/735-send-campaign`. Refs #735.
 
-`makeCampaign` in `client.ts`, with its refusals, and the state of the sheet: the two names, the first member's user or username, the `request_id`, and what becomes of a try. Whether what is typed is kept in the browser is this section's to settle: everything that is kept so far is kept by its campaign, and this has none yet.
+`makeCampaign` in `client.ts`, with its refusals, and what is typed of a campaign to make, `UnsavedCampaign`: the two names, the first member's user or username, the `request_id`, and what becomes of a try. No screen uses it yet.
+
+- **Kept in the browser,** as everything typed and unsaved is: one value for each user, `whatshisname.campaign.<user>.new`, beside the campaigns and in none of them.
+- **The first member is an `UnsavedMember`** inside it that is never saved by itself, so that a user or a username that only the browser kept is no more sent here than for a member to add.
+- **The files with changed logic:** `client.ts`, `new-campaign.svelte.ts`, new, `kept-texts.svelte.ts` and `kept-campaigns.svelte.ts`.
+- **`saved-before` can have `saved` null,** for an admin who made the earlier campaign for someone else. That is the ordinary case here, and says no more than that there is one, so it is no `saved-elsewhere`.
+
+What later sections need to know of it:
+
+| Section | What it finds |
+|---|---|
+| 42b | `firstMember` has what `UserToAdd` uses of a member to add, but not the type: `UserToAdd` and its sheet ask for an `UnsavedMember`. The type to ask for instead is `FirstMember` of `new-campaign.svelte.ts`, which both are |
+| 42b | `recognise` with the users that the server gave is what lets a user whom the browser kept be sent, as for a member to add |
+| 42 | `toMake.ofUser(user)` of `KeptCampaigns` gives what that user typed. Take it once, as the sheet opens: it is a new one each time while nothing is typed |
+| 42 | `KeptCampaigns.refresh` leaves it alone, since it runs when a campaign's screen was read. Call `toMake.refresh(user)` once a read says who is logged in: that ends `another-user` |
+| 42 | `isReady` says whether Make is possible, and `save` does nothing before. It gives the campaign as it was made, whose `id` opens it once the list is read again |
+| 42 | `problem` is a failure of any write, `not-an-admin`, `no-such-user` with the user, `saved-before` or `another-user`; there are no words for them yet. `retries` says whether the next try is the same request. After `no-such-user` the names stay and the user is gone |
+| 42 | `arrived` is null, not undefined, for a campaign that was made and whose name the server does not give. The list has it after a read. `mayHaveArrived` asks for that read before `discard()`, which forgets it |
+| 42 | `serving()` of the tests makes campaigns, and `making-campaigns.ts` has an admin's notebook |
 
 ### 42b. feat(client): find any user of the notebook
 

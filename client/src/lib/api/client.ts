@@ -51,6 +51,8 @@ export type EntityToAdd = Omit<components['schemas']['EntityToAdd'], 'first_entr
 export type MemberToAdd = Readonly<
 	Pick<components['schemas']['MemberToAdd'], 'request_id' | 'name' | 'user_id' | 'waits_for'>
 >;
+/** A campaign to make: its name, and its first member by name, with the id of their user or in its place the username that they are to wait for, never both or neither. */
+export type CampaignToMake = Readonly<components['schemas']['CampaignToMake']>;
 /** A list to add to a campaign: its name, and whether its entities have a checkbox. */
 export type ListToAdd = Readonly<
 	Pick<components['schemas']['ListToAdd'], 'request_id' | 'name' | 'has_checkbox'>
@@ -236,6 +238,20 @@ export type CorrectEntryFailure =
  */
 export type CorrectCampaignFailure =
 	Failure | { reason: 'changed-since'; position: string; now: CampaignFields };
+
+/**
+ * Why a campaign was not made: a failure any call can have, the user is not an admin, or not any
+ * more, the user of its first member is not there, or an earlier request with this `request_id` and
+ * anything else in it was saved after all. It made `saved`, as it is now, or null for a campaign
+ * that whoever asks is not part of, as when they made it for someone else: all campaigns have it
+ * (docs/design/errors.md, not-an-admin, no-such-user and request-id-reused). After a refusal of the
+ * user the `request_id` is still free.
+ */
+export type MakeCampaignFailure =
+	| Failure
+	| { reason: 'not-an-admin' }
+	| { reason: 'no-such-user' }
+	| { reason: 'saved-before'; saved: Campaign | null };
 
 /**
  * Why a campaign was neither archived nor brought back: a failure any call can have, or the
@@ -767,6 +783,30 @@ export function addMember(
 			...(data && { data: { ...data, wasThere: response.status === 200 } })
 		})),
 		refusalToAddMember
+	);
+}
+
+/** The refusals that making a campaign has beside those of any call. */
+function refusalToMakeCampaign(error: unknown): Exclude<MakeCampaignFailure, Failure> | undefined {
+	if (isProblem(error, NOT_AN_ADMIN)) return { reason: 'not-an-admin' };
+	if (isProblem(error, NO_SUCH_USER)) return { reason: 'no-such-user' };
+	return isProblem<components['schemas']['RequestIdReused_Campaign_']>(error, REQUEST_ID_REUSED)
+		? { reason: 'saved-before', saved: error.data }
+		: undefined;
+}
+
+/**
+ * Ask the server to make a campaign with its first member, which only an admin may
+ * (docs/design/api.md, Making a campaign). The same request can be sent again after any failure: it
+ * makes the campaign once, however often it arrives, and each answer has it as it was made then.
+ */
+export function makeCampaign(
+	api: Api,
+	campaign: CampaignToMake
+): Promise<Answer<Read<Campaign>, MakeCampaignFailure>> {
+	return answerOf(
+		api.POST('/api/campaigns', { body: campaign, signal: AbortSignal.timeout(SAVE_TIMEOUT) }),
+		refusalToMakeCampaign
 	);
 }
 
