@@ -173,6 +173,7 @@ def write_new_campaign(write: Write, campaign_id: UUID, name: str) -> None:
                 "name": list_name,
                 "place": place,
                 "has_checkbox": int(has_checkbox),
+                "has_nesting": 0,
                 "archived": 0,
             },
         )

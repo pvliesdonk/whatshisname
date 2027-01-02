@@ -147,6 +147,7 @@ async def test_a_change_says_who_made_it_when_and_what_it_left(
         "name": "Quests",
         "place": 1,
         "has_checkbox": True,
+        "has_nesting": False,
         "archived": False,
     }
     assert ISSUER not in response.text

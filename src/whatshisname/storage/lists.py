@@ -23,10 +23,16 @@ if TYPE_CHECKING:
     from whatshisname.storage.engines import Database
     from whatshisname.storage.reading import Position
 
-type Correctable = Literal["name", "place", "has_checkbox", "archived"]
+type Correctable = Literal["name", "place", "has_checkbox", "has_nesting", "archived"]
 """The name of a field of a list that a correction may change."""
 
-CORRECTABLE: Final[tuple[Correctable, ...]] = ("name", "place", "has_checkbox", "archived")
+CORRECTABLE: Final[tuple[Correctable, ...]] = (
+    "name",
+    "place",
+    "has_checkbox",
+    "has_nesting",
+    "archived",
+)
 """Each of those fields."""
 
 
@@ -66,11 +72,13 @@ class NewList:
         campaign_id: The campaign whose list it is.
         name: What to call it, stored as it is.
         has_checkbox: Whether its entities can be done.
+        has_nesting: Whether the app shows which of its entities is below which.
     """
 
     campaign_id: UUID
     name: str
     has_checkbox: bool
+    has_nesting: bool
 
 
 @dataclass(frozen=True)
@@ -147,6 +155,7 @@ def add_list(database: Database, new: NewList, *, user_id: UUID, request: SentRe
                     "name": new.name,
                     "place": place,
                     "has_checkbox": int(new.has_checkbox),
+                    "has_nesting": int(new.has_nesting),
                     "archived": 0,
                 },
             )
@@ -158,7 +167,7 @@ def add_list(database: Database, new: NewList, *, user_id: UUID, request: SentRe
 
 
 def correct_list(database: Database, correction: ListCorrection, *, user_id: UUID) -> None:
-    """Rename a list, move it, set whether it has a checkbox, archive it or bring it back.
+    """Rename a list, move it, set its checkbox and its nesting, archive it or bring it back.
 
     All of it is done or none. What is refused is decided in the database
     transaction of the write, and a field that already has the value given is

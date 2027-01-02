@@ -15,6 +15,7 @@ const list = (name: string, has_checkbox = false): List => ({
 	name,
 	place: 1,
 	has_checkbox,
+	has_nesting: false,
 	archived: false
 });
 
