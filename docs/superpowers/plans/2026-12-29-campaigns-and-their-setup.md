@@ -2092,7 +2092,7 @@ What section 44 needs to know of it:
 
 ### 44. feat: say in the log how to name an admin
 
-Branch `feat/488-say-no-admin`. Closes #488.
+Branch `feat/488-say-no-admin`. Closes #488. Done: [#917](https://github.com/pvliesdonk/whatshisname/pull/917).
 
 At each start with no campaign, archived ones counted, and no admin named, the log says so once, with `WHATSHISNAME_ADMINS` to fill in and where its value comes from. `serve` asks after it has opened the database, and only when nobody is named. A test holds the line that the README quotes against the one a start gives. The README's installation steps follow: start, log in, copy the identifier, name it, restart, make the campaign.
 

@@ -3,6 +3,7 @@
 ## 2027-01-02
 
 - For #488: [who may do what in comparable applications](membership-in-comparable-apps.md) says that the admin who makes a campaign chooses the user of its first member. [Authelia 4.39](authelia.md) and [the data folder in a container](container-data-folder.md) no longer name a part of the README that is gone. No claim about a subject was read again, so the `verified` dates stay.
+- For #9: [a menu opened from a button](popover-menu.md) says that the top bar's menu holds links too, [what a browser app sees when its login ends](browser-login-failure-modes.md) that All campaigns uses `onShownAgain`, and [models of who may do what](access-control-guidance.md) and [who may do what in comparable applications](membership-in-comparable-apps.md) that the model they were written for is built. No claim about a subject was read again, so the `verified` dates stay.
 
 ## 2026-12-31
 
