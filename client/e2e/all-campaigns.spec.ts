@@ -186,7 +186,11 @@ for (const { where, size, inset, top } of [
 		{ tag: '@large' },
 		async ({ page }) => {
 			await page.setViewportSize(size);
-			await giveEveryCampaign(page, AS_DRAWN);
+			// Every member linked: that nobody can open one takes two lines in a wide font.
+			await giveEveryCampaign(
+				page,
+				AS_DRAWN.map((each) => ({ ...each, linked_members: each.members }))
+			);
 			await page.goto(`/${ADDRESS}`);
 			const rows = allCampaigns(page).getByRole('listitem');
 			await expect(rows).toHaveCount(4);
