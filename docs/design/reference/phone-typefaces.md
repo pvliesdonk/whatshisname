@@ -263,7 +263,7 @@ A firmware file here was unpacked and published by a third party: the content is
 | Inter | 1623 passed, 1 failed | 1598 passed, 8 failed |
 
 - The six in Roboto are one test in `mention-field.spec.ts` (line 464), of the dashed line under an entity still to be made. In Roboto WebKit draws that line just under the strip that the test compares; with a strip 4 px taller the test sees it on every line. [observed: the strips measured in Roboto, Noto Sans and the image's font] With the rule for `sans-serif` they fail the same way. [observed: that test again]
-- The two in Noto Sans fail in Inter too, and pass in Roboto. `top-bar.spec.ts:80` wants a menu's item wholly in sight, and 99.8 % of it is. `roster.spec.ts:872` taps twice on one spot, where after the first tap another user's row lies than the test expects. [observed: the messages of the failed tests] Neither was looked into further.
+- The two in Noto Sans fail in Inter too, and pass in Roboto. `top-bar.spec.ts:80` wants a menu's item wholly in sight, and 99.8 % of it is. `roster.spec.ts:872` is to tap twice on one spot, and stops before the second tap, because another user's row lies there than the test expects. [observed: the messages of the failed tests] Neither was looked into further.
 - In San Francisco, in the trial on a Mac described below, the six of `mention-field.spec.ts` and `roster.spec.ts:872` fail with the same messages. [observed: [run 53291010582](https://github.com/pvliesdonk/whatshisname/actions/runs/53291010582), attempt 1] So neither comes only from a stand-in.
 - The other seven in Inter are those of #792.
 
