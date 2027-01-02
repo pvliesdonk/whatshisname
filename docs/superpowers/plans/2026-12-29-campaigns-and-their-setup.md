@@ -2111,10 +2111,24 @@ What later sections need to know of it:
 
 Branch `refactor/735-user-lines`. Refs #735.
 
-The heading User, who is chosen with the button beside it, and what is said under it leave `view/MemberSheet.svelte` for a component of their own, which the sheet that makes a campaign uses too. With them go the focus that is saved when a button goes (`takeFocusBack`, and the effects of Choose, Nobody, Try again, Unlink and Remove) and their styles. Nothing changes on the page.
+The heading User, who is chosen with the button beside it, and what is said under it leave `view/MemberSheet.svelte` for a component of their own, `view/UserLines.svelte`, which the sheet that makes a campaign uses too. With them go the focus that is saved when a button goes (the effects of Choose, Nobody, Try again, Unlink and Remove) and their styles. Nothing changes on the page.
 
-- **The sheets are two:** `MemberSheet.svelte` is over 500 lines and is about a member that is added or corrected. A second name field, a second heading and a line under them would be one more thing for it to choose between.
-- **The files with changed logic:** `view/MemberSheet.svelte` and the new component.
+- **The sheets are two:** `MemberSheet.svelte` was 470 lines and is about a member that is added or corrected. A second name field, a second heading and a line under them would be one more thing for it to choose between.
+- **What stays in `MemberSheet.svelte`:** the name field, the question about unlinking and its answer, whether the sheet is held, and `takeFocusBack`, which asks the component for the focus.
+- **The files with changed logic:** `view/MemberSheet.svelte` and `view/UserLines.svelte`, new.
+
+What section 42 needs to know of it:
+
+| Section | What it finds |
+|---|---|
+| 42 | `UserLines` takes `user`, a `UserLine`, and `waits`, whether nothing of it can be changed now. It does not look at `user.saving`, `user.waits` or `user.question`: the sheet does |
+| 42 | `onpick` is for Choose, `onpicknobody` for Nobody and `onagain` for Try again. `onasktounlink` and `onremove` can be left out: a first member has neither Unlink nor Remove |
+| 42 | `saidId` is an id that the sheet makes, for what is said under the line. The sheet's field for the member's name has it as `aria-describedby`, since that field has the focus as it is said |
+| 42 | `focusName` gives that field the focus, where no button of the component is to have it. The sheet has two name fields, so it cannot take the first `input` in it, as `MemberSheet` does |
+| 42 | `scrollIntoSight` is called with why a try failed as that comes in. `MemberSheet` scrolls it into sight, and then the field that someone types in, by `keepFieldInSight` of `SheetEntry` |
+| 42 | `takeFocus()` of the component gives Choose the focus, or the name when Choose is not there: for once the picker has closed |
+| 42 | The button says Choose whether someone is chosen or not, and Nobody stands beside it while `user.canChooseNobody` holds. The words Change, and no Nobody, are for section 42 to add |
+| 42 | It stands straight in the sheet, whose distances between its parts it counts on: what is said takes no room while it is empty |
 
 ### 42. feat(client): make a campaign
 

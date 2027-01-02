@@ -3,9 +3,10 @@
 
 // The user's line in the sheet that corrects a member on the roster, the picker behind its Choose
 // and the question behind its Unlink: what the line and the question say, which of the two is open,
-// and what becomes of a choice, of a username to wait for and of an answer. How they look is
-// view/MemberSheet.svelte's and view/UserPicker.svelte's, whom to choose from is
-// users-to-link.svelte.ts's, and linking, unlinking and waiting are link-member.svelte.ts's.
+// and what becomes of a choice, of a username to wait for and of an answer. How the line looks is
+// view/UserLines.svelte's, the question view/MemberSheet.svelte's and the picker
+// view/UserPicker.svelte's. Whom to choose from is users-to-link.svelte.ts's, and linking,
+// unlinking and waiting are link-member.svelte.ts's.
 
 import type { Api, Member, UserToLink } from '#lib/api/client.ts';
 import type { RosterContent } from '#lib/campaign.svelte.ts';
