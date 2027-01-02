@@ -2085,7 +2085,7 @@ What section 42 needs to know of it:
 
 ### 42c. feat(client): hold what the sheet that makes a campaign says and does
 
-Branch `feat/735-make-sheet`. Refs #735.
+Branch `feat/735-make-sheet`. Refs #735. Done: [#911](https://github.com/pvliesdonk/whatshisname/pull/911).
 
 `MakeCampaignState` in `make-campaign.svelte.ts`: whether the sheet is open and on what, whether Make is possible, why a try failed in the user's words, and what is read after each answer. With it the words of `UserToAdd` for a first member. No screen uses it yet.
 
