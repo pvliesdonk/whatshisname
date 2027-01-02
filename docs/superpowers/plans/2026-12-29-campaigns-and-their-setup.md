@@ -2019,7 +2019,7 @@ On Campaign setup each save waits for the archiving of the campaign, and the arc
 
 ### 41. feat(client): archive any campaign as an admin
 
-Branch `feat/735-archive-any`. Refs #735.
+Branch `feat/735-archive-any`. Refs #735. Done: [#906](https://github.com/pvliesdonk/whatshisname/pull/906).
 
 "Archive this campaign" under the roster, over a line across and its words, as `AdminCampaign` and `TabletAdmin` draw it, with its question. No drawing has the question for an admin: it is Campaign setup's, whose words are true here too. "Everyone who is part of the campaign can still read it. Nothing in it can be changed, by anyone, until someone brings it back." says nothing of the admin.
 
