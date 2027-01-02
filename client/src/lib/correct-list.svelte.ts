@@ -10,6 +10,7 @@
 
 import type { Api, List } from '#lib/api/client.ts';
 import type { ScreenSheetPage } from '#lib/campaign-screens.ts';
+import type { RosterContent } from '#lib/campaign.svelte.ts';
 import type { KeptCampaigns } from '#lib/kept-campaigns.svelte.ts';
 import type { LastDone } from '#lib/last-done.svelte.ts';
 import { startOfList, type UnsavedListCorrection } from '#lib/list-correction.svelte.ts';
@@ -157,7 +158,7 @@ export class CorrectListState extends ScreenCorrection<CorrectingList> {
 		return super.whatChanged(typed);
 	}
 
-	protected override refresh(campaign: string, user: string): void {
-		this.#kept.in(campaign).listCorrections.refresh(user);
+	protected override refresh(campaign: RosterContent['campaign'], user: string): void {
+		this.#kept.in(campaign.id).listCorrections.refresh(user, campaign);
 	}
 }

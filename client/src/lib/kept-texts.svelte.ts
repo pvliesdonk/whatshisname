@@ -9,7 +9,7 @@
 // who can read it: docs/design/threat-model.md, Assets, On the phone.
 
 import { SvelteMap } from 'svelte/reactivity';
-import type { EntityToAdd, TextToAdd } from '#lib/api/client.ts';
+import type { Campaign, EntityToAdd, TextToAdd } from '#lib/api/client.ts';
 import {
 	CAMPAIGN_FIELDS,
 	UnsavedCampaignCorrection,
@@ -80,6 +80,15 @@ interface Kind<Typed, Text extends Unsaved<Typed>, Where extends TypedBy> {
 	readonly open: (keeper: Keeper<Typed>, kept: Kept<Typed> | undefined) => Text;
 	/** What a save of it sends, which says why that failed. */
 	readonly toSave: (text: Text) => { problem: { readonly reason: string } | undefined };
+}
+
+/** What a read says of a campaign, as far as it ends why something was not saved. */
+export type ReadCampaign = Pick<Campaign, 'archived'>;
+
+/** Whether a read that said that the user is logged in, and how the campaign is, ends this reason. */
+function isOver(reason: string | undefined, campaign: ReadCampaign | undefined): boolean {
+	if (reason === 'another-user') return true;
+	return reason === 'campaign-archived' && campaign?.archived === false;
 }
 
 /** Each kind, as the keys name it. */
@@ -232,15 +241,19 @@ class KeptByPlace<Typed, Text extends Unsaved<Typed>, Where extends TypedBy = Pl
 	/**
 	 * Take up what the browser keeps of a user, by this page or another tab. To be
 	 * called once a read said that this user is logged in, and which entities are gone or
-	 * that they are part of no campaign.
+	 * that they are part of no campaign. Why something was not saved goes once that read says
+	 * that it is over: someone else was logged in, or the campaign was archived.
+	 *
+	 * @param user - The id of the user.
+	 * @param campaign - The campaign as it was read; none when none was, or for what is in none.
 	 */
-	refresh(user: string): void {
+	refresh(user: string, campaign?: ReadCampaign): void {
 		for (const key of this.#keysOf(user))
 			if (!this.#isKey(key)) this.#remove(key);
 			else if (!this.#isTypedIn(key)) this.#takeUp(key);
 		for (const { text } of this.waitingOf(user)) {
 			const toSave = this.#kind.toSave(text);
-			if (toSave.problem?.reason === 'another-user') toSave.problem = undefined;
+			if (isOver(toSave.problem?.reason, campaign)) toSave.problem = undefined;
 		}
 	}
 

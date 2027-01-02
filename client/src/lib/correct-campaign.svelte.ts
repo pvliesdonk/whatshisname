@@ -95,7 +95,7 @@ export class CorrectCampaignState extends ScreenCorrection<CorrectingCampaign, N
 		return changed && whatChangedOfCampaign(changed.now);
 	}
 
-	protected override refresh(campaign: string, user: string): void {
-		this.#kept.in(campaign).setup.refresh(user);
+	protected override refresh(campaign: RosterContent['campaign'], user: string): void {
+		this.#kept.in(campaign.id).setup.refresh(user, campaign);
 	}
 }

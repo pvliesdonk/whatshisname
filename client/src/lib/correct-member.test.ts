@@ -252,6 +252,21 @@ describe("the sheet that corrects a member's name", { tags: ['small'] }, () => {
 		expect(sheet.inSheet).toBeUndefined();
 	});
 
+	it('says no more that the campaign was archived once a read finds it in use', async () => {
+		const notebook = saltRoad();
+		const { readAgain, sheet, type } = await sheetOver(notebook);
+		type('Joost H.');
+		setArchived(notebook, true);
+		await sheet.save();
+		await readAgain();
+		expect(sheet.whyNot).toBe(keptToo(m.not_saved_archived()));
+		setArchived(notebook, false);
+
+		await readAgain();
+
+		expect(sheet.whyNot).toBe(keptToo(m.correct_unconfirmed()));
+	});
+
 	describe('once someone else changed the name meanwhile', () => {
 		/** The sheet after a save of `Joost H.` that met `Joost van D.`. */
 		async function met() {

@@ -135,7 +135,7 @@ export class AddListState {
 	 */
 	look(): boolean {
 		const { campaign, user } = this.#page.content;
-		this.#kept.in(campaign.id).lists.refresh(user.id);
+		this.#kept.in(campaign.id).lists.refresh(user.id, campaign);
 		if (!campaign.archived || !this.#open?.isBlank) return false;
 		this.closed();
 		return true;

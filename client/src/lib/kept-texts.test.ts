@@ -5,6 +5,7 @@ import * as fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { entry } from '../../tests/support/campaign.ts';
 import {
+	campaignArchived,
 	noSuchSession,
 	notLoggedIn,
 	savedAndRemoved,
@@ -516,6 +517,21 @@ describe('KeptTexts', { tags: ['small'] }, () => {
 			// Once the campaign is read as Zoë again, nobody else is logged in.
 			page.refresh('user-zoe');
 			expect(page.of(inn).problem).toBeUndefined();
+		});
+
+		it('is no longer refused for an archived campaign once that is read in use', async () => {
+			const page = loaded();
+			page.of(inn).text = 'Closed.';
+			await save(page, server('user-zoe', campaignArchived));
+			const refused = { ok: false, reason: 'campaign-archived' };
+
+			page.refresh('user-zoe', { archived: true });
+			expect(page.of(inn).problem).toEqual(refused);
+			page.refresh('user-zoe');
+			expect(page.of(inn).problem).toEqual(refused);
+
+			page.refresh('user-zoe', { archived: false });
+			expect([page.of(inn).problem, page.of(inn).retries]).toEqual([undefined, true]);
 		});
 
 		it.each([
