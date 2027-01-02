@@ -17,6 +17,8 @@ export type User = components['schemas']['User'];
 export type Campaign = components['schemas']['Campaign'];
 /** A campaign as the answer to its correction has it: with null for its numbers to an admin who is not part of it. */
 export type CorrectedCampaign = components['schemas']['CorrectedCampaign'];
+/** What an admin sees of any campaign: its name, whether it is archived, how many members it has in use, and how many of those have a user. */
+export type CampaignForAdmin = components['schemas']['CampaignForAdmin'];
 export type List = components['schemas']['List'];
 export type Entity = components['schemas']['Entity'];
 export type EntityWithJournal = components['schemas']['EntityWithJournal'];
@@ -153,6 +155,12 @@ export type Failure =
 
 /** What the server answered, or why it gave no usable answer: `F`, any failure unless a call names more. */
 export type Answer<T, F = Failure> = { ok: true; value: T } | ({ ok: false } & F);
+
+/**
+ * Why the campaigns of the whole notebook were not given: a failure any call can have, or the user
+ * is not an admin, or not any more (docs/design/errors.md, not-an-admin).
+ */
+export type ReadEveryCampaignFailure = Failure | { reason: 'not-an-admin' };
 
 /**
  * Why no session was started: a failure any call can have, or nobody can tell
@@ -470,6 +478,22 @@ export function readCampaigns(api: Api): Promise<Answer<Read<Campaign[]>>> {
 	return answerOf(api.GET('/api/campaigns'));
 }
 
+const NOT_AN_ADMIN: components['schemas']['NotAnAdmin']['type'] =
+	'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#not-an-admin';
+
+/**
+ * Ask the server for every campaign of the notebook, the oldest first, which it gives to an admin
+ * alone, part of them or not (docs/design/api.md, What only an admin may do).
+ */
+export function readEveryCampaign(
+	api: Api
+): Promise<Answer<Read<CampaignForAdmin[]>, ReadEveryCampaignFailure>> {
+	return answerOf(
+		api.GET('/api/admin/campaigns', { signal: AbortSignal.timeout(SAVE_TIMEOUT) }),
+		(error) => (isProblem(error, NOT_AN_ADMIN) ? { reason: 'not-an-admin' as const } : undefined)
+	);
+}
+
 /** Ask the server for a campaign's lists, in their order, the archived ones too. */
 export function readLists(api: Api, campaign: string): Promise<Answer<Read<List[]>>> {
 	return answerOf(
@@ -656,6 +680,7 @@ function refusalToAdd(error: unknown): Exclude<AddEntityFailure, Failure> | unde
  * server did not answer. Nothing else ends a request that is never answered
  * (docs/design/reference/closing-a-dialog.md, A request without an answer). The
  * server itself gives up after 10 seconds, and a slow phone needs some of its own.
+ * Reading every campaign for an admin takes no longer either.
  */
 export const SAVE_TIMEOUT = 30_000;
 

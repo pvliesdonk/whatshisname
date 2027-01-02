@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	afterTwoSessions,
 	leaveForLowTide,
+	logInAsJoost,
 	withLowTide,
 	POSITIONS,
 	saltRoad,
@@ -204,6 +205,58 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 		await reader.read();
 
 		expect(reader.open.content?.user).toEqual(notebook.user);
+	});
+
+	it('has the user as last read, also while another campaign is opened and after a read that failed', async () => {
+		const notebook = withLowTide();
+		let down = false;
+		const reader = readerOf(
+			serving(notebook, () => (down ? new Response(null, { status: 503 }) : undefined)),
+			{ campaign: 'salt-road' }
+		);
+		expect(reader.user).toBeUndefined();
+		await reader.read();
+		down = true;
+
+		reader.goTo({ campaign: 'low-tide' });
+		expect(reader.user).toEqual(notebook.user);
+		await reader.read();
+		expect(reader.user).toEqual(notebook.user);
+		reader.leave('low-tide');
+		expect(reader.user).toEqual(notebook.user);
+	});
+
+	it.each<[string, () => Notebook]>([
+		['part of no campaign', () => ({ ...saltRoad(), campaigns: [] })],
+		[
+			'whose campaigns are all archived',
+			() => {
+				const notebook = saltRoad();
+				setArchived(notebook, true);
+				return notebook;
+			}
+		]
+	])('has the user %s, as an admin once they are one', async (_, notebookOf) => {
+		const notebook = notebookOf();
+		const reader = readerOf(serving(notebook));
+		await reader.read();
+		expect(reader.user?.is_admin).toBe(false);
+		notebook.user = { ...notebook.user, is_admin: true };
+
+		await reader.read();
+
+		expect(reader.user).toEqual(notebook.user);
+	});
+
+	it('has the user whom another tab logged in, in place of the one before', async () => {
+		const notebook = saltRoad();
+		const reader = readerOf(serving(notebook));
+		await reader.read();
+		logInAsJoost(notebook);
+
+		await reader.read();
+
+		expect(reader.user?.id).toBe('user-joost');
 	});
 
 	it("gives the campaign's latest session, and none while it has none", async () => {
