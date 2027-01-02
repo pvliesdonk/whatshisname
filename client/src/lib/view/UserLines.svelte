@@ -14,6 +14,9 @@ SPDX-License-Identifier: MIT
 	 * of it. It asks nothing: the question that Unlink leads to takes the place of everything in the
 	 * sheet, this too, and is the sheet's.
 	 *
+	 * For someone who can only be changed for another, as the first member's user of a campaign to
+	 * make, Choose says Change, and is the same button.
+	 *
 	 * When Nobody, Try again or Remove goes with the focus on it, the focus goes to Choose, or to the
 	 * sheet's name where Choose is not there. When Choose or Unlink goes, it goes to the name.
 	 */
@@ -35,7 +38,7 @@ SPDX-License-Identifier: MIT
 		waits: boolean;
 		/** The id of what is said under it, which describes the sheet's name too. */
 		saidId: string;
-		/** Called when Choose is chosen. */
+		/** Called when Choose is chosen, or Change, which stands there instead. */
 		onpick?: (() => void) | undefined;
 		/** Called when Nobody is chosen. */
 		onpicknobody?: (() => void) | undefined;
@@ -127,13 +130,13 @@ SPDX-License-Identifier: MIT
 				<!-- Not disabled while something is under way, which would take its focus. -->
 				<Button
 					variant="text"
-					aria-label={m.member_choose_user_name()}
+					aria-label={user.canChange ? m.member_change_user_name() : m.member_choose_user_name()}
 					aria-haspopup="dialog"
 					aria-describedby={saidId}
 					aria-disabled={waits}
 					onclick={pick}
 				>
-					{m.member_choose_user()}
+					{user.canChange ? m.member_change_user() : m.member_choose_user()}
 				</Button>
 			</div>
 		{:else if user.canUnlink}

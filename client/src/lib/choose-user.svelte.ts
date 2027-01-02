@@ -36,6 +36,8 @@ export interface UserLine {
 	readonly whyNot: string | undefined;
 	/** Whether a user can be chosen at all. */
 	readonly canChoose: boolean;
+	/** Whether someone is chosen already, or a username to wait for, who can be replaced and not left out: the button then says Change. */
+	readonly canChange?: boolean;
 	/** Whether nobody can be chosen in place of who is, who is not linked yet, or of the username to wait for. */
 	readonly canChooseNobody?: boolean;
 	/** Whether what `whyNot` says can be tried again from there. */

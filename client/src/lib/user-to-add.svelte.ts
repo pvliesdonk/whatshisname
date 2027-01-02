@@ -173,13 +173,15 @@ export class UserToAdd {
 		const { typed } = this.#sheet;
 		if (!typed) return undefined;
 		const isInUse = this.#isInUse;
+		const canReplace = isInUse && hasLink(typed);
 		return {
 			...this.#wordsOf(typed),
 			saving: false,
 			waits: typed.saving,
 			whyNot: this.#whyNot,
 			canChoose: isInUse,
-			canChooseNobody: isInUse && hasLink(typed),
+			// The first member of a campaign cannot do without either.
+			...(this.#sheet.content ? { canChooseNobody: canReplace } : { canChange: canReplace }),
 			canTryAgain: this.#failed !== undefined,
 			canUnlink: false,
 			question: undefined
