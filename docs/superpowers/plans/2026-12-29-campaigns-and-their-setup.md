@@ -2036,7 +2036,7 @@ What later sections need to know of it:
 
 ### 42a. feat(client): send a campaign to make
 
-Branch `feat/735-send-campaign`. Refs #735.
+Branch `feat/735-send-campaign`. Refs #735. Done: [#907](https://github.com/pvliesdonk/whatshisname/pull/907).
 
 `makeCampaign` in `client.ts`, with its refusals, and what is typed of a campaign to make, `UnsavedCampaign`: the two names, the first member's user or username, the `request_id`, and what becomes of a try. No screen uses it yet.
 
