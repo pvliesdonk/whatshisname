@@ -51,6 +51,7 @@ const places: List = {
 	name: 'Places',
 	place: 1,
 	has_checkbox: false,
+	has_nesting: false,
 	archived: false
 };
 const archivedPlaces: List = { ...places, archived: true };

@@ -167,6 +167,7 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 			name,
 			place: at + 1,
 			has_checkbox: false,
+			has_nesting: false,
 			archived: false
 		}));
 		const reader = readerOf(serving({ ...saltRoad(), lists }));

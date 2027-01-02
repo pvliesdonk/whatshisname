@@ -43,6 +43,7 @@ def add_another_campaign(
                     "name": f"List {place}",
                     "place": place,
                     "has_checkbox": 0,
+                    "has_nesting": 0,
                     "archived": lists_archived,
                 },
             )

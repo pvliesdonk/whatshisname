@@ -112,7 +112,13 @@ def test_a_new_campaign_has_its_name_and_five_lists(
     lists = rows(database, LIST)
     assert {each["campaign_id"] for each in lists} == {campaign["id"]}
     assert [without_ids(each) for each in sorted(lists, key=lambda each: each["place"])] == [
-        {"name": name, "place": place, "has_checkbox": has_checkbox, "archived": 0}
+        {
+            "name": name,
+            "place": place,
+            "has_checkbox": has_checkbox,
+            "has_nesting": 0,
+            "archived": 0,
+        }
         for place, name, has_checkbox in [
             (1, "Quests", 1),
             (2, "Places", 0),
@@ -239,7 +245,7 @@ def test_a_request_that_added_something_in_a_campaign_is_found_to_have_made_none
     )
     assert found_by_the_last_change(database) == ["member"]
 
-    ships = NewList(campaign_id, "Ships", has_checkbox=False)
+    ships = NewList(campaign_id, "Ships", has_checkbox=False, has_nesting=False)
     its_list = add_list(database, ships, user_id=anna, request=a_request()).list_id
     assert found_by_the_last_change(database) == ["list"]
 

@@ -48,6 +48,16 @@ def _yes_or_no(name: str) -> Column[int]:
     return Column(name, Integer, CheckConstraint(f"{name} IN (0, 1)", name=name), nullable=False)
 
 
+def _has_nesting() -> Column[int]:
+    """Declare whether the app shows which of a list's entities is below which.
+
+    With a default, since SQLite adds no other column that is never null. What
+    adds a list says the value all the same.
+    """
+    yes_or_no = CheckConstraint("has_nesting IN (0, 1)", name="has_nesting")
+    return Column("has_nesting", Integer, yes_or_no, nullable=False, server_default=text("0"))
+
+
 def _waits_for() -> Column[str]:
     """Declare the ``preferred_username`` a member waits for, whom no user is linked to then."""
     neither_or_one = CheckConstraint("waits_for IS NULL OR user_id IS NULL", name="waits_for")
@@ -153,6 +163,7 @@ LIST: Final = Table(
     Column("place", Integer, nullable=False),
     _yes_or_no("has_checkbox"),
     _yes_or_no("archived"),
+    _has_nesting(),
     PrimaryKeyConstraint("id"),
     # What anything in a list points at, so that it is in the list's campaign.
     UniqueConstraint("campaign_id", "id"),
@@ -172,6 +183,7 @@ LIST_VERSION: Final = Table(
     _yes_or_no("archived"),
     Column("change_number", Integer, nullable=False, index=True),
     _yes_or_no("removed"),
+    _has_nesting(),
     PrimaryKeyConstraint("id", "change_number"),
     ForeignKeyConstraint(["change_number", "campaign_id"], ["change.number", "change.campaign_id"]),
     sqlite_strict=True,

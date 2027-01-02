@@ -666,7 +666,14 @@ describe('addList', { tags: ['small'] }, () => {
 		name: ' Omens',
 		has_checkbox: false
 	};
-	const omens = { id: 'omens', name: 'Omens', place: 4, has_checkbox: true, archived: false };
+	const omens = {
+		id: 'omens',
+		name: 'Omens',
+		place: 4,
+		has_checkbox: true,
+		has_nesting: false,
+		archived: false
+	};
 	const add = (fetch: (request: Request) => Promise<Response>) =>
 		addList(createApi({ baseUrl: BASE, fetch }), 'salt-road', toAdd);
 
@@ -863,7 +870,14 @@ describe('makeCampaign', { tags: ['small'] }, () => {
 
 describe('correctList', { tags: ['small'] }, () => {
 	const toCorrect = { based_on: 'p', name: ' Omens', has_checkbox: false };
-	const omens = { id: 'omens', name: ' Omens', place: 4, has_checkbox: false, archived: false };
+	const omens = {
+		id: 'omens',
+		name: ' Omens',
+		place: 4,
+		has_checkbox: false,
+		has_nesting: false,
+		archived: false
+	};
 	const correct = (fetch: (request: Request) => Promise<Response>) =>
 		correctList(createApi({ baseUrl: BASE, fetch }), 'salt-road', 'omens', toCorrect);
 
@@ -916,7 +930,14 @@ describe('moveList', { tags: ['small'] }, () => {
 		const toMove = { based_on: 'p', place: 2 };
 		return { ...server, answer: moveList(api, 'salt-road', 'omens', toMove) };
 	};
-	const omens = { id: 'omens', name: 'Omens', place: 2, has_checkbox: false, archived: false };
+	const omens = {
+		id: 'omens',
+		name: 'Omens',
+		place: 2,
+		has_checkbox: false,
+		has_nesting: false,
+		archived: false
+	};
 
 	it('patches the place alone, and gives the list as it is then', async () => {
 		const body = { position: 'q', data: omens };
@@ -980,7 +1001,14 @@ describe('archiveOrBringBackList', { tags: ['small'] }, () => {
 		const asked = { based_on: 'p', archived: true };
 		return { ...server, answer: archiveOrBringBackList(api, 'salt-road', 'omens', asked) };
 	};
-	const omens = { id: 'omens', name: 'Omens', place: 4, has_checkbox: false, archived: true };
+	const omens = {
+		id: 'omens',
+		name: 'Omens',
+		place: 4,
+		has_checkbox: false,
+		has_nesting: false,
+		archived: true
+	};
 	const other = { ...omens, id: 'signs', place: 1, archived: false };
 
 	it('patches whether it is archived alone, and gives the list as it is then', async () => {

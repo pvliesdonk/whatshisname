@@ -210,6 +210,7 @@ def _add_list(write: Write, campaign_id: UUID, list_id: UUID, *, place: int = 1)
             "name": "Quests" if place == 1 else f"List {place}",
             "place": place,
             "has_checkbox": 1,
+            "has_nesting": 0,
             "archived": 0,
         },
     )

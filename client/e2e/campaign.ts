@@ -147,6 +147,7 @@ export const listNamed = (name: string, has_checkbox = false): Schemas['List'] =
 	name,
 	place: 1,
 	has_checkbox,
+	has_nesting: false,
 	archived: false
 });
 
