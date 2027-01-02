@@ -8,6 +8,8 @@ refusal leave, and what each kind of request is found to have added, are in
 ``test_admin_routes.py`` and ``test_who_may_ask.py``.
 """
 
+import json
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid7
 
@@ -33,6 +35,7 @@ if TYPE_CHECKING:
 pytestmark = [pytest.mark.medium, pytest.mark.anyio]
 
 CAMPAIGNS = "/api/campaigns"
+CLIENTS_WORDS = Path(__file__).parents[2] / "client" / "messages" / "en.json"
 
 
 @pytest.fixture
@@ -83,6 +86,18 @@ async def test_a_campaign_is_its_first_members_alone_and_not_the_admins(
     assert await _read(admin, "") == []
     refused = await admin.get(f"{CAMPAIGNS}/{campaign['id']}")
     assert (refused.status_code, refused.json()["detail"]) == (404, NO_SUCH_CAMPAIGN)
+
+
+async def test_it_starts_with_what_the_sheet_that_makes_it_says(
+    admin: httpx2.AsyncClient, bram: httpx2.AsyncClient, sea: dict[str, Any]
+) -> None:
+    campaign = (await admin.post(CAMPAIGNS, json=sea)).json()["data"]
+
+    *names, last = [each["name"] for each in await _read(bram, f"/{campaign['id']}/lists")]
+    said = json.loads(CLIENTS_WORDS.read_text())["make_campaign_starts"]
+    session = campaign["next_session_number"]
+    lists = f"{', '.join(names)} and {last}"
+    assert said.startswith(f"It starts at Session {session}, with the lists {lists}.")
 
 
 async def test_an_admin_who_is_the_first_member_makes_it_without_a_members_name(

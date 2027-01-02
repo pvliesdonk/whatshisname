@@ -477,7 +477,8 @@ describe('the user of the first member of a campaign to make', { tags: ['small']
 		expect(adding.line).toMatchObject({
 			heading: m.member_no_user(),
 			about: m.first_member_no_user_about(),
-			canChoose: true
+			canChoose: true,
+			canChange: false
 		});
 
 		adding.ask();
@@ -489,8 +490,11 @@ describe('the user of the first member of a campaign to make', { tags: ['small']
 		expect(adding.picking).toBeUndefined();
 		expect(adding.line).toMatchObject({
 			heading: 'Zoë',
-			said: m.first_member_user_on_make({ user: 'Zoë' })
+			said: m.first_member_user_on_make({ user: 'Zoë' }),
+			canChoose: true,
+			canChange: true
 		});
+		expect(adding.line?.canChooseNobody).toBeFalsy();
 		expect([campaign.firstMember.user?.id, campaign.isReady]).toEqual(['user-zoe', true]);
 	});
 
@@ -501,8 +505,10 @@ describe('the user of the first member of a campaign to make', { tags: ['small']
 
 		expect(adding.line).toMatchObject({
 			heading: 'noor',
-			said: m.first_member_waits_on_make({ username: 'noor' })
+			said: m.first_member_waits_on_make({ username: 'noor' }),
+			canChange: true
 		});
+		expect(adding.line?.canChooseNobody).toBeFalsy();
 		expect([campaign.firstMember.waitsFor, campaign.isReady]).toEqual(['noor', true]);
 	});
 
