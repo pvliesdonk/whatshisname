@@ -2061,7 +2061,7 @@ The sheet that section 42's button opens, `view/MakeCampaignSheet.svelte`, on wh
 
 ### 42. feat(client): make a campaign
 
-Branch `feat/735-make-button`. Closes #735.
+Branch `feat/735-make-button`. Closes #735. Done: [#914](https://github.com/pvliesdonk/whatshisname/pull/914).
 
 "Make a campaign" on the list and in the empty notebook opens the sheet of section 42e, and the campaign that is made opens from the list, beside it on a tablet.
 
