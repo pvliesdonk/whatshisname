@@ -9,7 +9,7 @@ SPDX-License-Identifier: MIT
 	import { m } from '#lib/paraglide/messages.js';
 
 	/**
-	 * The user's own part of the top bar's menu, under the links to the campaign's
+	 * The user's own part of the top bar's menu, under the links to other
 	 * screens (MenuLinks.svelte): who is logged in, the server's version, and
 	 * Log out. It closes the menu as it logs out, so its
 	 * caller hears what went wrong and says it outside the menu

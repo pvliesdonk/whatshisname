@@ -1816,7 +1816,7 @@ What later sections need to know of it:
 
 ### 40d. feat(client): show an admin every campaign
 
-Branch `feat/735-every-campaign`. Refs #735.
+Branch `feat/735-every-campaign`. Refs #735. Done: [#890](https://github.com/pvliesdonk/whatshisname/pull/890).
 
 The screen at its address, `#/campaigns`, for an admin only: each campaign with its number of members, the archived ones apart, and "nobody can open it" where that is so. The empty notebook's text too. Anyone else sees there what an unknown address shows. Nothing of what a group wrote is read for it or shown, nothing opens a campaign, and nothing leads to it yet: section 40 does, split off since the screen alone is one behaviour and five files of source, and its tests are of other pages.
 
@@ -1850,12 +1850,23 @@ Branch `feat/735-to-every-campaign`. Refs #735.
 All campaigns in the menu and on the page of a user who is part of no campaign, for an admin only, and the words of archiving yourself for one.
 
 - **The drawings** are `CampMenu`, `AdminNone`, and their dark ones.
-- **The files:** `CampaignRoute.svelte`, `view/NotInRoster.svelte`, the question of archiving yourself in `RosterPage.svelte`, and the messages. Who is an admin goes by `reader.user`, as on the screen.
+- **The files:** `CampaignRoute.svelte`, `view/NotInRoster.svelte`, `view/TopBar.svelte`, the question of archiving yourself in `RosterPage.svelte`, and the messages. Who is an admin goes by `reader.user`, as on the screen, and nobody is once the user logged out.
+- **The menu in a low window** (Proposal): one more link made it reach past the foot of a phone on its side, where nothing of it could be scrolled into sight. Its box ends above the window's foot and scrolls, by CSS alone.
 - **The menu** has All campaigns between two dividers, under Campaign setup, and as its first line while no campaign shows: a second `MenuLinks.svelte` under the first.
 - **On the page of a user who is part of no campaign** an admin reads, under a line across, "You are an admin of this notebook. You can make a campaign, or add yourself to one.", with All campaigns under it, a tonal button. Someone who is no admin reads there what they do today, also in a notebook without a campaign: it does not say which of the two it is. The line promises what 41c and 42 build, and stays as the canvas has it, for the reason in section 40d.
-- **Archiving yourself** asks with "You then no longer see Ember Coast.", which is not true of an admin once there is a way to this screen (section 31b, "For section 40"). The question needs other words for them. If the canvas has none, take the plainest true sentence and name it for the owner.
+- **Archiving yourself** asks with "You then no longer see Ember Coast.", which is not true of an admin once there is a way to this screen (section 31b, "For section 40"). The canvas has no words for them, so the question says (Proposal): "You then no longer see what is written in Ember Coast. As an admin you can bring yourself back." It is true through the API now, and on the screen from section 41c on. Unlinking yourself says "what is written in" already, and "Another member or an admin can link you again.", which is true of an admin too, and stays.
 - **The tests:** the quality floor gets the page of an admin who is part of no campaign, on a phone and a tablet; a browser test goes there by the menu and by that button, and back with the focus.
 - **For the documents:** these say that nothing leads to the screen: `README.md` (the introduction; `WHATSHISNAME_ADMINS`) and `look.md` (All campaigns). `look.md` gets the rest under Top bar, Part of no campaign and Archiving yourself, and `architecture.md` in the line of `view/`, which says what the menu's links are.
+
+What later sections need to know of it:
+
+| Section | What it finds |
+|---|---|
+| 41a | The question of archiving yourself goes by `user.is_admin`, so the `user` of the type that the sheets take has that too |
+| 41b | From an archived campaign All campaigns has the layout open what the front page leads to, as any address without a campaign does, and Back opens the archived one again, with the focus on `main` |
+| 41c | The words of both questions about yourself hold on that screen as they are, for its user is an admin. `look.md` says under Archiving yourself and Part of no campaign that an admin can do it through the API only so far |
+| 41c, 42 | `in_no_campaign_admin` promises what they build: nothing to change but that line in `look.md`, and in 42 what `README.md` says of `WHATSHISNAME_ADMINS` |
+| 42 | `NotInRoster.svelte` has the way to the list alone. Making the first campaign starts there, on the list |
 
 ### 41a. refactor(client): give the roster's members and sheets a component of their own
 

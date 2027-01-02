@@ -4,9 +4,10 @@
 // @vitest-environment jsdom
 
 // Every campaign of the notebook at its address, for an admin: to whom it shows and what has its
-// place for anyone else, what it says, what it asks the server and when, and where Back leads. What
-// a row says of the members: src/lib/view/how-many-members.test.ts; how the reads follow each other:
-// src/lib/every-campaign.test.ts; where all of it stands: client/e2e/all-campaigns.spec.ts.
+// place for anyone else, who has a way to it, what it says, what it asks the server and when, and
+// where Back leads. What a row says of the members: src/lib/view/how-many-members.test.ts; how the
+// reads follow each other: src/lib/every-campaign.test.ts; where all of it stands:
+// client/e2e/all-campaigns.spec.ts.
 
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
@@ -398,6 +399,93 @@ describe('every campaign of the notebook', { tags: ['medium'] }, () => {
 		const why = m.server_error({ status: 503 });
 		expect(await screen.findByText(`${m.all_campaigns_behind()} ${why}`)).toBeTruthy();
 		expect(screen.getByText('Ember Coast')).toBeTruthy();
+	});
+
+	describe('the way there', () => {
+		const openPageOf = (notebook = forAdmin(), params: Place['params'] = inSaltRoad()) =>
+			openAt(notebook, params, PAGE);
+		// jsdom opens no menu, so what is in it is hidden.
+		const inMenu = () => {
+			const menu = screen.getByText(/^Server: /).closest<HTMLElement>('[popover]');
+			if (!menu) throw new Error('the version is in no menu');
+			const all = (role: string) => within(menu).queryAllByRole(role, { hidden: true });
+			return {
+				links: all('link').map((link) => link.textContent),
+				linesAcross: all('separator').length
+			};
+		};
+		const inNone = () => screen.findByRole('region', { name: m.in_no_campaign() });
+		const asNoneOf = (notebook = forAdmin()) => ({ ...notebook, campaigns: [] });
+		const everyWay = () => screen.queryAllByRole('link', { name: m.all_campaigns(), hidden: true });
+
+		it("is in an admin's menu once they are known, under the links to the campaign's screens", async () => {
+			openPageOf();
+			await screen.findByText(/^Server: /);
+			expect(inMenu()).toEqual({ links: [], linesAcross: 0 });
+
+			await screen.findByRole('heading', { name: 'The Salt Road' });
+
+			expect(inMenu()).toEqual({
+				links: [m.roster(), m.campaign_setup(), m.all_campaigns()],
+				linesAcross: 2
+			});
+			expect(everyWay().map((link) => link.getAttribute('href'))).toEqual([
+				expect.stringMatching(/\/campaigns$/)
+			]);
+		});
+
+		it('is the first line there, and a button on the page, for an admin who is part of no campaign', async () => {
+			openPageOf(asNoneOf(), {});
+
+			const told = within(await inNone());
+
+			expect(inMenu()).toEqual({ links: [m.all_campaigns()], linesAcross: 1 });
+			expect(told.getByText(m.in_no_campaign_admin())).toBeTruthy();
+			const button = told.getByRole('link', { name: m.all_campaigns() });
+			expect(button.getAttribute('href')).toMatch(/\/campaigns$/);
+		});
+
+		it('is nowhere for someone who is no admin, part of a campaign or of none', async () => {
+			openPageOf(saltRoad());
+			await screen.findByRole('heading', { name: 'The Salt Road' });
+			expect(inMenu()).toEqual({ links: [m.roster(), m.campaign_setup()], linesAcross: 1 });
+			expect(everyWay()).toEqual([]);
+
+			openPageOf(asNoneOf(saltRoad()), {});
+
+			await inNone();
+			expect(inMenu()).toEqual({ links: [], linesAcross: 0 });
+			expect(everyWay()).toEqual([]);
+			expect(screen.queryByText(m.in_no_campaign_admin())).toBeNull();
+		});
+
+		it('goes at the next read once the user is an admin no more, and the focus on it goes to the page', async () => {
+			const { notebook } = openPageOf(asNoneOf(), {});
+			const button = within(await inNone()).getByRole('link', { name: m.all_campaigns() });
+			button.focus();
+			notebook.user = { ...notebook.user, is_admin: false };
+
+			returnToThePage();
+
+			await vi.waitFor(() => {
+				expect(everyWay()).toEqual([]);
+			});
+			expect(screen.queryByText(m.in_no_campaign_admin())).toBeNull();
+			await vi.waitFor(() => {
+				expect(document.activeElement).toBe(screen.getByRole('main'));
+			});
+		});
+
+		it('goes once the user logged out', async () => {
+			openPageOf();
+			await screen.findByRole('heading', { name: 'The Salt Road' });
+			expect(everyWay()).toHaveLength(1);
+
+			login.loggedOut = true;
+			flushSync();
+
+			expect(everyWay()).toEqual([]);
+		});
 	});
 
 	describe('Back', () => {

@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2027 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// Every campaign of the notebook, for an admin, in a browser: which addresses lead to it, the way
-// back with the focus, and where all of it stands on a phone and a tablet, with long names and large
-// text too. What it says, to whom it shows and what it asks the server:
+// Every campaign of the notebook, for an admin, in a browser: which addresses and links lead to it,
+// the way back with the focus, and where all of it stands on a phone and a tablet, with long names
+// and large text too. What it says, to whom it shows and what it asks the server:
 // src/routes/[[campaign]]/campaigns/every-campaign.svelte.test.ts.
 
 import { m } from '#lib/paraglide/messages.js';
@@ -12,6 +12,7 @@ import {
 	addressOf,
 	campaignNamed,
 	giveEveryCampaign,
+	giveNoCampaign,
 	refuseToKeep,
 	servedCampaign
 } from './campaign.ts';
@@ -68,6 +69,72 @@ test(
 		await page.getByRole('button', { name: m.add_entity() }).click();
 		await expect(title).toHaveValue('The Ferry');
 		expect(await stepsOf(page)).toBe(steps);
+	}
+);
+
+const inMenu = (page: Page) =>
+	page.locator('[popover]').getByRole('link', { name: m.all_campaigns() });
+const inNone = (page: Page) => page.getByRole('region', { name: m.in_no_campaign() });
+
+test(
+	'the menu leads an admin there from a campaign, and Back leads to it again, with the focus on what shows',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await giveEveryCampaign(page, AS_DRAWN);
+		const { name } = await servedCampaign(page.request);
+		const lists = await addressOf(page);
+		await page.goto(`/${lists}`);
+		const heading = page.getByRole('heading', { level: 1 });
+		await expect(heading).toHaveText(name);
+		await page.getByRole('button', { name: m.menu() }).click();
+
+		await inMenu(page).click();
+
+		await expect(allCampaigns(page)).toBeFocused();
+		expect(hashOf(page)).toBe(ADDRESS);
+		await goBack(page);
+		await expect(heading).toHaveText(name);
+		await expect(page.getByRole('main')).toBeFocused();
+		await expect(inMenu(page)).toBeHidden();
+		expect(hashOf(page)).toBe(lists);
+	}
+);
+
+test(
+	'the button leads an admin there who is part of no campaign, and Back leads to that page again, with the focus on what shows',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await giveEveryCampaign(page, AS_DRAWN);
+		await giveNoCampaign(page);
+		await page.goto('/');
+
+		await inNone(page).getByRole('link', { name: m.all_campaigns() }).click();
+
+		await expect(allCampaigns(page)).toBeFocused();
+		expect(hashOf(page)).toBe(ADDRESS);
+		await goBack(page);
+		await expect(inNone(page)).toBeVisible();
+		await expect(page.getByRole('main')).toBeFocused();
+		expect(hashOf(page)).not.toBe(ADDRESS);
+	}
+);
+
+test(
+	'a narrow phone with large text shows an admin who is part of no campaign the way there without scrolling sideways',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.setViewportSize({ width: 320, height: 640 });
+		await giveNoCampaign(page);
+		await page.goto('/');
+		await page.addStyleTag({ content: ':root { font-size: 200%; }' });
+		const button = inNone(page).getByRole('link', { name: m.all_campaigns() });
+		await expect(button).toBeVisible();
+
+		await button.scrollIntoViewIfNeeded();
+
+		await expect(button).toBeInViewport({ ratio: 1 });
+		const wider = await inNone(page).evaluate((told) => told.scrollWidth - told.clientWidth);
+		expect(wider).toBe(0);
 	}
 );
 

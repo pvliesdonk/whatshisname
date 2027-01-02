@@ -11,13 +11,17 @@ SPDX-License-Identifier: MIT
 	 * Tells a user who is part of no campaign that they are not and whom to ask, in
 	 * place of the lists, with the username by which others find them. While the
 	 * notebook has no admin it also shows their identifier, which the operator needs
-	 * to name one (docs/design/look.md, Part of no campaign).
+	 * to name one. An admin reads what they can do themselves, with the way to every
+	 * campaign (docs/design/look.md, Part of no campaign).
 	 */
 	let {
-		user
+		user,
+		allCampaigns
 	}: {
 		/** Who is logged in, as the last read of the campaigns found them. */
 		user: User;
+		/** The address of every campaign of the notebook, from resolve(), for an admin alone. */
+		allCampaigns?: string | undefined;
 	} = $props();
 
 	const headingId = $props.id();
@@ -47,8 +51,16 @@ SPDX-License-Identifier: MIT
 			<dd class="type-title-large">{user.preferred_username}</dd>
 		</dl>
 	{/if}
+	{#if allCampaigns !== undefined}
+		<div class="apart">
+			<p class="type-body-large">{m.in_no_campaign_admin()}</p>
+			<div class="to-all">
+				<Button variant="tonal" href={allCampaigns}>{m.all_campaigns()}</Button>
+			</div>
+		</div>
+	{/if}
 	{#if !user.notebook_has_admin}
-		<div class="for-operator">
+		<div class="apart">
 			<p class="type-body-large">{m.in_no_campaign_no_admin()}</p>
 			<div class="identifier">
 				<code>{user.subject}</code>
@@ -97,10 +109,16 @@ SPDX-License-Identifier: MIT
 		overflow-wrap: anywhere;
 	}
 
-	.for-operator {
+	/* What is for an admin, or for the operator, under a line across. */
+	.apart {
 		margin-block-start: 1.5rem;
 		border-block-start: 1px solid var(--m3c-outline-variant);
 		padding-block-start: 1.5rem;
+	}
+
+	.to-all {
+		display: flex;
+		margin-block-start: 1rem;
 	}
 
 	.identifier {

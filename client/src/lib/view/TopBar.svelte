@@ -158,4 +158,13 @@ SPDX-License-Identifier: MIT
 		color: inherit;
 		overflow: visible;
 	}
+
+	/* In a low window, or with large text, the menu ends above the window's foot and scrolls. */
+	.menu > :global(.m3-container) {
+		box-sizing: border-box;
+		max-height: calc(
+			100dvh - var(--bar-height) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 0.5rem
+		);
+		overflow-y: auto;
+	}
 </style>
