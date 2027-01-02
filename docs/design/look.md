@@ -22,7 +22,7 @@ Two tests hold the colours:
 
 - m3-svelte's own styles (`etc/styles.css`, `etc/recommended-styles.css`) and the colours above. m3-svelte's shapes, elevation, motion and type scale stay at their defaults. So does its keyboard focus, an outline on `:focus-visible`.
 - `--m3-density`, the function m3-svelte writes its component sizes through, returning the size plus 0.25rem. A button measures 44 px and a text field 60 px, against Material's 40 and 56 (design page, section 5).
-- `--m3-font`, the phone's own typeface: `system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif` (design page, section 7). The theme sets no font file, and none ships.
+- `--m3-font`, the phone's own typeface: `system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif` (design page, section 7). The theme sets no font file, and none ships. Which typeface that is on a phone, and which one a browser test gets in its place, is in [the typeface a phone shows a web page in](reference/phone-typefaces.md).
 - The page's ground and text on `:root`: `--m3c-surface` behind `--m3c-on-surface`, in Material's body large type (16 px).
 - `body` without the browser's margin, so the bar and the screens reach the window's edges.
 - Material's type roles as classes for the project's own components (`type-title-large`, `type-title-medium`, `type-body-medium`, `type-label-medium`). `svelte-check` does not know `@apply`, so a component cannot apply a role in its own style.
